@@ -144,3 +144,31 @@ The current parser is a direct XML-to-`PluginConfiguration` POC, not yet a compl
 The compatibility requirement remains the historical XML contract, not the current Java parser shape. The next design should normalize every supported XML dialect into a canonical internal configuration model and preserve old names/defaults through explicit, versioned mappings. Do not let the current local-name-only parser become the definition of compatibility.
 
 No production code, tests, POMs or workflow files were changed by this audit.
+
+
+## 8. XML parser security reproduction
+
+**Source fact:** `StreamingXmlParser.parseToTree()` creates a default `SAXParserFactory`, enables namespace awareness, disables validation and parses an `InputSource` backed by a character reader. The inspected code does not configure:
+- disallow-DOCTYPE;
+- external general entities;
+- external parameter entities;
+- external DTD loading;
+- `XMLConstants.ACCESS_EXTERNAL_DTD` / `ACCESS_EXTERNAL_SCHEMA`;
+- an allowlist/rejecting `EntityResolver`.
+
+**Reproduction performed:** a minimal Java harness using the same SAX factory flags and Reader-backed `InputSource` was run on OpenJDK 21.0.12.1. A `DOCTYPE` declaring an external general entity referencing a local `file://` URL expanded the file contents into the SAX character callback. The factory reported `FEATURE_SECURE_PROCESSING=true` by default; that setting alone did not block the file entity. This reproduces the relevant JAXP configuration, but is not yet an end-to-end invocation of WebHarvest's parser class and has not yet been repeated on the Java 17 CI runtime.
+
+A second harness with `disallow-doctype-decl=true`, external general/parameter entities disabled, external DTD loading disabled, XInclude disabled and external DTD/schema access set to empty rejected the same document at the DOCTYPE.
+
+Because the WebHarvest SAX handler accumulates character data into configuration text content, the demonstrated entity expansion can flow into parsed configuration content. Treat this as a confirmed unsafe parser configuration on the tested JDK, with Java 17 and end-to-end confirmation still required. Do not describe the issue as merely theoretical.
+
+### Required security tests and policy
+
+- [ ] Run the same local-file external entity fixture through `StreamingXmlParser` itself on Java 17 and supported JDKs; assert the file marker is never observed in configuration content.
+- [ ] Test external HTTP entity/DTD resolution with a controlled local HTTP server; assert no outbound request is made.
+- [ ] Test external parameter entities, external DTDs, XInclude and bounded entity expansion.
+- [ ] Reject DOCTYPE by default unless a documented historical compatibility requirement proves it necessary. If required, use an allowlist resolver with no ambient file/network access.
+- [ ] Set secure parser features and external-access properties explicitly; if a required security feature is unsupported, fail parser initialization rather than silently continuing insecurely.
+- [ ] Keep XML grammar/schema compatibility separate from external resource resolution. XSD validation must not re-enable unrestricted external schema/DTD access.
+
+This security gate is independent of historical dialect compatibility: preserving an old XML grammar must not preserve ambient file or network entity resolution.
