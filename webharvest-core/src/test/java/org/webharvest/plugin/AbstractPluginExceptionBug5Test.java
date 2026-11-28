@@ -32,6 +32,15 @@
 */
 package org.webharvest.plugin;
 
+import com.google.common.eventbus.EventBus;
+import com.google.common.eventbus.Subscribe;
+import org.webharvest.definition.Config;
+import org.webharvest.runtime.session.ScraperSessionImpl;
+import org.webharvest.runtime.session.events.PluginExecutionCompletedEvent;
+import org.webharvest.runtime.session.events.PluginExecutionFailedEvent;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.annotations.BeforeMethod;
@@ -185,6 +194,47 @@ public class AbstractPluginExceptionBug5Test {
             assertSame(actual, cleanupFailure);
             assertTrue(plugin.wasCleanupCalled());
         }
+    }
+
+    @Test
+    public void cleanupFailurePublishesFailedEventInsteadOfCompletedEvent() throws Exception {
+        RuntimeException cleanupFailure = new RuntimeException("cleanup failed");
+        EventBus eventBus = new EventBus();
+        final List<Object> terminalEvents = new ArrayList<Object>();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onFailed(final PluginExecutionFailedEvent event) {
+                terminalEvents.add(event);
+            }
+
+            @Subscribe
+            public void onCompleted(final PluginExecutionCompletedEvent event) {
+                terminalEvents.add(event);
+            }
+        });
+
+        DynamicScopeContext eventContext = new ScraperContext();
+        eventContext.setEventBus(eventBus);
+        eventContext.setSession(new ScraperSessionImpl(
+            "cleanup-failure-session", "test", mock(Config.class), eventBus));
+
+        TestPluginWithCleanupFailure plugin =
+            new TestPluginWithCleanupFailure(null, cleanupFailure);
+        plugin.initialize(mockConfig);
+
+        try {
+            plugin.execute(eventContext);
+            fail("A cleanup failure after successful execution must propagate");
+        } catch (RuntimeException actual) {
+            assertSame(actual, cleanupFailure);
+        }
+
+        assertEquals(terminalEvents.size(), 1,
+            "A plugin must publish exactly one terminal event");
+        assertTrue(terminalEvents.get(0) instanceof PluginExecutionFailedEvent,
+            "Cleanup failure must be observable as plugin failure, not completion");
+        assertSame(((PluginExecutionFailedEvent) terminalEvents.get(0)).getError(),
+            cleanupFailure);
     }
 
     @Test
