@@ -100,6 +100,23 @@ public class StreamingXmlParserSecurityTest {
     }
 
     @Test(groups = {"unit", "security", "parser"})
+    public void acceptsConfigurationExactlyAtInputLimit() {
+        final int maximumCharacters = 5 * 1024 * 1024;
+        final String openingTag = "<config>";
+        final String closingTag = "</config>";
+        StringBuilder xml = new StringBuilder(maximumCharacters);
+        xml.append(openingTag);
+        for (int i = openingTag.length() + closingTag.length();
+                i < maximumCharacters; i++) {
+            xml.append('x');
+        }
+        xml.append(closingTag);
+
+        assertEquals(xml.length(), maximumCharacters);
+        assertNotNull(parser.parseToTree(new BufferConfigSource(xml.toString())));
+    }
+
+    @Test(groups = {"unit", "security", "parser"})
     public void rejectsConfigurationLargerThanInputLimit() {
         StringBuilder xml = new StringBuilder(5 * 1024 * 1024 + 32);
         xml.append("<config><constant>");
