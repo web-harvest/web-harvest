@@ -46,7 +46,7 @@ public class StreamingXmlParserSecurityTest {
     @Test(groups = {"unit", "security", "parser"})
     public void rejectsExternalDtdWithoutMakingNetworkRequest() throws Exception {
         final AtomicInteger requests = new AtomicInteger();
-        final ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        final ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
         Thread responder = new Thread(() -> {
             try (Socket socket = server.accept()) {
                 requests.incrementAndGet();
