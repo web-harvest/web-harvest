@@ -34,13 +34,15 @@ The semantic plane defines stable, versioned identities and contracts that indep
 
 It includes, where applicable:
 
-- canonical concept, entity, property, event, operation and Capability identifiers;
+- canonical concept, entity, property, event and semantic-operation identifiers;
 - semantic schemas, value types, units, constraints and relationships;
 - identity and reference rules;
 - state and lifecycle meanings;
 - compatibility and schema-evolution rules;
 - mappings from external/vendor/application representations;
 - provenance and transformation information.
+
+Capability identifiers are **not** semantic-plane identities. They belong to the functional/runtime contract plane described in §2.3. A semantic operation identifier describes the stable meaning and contract of an operation; it does not identify an executable ability, provider, activation unit or runtime resolution target. Capability contracts may reference semantic contracts, but the two identity spaces remain independently governed.
 
 The semantic plane must not depend on a particular application, UI, database, XML dialect, Java class, plugin registry, Maven artifact or IoC container.
 
