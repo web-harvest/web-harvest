@@ -215,8 +215,10 @@ public class AbstractPluginExceptionBug5Test {
 
         DynamicScopeContext eventContext = new ScraperContext();
         eventContext.setEventBus(eventBus);
-        eventContext.setSession(new ScraperSessionImpl(
+        ScraperSessionImpl session = spy(new ScraperSessionImpl(
             "cleanup-failure-session", "test", mock(Config.class), eventBus));
+        doReturn(null).when(session).getMetrics();
+        eventContext.setSession(session);
 
         TestPluginWithCleanupFailure plugin =
             new TestPluginWithCleanupFailure(null, cleanupFailure);
@@ -235,6 +237,10 @@ public class AbstractPluginExceptionBug5Test {
             "Cleanup failure must be observable as plugin failure, not completion");
         assertSame(((PluginExecutionFailedEvent) terminalEvents.get(0)).getError(),
             cleanupFailure);
+        assertEquals(cleanupFailure.getSuppressed().length, 1,
+            "A failure while reporting metrics must not mask the cleanup failure");
+        assertTrue(cleanupFailure.getSuppressed()[0] instanceof NullPointerException,
+            "The metrics reporting failure should be retained as suppressed evidence");
     }
 
     @Test
