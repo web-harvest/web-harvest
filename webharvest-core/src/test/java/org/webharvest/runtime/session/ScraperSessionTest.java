@@ -156,6 +156,20 @@ public class ScraperSessionTest {
     }
 
     @Test(groups = {"unit", "session"})
+    public void markRunningPreservesLegacyOwnerlessContextWithMatchingTrackedSession() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
+        ScraperSessionImpl session = new ScraperSessionImpl(
+            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+        when(mockContext.getSession()).thenReturn(session);
+        // No context owner is exposed by this legacy path; the attached session is still authoritative.
+
+        session.markRunning(mockContext);
+
+        assertEquals(session.getStatus(), SessionStatus.RUNNING);
+        assertSame(session.getContext(), mockContext);
+    }
+
+    @Test(groups = {"unit", "session"})
     public void testMarkRunning_WhenNotPending_ThrowsIllegalStateException() {
         ScraperSessionImpl session = new ScraperSessionImpl("session-123", null, mockConfig);
         session.markRunning(mockContext);
