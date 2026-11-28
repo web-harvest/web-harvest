@@ -44,7 +44,7 @@ import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.Plugin;
 import org.xml.sax.Attributes;
-import org.xml.sax.EntityResolver2;
+import org.xml.sax.ext.EntityResolver2;
 import org.xml.sax.InputSource;
 import org.xml.sax.Locator;
 import org.xml.sax.SAXException;
