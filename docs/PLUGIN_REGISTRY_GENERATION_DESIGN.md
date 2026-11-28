@@ -1818,3 +1818,60 @@ These are observable XML compatibility semantics, but they are currently embedde
 
 No production code, tests, POMs or workflows changed in this audit.
 
+
+
+## 62. The public plugin API is packaged inside the runtime Core artifact and is not host-neutral (2026-11-28)
+
+A module/POM and import-level review clarifies an important boundary: the current optional plugin modules are separated as Maven artifacts, but the public extension API they compile against is still embedded in `webharvest-core`. The current module split therefore does not provide a small, runtime-independent extension contract.
+
+### 62.1 Current artifact dependency direction
+
+The reactor contains Core, CLI, IDE, Database, FTP, Mail, WebBrowser, ZIP and docs modules. The optional implementation artifacts (Database, FTP, Mail, WebBrowser and ZIP) depend on `webharvest-core`; Core does not declare dependencies on those optional artifacts in its module POM. Their third-party implementation dependencies are largely isolated in their respective modules (for example commons-net in FTP, commons-email in Mail, HtmlUnit in WebBrowser and commons-dbcp in Database).
+
+This is a useful direction for optional implementation isolation and should be preserved. It is not, however, an independent plugin SPI: every optional module still compiles against the Core artifact and therefore inherits the Core public API and its runtime coupling.
+
+### 62.2 The current API surface divides naturally into neutral contracts and runtime-bound adapters
+
+Direct imports show a meaningful seam:
+
+- `PluginConfiguration` is currently Java-collection-only and can be represented without Core runtime types.
+- `PluginConfigurationSchema` and its nested `AttributeDefinition` / `AttributeType` are structurally neutral apart from the Core-owned `PluginValidationException` type.
+- `PluginMetadata` is structurally neutral apart from the semantic role enum currently located in Core.
+- `PluginNodeRole` itself has no runtime imports.
+- By contrast, `Plugin.execute(DynamicScopeContext)` returns Core's `Variable`, so the central executable interface is directly coupled to the mutable Core runtime model.
+- `PluginBodyExecutor` also exposes `DynamicScopeContext` and `Variable`.
+- `AbstractPlugin` imports the Core runtime/session/event model and Guava EventBus.
+- `DefaultPluginBodyExecutor` imports Guice `Injector` and the process-global injector helper.
+- The Core POM has compile-scope Guice and Guava dependencies, as well as runtime implementation dependencies such as HTTP client and Saxon. These are not dependencies that a minimal third-party descriptor/SPI contract should force on every extension author.
+
+The result is a package that looks like a public plugin API but is not a host-neutral SPI. Moving the existing `Plugin` interface unchanged into a new artifact would merely move the coupling across a Maven boundary.
+
+### 62.3 Target artifact layering
+
+The design should evaluate (not yet implement) a small, explicit layering:
+
+1. **Extension API/SPI artifact:** stable IDs/value types, immutable configuration and descriptor contracts, schema/validation contribution types, capability ports, neutral invocation context/result and lifecycle contracts. It must not depend on Guice, Guava, XML parser classes, `DynamicScopeContext`, `Variable`, sessions or Core implementation classes.
+2. **Core runtime artifact:** execution engine, XML/DSL adapters, runtime data model, scheduler/session/resource ownership, generation publication and compatibility adapters for the legacy plugin API.
+3. **Host integration adapters:** optional Guice/Spring/direct-construction adapters that bridge host services to narrow SPI capability ports without making any container mandatory.
+4. **Optional implementation artifacts:** Database/FTP/Mail/WebBrowser/ZIP and future providers, depending on the SPI plus only the capabilities/libraries they actually use. They should not need to depend on the whole Core runtime unless they intentionally implement the legacy adapter.
+
+The boundary must be based on compile-time dependency direction and actual public types, not package names. A first-class external sample provider must compile and run using only the SPI artifact plus its declared capability contracts; a second provider should prove that the API is not accidentally coupled to Guice or Core runtime classes.
+
+### 62.4 Compatibility and migration implications
+
+- Keep the existing `org.webharvest.plugin.Plugin` and `AbstractPlugin` contracts in Core as legacy compatibility surface during migration; do not move them unchanged and claim SPI independence.
+- Introduce an explicit adapter that translates legacy `DynamicScopeContext` / `Variable` execution to the neutral invocation contract. The adapter owns legacy lifecycle and error-policy translation.
+- Move only types whose semantics are genuinely runtime-independent; do not export Core's internal variable hierarchy merely to avoid writing a neutral result/value contract.
+- Avoid creating a second plugin execution hierarchy permanently. The new SPI is the supported extension contract; legacy types are a compatibility bridge with a defined retirement policy.
+- Keep optional module dependencies one-way toward the SPI. The runtime may load optional providers through an explicit provider boundary, but Core must not acquire compile-time dependencies on the optional implementation modules.
+
+### 62.5 Required proof before approving the artifact split
+
+1. Produce a compile dependency graph for all public SPI types and verify there is no transitive dependency on Core, Guice, Guava, XML, scripting or implementation libraries.
+2. Build an external sample provider in a separate Maven build outside this reactor, with no Core dependency and no Guice dependency.
+3. Load that provider through a Core host adapter and through a second non-Guice host/runtime.
+4. Verify configuration, descriptor, capability, validation, execution, cancellation and close contracts without exposing Core runtime classes.
+5. Verify the legacy adapter preserves all 44 XML mappings and documented runtime behavior while no new provider is forced to implement the old `Plugin` interface.
+6. Inspect published artifact coordinates and downstream dependency impact before moving or deprecating any existing public type.
+
+No production code, tests, POMs or workflows changed in this audit.
