@@ -162,6 +162,95 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
+    public void runtimeRetirementPromotesLaterFatalResourceFailureOverRegistrationFailure()
+            throws Exception {
+        final RuntimeException registrationFailure =
+            new RuntimeException("registration retirement failure");
+        final AssertionError resourceFailure =
+            new AssertionError("fatal resource retirement failure");
+        final Object subscriber = new Object() {
+            @Subscribe
+            public void onEvent(String event) {
+                // No-op; the subscriber exists only to exercise registration retirement.
+            }
+        };
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object object) {
+                if (object == subscriber) {
+                    throw registrationFailure;
+                }
+                super.unregister(object);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
+        coordinator.registerSubscriber(subscriber);
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        runtimeResources.register("fatal-runtime-resource", () -> {
+            throw resourceFailure;
+        });
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            java.util.concurrent.Executors.newSingleThreadExecutor(),
+            new SessionRegistryImpl(), eventBus, coordinator, runtimeResources);
+
+        try {
+            service.shutdown();
+            fail("A fatal resource failure must remain the primary retirement outcome");
+        } catch (AssertionError actual) {
+            assertSame(actual, resourceFailure);
+            assertEquals(actual.getSuppressed().length, 1);
+            assertTrue(actual.getSuppressed()[0] instanceof IllegalStateException);
+            assertSame(actual.getSuppressed()[0].getCause(), registrationFailure);
+        }
+
+        assertTrue(runtimeResources.isClosed(),
+            "The resource manager must complete its retirement attempt");
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void runtimeRetirementSurfacesOrdinaryRegistrationFailureAfterResourceClose()
+            throws Exception {
+        final RuntimeException registrationFailure =
+            new RuntimeException("registration retirement failure");
+        final Object subscriber = new Object() {
+            @Subscribe
+            public void onEvent(String event) {
+                // No-op; the subscriber exists only to exercise registration retirement.
+            }
+        };
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object object) {
+                if (object == subscriber) {
+                    throw registrationFailure;
+                }
+                super.unregister(object);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
+        coordinator.registerSubscriber(subscriber);
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        AtomicBoolean resourceClosed = new AtomicBoolean();
+        runtimeResources.register("runtime-resource", () -> resourceClosed.set(true));
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            java.util.concurrent.Executors.newSingleThreadExecutor(),
+            new SessionRegistryImpl(), eventBus, coordinator, runtimeResources);
+
+        try {
+            service.shutdown();
+            fail("An ordinary registration retirement failure must remain observable");
+        } catch (IllegalStateException actual) {
+            assertSame(actual.getCause(), registrationFailure);
+        }
+
+        assertTrue(resourceClosed.get(),
+            "Runtime resources must still be closed after an ordinary registration failure");
+        assertTrue(runtimeResources.isClosed());
+    }
+
+    @Test(groups = {"unit", "service"})
     public void workerInitiatedShutdownRetiresRuntimeRegistrationsAfterTaskExit() throws Exception {
         EventBus eventBus = new EventBus();
         ScrapingAwareHelper helper = new ScrapingAwareHelper();
