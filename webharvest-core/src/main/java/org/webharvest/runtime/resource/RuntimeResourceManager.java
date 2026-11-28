@@ -169,7 +169,13 @@ public final class RuntimeResourceManager implements AutoCloseable {
 
     private static Throwable mergeCloseFailure(Throwable current, Throwable next) {
         if (current == null) {
-            return next;
+            if (next instanceof Error) {
+                return next;
+            }
+            RuntimeException aggregate =
+                new IllegalStateException("One or more runtime resources failed to close");
+            aggregate.addSuppressed(next);
+            return aggregate;
         }
         // A fatal close failure remains the primary outcome for every caller,
         // even when an ordinary close failure happened earlier in the sequence.
