@@ -52,7 +52,7 @@ public final class RuntimeResourceManager implements AutoCloseable {
     private final IdentityHashMap<AutoCloseable, String> resourceIds = new IdentityHashMap<>();
     private boolean closed;
     private final CountDownLatch closeCompleted = new CountDownLatch(1);
-    private RuntimeException closeFailure;
+    private Throwable closeFailure;
 
     /**
      * Registers one runtime-owned resource.
@@ -83,7 +83,7 @@ public final class RuntimeResourceManager implements AutoCloseable {
         }
 
         if (closeImmediately) {
-            RuntimeException failure = closeOne(resourceId, resource);
+            Throwable failure = closeOne(resourceId, resource);
             IllegalStateException rejected = new IllegalStateException(
                 "Runtime resource manager is already closed: " + resourceId);
             if (failure != null) {
@@ -124,37 +124,32 @@ public final class RuntimeResourceManager implements AutoCloseable {
 
         if (snapshot == null) {
             awaitCloseCompletion();
-            RuntimeException failure;
+            Throwable failure;
             synchronized (this) {
                 failure = closeFailure;
             }
-            if (failure != null) {
-                throw failure;
-            }
+            throwCloseFailure(failure);
             return;
         }
 
-        RuntimeException failure = null;
+        Throwable failure = null;
         try {
             for (int i = snapshot.size() - 1; i >= 0; i--) {
                 Map.Entry<String, AutoCloseable> entry = snapshot.get(i);
-                RuntimeException closeError = closeOne(entry.getKey(), entry.getValue());
+                Throwable closeError = closeOne(entry.getKey(), entry.getValue());
                 if (closeError != null) {
-                    if (failure == null) {
-                        failure = new IllegalStateException("One or more runtime resources failed to close");
-                    }
-                    failure.addSuppressed(closeError);
+                    failure = mergeCloseFailure(failure, closeError);
                 }
             }
+        } catch (Throwable unexpectedFailure) {
+            failure = mergeCloseFailure(failure, unexpectedFailure);
         } finally {
             synchronized (this) {
                 closeFailure = failure;
             }
             closeCompleted.countDown();
         }
-        if (failure != null) {
-            throw failure;
-        }
+        throwCloseFailure(failure);
     }
 
     private void awaitCloseCompletion() {
@@ -172,10 +167,41 @@ public final class RuntimeResourceManager implements AutoCloseable {
         }
     }
 
-    private RuntimeException closeOne(String resourceId, AutoCloseable resource) {
+    private static Throwable mergeCloseFailure(Throwable current, Throwable next) {
+        if (current == null) {
+            return next;
+        }
+        // A fatal close failure remains the primary outcome for every caller,
+        // even when an ordinary close failure happened earlier in the sequence.
+        if (next instanceof Error && !(current instanceof Error)) {
+            next.addSuppressed(current);
+            return next;
+        }
+        if (current != next) {
+            current.addSuppressed(next);
+        }
+        return current;
+    }
+
+    private static void throwCloseFailure(Throwable failure) {
+        if (failure == null) {
+            return;
+        }
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
+        if (failure instanceof RuntimeException) {
+            throw (RuntimeException) failure;
+        }
+        throw new IllegalStateException("One or more runtime resources failed to close", failure);
+    }
+
+    private Throwable closeOne(String resourceId, AutoCloseable resource) {
         try {
             resource.close();
             return null;
+        } catch (Error fatalFailure) {
+            return fatalFailure;
         } catch (Exception failure) {
             return new IllegalStateException("Failed to close runtime resource: " + resourceId, failure);
         }
