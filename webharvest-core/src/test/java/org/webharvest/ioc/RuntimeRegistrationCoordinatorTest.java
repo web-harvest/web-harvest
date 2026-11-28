@@ -38,6 +38,7 @@ import static org.testng.Assert.*;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -159,6 +160,49 @@ public class RuntimeRegistrationCoordinatorTest {
         assertEquals(subscriber.events.get(), 0,
             "A registration admitted before close must be retired; a later one rejected");
         assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
+    }
+
+    @Test
+    public void fatalUnregisterFailureDoesNotSkipOtherRegistrationsAndCanBeRetried() {
+        final Subscriber retained = new Subscriber();
+        final Subscriber retired = new Subscriber();
+        final AtomicBoolean failFirstUnregister = new AtomicBoolean(true);
+        final AssertionError fatalFailure = new AssertionError("fatal unregister failure");
+        com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                if (subscriber == retained && failFirstUnregister.compareAndSet(true, false)) {
+                    throw fatalFailure;
+                }
+                super.unregister(subscriber);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        coordinator.registerSubscriber(retained);
+        coordinator.registerSubscriber(retired);
+
+        try {
+            coordinator.close();
+            fail("The first fatal unregister failure must remain observable");
+        } catch (AssertionError actual) {
+            assertSame(actual, fatalFailure);
+        }
+
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 1,
+            "Only the registration whose unregister failed should remain retained");
+        eventBus.post("after-first-close");
+        assertEquals(retained.events.get(), 1,
+            "The failed registration remains available for retry");
+        assertEquals(retired.events.get(), 0,
+            "A later registration must still be retired after the fatal failure");
+
+        coordinator.close();
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
+        eventBus.post("after-retry");
+        assertEquals(retained.events.get(), 1,
+            "A later close must retry and retire the failed registration");
     }
 
     @Test
