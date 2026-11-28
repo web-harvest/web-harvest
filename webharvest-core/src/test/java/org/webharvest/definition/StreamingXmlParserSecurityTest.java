@@ -51,6 +51,7 @@ public class StreamingXmlParserSecurityTest {
     public void rejectsExternalDtdWithoutMakingNetworkRequest() throws Exception {
         final AtomicInteger requests = new AtomicInteger();
         final ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+        server.setSoTimeout(1000);
         Thread responder = new Thread(() -> {
             try (Socket socket = server.accept()) {
                 requests.incrementAndGet();
@@ -58,7 +59,7 @@ public class StreamingXmlParserSecurityTest {
                     "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                         .getBytes(StandardCharsets.US_ASCII));
             } catch (IOException ignored) {
-                // Closing the server socket after the parser returns is the expected path.
+                // No connection is expected; the accept timeout or server close ends the listener.
             }
         }, "xxe-test-http-listener");
         responder.setDaemon(true);
@@ -68,6 +69,8 @@ public class StreamingXmlParserSecurityTest {
             String xml = "<!DOCTYPE config SYSTEM \"http://127.0.0.1:"
                 + server.getLocalPort() + "/external.dtd\"><config/>";
             assertParserRejects(xml);
+            responder.join(1500);
+            assertFalse(responder.isAlive(), "The bounded listener should finish");
             assertEquals(requests.get(), 0,
                 "The parser must reject the DOCTYPE before opening an external connection");
         } finally {
