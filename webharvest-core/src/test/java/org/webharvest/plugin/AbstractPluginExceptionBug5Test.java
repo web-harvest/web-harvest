@@ -244,6 +244,31 @@ public class AbstractPluginExceptionBug5Test {
     }
 
     @Test
+    public void reportingTheSameCleanupFailureDoesNotTriggerSelfSuppression() throws Exception {
+        RuntimeException cleanupFailure = new RuntimeException("cleanup and reporting failed");
+        EventBus eventBus = new EventBus();
+        ScraperSessionImpl session = spy(new ScraperSessionImpl(
+            "cleanup-self-suppression-session", "test", mock(Config.class), eventBus));
+        doThrow(cleanupFailure).when(session).getMetrics();
+
+        DynamicScopeContext eventContext = new ScraperContext();
+        eventContext.setEventBus(eventBus);
+        eventContext.setSession(session);
+        TestPluginWithCleanupFailure plugin =
+            new TestPluginWithCleanupFailure(null, cleanupFailure);
+        plugin.initialize(mockConfig);
+
+        try {
+            plugin.execute(eventContext);
+            fail("The original cleanup failure must propagate");
+        } catch (RuntimeException actual) {
+            assertSame(actual, cleanupFailure);
+            assertEquals(actual.getSuppressed().length, 0,
+                "A throwable must never be added as its own suppressed exception");
+        }
+    }
+
+    @Test
     public void cleanupFailureIsSuppressedOnPrimaryExecutionFailure() throws Exception {
         RuntimeException executionFailure = new RuntimeException("primary execution failure");
         RuntimeException cleanupFailure = new RuntimeException("cleanup failure");
