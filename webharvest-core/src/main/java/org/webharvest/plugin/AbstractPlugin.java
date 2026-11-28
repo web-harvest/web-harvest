@@ -135,13 +135,11 @@ public abstract class AbstractPlugin implements Plugin {
             executionError = e;
             throw e;
         } catch (Exception e) {
+            executionError = e;
             if (e instanceof InterruptedException) {
-                executionError = e;
                 throw (InterruptedException) e;
             }
-            executionError = new RuntimeException(
-                "Plugin execution failed: " + e.getMessage(), e);
-            throw (RuntimeException) executionError;
+            throw new RuntimeException("Plugin execution failed: " + e.getMessage(), e);
         } catch (Error e) {
             executionError = e;
             throw e;
