@@ -171,6 +171,85 @@ public class AbstractPluginExceptionBug5Test {
         }
     }
     
+    @Test
+    public void cleanupFailureIsPropagatedWhenExecutionSucceeds() throws Exception {
+        RuntimeException cleanupFailure = new RuntimeException("cleanup failed");
+        TestPluginWithCleanupFailure plugin =
+            new TestPluginWithCleanupFailure(null, cleanupFailure);
+        plugin.initialize(mockConfig);
+
+        try {
+            plugin.execute(context);
+            fail("A cleanup failure after successful execution must be visible");
+        } catch (RuntimeException actual) {
+            assertSame(actual, cleanupFailure);
+            assertTrue(plugin.wasCleanupCalled());
+        }
+    }
+
+    @Test
+    public void cleanupFailureIsSuppressedOnPrimaryExecutionFailure() throws Exception {
+        RuntimeException executionFailure = new RuntimeException("primary execution failure");
+        RuntimeException cleanupFailure = new RuntimeException("cleanup failure");
+        TestPluginWithCleanupFailure plugin =
+            new TestPluginWithCleanupFailure(executionFailure, cleanupFailure);
+        plugin.initialize(mockConfig);
+
+        try {
+            plugin.execute(context);
+            fail("The primary execution failure must propagate");
+        } catch (RuntimeException actual) {
+            assertTrue(actual.getMessage().contains("Plugin execution failed"));
+            assertSame(actual.getCause(), executionFailure);
+            assertEquals(actual.getSuppressed().length, 1);
+            assertSame(actual.getSuppressed()[0], cleanupFailure);
+        }
+    }
+
+    @Test
+    public void cleanupFailureDoesNotMaskInterruptedExecutionOrSkipInterruptRestoration()
+            throws Exception {
+        InterruptedException executionFailure = new InterruptedException("cancelled");
+        RuntimeException cleanupFailure = new RuntimeException("cleanup failure");
+        TestPluginWithCleanupFailure plugin =
+            new TestPluginWithCleanupFailure(executionFailure, cleanupFailure);
+        plugin.initialize(mockConfig);
+        Thread.interrupted();
+
+        try {
+            plugin.execute(context);
+            fail("InterruptedException must propagate");
+        } catch (InterruptedException actual) {
+            assertSame(actual, executionFailure);
+            assertEquals(actual.getSuppressed().length, 1);
+            assertSame(actual.getSuppressed()[0], cleanupFailure);
+            assertFalse(plugin.wasCleanupInterrupted(),
+                "Cleanup must run with the interrupt flag cleared");
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "The interrupt flag must be restored even when cleanup fails");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void cleanupErrorIsSuppressedWithoutMaskingPrimaryExecutionError() throws Exception {
+        AssertionError executionFailure = new AssertionError("primary fatal failure");
+        AssertionError cleanupFailure = new AssertionError("cleanup fatal failure");
+        TestPluginWithCleanupFailure plugin =
+            new TestPluginWithCleanupFailure(executionFailure, cleanupFailure);
+        plugin.initialize(mockConfig);
+
+        try {
+            plugin.execute(context);
+            fail("The primary Error must propagate");
+        } catch (AssertionError actual) {
+            assertSame(actual, executionFailure);
+            assertEquals(actual.getSuppressed().length, 1);
+            assertSame(actual.getSuppressed()[0], cleanupFailure);
+        }
+    }
+
     // ========== Helper Classes ==========
     
     /**
@@ -252,6 +331,49 @@ public class AbstractPluginExceptionBug5Test {
         
         public boolean wasMetricRecorded() {
             return metricRecorded;
+        }
+    }
+
+    private static class TestPluginWithCleanupFailure extends TestPluginWithCleanup {
+        private final Throwable executionFailure;
+        private final Throwable cleanupFailure;
+        private boolean cleanupInterrupted;
+
+        TestPluginWithCleanupFailure(final Throwable executionFailure,
+                                     final Throwable cleanupFailure) {
+            this.executionFailure = executionFailure;
+            this.cleanupFailure = cleanupFailure;
+        }
+
+        @Override
+        protected Variable doExecute(final DynamicScopeContext context) throws InterruptedException {
+            if (executionFailure instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+                throw (InterruptedException) executionFailure;
+            }
+            if (executionFailure instanceof RuntimeException) {
+                throw (RuntimeException) executionFailure;
+            }
+            if (executionFailure instanceof Error) {
+                throw (Error) executionFailure;
+            }
+            return EmptyVariable.INSTANCE;
+        }
+
+        @Override
+        protected void doCleanup() {
+            cleanupInterrupted = Thread.currentThread().isInterrupted();
+            super.doCleanup();
+            if (cleanupFailure instanceof RuntimeException) {
+                throw (RuntimeException) cleanupFailure;
+            }
+            if (cleanupFailure instanceof Error) {
+                throw (Error) cleanupFailure;
+            }
+        }
+
+        boolean wasCleanupInterrupted() {
+            return cleanupInterrupted;
         }
     }
 
