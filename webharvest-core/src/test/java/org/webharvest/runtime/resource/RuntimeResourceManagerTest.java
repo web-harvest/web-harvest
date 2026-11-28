@@ -109,6 +109,65 @@ public class RuntimeResourceManagerTest {
     }
 
     @Test
+    public void fatalCloseErrorIsRetainedForConcurrentCallersAndRemainingResourcesAreAttempted()
+            throws Exception {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        CountDownLatch firstCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseFirstClose = new CountDownLatch(1);
+        AtomicBoolean beforeFatalClosed = new AtomicBoolean();
+        AtomicBoolean afterFatalClosed = new AtomicBoolean();
+        AssertionError fatal = new AssertionError("fatal close failure");
+
+        manager.register("after-fatal", () -> afterFatalClosed.set(true));
+        manager.register("fatal", () -> {
+            throw fatal;
+        });
+        manager.register("before-fatal", () -> {
+            beforeFatalClosed.set(true);
+            firstCloseStarted.countDown();
+            if (!releaseFirstClose.await(3, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting for test release");
+            }
+        });
+
+        ExecutorService callers = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> first = callers.submit(manager::close);
+            assertTrue(firstCloseStarted.await(2, TimeUnit.SECONDS));
+            Future<?> second = callers.submit(manager::close);
+
+            try {
+                second.get(100, TimeUnit.MILLISECONDS);
+                throw new AssertionError("Concurrent close must observe the same fatal failure");
+            } catch (TimeoutException expected) {
+                // The second caller must wait for the first caller's terminal outcome.
+            }
+
+            releaseFirstClose.countDown();
+            Throwable firstFailure = failureOf(first);
+            Throwable secondFailure = failureOf(second);
+
+            assertSame(firstFailure, fatal);
+            assertSame(secondFailure, fatal);
+            assertTrue(beforeFatalClosed.get());
+            assertTrue(afterFatalClosed.get());
+            assertSame(assertThrows(AssertionError.class, manager::close), fatal);
+        } finally {
+            releaseFirstClose.countDown();
+            callers.shutdownNow();
+        }
+    }
+
+    private static Throwable failureOf(Future<?> future) throws Exception {
+        try {
+            future.get(2, TimeUnit.SECONDS);
+            throw new AssertionError("Expected resource close failure");
+        } catch (java.util.concurrent.ExecutionException failure) {
+            return failure.getCause();
+        }
+    }
+
+    @Test
     public void attemptsEveryCloseAndRetainsAggregateFailure() {
         RuntimeResourceManager manager = new RuntimeResourceManager();
         AtomicBoolean secondClosed = new AtomicBoolean();
