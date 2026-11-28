@@ -77,15 +77,23 @@ public class StreamingXmlParserSecurityTest {
     }
 
     @Test(groups = {"unit", "security", "parser"})
-    public void rejectsParameterEntitiesAndInternalEntityExpansion() {
-        String parameterEntity = "<!DOCTYPE config [<!ENTITY % external SYSTEM \"file:///etc/passwd\">"
-            + "%external;]><config/>";
-        String expansion = "<!DOCTYPE config [<!ENTITY a \"1234567890\">"
-            + "<!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">]>"
-            + "<config>&b;</config>";
+    public void rejectsParameterEntitiesAndInternalEntityExpansion() throws Exception {
+        Path parameterEntityFile = Files.createTempFile("webharvest-xxe-parameter-", ".dtd");
+        try {
+            Files.write(parameterEntityFile,
+                "<!ENTITY leaked \"WEBHARVEST_PARAMETER_ENTITY_MUST_NOT_BE_READ\">"
+                    .getBytes(StandardCharsets.UTF_8));
+            String parameterEntity = "<!DOCTYPE config [<!ENTITY % external SYSTEM \""
+                + parameterEntityFile.toUri() + "\"> %external;]><config>&leaked;</config>";
+            String expansion = "<!DOCTYPE config [<!ENTITY a \"1234567890\">"
+                + "<!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">]>"
+                + "<config>&b;</config>";
 
-        assertParserRejects(parameterEntity);
-        assertParserRejects(expansion);
+            assertParserRejects(parameterEntity);
+            assertParserRejects(expansion);
+        } finally {
+            Files.deleteIfExists(parameterEntityFile);
+        }
     }
 
     @Test(groups = {"unit", "security", "parser"})
