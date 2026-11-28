@@ -276,7 +276,7 @@ The inspected standard service/session path (`WebHarvestServiceImpl`, `Execution
 
 ### 8.3 Existing test coverage versus missing tests
 
-The 23 test methods in `ResourceLedgerTest` exercise the primitive largely one registration at a time. They cover generation pin/lease drain and failure retention, but not the missing aggregate/runtime integration contracts above.
+The 24 test methods in `ResourceLedgerTest` exercise the primitive largely one registration at a time. They cover generation pin/lease drain and failure retention, but not the missing aggregate/runtime integration contracts above.
 
 Before adopting this class as the runtime ledger, add deterministic tests for:
 
