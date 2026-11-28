@@ -1540,9 +1540,11 @@ Thus invocation cleanup and instance disposal share one hook, while the plugin r
 
 ### 50.4 XML parser hardening remains unproven
 
-The inspected `StreamingXmlParser.parseToTree()` creates a namespace-aware, non-validating `SAXParserFactory`, but does not set secure-processing or external-entity features and does not install a rejecting `EntityResolver`. The inspected parser tests cover ordinary XML, nested nodes, text and CDATA, but no DOCTYPE, external general entity, external parameter entity, external DTD or external schema cases.
+**Baseline fact —** At the inspected `main` SHA `c8830f0fe2f1e283abea95318d2c6fd9a644d0a4`, `StreamingXmlParser.parseToTree()` created a namespace-aware, non-validating `SAXParserFactory` without secure-processing/external-entity controls or a rejecting `EntityResolver`. The baseline parser tests did not cover DOCTYPE, external entities or external DTD resolution.
 
-This source inspection is not by itself a reproduced exploit: actual behavior depends on the active JAXP provider and runtime configuration. It is, however, insufficient evidence to call the parser safe for untrusted XML. The required next step is a deterministic security characterization test that proves external file/network resolution is blocked, followed by explicit fail-closed parser hardening. The same test must run against every supported JDK/provider configuration.
+**Follow-up candidate —** PR [#427](https://github.com/web-harvest/web-harvest/pull/427) adds fail-closed JAXP hardening to the actual parser path: DOCTYPE rejection; external general/parameter entity and external DTD disablement; secure processing; XInclude and external DTD/schema access denial; a rejecting `EntityResolver2`; explicit entity/name/attribute/nesting limits; and a bounded streaming input size. Its regression tests cover local-file entity access, controlled loopback HTTP DTD access (including proof no request is accepted), parameter/internal entity expansion, oversized input and excessive nesting. The exact head `d6e894877a42441eb3da0de757c608a2ee8dc571` reports Core verify/JaCoCo, FTP coverage, Groovy production compatibility, SBOM, Actions verify and full Java 17 reactor/static analysis all PASS.
+
+**Remaining verification boundary —** This is candidate-branch evidence, not post-merge `main` evidence. The XML dialect/alias and semantic execution compatibility gates in #422 remain separate; #427 deliberately does not change them. Repeat the security suite on the final integrated tree and each supported JDK/provider configuration before claiming the parser is safe for untrusted XML.
 
 ### 50.5 Required cross-layer acceptance tests
 
@@ -1551,7 +1553,7 @@ This source inspection is not by itself a reproduced exploit: actual behavior de
 3. Prove a parsed tree does not imply provider resolution; the executable plan must contain explicit bound providers and generation identity.
 4. Characterize best-effort, fail-fast, Catch, validation failure, Include failure, cancellation and exit, including partial results and later sibling execution.
 5. Prove invocation completion and instance close are distinct, including close after initialization failure, double close, repeated invocation and cancellation.
-6. Prove DOCTYPE and external entity resolution are disabled, including file and network identifiers.
+6. Prove DOCTYPE and external entity resolution are disabled, including file and network identifiers. PR #427 supplies candidate-branch regression evidence for this specific gate; post-merge `main` and supported-provider verification remain required.
 
 No production code, tests, POMs or workflows changed in this audit.
 
