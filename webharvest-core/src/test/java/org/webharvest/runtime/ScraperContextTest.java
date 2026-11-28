@@ -299,6 +299,52 @@ public class ScraperContextTest extends UnitilsTestNG {
     }
 
     @Test
+    public void bindsEventBusExactlyOnceAndRejectsReplacement() {
+        com.google.common.eventbus.EventBus first = new com.google.common.eventbus.EventBus();
+        com.google.common.eventbus.EventBus second = new com.google.common.eventbus.EventBus();
+
+        assertNull(context.getEventBus());
+        context.setEventBus(first);
+        assertSame(first, context.getEventBus());
+
+        try {
+            context.setEventBus(second);
+            throw new AssertionError("Expected replacing the EventBus to fail");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("already bound"));
+        }
+        assertSame(first, context.getEventBus());
+
+        try {
+            context.setEventBus(first);
+            throw new AssertionError("Expected repeated EventBus binding to fail");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("already bound"));
+        }
+        assertSame(first, context.getEventBus());
+
+        // A legacy null setter call must not clear an established runtime binding.
+        context.setEventBus(null);
+        assertSame(first, context.getEventBus());
+    }
+
+    @Test
+    public void eventBusBindingIsOneTimeEvenAfterExecutionOwnerIsBound() {
+        com.google.common.eventbus.EventBus first = new com.google.common.eventbus.EventBus();
+        com.google.common.eventbus.EventBus second = new com.google.common.eventbus.EventBus();
+        context.setEventBus(first);
+        context.setExecutionOwner(new ExecutionOwner("runtime-a", "session-a", 1L));
+
+        try {
+            context.setEventBus(second);
+            throw new AssertionError("Expected EventBus replacement after owner binding to fail");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("already bound"));
+        }
+        assertSame(first, context.getEventBus());
+    }
+
+    @Test
     public void initializesSysVar() {
         context.initContext(); // @PostConstruct annotated
         assertNotNull("Expected not null 'sys' variable",
