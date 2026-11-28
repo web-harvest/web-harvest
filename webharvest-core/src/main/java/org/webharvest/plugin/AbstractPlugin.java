@@ -178,6 +178,20 @@ public abstract class AbstractPlugin implements Plugin {
                     doCleanup();
                 } catch (RuntimeException | Error cleanupEx) {
                     if (executionError == null) {
+                        // Cleanup failure is the plugin's terminal failure when
+                        // the body itself completed successfully.
+                        if (eventBus != null && session != null) {
+                            try {
+                                long executionTimeMs = System.currentTimeMillis() - startTimeMs;
+                                eventBus.post(new PluginExecutionFailedEvent(
+                                    session, pluginName, getClass(), executionTimeMs, cleanupEx));
+                                session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
+                            } catch (RuntimeException | Error reportingFailure) {
+                                if (cleanupEx != reportingFailure) {
+                                    cleanupEx.addSuppressed(reportingFailure);
+                                }
+                            }
+                        }
                         throw cleanupEx;
                     }
                     if (executionError != cleanupEx) {
