@@ -105,6 +105,7 @@ public class ScraperContext implements DynamicScopeContext {
     // Bug #24: Event Sourcing for Inter-Processor Communication
     // These fields are set once during initialization and then immutable
     private EventBus eventBus;
+    private boolean eventBusBound;
     private ScraperSession session;
     private volatile ExecutionOwner executionOwner;
     private volatile ExecutionResourceAccess resourceAccess;
@@ -307,8 +308,16 @@ public class ScraperContext implements DynamicScopeContext {
      * {@inheritDoc}
      */
     @Override
-    public void setEventBus(EventBus eventBus) {
+    public synchronized void setEventBus(EventBus eventBus) {
+        // Null remains a compatibility no-op; it must never clear a published binding.
+        if (eventBus == null) {
+            return;
+        }
+        if (eventBusBound) {
+            throw new IllegalStateException("EventBus is already bound to this context");
+        }
         this.eventBus = eventBus;
+        this.eventBusBound = true;
     }
     
     /**
