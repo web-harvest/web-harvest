@@ -129,7 +129,6 @@ public abstract class AbstractPlugin implements Plugin {
         Throwable executionError = null;
         try {
             result = doExecute(context);
-            return result;
         } catch (ScraperExecutionExitException e) {
             // A requested scraper exit is control flow, not a plugin failure.
             executionError = e;
@@ -172,51 +171,43 @@ public abstract class AbstractPlugin implements Plugin {
             }
 
             try {
-                // Bug #24: Publish PluginExecutionCompletedEvent on success
-                if (executionError == null && eventBus != null && session != null) {
-                    try {
-                        long executionTimeMs = System.currentTimeMillis() - startTimeMs;
-                        eventBus.post(new PluginExecutionCompletedEvent(
-                            session, pluginName, getClass(), executionTimeMs, result));
-
-                        // Record metrics
-                        session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
-                    } catch (Exception eventEx) {
-                        LOGGER.warn("Failed to publish PluginExecutionCompletedEvent: {}", eventEx.getMessage());
-                    }
-                }
-            } catch (Error finalizationError) {
-                if (executionError == null) {
-                    executionError = finalizationError;
-                } else if (executionError != finalizationError) {
-                    executionError.addSuppressed(finalizationError);
-                }
-                throw finalizationError;
-            } finally {
+                // Preserve the execution outcome and retain cleanup failures
+                // as suppressed evidence. Cleanup failure after successful
+                // execution is itself a failed plugin execution.
                 try {
-                    // Preserve the execution outcome and retain cleanup failures
-                    // as suppressed evidence. Cleanup failure after successful
-                    // execution is itself a failed plugin execution.
-                    try {
-                        doCleanup();
-                    } catch (RuntimeException | Error cleanupEx) {
-                        if (executionError == null) {
-                            throw cleanupEx;
-                        }
-                        if (executionError != cleanupEx) {
-                            executionError.addSuppressed(cleanupEx);
-                        }
-                        LOGGER.warn("Cleanup failed for plugin {}; attached to the primary execution failure",
-                            getClass().getSimpleName(), cleanupEx);
+                    doCleanup();
+                } catch (RuntimeException | Error cleanupEx) {
+                    if (executionError == null) {
+                        throw cleanupEx;
                     }
-                } finally {
-                    // Always restore cancellation state, even when cleanup fails.
-                    if (restoreInterrupt) {
-                        Thread.currentThread().interrupt();
+                    if (executionError != cleanupEx) {
+                        executionError.addSuppressed(cleanupEx);
                     }
+                    LOGGER.warn("Cleanup failed for plugin {}; attached to the primary execution failure",
+                        getClass().getSimpleName(), cleanupEx);
+                }
+            } finally {
+                // Always restore cancellation state, even when cleanup fails.
+                if (restoreInterrupt) {
+                    Thread.currentThread().interrupt();
                 }
             }
         }
+
+        // Completion is observable only after plugin cleanup succeeds.
+        if (eventBus != null && session != null) {
+            try {
+                long executionTimeMs = System.currentTimeMillis() - startTimeMs;
+                eventBus.post(new PluginExecutionCompletedEvent(
+                    session, pluginName, getClass(), executionTimeMs, result));
+
+                // Record metrics
+                session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
+            } catch (Exception eventEx) {
+                LOGGER.warn("Failed to publish PluginExecutionCompletedEvent: {}", eventEx.getMessage());
+            }
+        }
+        return result;
     }
 
     /**
