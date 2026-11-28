@@ -241,18 +241,42 @@ public class AbstractPluginExceptionBug5Test {
     public void cleanupFailureIsSuppressedOnPrimaryExecutionFailure() throws Exception {
         RuntimeException executionFailure = new RuntimeException("primary execution failure");
         RuntimeException cleanupFailure = new RuntimeException("cleanup failure");
+        EventBus eventBus = new EventBus();
+        List<Object> terminalEvents = new ArrayList<Object>();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onFailed(final PluginExecutionFailedEvent event) {
+                terminalEvents.add(event);
+            }
+
+            @Subscribe
+            public void onCompleted(final PluginExecutionCompletedEvent event) {
+                terminalEvents.add(event);
+            }
+        });
+        DynamicScopeContext eventContext = new ScraperContext();
+        eventContext.setEventBus(eventBus);
+        eventContext.setSession(new ScraperSessionImpl(
+            "cleanup-primary-failure-session", "test", mock(Config.class), eventBus));
+
         TestPluginWithCleanupFailure plugin =
             new TestPluginWithCleanupFailure(executionFailure, cleanupFailure);
         plugin.initialize(mockConfig);
 
         try {
-            plugin.execute(context);
+            plugin.execute(eventContext);
             fail("The primary execution failure must propagate");
         } catch (RuntimeException actual) {
             assertTrue(actual.getMessage().contains("Plugin execution failed"));
             assertSame(actual.getCause(), executionFailure);
             assertEquals(actual.getSuppressed().length, 1);
             assertSame(actual.getSuppressed()[0], cleanupFailure);
+            assertEquals(terminalEvents.size(), 1);
+            assertTrue(terminalEvents.get(0) instanceof PluginExecutionFailedEvent);
+            PluginExecutionFailedEvent failed = (PluginExecutionFailedEvent) terminalEvents.get(0);
+            assertSame(failed.getError(), actual);
+            assertSame(failed.getError().getSuppressed()[0], cleanupFailure,
+                "The failure event must expose cleanup failure aggregation");
         }
     }
 
