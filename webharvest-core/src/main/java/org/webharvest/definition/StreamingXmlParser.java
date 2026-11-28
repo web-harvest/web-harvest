@@ -44,13 +44,19 @@ import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.Plugin;
 import org.xml.sax.Attributes;
+import org.xml.sax.EntityResolver2;
+import org.xml.sax.InputSource;
 import org.xml.sax.Locator;
 import org.xml.sax.SAXException;
+import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.DefaultHandler;
 
+import javax.xml.XMLConstants;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
+import java.io.FilterReader;
 import java.io.IOException;
+import java.io.Reader;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Stack;
@@ -111,6 +117,15 @@ public class StreamingXmlParser implements ConfigParser {
     
     private static final String CORE_NAMESPACE_21 = "http://org.webharvest/schema/2.1/core";
     private static final String CORE_NAMESPACE_10 = "http://org.webharvest/schema/1.0/config";
+
+    /*
+     * Runtime configuration XML is untrusted input. Keep limits explicit and
+     * independent of provider defaults so a provider/JDK upgrade cannot silently
+     * weaken the parser's resource bounds.
+     */
+    private static final int MAX_CONFIGURATION_CHARACTERS = 5 * 1024 * 1024;
+    private static final String JAXP_PROPERTY_PREFIX =
+        "http://www.oracle.com/xml/jaxp/properties/";
     
 
     /**
@@ -138,24 +153,129 @@ public class StreamingXmlParser implements ConfigParser {
             SAXParserFactory factory = SAXParserFactory.newInstance();
             factory.setNamespaceAware(true);
             factory.setValidating(false);
-            
+            factory.setXIncludeAware(false);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+
             SAXParser parser = factory.newSAXParser();
+            parser.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            parser.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            setLimit(parser, "entityExpansionLimit", "1000");
+            setLimit(parser, "totalEntitySizeLimit", "1000000");
+            setLimit(parser, "maxGeneralEntitySizeLimit", "1000000");
+            setLimit(parser, "maxParameterEntitySizeLimit", "1000000");
+            setLimit(parser, "maxElementDepth", "256");
+            setLimit(parser, "elementAttributeLimit", "256");
+            setLimit(parser, "maxXMLNameLimit", "1000");
+
+            XMLReader reader = parser.getXMLReader();
+            reader.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            reader.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            reader.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            reader.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            reader.setEntityResolver(new RejectingEntityResolver());
+
             ConfigurationTreeHandler handler = new ConfigurationTreeHandler();
-            
-            org.xml.sax.InputSource inputSource = new org.xml.sax.InputSource(source.getReader());
-            parser.parse(inputSource, handler);
-            
+            try (Reader sourceReader = source.getReader()) {
+                InputSource inputSource = new InputSource(
+                    new BoundedReader(sourceReader, MAX_CONFIGURATION_CHARACTERS));
+                parser.parse(inputSource, handler);
+            }
+
             PluginConfigurationTree tree = handler.getConfigurationTree();
+            if (tree == null) {
+                throw new SAXException("XML configuration did not produce a root element");
+            }
             LOG.info("Parsing completed successfully. Root: {}", tree);
-            
+
             return tree;
-            
+
         } catch (SAXException e) {
             throw new ParserException("SAX parsing error: " + e.getMessage(), e);
         } catch (IOException e) {
             throw new ParserException("IO error reading configuration: " + e.getMessage(), e);
         } catch (Exception e) {
             throw new ParserException("Unexpected error during parsing: " + e.getMessage(), e);
+        }
+    }
+
+    private static void setLimit(final SAXParser parser, final String name,
+                                 final String value) throws SAXException {
+        parser.setProperty(JAXP_PROPERTY_PREFIX + name, value);
+    }
+
+    /**
+     * Rejects every external entity resolution request even if a future parser
+     * provider regresses one of the feature-level protections.
+     */
+    private static final class RejectingEntityResolver implements EntityResolver2 {
+        @Override
+        public InputSource getExternalSubset(final String name, final String baseURI) {
+            return null;
+        }
+
+        @Override
+        public InputSource resolveEntity(final String name, final String publicId,
+                                         final String baseURI, final String systemId)
+                throws SAXException {
+            throw new SAXException("External XML entity resolution is disabled");
+        }
+
+        @Override
+        public InputSource resolveEntity(final String publicId, final String systemId)
+                throws SAXException {
+            throw new SAXException("External XML entity resolution is disabled");
+        }
+    }
+
+    /**
+     * Bounds the amount of configuration text accepted by this parser. The
+     * extra character read at the boundary distinguishes an exactly-at-limit
+     * document from a larger document without buffering the complete input.
+     */
+    private static final class BoundedReader extends FilterReader {
+        private final long maximumCharacters;
+        private long charactersRead;
+
+        private BoundedReader(final Reader reader, final long maximumCharacters) {
+            super(reader);
+            this.maximumCharacters = maximumCharacters;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int value = super.read();
+            if (value != -1) {
+                recordCharacters(1);
+            }
+            return value;
+        }
+
+        @Override
+        public int read(final char[] buffer, final int offset, final int length)
+                throws IOException {
+            if (length == 0) {
+                return 0;
+            }
+            long remainingWithProbe = maximumCharacters - charactersRead + 1;
+            int permitted = (int) Math.min((long) length, remainingWithProbe);
+            int count = super.read(buffer, offset, permitted);
+            if (count > 0) {
+                recordCharacters(count);
+            }
+            return count;
+        }
+
+        private void recordCharacters(final int count) throws IOException {
+            charactersRead += count;
+            if (charactersRead > maximumCharacters) {
+                throw new IOException("XML configuration exceeds the "
+                    + maximumCharacters + " character limit");
+            }
         }
     }
 
