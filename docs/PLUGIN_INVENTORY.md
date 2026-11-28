@@ -649,3 +649,10 @@ Keep descriptor-format, provider-SPI, Core compatibility, plugin, module/artifac
 
 `RootConfigurationExecutor` defaults charset to UTF-8 and script language to BeanShell, and silently falls back to those defaults (with warnings) for unsupported values. These are legacy XML semantics that must be characterized separately from missing-value defaults and hard validation failures. See [Plugin Registry Generation Design, section 61](PLUGIN_REGISTRY_GENERATION_DESIGN.md#61-root-runtime-settings-also-contain-implicit-compatibility-fallback-policy-2026-11-28).
 
+
+
+## 32. Public SPI is still coupled to the Core runtime artifact
+
+The optional Maven implementation modules depend on `webharvest-core`, but there is no separate runtime-independent SPI artifact. The current `Plugin.execute(DynamicScopeContext)` returns Core's `Variable`; `PluginBodyExecutor` exposes the same runtime types; `AbstractPlugin` imports Core session/event types and Guava; and the default body executor imports Guice. Core's POM also declares Guice/Guava as compile dependencies. Moving these interfaces unchanged into a new jar would not create a neutral SPI.
+
+A small API artifact should contain only neutral identity, descriptor/configuration/schema, capability, invocation/result and lifecycle contracts. Core should provide the runtime and a legacy adapter for the existing plugin API; optional implementations should depend on the SPI and only their required capabilities. Prove the boundary with an external Maven sample that compiles outside the reactor without Core or Guice. See [Plugin Registry Generation Design, section 62](PLUGIN_REGISTRY_GENERATION_DESIGN.md#62-the-public-plugin-api-is-packaged-inside-the-runtime-core-artifact-and-is-not-host-neutral-2026-11-28).
