@@ -272,7 +272,9 @@ The implementation in `ResourceLedger.java` is a substantial per-registration pr
 
 ### 8.2 Integration evidence
 
-The inspected standard service/session path (`WebHarvestServiceImpl`, `ExecutionTrackedSession`, `ScraperSessionImpl`, `DefaultHarvesterFactory`, `ScrapingHarvester`) and built-in resource providers (`StandaloneConnectionPool`, `WebBrowserPlugin`) contain no ResourceLedger registration, lease or generation-pin calls. The ResourceLedger implementation and its unit test exist, but the inspected built-in runtime does not yet use them as its lifecycle authority.
+The execution-owner half of the integration already exists: merged PR #368 makes `WebHarvestServiceImpl.executeAsync()` create an immutable `ExecutionOwner(runtimeId, sessionId, executionGeneration)`, and `ScraperSessionImpl` exposes it through `ExecutionTrackedSession.getExecutionOwner()`. This is the owner identity ResourceLedger should consume; do not introduce a second session-owner identity.
+
+However, the inspected standard service/session path (`WebHarvestServiceImpl`, `ExecutionTrackedSession`, `ScraperSessionImpl`, `DefaultHarvesterFactory`, `ScrapingHarvester`) and built-in resource providers (`StandaloneConnectionPool`, `WebBrowserPlugin`) contain no ResourceLedger registration, lease or generation-pin calls. The ledger implementation and its unit test exist, but the inspected built-in runtime does not yet use them as its lifecycle authority. The registry-generation identity is also distinct from the execution generation; the current service path does not yet select and pin a `RegistryGenerationId` for each execution.
 
 ### 8.3 Existing test coverage versus missing tests
 
