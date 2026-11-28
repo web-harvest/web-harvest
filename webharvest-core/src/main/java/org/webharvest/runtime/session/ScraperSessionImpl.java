@@ -482,6 +482,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
                     "Cannot mark as running from state: " + status);
             }
 
+            validateExecutionContext(context);
             this.context = context;
             this.status = SessionStatus.RUNNING;
         }
@@ -489,6 +490,33 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         eventBus.post(new SessionStartedEvent(this));
     }
     
+    /**
+     * Validates every identity the context exposes without requiring legacy
+     * DynamicScopeContext implementations to expose an ExecutionOwner.
+     */
+    private void validateExecutionContext(DynamicScopeContext context) {
+        ExecutionOwner contextOwner = context.getExecutionOwner();
+        if (contextOwner != null && !executionOwner.equals(contextOwner)) {
+            throw new IllegalArgumentException(
+                "Context execution owner does not match session execution owner");
+        }
+
+        ScraperSession attachedSession = context.getSession();
+        if (attachedSession == null) {
+            return;
+        }
+        if (!sessionId.equals(attachedSession.getSessionId())) {
+            throw new IllegalArgumentException(
+                "Context session does not match the receiving session");
+        }
+        if (attachedSession instanceof ExecutionTrackedSession
+            && !executionOwner.equals(
+                ((ExecutionTrackedSession) attachedSession).getExecutionOwner())) {
+            throw new IllegalArgumentException(
+                "Context tracked-session owner does not match the receiving session");
+        }
+    }
+
     /**
      * Marks this session as successfully completed.
      * 
