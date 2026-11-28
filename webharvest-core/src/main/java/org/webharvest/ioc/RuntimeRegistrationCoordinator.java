@@ -131,7 +131,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
             try {
                 eventBus.unregister(subscriber);
                 subscribers.remove(subscriber);
-            } catch (RuntimeException failure) {
+            } catch (RuntimeException | Error failure) {
                 firstFailure = appendFailure(firstFailure, failure);
             }
         }
@@ -142,11 +142,14 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
             try {
                 entry.getValue().close();
                 listeners.remove(entry.getKey());
-            } catch (RuntimeException failure) {
+            } catch (RuntimeException | Error failure) {
                 firstFailure = appendFailure(firstFailure, failure);
             }
         }
 
+        if (firstFailure instanceof Error) {
+            throw (Error) firstFailure;
+        }
         if (firstFailure != null) {
             throw new IllegalStateException(
                 "One or more runtime registrations could not be retired", firstFailure);
@@ -173,6 +176,12 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
 
     private static Throwable appendFailure(final Throwable first, final Throwable next) {
         if (first == null) {
+            return next;
+        }
+        if (next instanceof Error && !(first instanceof Error)) {
+            if (next != first) {
+                next.addSuppressed(first);
+            }
             return next;
         }
         if (first != next) {
