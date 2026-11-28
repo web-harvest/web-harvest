@@ -649,11 +649,3 @@ Keep descriptor-format, provider-SPI, Core compatibility, plugin, module/artifac
 
 `RootConfigurationExecutor` defaults charset to UTF-8 and script language to BeanShell, and silently falls back to those defaults (with warnings) for unsupported values. These are legacy XML semantics that must be characterized separately from missing-value defaults and hard validation failures. See [Plugin Registry Generation Design, section 61](PLUGIN_REGISTRY_GENERATION_DESIGN.md#61-root-runtime-settings-also-contain-implicit-compatibility-fallback-policy-2026-11-28).
 
-
-## 32. Execution and lifecycle pipeline findings (2026-11-28)
-
-The default XML execution path resolves through `CorePluginRegistry` and the process-global `InjectorHelper`, then creates/initializes/executes a plugin directly. It bypasses `PluginFactory`, `PluginRegistry` and `PluginRegistryHolder`. The alternate `DefaultPluginFactory` and `DefaultPluginRegistry.registerPlugin(Class)` use reflective construction and have different dependency semantics; they are not adapters to the actual XML path.
-
-The default registry stores live plugin instances alongside classes and metadata; class registration eagerly constructs an instance, and the factory later uses that instance only to recover its class. `AbstractPlugin.execute()` calls `doCleanup()` after each invocation but leaves the instance initialized; public `cleanup()` calls the same hook again and resets state. The API does not distinguish invocation resource release from instance disposal. Finally, `StreamingXmlParser` currently creates `PluginConfigurationTree` with a null plugin class, while the active executor ignores that field and resolves again by local name.
-
-These findings support one runtime-owned pipeline with immutable definitions/generations, explicit host construction capabilities, immutable configured plans and invocation-scoped execution. See [Plugin Registry Generation Design, section 62](PLUGIN_REGISTRY_GENERATION_DESIGN.md#62-runtime-execution-factory-and-instance-lifecycle-are-separate-incompatible-paths-2026-11-28).
