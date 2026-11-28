@@ -268,6 +268,7 @@ The implementation in `ResourceLedger.java` is a substantial per-registration pr
 - **Runtime shutdown admission is not modeled:** `registerRuntime()` and `registerOwned()` have no runtime-closing or owner-active gate. A valid new registration can still be added after another registration has been closed or after a separate registration for that owner has been marked quiescent. The execution coordinator/host would have to enforce this externally.
 - **OPERATION identity is ambiguous:** `Scope.OPERATION` uses the same `ExecutionOwner(runtimeId, sessionId, executionGeneration)` as SESSION scope. There is no operation ID/owner token. Two operations in one execution are indistinguishable for lease attribution, and any code holding the execution owner can acquire a lease on another operation-scoped registration if it has that token. Either define OPERATION as an execution-owned resource with no finer isolation, or introduce a distinct operation identity nested under ExecutionOwner.
 - **Close failure is terminal and at-most-once:** `drainAndClose()` returns immediately for `CLOSE_FAILED`; the close action is not retried. The registration remains retained, and the original failure remains observable. `abort()` is likewise at-most-once and retains its failure. This may be the correct safety policy for non-idempotent close operations, but recovery/retry must be an explicit provider/runtime policy rather than an assumed capability.
+- **Generation tombstones grow without bound:** the private `generations` map intentionally retains a `GenerationEntry` after retirement so stale IDs cannot be re-pinned. There is no compaction/retention policy. A long-lived runtime that publishes many generations can therefore accumulate one tombstone per generation indefinitely; any cleanup design must still prevent reuse/resurrection of a retired ID.
 - **Generation pin release is a caller assertion:** `GenerationPin.close()` releases the pin; the ledger cannot independently verify that the worker has exited. The execution coordinator must be the only trusted owner of this token and release it only after confirmed worker exit.
 
 ### 8.2 Integration evidence
@@ -287,7 +288,8 @@ Before adopting this class as the runtime ledger, add deterministic tests for:
 3. Generation retirement with multiple resources: one retirement closes admission once, waits for all pins, closes every generation resource and reports all failures without leaking registrations.
 4. OPERATION scope: prove either explicit operation identity/isolation or explicitly document and rename its coarser execution-owner semantics.
 5. Close failure recovery: prove the intended terminal policy (manual replacement/quarantine/no retry) or add an explicit idempotent retry contract with tests.
-6. Real integration: connect worker-exit observation, generation pin release, JDBC/browser/HTTP resource leases, cancellation abort and final close in service-level tests.
+6. Generation tombstone retention: prove a bounded lifecycle/compaction policy that cannot re-admit stale generation IDs.
+7. Real integration: connect worker-exit observation, generation pin release, JDBC/browser/HTTP resource leases, cancellation abort and final close in service-level tests.
 
 ### 8.4 Review conclusion
 
