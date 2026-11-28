@@ -254,3 +254,39 @@ The repository already has two important foundations:
 The missing piece is their integration. This is a more precise next architecture task than designing another resource-management abstraction from scratch.
 
 No production code was changed by this audit.
+
+
+## 8. Independent ResourceLedger API review
+
+The implementation in `ResourceLedger.java` is a substantial per-registration primitive. Its existing tests cover atomic lease admission, owner attribution, generation pins, generation retirement, timeout quarantine, abort/close separation, idempotent tokens and retained close failures. The tests do not yet establish a complete runtime/session/operation coordinator.
+
+### 8.1 Confirmed API boundaries
+
+- **No group lifecycle API:** the public ledger exposes registration methods, generation pin/retirement methods and `size()`. It does not expose a snapshot/enumeration of registrations or aggregate `drainRuntime`, `drainGeneration`, `drainSession` or `drainOperation` operations. The caller must retain and coordinate every returned `Registration` token.
+- **Generation retirement is global, close is per registration:** `Registration.requestClose()` for a GENERATION resource calls `beginGenerationRetirement(generationId)`, which stops new pins for the entire generation. `Registration.drainAndClose()` then closes only that one resource. The caller must separately find and drain every other resource registered to that generation; the ledger has no aggregate generation drain/report.
+- **Owner quiescence is per registration:** `Registration.markOwnerQuiescent()` changes only that entry. There is no owner-level state/index that atomically stops all SESSION/OPERATION registrations for an `ExecutionOwner`, rejects late registrations for that owner, or drains all resources belonging to it.
+- **Runtime shutdown admission is not modeled:** `registerRuntime()` and `registerOwned()` have no runtime-closing or owner-active gate. A valid new registration can still be added after another registration has been closed or after a separate registration for that owner has been marked quiescent. The execution coordinator/host would have to enforce this externally.
+- **OPERATION identity is ambiguous:** `Scope.OPERATION` uses the same `ExecutionOwner(runtimeId, sessionId, executionGeneration)` as SESSION scope. There is no operation ID/owner token. Two operations in one execution are indistinguishable for lease attribution, and any code holding the execution owner can acquire a lease on another operation-scoped registration if it has that token. Either define OPERATION as an execution-owned resource with no finer isolation, or introduce a distinct operation identity nested under ExecutionOwner.
+- **Close failure is terminal and at-most-once:** `drainAndClose()` returns immediately for `CLOSE_FAILED`; the close action is not retried. The registration remains retained, and the original failure remains observable. `abort()` is likewise at-most-once and retains its failure. This may be the correct safety policy for non-idempotent close operations, but recovery/retry must be an explicit provider/runtime policy rather than an assumed capability.
+- **Generation pin release is a caller assertion:** `GenerationPin.close()` releases the pin; the ledger cannot independently verify that the worker has exited. The execution coordinator must be the only trusted owner of this token and release it only after confirmed worker exit.
+
+### 8.2 Integration evidence
+
+The inspected standard service/session path (`WebHarvestServiceImpl`, `ExecutionTrackedSession`, `ScraperSessionImpl`, `DefaultHarvesterFactory`, `ScrapingHarvester`) and built-in resource providers (`StandaloneConnectionPool`, `WebBrowserPlugin`) contain no ResourceLedger registration, lease or generation-pin calls. The ResourceLedger implementation and its unit test exist, but the inspected built-in runtime does not yet use them as its lifecycle authority.
+
+### 8.3 Existing test coverage versus missing tests
+
+The 23 test methods in `ResourceLedgerTest` exercise the primitive largely one registration at a time. They cover generation pin/lease drain and failure retention, but not the missing aggregate/runtime integration contracts above.
+
+Before adopting this class as the runtime ledger, add deterministic tests for:
+
+1. Runtime shutdown: atomically reject new runtime/session registrations, request abort, drain all resources, aggregate unresolved leases and close failures.
+2. Session/execution shutdown: one owner-level quiescence transition rejects late registrations and drains every resource owned by that execution.
+3. Generation retirement with multiple resources: one retirement closes admission once, waits for all pins, closes every generation resource and reports all failures without leaking registrations.
+4. OPERATION scope: prove either explicit operation identity/isolation or explicitly document and rename its coarser execution-owner semantics.
+5. Close failure recovery: prove the intended terminal policy (manual replacement/quarantine/no retry) or add an explicit idempotent retry contract with tests.
+6. Real integration: connect worker-exit observation, generation pin release, JDBC/browser/HTTP resource leases, cancellation abort and final close in service-level tests.
+
+### 8.4 Review conclusion
+
+Keep ResourceLedger as a promising low-level ownership/lease primitive, not yet as a complete runtime resource lifecycle manager. The largest gap is not another lock or map; it is the missing aggregate lifecycle boundary that ties registration admission, owner quiescence, generation retirement, worker exit, lease drain and failure reporting together. Do not duplicate the ledger in a second abstraction, but do not integrate it unchanged until these contracts are explicit.
