@@ -40,6 +40,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.events.ScraperExecutionStoppedEvent;
 import org.webharvest.exception.ScraperExecutionExitException;
+import org.webharvest.exception.ScraperExecutionInterruptedException;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.PluginConfiguration;
@@ -118,6 +119,7 @@ public class Scraper implements WebScraper {
         } catch (InterruptedException e) {
             informListenersAboutError(e);
             Thread.currentThread().interrupt();
+            throw new ScraperExecutionInterruptedException(e);
         } catch (InstantiationException | IllegalAccessException e) {
             LOG.error("Failed to create root plugin instance", e);
             informListenersAboutError(e);
