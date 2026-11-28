@@ -607,19 +607,64 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         boolean terminated = resourceAbortExecutor.awaitTermination(
             remainingNanos(deadline), TimeUnit.NANOSECONDS);
         if (terminated) {
-            // Runtime registrations are retired only after workers, resource drains,
-            // and asynchronous abort callbacks have all reached quiescence.
-            try {
-                registrationCoordinator.close();
-            } finally {
-                try {
-                    runtimeResourceManager.close();
-                } finally {
-                    finalizeTimeoutSchedulerIfQuiescent();
-                }
-            }
+            // Runtime registrations and resources are retired only after workers,
+            // resource drains, and asynchronous abort callbacks have quiesced.
+            retireRuntimeComponents();
         }
         return terminated;
+    }
+
+    /**
+     * Attempts every runtime retirement action and preserves all failures.
+     * A fatal Error remains primary even when a later resource close also fails.
+     */
+    private void retireRuntimeComponents() {
+        Throwable failure = null;
+        try {
+            registrationCoordinator.close();
+        } catch (RuntimeException | Error registrationFailure) {
+            failure = appendRetirementFailure(failure, registrationFailure);
+        }
+        try {
+            runtimeResourceManager.close();
+        } catch (RuntimeException | Error resourceFailure) {
+            failure = appendRetirementFailure(failure, resourceFailure);
+        }
+        try {
+            finalizeTimeoutSchedulerIfQuiescent();
+        } catch (RuntimeException | Error schedulerFailure) {
+            failure = appendRetirementFailure(failure, schedulerFailure);
+        }
+        rethrowRetirementFailure(failure);
+    }
+
+    private static Throwable appendRetirementFailure(final Throwable current,
+                                                      final Throwable next) {
+        if (current == null) {
+            return next;
+        }
+        if (next instanceof Error && !(current instanceof Error)) {
+            if (next != current) {
+                next.addSuppressed(current);
+            }
+            return next;
+        }
+        if (current != next) {
+            current.addSuppressed(next);
+        }
+        return current;
+    }
+
+    private static void rethrowRetirementFailure(final Throwable failure) {
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
+        if (failure instanceof RuntimeException) {
+            throw (RuntimeException) failure;
+        }
+        if (failure != null) {
+            throw new IllegalStateException("One or more runtime retirement actions failed", failure);
+        }
     }
 
     private void finalizeTimeoutSchedulerIfQuiescent() {
@@ -677,18 +722,13 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                 awaitTerminationUninterruptibly(executorService);
                 resourceAbortExecutor.shutdown();
                 awaitTerminationUninterruptibly(resourceAbortExecutor);
-                try {
-                    registrationCoordinator.close();
-                } finally {
-                    try {
-                        runtimeResourceManager.close();
-                    } finally {
-                        finalizeTimeoutSchedulerIfQuiescent();
-                    }
-                }
+                retireRuntimeComponents();
                 LOG.info("Deferred WebHarvestService runtime finalization completed after worker-initiated shutdown");
-            } catch (RuntimeException failure) {
-                LOG.error("Deferred runtime finalization failed; runtime registrations remain tracked", failure);
+            } catch (RuntimeException | Error failure) {
+                LOG.error("Deferred runtime finalization failed; runtime retirement outcome is incomplete", failure);
+                if (failure instanceof Error) {
+                    throw (Error) failure;
+                }
             }
         }, "webharvest-runtime-finalizer-" + runtimeId);
         finalizer.setDaemon(true);
