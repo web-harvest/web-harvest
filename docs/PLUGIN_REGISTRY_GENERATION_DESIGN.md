@@ -1511,7 +1511,7 @@ No production code, tests, POMs or workflows changed in this audit.
 
 A cross-read of `StreamingXmlParser`, `PluginConfigurationTree`, `DefaultPluginConfiguration`, `DefaultPluginBodyExecutor`, `Plugin` and `AbstractPlugin` found several seams that the generation/SPI design must resolve explicitly.
 
-### 62.1 The parser builds a tree but does not bind it to runtime providers
+### 50.1 The parser builds a tree but does not bind it to runtime providers
 
 The SAX handler sets `elementInfo = null` for every element because the resolver lookup is commented out. Consequently every `PluginConfigurationTree.pluginClass` is null. The parser does preserve namespace URI on `DefaultPluginConfiguration`, but its attribute projection is a `Map<String,String>` keyed by SAX local name only. At end-element it copies child configurations into the parent's mutable `PluginConfiguration.setChildren()` list.
 
@@ -1519,7 +1519,7 @@ The runtime body executor does not consume `PluginConfigurationTree` or its `plu
 
 **Design consequence:** keep syntax tree / source locations, validated immutable configuration, and bound executable plan as distinct stages. A parsed node must not pretend to carry a resolved provider when it does not. Bind all nodes against one captured generation after parsing and validation; preserve source locations through that transformation for diagnostics.
 
-### 62.2 Body error handling is an implicit execution policy, not a universal fail-fast contract
+### 50.2 Body error handling is an implicit execution policy, not a universal fail-fast contract
 
 `DefaultPluginBodyExecutor.executeChildrenInternal(..., failFast)` implements two different policies:
 
@@ -1530,7 +1530,7 @@ This means an execution may complete with a partial result after a child has fai
 
 **Design consequence:** define a typed error policy at the flow/body boundary (for example fail-fast, best-effort/continue, and structured catch), define which failure categories are recoverable, and make partial-result/error reporting observable. XML compatibility fixtures must pin the current policy before any default is changed. DSL and agent-generated plans must choose or inherit an explicit policy rather than silently acquiring best-effort behavior.
 
-### 62.3 One cleanup hook currently serves two different lifecycle boundaries
+### 50.3 One cleanup hook currently serves two different lifecycle boundaries
 
 `AbstractPlugin.execute()` invokes `doCleanup()` in its `finally` block after every invocation, including failure and cancellation paths. Separately, public `cleanup()` invokes the same `doCleanup()` when `initialized` is true, then clears `initialized` and the stored configuration. The per-invocation call does not clear either field.
 
@@ -1538,13 +1538,13 @@ Thus invocation cleanup and instance disposal share one hook, while the plugin r
 
 **Design consequence:** separate invocation scope/operation completion from plugin-instance close/disposal. Specify initialize → zero-or-more invocations → close, including failed initialization, concurrent invocation, cancellation, idempotency, close failure, and retry/quarantine semantics. Do not map the legacy hook mechanically to both lifecycle stages.
 
-### 62.4 XML parser hardening remains unproven
+### 50.4 XML parser hardening remains unproven
 
 The inspected `StreamingXmlParser.parseToTree()` creates a namespace-aware, non-validating `SAXParserFactory`, but does not set secure-processing or external-entity features and does not install a rejecting `EntityResolver`. The inspected parser tests cover ordinary XML, nested nodes, text and CDATA, but no DOCTYPE, external general entity, external parameter entity, external DTD or external schema cases.
 
 This source inspection is not by itself a reproduced exploit: actual behavior depends on the active JAXP provider and runtime configuration. It is, however, insufficient evidence to call the parser safe for untrusted XML. The required next step is a deterministic security characterization test that proves external file/network resolution is blocked, followed by explicit fail-closed parser hardening. The same test must run against every supported JDK/provider configuration.
 
-### 62.5 Required cross-layer acceptance tests
+### 50.5 Required cross-layer acceptance tests
 
 1. Parse XML and retain expanded element/attribute names, source locations, mixed text semantics and immutable child ordering.
 2. Validate and bind against one pinned runtime generation; reject unknown QName and invalid parent-child grammar before executing any node.
