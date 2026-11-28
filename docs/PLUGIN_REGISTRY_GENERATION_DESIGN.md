@@ -16,7 +16,7 @@ The canonical runtime publication API must be designed from generation semantics
 - `PluginFactory` remains a construction service, not a registry or source of plugin identity. Its runtime resolution methods must operate against a captured generation.
 - `PluginMetadataCatalog` remains a read-only metadata projection. It must consume a generation snapshot and must never independently discover or instantiate a second plugin universe.
 - `CorePluginRegistry` and `PluginRegistryHolder` are legacy global registry paths. They must be migrated to compatibility facades over an explicitly supplied runtime registry or deprecated and removed after call-site migration. They must not remain independent authorities.
-- Static/global `InjectorHelper` resolution is not a valid generation-scoped construction mechanism. The runtime-owned composition boundary must supply the injector/provider used by the generation. This work coordinates with #357.
+- Static/global `InjectorHelper` resolution is not a valid generation-scoped construction mechanism. The runtime composition boundary must supply a host-neutral, generation-bound construction capability. Optional IoC adapters may implement that capability; the host retains ownership of its general-purpose container unless ownership is explicitly transferred for a generation-dedicated container. This work coordinates with #357.
 
 This is a proposed migration target, not authorization to change public compatibility behavior without characterization tests.
 
@@ -81,7 +81,7 @@ flowchart TB
       F[Generation-bound PluginFactory]
       E[Execution captures generation]
       L[ResourceLedger generation pin]
-      I[Runtime-owned injector/provider resolver]
+      I[Host-neutral construction port / optional adapter]
       M[Metadata projection]
       P --> B
       B --> G1
@@ -105,7 +105,7 @@ A runtime-owned publisher accepts a fully validated candidate and atomically pub
 - a unique `RegistryGenerationId` issued by the runtime at publication;
 - immutable lookup maps for XML element, plugin ID, namespace/element, and class identity as required by supported compatibility APIs;
 - immutable plugin descriptors and registration metadata;
-- the exact plugin implementation classes and the provider/injector/class-loader ownership needed to construct them;
+- the exact plugin implementation classes and an opaque, host-neutral construction capability for those providers, plus separately tracked ownership tokens for adapter-owned bindings and implementation artifacts/class loaders. A general-purpose host IoC container is borrowed by default and is not owned or closed by the generation; ownership transfer is allowed only for an explicitly generation-dedicated container.
 - lifecycle state and retirement coordination.
 
 A generation is not just a map of class names. It must represent the exact resolution and construction universe used by its sessions.
@@ -120,7 +120,7 @@ The XML parser remains concerned with syntax/configuration. It must not race a r
 
 ### 4.3 Construction
 
-`PluginFactory` is retained as the construction abstraction. It receives a generation-bound resolution context and a runtime-owned construction provider. It must not resolve IDs through a different mutable registry or use process-global injector lookup.
+`PluginFactory` is retained as the construction abstraction. It receives a generation-bound resolution context and a host-neutral construction port/instantiator handle. Optional Guice, Spring or other adapters may implement that port, as may direct/manual composition. Core SPI must not expose `Injector`, `Provider`, container scopes or container annotations. The factory must not resolve IDs through a different mutable registry or use process-global injector lookup.
 
 The factory must preserve existing constructor and Guice injection behavior through an explicit compatibility adapter while the runtime-owned composition boundary is migrated. Reflective fallback must be an explicit, tested policy rather than an invisible fallback that can bypass runtime ownership.
 
@@ -137,7 +137,7 @@ When a new generation is published, the previous generation becomes retired for 
 1. no new pin can be acquired;
 2. all session generation pins are released after confirmed worker exit;
 3. all operation/resource leases are drained;
-4. owned provider/injector/class-loader close actions complete.
+4. owned provider-adapter, plugin-instance and artifact/class-loader close actions complete. Borrowed host containers and host-owned singleton services are not closed by generation retirement.
 
 A timeout or unresponsive worker retains/quarantines the generation; it does not release ownership. This composes with #354 and #355.
 
@@ -189,7 +189,7 @@ Required race outcomes:
 | `PluginPackageScanner` | Convert discovery output into candidate contributions to the canonical builder; discovery must not publish/mutate a live generation directly |
 | `PluginRegistryHolder` | Deprecate/remove process-global holder after call-site migration; compatibility path must not instantiate a second registry |
 | `PluginFactory` | Keep as construction API; all lookups require the captured generation |
-| `DefaultPluginFactory` | Construct from generation-bound resolver and runtime-owned provider; no mutable registry lookup during execution |
+| `DefaultPluginFactory` | Construct from generation-bound resolver and host-neutral construction port; optional IoC adapters remain outside Core SPI |
 | `PluginMetadataCatalog` | Immutable projection from a generation; remove static independent discovery in runtime use |
 | `PluginClassScanner` | Retain only as an explicit candidate discovery input if needed; never as a parallel published registry |
 | `StreamingXmlParser` | Keep class-neutral; remove stale resolver/POC comments when dispatch integration is complete |
@@ -215,7 +215,7 @@ This map is a target, not a claim that every listed class can be removed immedia
 2. **Registry model:** define immutable generation, runtime-scoped ID, candidate builder, duplicate validation, atomic publication, and retirement API.
 3. **Bootstrap unification:** route built-in registration and extension contributions through one builder; stop static singleton registration.
 4. **Execution binding:** capture generation before task admission; pass it through session context and nested plugin execution.
-5. **Construction isolation:** bind PluginFactory and provider/injector to the captured generation and runtime.
+5. **Construction isolation:** bind PluginFactory and the host-neutral construction capability to the captured generation; optional IoC adapters must distinguish borrowed host services from adapter-owned instances/resources.
 6. **Metadata projection:** derive catalog descriptors from the same published generation.
 7. **Resource integration:** connect generation pins to #355 only after #354 worker-exit guarantees are verified.
 8. **Legacy retirement:** deprecate/remove global holders and duplicate registries after compatibility tests pass.
@@ -1714,7 +1714,7 @@ No production code, tests, POMs or workflows changed in this audit.
 
 ## 57. Runtime ownership must not be confused with ownership of the host IoC container (independent design review, 2026-11-28)
 
-The target diagrams and section 4.1 currently use phrases such as "runtime-owned injector/provider resolver" and list provider/injector/class-loader ownership inside a generation. This needs one precise ownership rule before the SPI is approved: **Core owns its runtime composition boundary and the generation-bound construction capability; the host owns its general-purpose IoC container unless it explicitly transfers ownership of a generation-dedicated container.**
+The independent review identified ambiguous phrases in the earlier target diagram and §4.1 (including "runtime-owned injector/provider resolver" and undifferentiated provider/injector/class-loader ownership). **Resolution in this revision:** §1, the target diagram, §4.1, §4.3 and §4.5 now use the explicit ownership rule below: Core owns its runtime composition boundary and the generation-bound construction capability; the host owns its general-purpose IoC container unless it explicitly transfers ownership of a generation-dedicated container.
 
 These are different resources:
 
