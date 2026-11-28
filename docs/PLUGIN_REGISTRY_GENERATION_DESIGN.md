@@ -1511,7 +1511,7 @@ No production code, tests, POMs or workflows changed in this audit.
 
 A cross-read of `StreamingXmlParser`, `PluginConfigurationTree`, `DefaultPluginConfiguration`, `DefaultPluginBodyExecutor`, `Plugin` and `AbstractPlugin` found several seams that the generation/SPI design must resolve explicitly.
 
-### 50.1 The parser builds a tree but does not bind it to runtime providers
+### 62.1 The parser builds a tree but does not bind it to runtime providers
 
 The SAX handler sets `elementInfo = null` for every element because the resolver lookup is commented out. Consequently every `PluginConfigurationTree.pluginClass` is null. The parser does preserve namespace URI on `DefaultPluginConfiguration`, but its attribute projection is a `Map<String,String>` keyed by SAX local name only. At end-element it copies child configurations into the parent's mutable `PluginConfiguration.setChildren()` list.
 
@@ -1519,7 +1519,7 @@ The runtime body executor does not consume `PluginConfigurationTree` or its `plu
 
 **Design consequence:** keep syntax tree / source locations, validated immutable configuration, and bound executable plan as distinct stages. A parsed node must not pretend to carry a resolved provider when it does not. Bind all nodes against one captured generation after parsing and validation; preserve source locations through that transformation for diagnostics.
 
-### 50.2 Body error handling is an implicit execution policy, not a universal fail-fast contract
+### 62.2 Body error handling is an implicit execution policy, not a universal fail-fast contract
 
 `DefaultPluginBodyExecutor.executeChildrenInternal(..., failFast)` implements two different policies:
 
@@ -1530,7 +1530,7 @@ This means an execution may complete with a partial result after a child has fai
 
 **Design consequence:** define a typed error policy at the flow/body boundary (for example fail-fast, best-effort/continue, and structured catch), define which failure categories are recoverable, and make partial-result/error reporting observable. XML compatibility fixtures must pin the current policy before any default is changed. DSL and agent-generated plans must choose or inherit an explicit policy rather than silently acquiring best-effort behavior.
 
-### 50.3 One cleanup hook currently serves two different lifecycle boundaries
+### 62.3 One cleanup hook currently serves two different lifecycle boundaries
 
 `AbstractPlugin.execute()` invokes `doCleanup()` in its `finally` block after every invocation, including failure and cancellation paths. Separately, public `cleanup()` invokes the same `doCleanup()` when `initialized` is true, then clears `initialized` and the stored configuration. The per-invocation call does not clear either field.
 
@@ -1538,13 +1538,13 @@ Thus invocation cleanup and instance disposal share one hook, while the plugin r
 
 **Design consequence:** separate invocation scope/operation completion from plugin-instance close/disposal. Specify initialize → zero-or-more invocations → close, including failed initialization, concurrent invocation, cancellation, idempotency, close failure, and retry/quarantine semantics. Do not map the legacy hook mechanically to both lifecycle stages.
 
-### 50.4 XML parser hardening remains unproven
+### 62.4 XML parser hardening remains unproven
 
 The inspected `StreamingXmlParser.parseToTree()` creates a namespace-aware, non-validating `SAXParserFactory`, but does not set secure-processing or external-entity features and does not install a rejecting `EntityResolver`. The inspected parser tests cover ordinary XML, nested nodes, text and CDATA, but no DOCTYPE, external general entity, external parameter entity, external DTD or external schema cases.
 
 This source inspection is not by itself a reproduced exploit: actual behavior depends on the active JAXP provider and runtime configuration. It is, however, insufficient evidence to call the parser safe for untrusted XML. The required next step is a deterministic security characterization test that proves external file/network resolution is blocked, followed by explicit fail-closed parser hardening. The same test must run against every supported JDK/provider configuration.
 
-### 50.5 Required cross-layer acceptance tests
+### 62.5 Required cross-layer acceptance tests
 
 1. Parse XML and retain expanded element/attribute names, source locations, mixed text semantics and immutable child ordering.
 2. Validate and bind against one pinned runtime generation; reject unknown QName and invalid parent-child grammar before executing any node.
@@ -1819,11 +1819,11 @@ These are observable XML compatibility semantics, but they are currently embedde
 No production code, tests, POMs or workflows changed in this audit.
 
 
-## 50. Runtime execution, factory and instance lifecycle are separate incompatible paths (2026-11-28)
+## 62. Runtime execution, factory and instance lifecycle are separate incompatible paths (2026-11-28)
 
 A cross-read of `Plugin`, `AbstractPlugin`, `DefaultPluginBodyExecutor`, `PluginRegistry`, `DefaultPluginRegistry`, and `DefaultPluginFactory` shows that the current APIs do not form one coherent construction/execution/lifecycle pipeline. The same word "plugin" currently refers to a definition, a metadata record, a mutable configured instance, a registry entry and an executable node.
 
-### 50.1 The actual XML execution path bypasses PluginFactory and PluginRegistry
+### 62.1 The actual XML execution path bypasses PluginFactory and PluginRegistry
 
 The default XML body executor performs this path:
 
@@ -1835,7 +1835,7 @@ The default XML body executor performs this path:
 
 This path does not use `PluginFactory`, `DefaultPluginFactory`, `PluginRegistry` or `PluginRegistryHolder`. The latter APIs therefore do not govern actual default XML dispatch, despite their names suggesting that they are the canonical plugin management surface. Fixing or replacing only `DefaultPluginFactory` would not change the running XML path.
 
-### 50.2 The two construction mechanisms have incompatible dependency semantics
+### 62.2 The two construction mechanisms have incompatible dependency semantics
 
 - `DefaultPluginBodyExecutor` uses Guice when the global injector exists and silently falls back to a public no-argument reflective constructor otherwise.
 - `DefaultPluginFactory` does not use the Guice injector or an injected dependency resolver. It reflectively chooses a no-argument constructor, or a `PluginMetadata` constructor, and synthesizes default metadata for the latter.
@@ -1845,13 +1845,13 @@ This path does not use `PluginFactory`, `DefaultPluginFactory`, `PluginRegistry`
 
 These are not interchangeable adapters. They can construct different object graphs, have different dependency injection behavior, and disagree about whether a plugin is constructible. A future host-independent SPI needs one explicit construction contract supplied by the runtime composition; Guice/Spring/direct-constructor adapters belong outside the plugin contract.
 
-### 50.3 PluginRegistry conflates provider metadata and live plugin instances
+### 62.3 PluginRegistry conflates provider metadata and live plugin instances
 
 `DefaultPluginRegistry` stores `Plugin` instances in its ID, QName and category indexes, while also keeping a separate class map and metadata map. Registering a class constructs an instance immediately. `DefaultPluginFactory` then looks up that registered instance to recover its class and creates another instance reflectively. The registered object is therefore neither a pure descriptor nor necessarily the object that executes.
 
 The registry's maps are concurrent, but category and namespace indexes contain mutable `ArrayList` values; the class map is populated separately from the other indexes. The API does not publish an immutable, atomically consistent snapshot. This is a management cache with live-object state, not a clean provider catalog or runtime generation.
 
-### 50.4 Plugin instance lifecycle is internally ambiguous
+### 62.4 Plugin instance lifecycle is internally ambiguous
 
 `AbstractPlugin.execute()` invokes `doCleanup()` in its `finally` block on every execution, including success, ordinary failure and interruption. It deliberately does not clear `initialized` or the stored configuration afterward. Separately, public `cleanup()` invokes `doCleanup()` again and then resets `initialized` and configuration. Consequences:
 
@@ -1862,11 +1862,11 @@ The registry's maps are concurrent, but category and namespace indexes contain m
 
 This may be survivable for plugins whose cleanup hooks are idempotent and whose resources are per-execution, but neither property is a universal SPI contract. Do not copy this lifecycle into a new API. Specify separately: invocation-scoped resources, plugin-instance lifecycle, runtime/provider lifecycle, and classloader/module shutdown. Cleanup must be deterministic, exactly owned, and failure/cancellation aware.
 
-### 50.5 The parsed configuration tree contains an obsolete class-binding channel
+### 62.5 The parsed configuration tree contains an obsolete class-binding channel
 
 `StreamingXmlParser` currently sets `ElementInfo elementInfo = null` and builds `PluginConfigurationTree` with `pluginClass == null`. The active body executor does not consult the tree's `pluginClass`; it resolves again by local element name through `CorePluginRegistry`. This is a transitional field from an earlier parser/registry design, not an authoritative binding. Retain source locations and syntax tree semantics where useful, but do not carry a second, nullable class-resolution channel into the target model.
 
-### 50.6 Architectural consequence: define the pipeline by ownership, not by class names
+### 62.6 Architectural consequence: define the pipeline by ownership, not by class names
 
 The target should distinguish at least these concepts, without prematurely committing to their final public names:
 
@@ -1879,7 +1879,7 @@ The target should distinguish at least these concepts, without prematurely commi
 
 XML and native DSL should compile into the same configured-node/plan semantics. The executor should resolve through the captured runtime generation and invoke through its explicit construction capability. It must not reach for process-global registries, injectors or mutable parent-plugin pointers.
 
-### 50.7 Required tests before implementation approval
+### 62.7 Required tests before implementation approval
 
 - Assert the actual XML execution path resolves the same descriptor/provider as the metadata/catalog view, with no second registry or fallback divergence.
 - Run two independently composed runtimes in one JVM with different providers and dependency resolvers; prove isolation under concurrent execution.
