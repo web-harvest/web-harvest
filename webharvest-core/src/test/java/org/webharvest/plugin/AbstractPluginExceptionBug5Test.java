@@ -249,7 +249,7 @@ public class AbstractPluginExceptionBug5Test {
         EventBus eventBus = new EventBus();
         ScraperSessionImpl session = spy(new ScraperSessionImpl(
             "cleanup-self-suppression-session", "test", mock(Config.class), eventBus));
-        doThrow(cleanupFailure).when(session).getMetrics();
+        when(session.getMetrics()).thenThrow(cleanupFailure);
 
         DynamicScopeContext eventContext = new ScraperContext();
         eventContext.setEventBus(eventBus);
