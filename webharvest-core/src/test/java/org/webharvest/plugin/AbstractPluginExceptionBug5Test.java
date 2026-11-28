@@ -269,14 +269,16 @@ public class AbstractPluginExceptionBug5Test {
         } catch (RuntimeException actual) {
             assertTrue(actual.getMessage().contains("Plugin execution failed"));
             assertSame(actual.getCause(), executionFailure);
-            assertEquals(actual.getSuppressed().length, 1);
-            assertSame(actual.getSuppressed()[0], cleanupFailure);
+            assertEquals(actual.getSuppressed().length, 0,
+                "The compatibility wrapper must retain the original failure as its cause");
+            assertEquals(executionFailure.getSuppressed().length, 1);
+            assertSame(executionFailure.getSuppressed()[0], cleanupFailure);
             assertEquals(terminalEvents.size(), 1);
             assertTrue(terminalEvents.get(0) instanceof PluginExecutionFailedEvent);
             PluginExecutionFailedEvent failed = (PluginExecutionFailedEvent) terminalEvents.get(0);
-            assertSame(failed.getError(), actual);
+            assertSame(failed.getError(), executionFailure);
             assertSame(failed.getError().getSuppressed()[0], cleanupFailure,
-                "The failure event must expose cleanup failure aggregation");
+                "The failure event must expose cleanup failure aggregation on the original cause");
         }
     }
 
