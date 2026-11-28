@@ -185,27 +185,35 @@ public abstract class AbstractPlugin implements Plugin {
                         LOGGER.warn("Failed to publish PluginExecutionCompletedEvent: {}", eventEx.getMessage());
                     }
                 }
-
-                // Preserve the execution outcome and retain cleanup failures as
-                // suppressed evidence. A cleanup failure after successful
-                // execution is itself a failed plugin execution and must reach
-                // the caller rather than being reduced to a log message.
-                try {
-                    doCleanup();
-                } catch (RuntimeException | Error cleanupEx) {
-                    if (executionError == null) {
-                        throw cleanupEx;
-                    }
-                    if (executionError != cleanupEx) {
-                        executionError.addSuppressed(cleanupEx);
-                    }
-                    LOGGER.warn("Cleanup failed for plugin {}; attached to the primary execution failure",
-                        getClass().getSimpleName(), cleanupEx);
+            } catch (Error finalizationError) {
+                if (executionError == null) {
+                    executionError = finalizationError;
+                } else if (executionError != finalizationError) {
+                    executionError.addSuppressed(finalizationError);
                 }
+                throw finalizationError;
             } finally {
-                // Always restore cancellation state, even when cleanup fails.
-                if (restoreInterrupt) {
-                    Thread.currentThread().interrupt();
+                try {
+                    // Preserve the execution outcome and retain cleanup failures
+                    // as suppressed evidence. Cleanup failure after successful
+                    // execution is itself a failed plugin execution.
+                    try {
+                        doCleanup();
+                    } catch (RuntimeException | Error cleanupEx) {
+                        if (executionError == null) {
+                            throw cleanupEx;
+                        }
+                        if (executionError != cleanupEx) {
+                            executionError.addSuppressed(cleanupEx);
+                        }
+                        LOGGER.warn("Cleanup failed for plugin {}; attached to the primary execution failure",
+                            getClass().getSimpleName(), cleanupEx);
+                    }
+                } finally {
+                    // Always restore cancellation state, even when cleanup fails.
+                    if (restoreInterrupt) {
+                        Thread.currentThread().interrupt();
+                    }
                 }
             }
         }
