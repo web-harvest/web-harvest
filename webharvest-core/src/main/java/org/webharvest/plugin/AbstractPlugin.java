@@ -127,6 +127,7 @@ public abstract class AbstractPlugin implements Plugin {
         // Bug #5 Fix: Wrap execution in try-finally to ensure cleanup always runs
         Variable result = null;
         Throwable executionError = null;
+        boolean cleanupOnlyFailure = false;
         try {
             result = doExecute(context);
         } catch (ScraperExecutionExitException e) {
@@ -136,28 +137,10 @@ public abstract class AbstractPlugin implements Plugin {
         } catch (Exception e) {
             if (e instanceof InterruptedException) {
                 executionError = e;
-            } else {
-                executionError = new RuntimeException(
-                    "Plugin execution failed: " + e.getMessage(), e);
-            }
-
-            // Bug #24: Publish PluginExecutionFailedEvent
-            if (eventBus != null && session != null) {
-                try {
-                    long executionTimeMs = System.currentTimeMillis() - startTimeMs;
-                    eventBus.post(new PluginExecutionFailedEvent(
-                        session, pluginName, getClass(), executionTimeMs, e));
-
-                    // Record metrics
-                    session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
-                } catch (Exception eventEx) {
-                    LOGGER.warn("Failed to publish PluginExecutionFailedEvent: {}", eventEx.getMessage());
-                }
-            }
-
-            if (e instanceof InterruptedException) {
                 throw (InterruptedException) e;
             }
+            executionError = new RuntimeException(
+                "Plugin execution failed: " + e.getMessage(), e);
             throw (RuntimeException) executionError;
         } catch (Error e) {
             executionError = e;
@@ -178,27 +161,40 @@ public abstract class AbstractPlugin implements Plugin {
                     doCleanup();
                 } catch (RuntimeException | Error cleanupEx) {
                     if (executionError == null) {
-                        // Cleanup failure is the plugin's terminal failure when
-                        // the body itself completed successfully.
-                        if (eventBus != null && session != null) {
-                            try {
-                                long executionTimeMs = System.currentTimeMillis() - startTimeMs;
-                                eventBus.post(new PluginExecutionFailedEvent(
-                                    session, pluginName, getClass(), executionTimeMs, cleanupEx));
-                                session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
-                            } catch (RuntimeException | Error reportingFailure) {
-                                if (cleanupEx != reportingFailure) {
-                                    cleanupEx.addSuppressed(reportingFailure);
-                                }
-                            }
-                        }
-                        throw cleanupEx;
-                    }
-                    if (executionError != cleanupEx) {
+                        executionError = cleanupEx;
+                        cleanupOnlyFailure = true;
+                    } else if (executionError != cleanupEx) {
                         executionError.addSuppressed(cleanupEx);
+                        LOGGER.warn("Cleanup failed for plugin {}; attached to the primary execution failure",
+                            getClass().getSimpleName(), cleanupEx);
                     }
-                    LOGGER.warn("Cleanup failed for plugin {}; attached to the primary execution failure",
-                        getClass().getSimpleName(), cleanupEx);
+                }
+
+                // Publish one terminal failure only after cleanup has completed,
+                // so observers receive the same primary throwable (including any
+                // suppressed cleanup failure) that the caller will observe.
+                if (executionError != null
+                        && !(executionError instanceof ScraperExecutionExitException)
+                        && eventBus != null && session != null) {
+                    try {
+                        long executionTimeMs = System.currentTimeMillis() - startTimeMs;
+                        eventBus.post(new PluginExecutionFailedEvent(
+                            session, pluginName, getClass(), executionTimeMs, executionError));
+                        session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
+                    } catch (RuntimeException | Error reportingFailure) {
+                        if (executionError != reportingFailure) {
+                            executionError.addSuppressed(reportingFailure);
+                        }
+                        LOGGER.warn("Failed to publish PluginExecutionFailedEvent for plugin {}",
+                            getClass().getSimpleName(), reportingFailure);
+                    }
+                }
+
+                if (cleanupOnlyFailure) {
+                    if (executionError instanceof RuntimeException) {
+                        throw (RuntimeException) executionError;
+                    }
+                    throw (Error) executionError;
                 }
             } finally {
                 // Always restore cancellation state, even when cleanup fails.
