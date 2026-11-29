@@ -813,7 +813,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             return resolveResult();
         }
 
-        private Void resolveResult() throws ExecutionException {
+        private Void resolveResult() throws InterruptedException, ExecutionException {
             try {
                 workerFuture.get();
             } catch (ExecutionException workerFailure) {
