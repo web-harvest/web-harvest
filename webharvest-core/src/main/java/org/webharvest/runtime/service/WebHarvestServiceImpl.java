@@ -1283,20 +1283,16 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                     }
                 }
                 session.recordResourceDiagnostics(diagnostics);
-            } catch (InterruptedException interrupted) {
+            } catch (LedgerExecutionResourceContext.DrainInterruptedException interrupted) {
                 List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
-                if (interrupted instanceof LedgerExecutionResourceContext.DrainInterruptedException) {
-                    LedgerExecutionResourceContext.DrainInterruptedException partial =
-                        (LedgerExecutionResourceContext.DrainInterruptedException) interrupted;
-                    for (LedgerExecutionResourceContext.DrainReport report : partial.getReports()) {
-                        diagnostics.add(new SessionResourceDiagnostic(
-                            report.getResourceId(),
-                            report.getState().name(),
-                            report.getActiveLeases(),
-                            report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
-                            failureType(report.getAbortFailure()),
-                            failureType(report.getCloseFailure())));
-                    }
+                for (LedgerExecutionResourceContext.DrainReport report : interrupted.getReports()) {
+                    diagnostics.add(new SessionResourceDiagnostic(
+                        report.getResourceId(),
+                        report.getState().name(),
+                        report.getActiveLeases(),
+                        report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
+                        failureType(report.getAbortFailure()),
+                        failureType(report.getCloseFailure())));
                 }
                 diagnostics.add(new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
                     "UNKNOWN", null, null, interrupted.getClass().getName()));
