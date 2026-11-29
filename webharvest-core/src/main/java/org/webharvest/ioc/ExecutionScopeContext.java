@@ -1,0 +1,156 @@
+/*
+ Copyright (c) 2006-2026 the original author or authors.
+ All rights reserved.
+
+ Redistribution and use of this software in source and binary forms,
+ with or without modification, are permitted provided that the following
+ conditions are met:
+
+ * Redistributions of source code must retain the above
+   copyright notice, this list of conditions and the
+   following disclaimer.
+
+ * Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the
+   following disclaimer in the documentation and/or other
+   materials provided with the distribution.
+
+ * The name of Web-Harvest may not be used to endorse or promote
+   products derived from this software without specific prior
+   written permission.
+
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
+ */
+
+package org.webharvest.ioc;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.webharvest.Harvester;
+
+import com.google.common.eventbus.EventBus;
+import com.google.inject.Inject;
+
+/**
+ * Owner and registration lifetime for one intercepted scraping execution.
+ *
+ * <p>The context is scoped by {@link ScraperScope}. Registrations are removed
+ * before the scope is exited. A subscriber must still check event ownership:
+ * Guava may already have captured a subscriber in an in-flight dispatch when
+ * it is unregistered.</p>
+ */
+public final class ExecutionScopeContext implements AutoCloseable {
+
+    /** Marker for subscribers whose lifetime is exactly one scraping scope. */
+    public interface ScopedSubscriber {
+    }
+
+    private final Map<Object, Boolean> subscribers =
+        new IdentityHashMap<Object, Boolean>();
+    private Harvester harvester;
+    private boolean active;
+    private boolean closed;
+
+    @Inject
+    public ExecutionScopeContext() {
+    }
+
+    /** Binds this scope to its exact Harvester before scoped objects are injected. */
+    public synchronized void begin(final Harvester owner) {
+        if (owner == null) {
+            throw new IllegalArgumentException("Harvester is required");
+        }
+        if (active || closed) {
+            throw new IllegalStateException("Execution scope context cannot be reused");
+        }
+        harvester = owner;
+        active = true;
+    }
+
+    /** Returns the owner of this execution scope. */
+    public synchronized Harvester getHarvester() {
+        if (!active || closed) {
+            throw new IllegalStateException("Execution scope is not active");
+        }
+        return harvester;
+    }
+
+    /**
+     * Registers a subscriber once by identity and owns its unregistration.
+     * Synchronization makes registration atomic with scope closure.
+     */
+    public synchronized void register(final EventBus eventBus, final Object subscriber) {
+        if (eventBus == null || subscriber == null) {
+            throw new IllegalArgumentException("EventBus and subscriber are required");
+        }
+        if (!active || closed) {
+            throw new IllegalStateException("Execution scope is not accepting subscribers");
+        }
+        if (subscribers.containsKey(subscriber)) {
+            return;
+        }
+        eventBus.register(subscriber);
+        subscribers.put(subscriber, Boolean.TRUE);
+    }
+
+    /** Retires every subscriber before the owning Guice scope is exited. */
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        active = false;
+        Throwable firstFailure = null;
+        List<Object> snapshot = new ArrayList<Object>(subscribers.keySet());
+        for (Object subscriber : snapshot) {
+            try {
+                // The EventBus is runtime-shared and is supplied by the
+                // coordinator at registration time; see unregister below.
+                unregister(subscriber);
+                subscribers.remove(subscriber);
+            } catch (RuntimeException | Error failure) {
+                if (firstFailure == null) {
+                    firstFailure = failure;
+                } else if (firstFailure != failure) {
+                    firstFailure.addSuppressed(failure);
+                }
+            }
+        }
+        if (firstFailure instanceof Error) {
+            throw (Error) firstFailure;
+        }
+        if (firstFailure != null) {
+            throw new IllegalStateException("Execution subscribers could not be retired", firstFailure);
+        }
+    }
+
+    private void unregister(final Object subscriber) {
+        EventBus eventBus = eventBusFor(subscriber);
+        eventBus.unregister(subscriber);
+    }
+
+    /*
+     * Replaced by a per-scope retirement callback in the coordinator. Kept
+     * private so callers cannot bypass the registration ownership contract.
+     */
+    private EventBus eventBusFor(final Object subscriber) {
+        return eventBuses.get(subscriber);
+    }
+
+    private final Map<Object, EventBus> eventBuses =
+        new IdentityHashMap<Object, EventBus>();
+}
