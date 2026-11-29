@@ -62,7 +62,7 @@ public final class ExecutionScopeContext implements AutoCloseable {
 
     private final Map<Object, Boolean> subscribers =
         new IdentityHashMap<Object, Boolean>();
-    private final Object closeMonitor = new Object();
+    private boolean closeInProgress;
     private Harvester harvester;
     private boolean active;
     private boolean closed;
@@ -113,20 +113,21 @@ public final class ExecutionScopeContext implements AutoCloseable {
     /** Retires every subscriber before the owning Guice scope is exited. */
     @Override
     public void close() {
-        // Serialize concurrent close attempts without holding this context's
-        // registration monitor while invoking arbitrary subscriber callbacks.
-        synchronized (closeMonitor) {
-            List<Object> snapshot;
-            synchronized (this) {
-                if (closed && subscribers.isEmpty()) {
-                    return;
-                }
-                closed = true;
-                active = false;
-                snapshot = new ArrayList<Object>(subscribers.keySet());
+        List<Object> snapshot;
+        synchronized (this) {
+            // A concurrent or reentrant close observes retirement in progress and
+            // returns rather than waiting while a subscriber callback is executing.
+            if (closeInProgress || closed && subscribers.isEmpty()) {
+                return;
             }
+            closeInProgress = true;
+            closed = true;
+            active = false;
+            snapshot = new ArrayList<Object>(subscribers.keySet());
+        }
 
-            Throwable firstFailure = null;
+        Throwable firstFailure = null;
+        try {
             for (Object subscriber : snapshot) {
                 try {
                     if (subscriber instanceof ScopedSubscriber) {
@@ -153,14 +154,19 @@ public final class ExecutionScopeContext implements AutoCloseable {
                     }
                 }
             }
+        } finally {
+            synchronized (this) {
+                closeInProgress = false;
+                notifyAll();
+            }
+        }
 
-            if (firstFailure instanceof Error) {
-                throw (Error) firstFailure;
-            }
-            if (firstFailure != null) {
-                throw new IllegalStateException(
-                    "Execution subscribers could not be retired", firstFailure);
-            }
+        if (firstFailure instanceof Error) {
+            throw (Error) firstFailure;
+        }
+        if (firstFailure != null) {
+            throw new IllegalStateException(
+                "Execution subscribers could not be retired", firstFailure);
         }
     }
 
