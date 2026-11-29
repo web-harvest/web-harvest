@@ -104,6 +104,7 @@ public final class ExecutionScopeContext implements AutoCloseable {
         }
         eventBus.register(subscriber);
         subscribers.put(subscriber, Boolean.TRUE);
+        eventBuses.put(subscriber, eventBus);
     }
 
     /** Retires every subscriber before the owning Guice scope is exited. */
@@ -118,10 +119,9 @@ public final class ExecutionScopeContext implements AutoCloseable {
         List<Object> snapshot = new ArrayList<Object>(subscribers.keySet());
         for (Object subscriber : snapshot) {
             try {
-                // The EventBus is runtime-shared and is supplied by the
-                // coordinator at registration time; see unregister below.
                 unregister(subscriber);
                 subscribers.remove(subscriber);
+                eventBuses.remove(subscriber);
             } catch (RuntimeException | Error failure) {
                 if (firstFailure == null) {
                     firstFailure = failure;
@@ -143,10 +143,6 @@ public final class ExecutionScopeContext implements AutoCloseable {
         eventBus.unregister(subscriber);
     }
 
-    /*
-     * Replaced by a per-scope retirement callback in the coordinator. Kept
-     * private so callers cannot bypass the registration ownership contract.
-     */
     private EventBus eventBusFor(final Object subscriber) {
         return eventBuses.get(subscriber);
     }
