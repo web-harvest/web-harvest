@@ -127,6 +127,29 @@ public class FilePluginWriteSafetyTest {
 
 
     @Test
+    public void replacementThroughDanglingSymbolicLinkCreatesLinkedTarget() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-dangling-symlink-");
+        Path target = directory.resolve("new-target.bin");
+        Path link = directory.resolve("link.bin");
+        byte[] replacement = new byte[] {4, 5, 6};
+        Files.createSymbolicLink(link, target.getFileName());
+
+        try {
+            FilePlugin.writeFileContent(link, replacement, false);
+
+            assertTrue(Files.isSymbolicLink(link),
+                    "Write must retain a symbolic link even when its target did not exist");
+            assertTrue(Files.exists(target), "The missing symbolic-link target must be created");
+            assertTrue(Arrays.equals(replacement, Files.readAllBytes(target)),
+                    "Write through a dangling symbolic link must publish to its target");
+        } finally {
+            Files.deleteIfExists(link);
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
     public void pluginSurfacesFailedWriteInsteadOfReturningEmptySuccess() throws Exception {
         Path directory = Files.createTempDirectory("file-plugin-failure-contract-");
         Path targetDirectory = directory.resolve("target");
