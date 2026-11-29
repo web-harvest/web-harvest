@@ -126,6 +126,46 @@ public class RuntimeRegistrationCoordinatorTest {
     }
 
     @Test
+    public void executionScopeValidatesOwnerAndRegistrationState() {
+        ExecutionScopeContext scope = new ExecutionScopeContext();
+        try {
+            scope.begin(null);
+            fail("A scope must reject a missing Harvester owner");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+        try {
+            scope.getHarvester();
+            fail("An unstarted scope must not expose an owner");
+        } catch (IllegalStateException expected) {
+            // Expected.
+        }
+
+        ExecutionSubscriber subscriber = new ExecutionSubscriber();
+        com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
+        try {
+            scope.register(null, subscriber);
+            fail("A scope must reject a missing EventBus");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+        try {
+            scope.register(eventBus, subscriber);
+            fail("A scope must reject registration before begin");
+        } catch (IllegalStateException expected) {
+            // Expected.
+        }
+
+        scope.begin(mock(Harvester.class));
+        scope.register(eventBus, subscriber);
+        scope.register(eventBus, subscriber);
+        eventBus.post("one-registration");
+        assertEquals(subscriber.events.get(), 1,
+            "Registering the same subscriber twice must not duplicate delivery");
+        scope.close();
+    }
+
+    @Test
     public void executionSubscriberIsRetiredWhenItsScopeCloses() {
         com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
         RuntimeRegistrationCoordinator coordinator =
