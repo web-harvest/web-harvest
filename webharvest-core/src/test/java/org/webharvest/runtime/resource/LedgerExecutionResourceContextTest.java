@@ -369,8 +369,8 @@ public class LedgerExecutionResourceContextTest {
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
         LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
         AtomicInteger laterAborts = new AtomicInteger();
-        context.registerSessionResource("runtime-failure", null, null);
-        context.registerSessionResource("fatal-failure", null, null);
+        context.registerSessionResource("runtime-failure", () -> { }, null);
+        context.registerSessionResource("fatal-failure", () -> { }, null);
         ExecutionResourceAccess.ResourceHandle later = context.registerSessionResource(
             "after-both-failures", laterAborts::incrementAndGet, null);
 
