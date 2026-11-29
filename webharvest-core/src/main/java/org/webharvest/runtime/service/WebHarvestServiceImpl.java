@@ -1004,6 +1004,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         }
 
         private void completeTaskRun() {
+            session.markResourceDrainCompleted();
             synchronized (this) {
                 worker = null;
                 cleanupThread = null;
