@@ -46,6 +46,9 @@ import org.testng.annotations.Test;
 import org.webharvest.Harvester;
 import org.webharvest.ScrapingAware;
 import org.webharvest.runtime.service.WebHarvestService;
+import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.ScraperContext;
+import com.google.common.eventbus.EventBus;
 
 import com.google.common.eventbus.Subscribe;
 import com.google.inject.Guice;
@@ -78,13 +81,42 @@ public class RuntimeRegistrationCoordinatorTest {
         }
     }
 
-    static class ExecutionSubscriber implements ExecutionScopeContext.ScopedSubscriber {
-        private final AtomicInteger events = new AtomicInteger();
+    public static class ExecutionSubscriber implements ExecutionScopeContext.ScopedSubscriber {
+        private static final AtomicInteger DELIVERIES = new AtomicInteger();
 
         @Subscribe
         public void onEvent(String event) {
-            events.incrementAndGet();
+            DELIVERIES.incrementAndGet();
         }
+    }
+
+    public static class InterceptedHarvester implements Harvester {
+        @com.google.inject.Inject private Injector injector;
+        @com.google.inject.Inject private EventBus eventBus;
+
+        @Override
+        @Scraping
+        public DynamicScopeContext execute(Harvester.ContextInitCallback callback) {
+            injector.getInstance(ExecutionSubscriber.class);
+            eventBus.post("inside-execution");
+            return new ScraperContext();
+        }
+    }
+
+    @Test
+    public void typeListenerRetiresScopedSubscriberAtInterceptedExecutionEnd() {
+        Injector injector = Guice.createInjector(new ScraperModule("target"));
+        ExecutionSubscriber.DELIVERIES.set(0);
+        Harvester harvester = injector.getInstance(InterceptedHarvester.class);
+        EventBus eventBus = injector.getInstance(EventBus.class);
+
+        harvester.execute(null);
+        assertEquals(ExecutionSubscriber.DELIVERIES.get(), 1,
+            "The scoped subscriber must receive events during its owner execution");
+
+        eventBus.post("after-execution");
+        assertEquals(ExecutionSubscriber.DELIVERIES.get(), 1,
+            "The type listener must retire the scoped subscriber when the interceptor exits");
     }
 
     @Test
