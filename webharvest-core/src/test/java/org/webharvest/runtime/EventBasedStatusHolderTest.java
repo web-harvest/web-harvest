@@ -466,7 +466,7 @@ public class EventBasedStatusHolderTest {
         eventBus.register(scoped);
 
         scoped.onScopeClosed();
-        eventBus.post(new ScraperExecutionPausedEvent(null));
+        eventBus.post(new ScraperExecutionStoppedEvent(mock(Harvester.class)));
 
         assertEquals(ScraperState.RUNNING, scoped.getStatus(),
                 "Retired subscriber must reject callbacks captured after closure");
