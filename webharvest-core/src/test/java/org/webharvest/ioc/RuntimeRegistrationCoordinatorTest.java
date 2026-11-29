@@ -47,7 +47,6 @@ import org.webharvest.Harvester;
 import org.webharvest.ScrapingAware;
 import org.webharvest.runtime.service.WebHarvestService;
 import org.webharvest.runtime.DynamicScopeContext;
-import org.webharvest.runtime.ScraperContext;
 import com.google.common.eventbus.EventBus;
 
 import com.google.common.eventbus.Subscribe;
@@ -83,9 +82,11 @@ public class RuntimeRegistrationCoordinatorTest {
 
     public static class ExecutionSubscriber implements ExecutionScopeContext.ScopedSubscriber {
         private static final AtomicInteger DELIVERIES = new AtomicInteger();
+        private final AtomicInteger events = new AtomicInteger();
 
         @Subscribe
         public void onEvent(String event) {
+            events.incrementAndGet();
             DELIVERIES.incrementAndGet();
         }
     }
