@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
-import org.webharvest.runtime.session.ExecutionTrackedSession;
+import org.webharvest.runtime.session.ResourceDrainTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.events.SessionStartedEvent;
@@ -38,7 +38,7 @@ public class WebHarvestServiceResourceDrainAwaitTest {
 
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
-            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
 
             assertTrue(session.awaitCompletion(5000), "Business execution should complete");
             assertTrue(tracked.awaitExecutionCompletion(5000), "Worker invocation should exit");
