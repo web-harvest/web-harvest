@@ -13,7 +13,6 @@ import org.webharvest.exception.FileException;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.runtime.ScraperContext;
 
-import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
@@ -96,7 +95,7 @@ public class FilePluginWriteSafetyTest {
         try {
             FilePlugin.writeFileContent(target, new byte[] {9, 8, 7}, false);
 
-            assertEquals(Files.getPosixFilePermissions(target), permissions,
+            assertTrue(Files.getPosixFilePermissions(target).equals(permissions),
                     "Replacement must preserve the existing POSIX mode");
         } finally {
             Files.deleteIfExists(target);
