@@ -1,5 +1,6 @@
 package org.webharvest.runtime.resource;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.testng.annotations.Test;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 
@@ -105,6 +107,64 @@ public class RuntimeResourceManagerTest {
         } finally {
             releaseClose.countDown();
             callers.shutdownNow();
+        }
+    }
+
+    @Test
+    public void boundedCloseReportsTimeoutAndPublishesCompletionAfterBlockedActionReturns() throws Exception {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        manager.register("blocking", () -> {
+            closeStarted.countDown();
+            releaseClose.await();
+        });
+
+        try {
+            RuntimeResourceManager.CloseResult pending = manager.close(Duration.ofMillis(50));
+
+            assertFalse(pending.isComplete());
+            assertTrue(manager.isClosed(), "Registration admission must close before retirement starts");
+            assertFalse(manager.isCloseCompleted(), "A timed-out close must not be reported as complete");
+            assertEquals(manager.getRegisteredCount(), 0);
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+
+            releaseClose.countDown();
+            RuntimeResourceManager.CloseResult completed = manager.close(Duration.ofSeconds(2));
+
+            assertTrue(completed.isComplete());
+            assertEquals(completed.getFailure(), null);
+            assertTrue(manager.isCloseCompleted());
+            assertTrue(manager.getCloseResult().isComplete());
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test
+    public void boundedClosePublishesFailuresAfterBackgroundRetirementCompletes() throws Exception {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        RuntimeException failure = new IllegalStateException("controlled close failure");
+        manager.register("blocking-failure", () -> {
+            closeStarted.countDown();
+            releaseClose.await();
+            throw failure;
+        });
+
+        try {
+            RuntimeResourceManager.CloseResult pending = manager.close(Duration.ZERO);
+            assertFalse(pending.isComplete());
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+            releaseClose.countDown();
+
+            RuntimeResourceManager.CloseResult completed = manager.close(Duration.ofSeconds(2));
+            assertTrue(completed.isComplete());
+            assertSame(completed.getFailure(), failure);
+            assertSame(manager.getCloseResult().getFailure(), failure);
+        } finally {
+            releaseClose.countDown();
         }
     }
 
