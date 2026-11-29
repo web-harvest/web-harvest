@@ -134,7 +134,7 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
             acquired = true;
             if (belongsToExecution(event) && status == ScraperState.RUNNING) {
                 status = ScraperState.PAUSED;
-                }
+            }
         } finally {
             if (acquired) {
                 monitor.leave();
@@ -162,7 +162,7 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
             acquired = true;
             if (belongsToExecution(event) && status == ScraperState.PAUSED) {
                 status = ScraperState.RUNNING;
-                }
+            }
         } finally {
             if (acquired) {
                 monitor.leave();
@@ -186,7 +186,7 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         try {
             if (belongsToExecution(event)) {
                 status = ScraperState.STOPPED;
-                }
+            }
         } finally {
             monitor.leave();
         }
@@ -208,7 +208,7 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         try {
             if (belongsToExecution(event)) {
                 status = ScraperState.EXIT;
-                }
+            }
         } finally {
             monitor.leave();
         }
