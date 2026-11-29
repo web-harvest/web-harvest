@@ -1261,13 +1261,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                 List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
                 for (org.webharvest.runtime.resource.LedgerExecutionResourceContext.DrainReport report
                         : reports) {
-                    diagnostics.add(new SessionResourceDiagnostic(
-                        report.getResourceId(),
-                        report.getState().name(),
-                        report.getActiveLeases(),
-                        report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
-                        failureType(report.getAbortFailure()),
-                        failureType(report.getCloseFailure())));
+                    diagnostics.add(toDiagnostic(report));
                     if (report.getState() != ResourceState.CLOSED) {
                         LOG.warn("Resource {} for session {} remains {} (active leases: {}, abort: {})",
                             report.getResourceId(), session.getSessionId(),
@@ -1286,13 +1280,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             } catch (LedgerExecutionResourceContext.DrainInterruptedException interrupted) {
                 List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
                 for (LedgerExecutionResourceContext.DrainReport report : interrupted.getReports()) {
-                    diagnostics.add(new SessionResourceDiagnostic(
-                        report.getResourceId(),
-                        report.getState().name(),
-                        report.getActiveLeases(),
-                        report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
-                        failureType(report.getAbortFailure()),
-                        failureType(report.getCloseFailure())));
+                    diagnostics.add(toDiagnostic(report));
                 }
                 diagnostics.add(new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
                     "UNKNOWN", null, null, interrupted.getClass().getName()));
@@ -1310,6 +1298,17 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                     session.getSessionId(), session.getExecutionOwner(), drainFailure);
                 throw drainFailure;
             }
+        }
+
+        private SessionResourceDiagnostic toDiagnostic(
+                LedgerExecutionResourceContext.DrainReport report) {
+            return new SessionResourceDiagnostic(
+                report.getResourceId(),
+                report.getState().name(),
+                report.getActiveLeases(),
+                report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
+                failureType(report.getAbortFailure()),
+                failureType(report.getCloseFailure()));
         }
 
         private String failureType(Throwable failure) {
