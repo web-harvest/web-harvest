@@ -84,7 +84,7 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
      *            create {@link Monitor.Guard}s; must not be {@code null}
      */
     public EventBasedStatusHolder(final Monitor monitor) {
-        this(monitor, null);
+        this(monitor, (Harvester) null);
     }
 
     @Inject
