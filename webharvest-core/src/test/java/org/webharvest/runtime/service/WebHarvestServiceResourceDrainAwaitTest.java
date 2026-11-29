@@ -39,6 +39,12 @@ public class WebHarvestServiceResourceDrainAwaitTest {
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
+            try {
+                tracked.awaitResourceDrainCompletion(-1);
+                org.testng.Assert.fail("Negative resource-drain wait timeout must be rejected");
+            } catch (IllegalArgumentException expected) {
+                // Invalid timeout is rejected before waiting.
+            }
 
             assertTrue(session.awaitCompletion(5000), "Business execution should complete");
             assertTrue(tracked.awaitExecutionCompletion(5000), "Worker invocation should exit");
@@ -53,6 +59,7 @@ public class WebHarvestServiceResourceDrainAwaitTest {
             listener.releaseClose.countDown();
             assertTrue(tracked.awaitResourceDrainCompletion(5000),
                 "The host wait should complete after diagnostics are published");
+            tracked.awaitResourceDrainCompletion();
             assertTrue(tracked.isResourceDrainComplete());
             assertEquals(tracked.getResourceDiagnostics().get(0).getState(), "CLOSED");
 
