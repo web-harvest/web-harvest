@@ -44,6 +44,7 @@ import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.resource.ExecutionResourceAccess.ResourceState;
 import org.webharvest.runtime.resource.LedgerExecutionResourceCoordinator;
+import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
 import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ScraperSession;
@@ -1252,18 +1253,12 @@ public class WebHarvestServiceImpl implements WebHarvestService {
 
         private void drainResources(Duration budget) {
             try {
-                List<org.webharvest.runtime.resource.LedgerExecutionResourceContext.DrainReport> reports =
+                List<LedgerExecutionResourceContext.DrainReport> reports =
                     resourceCoordinator.markOwnerQuiescentAndDrain(budget);
                 List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
-                for (org.webharvest.runtime.resource.LedgerExecutionResourceContext.DrainReport report
+                for (LedgerExecutionResourceContext.DrainReport report
                         : reports) {
-                    diagnostics.add(new SessionResourceDiagnostic(
-                        report.getResourceId(),
-                        report.getState().name(),
-                        report.getActiveLeases(),
-                        report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
-                        failureType(report.getAbortFailure()),
-                        failureType(report.getCloseFailure())));
+                    diagnostics.add(toDiagnostic(report));
                     if (report.getState() != ResourceState.CLOSED) {
                         LOG.warn("Resource {} for session {} remains {} (active leases: {}, abort: {})",
                             report.getResourceId(), session.getSessionId(),
@@ -1279,23 +1274,37 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                     }
                 }
                 session.recordResourceDiagnostics(diagnostics);
-            } catch (InterruptedException interrupted) {
-                session.recordResourceDiagnostics(java.util.Collections.singletonList(
-                    new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
-                        "UNKNOWN", null, interrupted.getClass().getName())));
+            } catch (LedgerExecutionResourceContext.DrainInterruptedException interrupted) {
+                List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
+                for (LedgerExecutionResourceContext.DrainReport report : interrupted.getReports()) {
+                    diagnostics.add(toDiagnostic(report));
+                }
+                diagnostics.add(new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
+                    "UNKNOWN", null, null, interrupted.getClass().getName()));
+                session.recordResourceDiagnostics(diagnostics);
                 Thread.currentThread().interrupt();
                 LOG.warn("Interrupted while draining resources for session {} (owner {})",
                     session.getSessionId(), session.getExecutionOwner(), interrupted);
             } catch (RuntimeException | Error drainFailure) {
                 session.recordResourceDiagnostics(java.util.Collections.singletonList(
                     new SessionResourceDiagnostic("<owner-drain>", "DRAIN_FAILED", -1,
-                        "UNKNOWN", null, drainFailure.getClass().getName())));
+                        "UNKNOWN", null, null, drainFailure.getClass().getName())));
                 // Keep the failure visible with its owner identity and through the
                 // service-owned Future, not only in an unread executor Future.
                 LOG.error("Fatal resource drain failure for session {} (owner {})",
                     session.getSessionId(), session.getExecutionOwner(), drainFailure);
                 throw drainFailure;
             }
+        }
+
+        private SessionResourceDiagnostic toDiagnostic(LedgerExecutionResourceContext.DrainReport report) {
+            return new SessionResourceDiagnostic(
+                report.getResourceId(),
+                report.getState().name(),
+                report.getActiveLeases(),
+                report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
+                failureType(report.getAbortFailure()),
+                failureType(report.getCloseFailure()));
         }
 
         private String failureType(Throwable failure) {
