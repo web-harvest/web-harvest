@@ -45,6 +45,7 @@ import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
+import org.webharvest.runtime.session.SessionResourceDiagnostic;
 import org.webharvest.runtime.session.SessionStatus;
 import org.webharvest.runtime.session.TerminationDisposition;
 import org.webharvest.runtime.session.events.SessionCreatedEvent;
@@ -510,6 +511,11 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertNotNull(listener.resource);
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.CLOSE_FAILED);
             assertSame(listener.resource.getCloseFailure(), listener.closeFailure);
+            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            assertEquals(tracked.getResourceDiagnostics().size(), 1);
+            SessionResourceDiagnostic diagnostic = tracked.getResourceDiagnostics().get(0);
+            assertEquals(diagnostic.getState(), "CLOSE_FAILED");
+            assertEquals(diagnostic.getCloseFailureType(), listener.closeFailure.getClass().getName());
         } finally {
             service.shutdown();
         }
@@ -569,6 +575,12 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
             assertEquals(listener.resource.getActiveLeaseCount(), 1,
                 "Interrupted drain must not close a resource while its lease is active");
+            SessionResourceDiagnostic diagnostic =
+                tracked.getResourceDiagnostics().stream()
+                    .filter(item -> "test/interrupted-drain".equals(item.getResourceId()))
+                    .findFirst().orElseThrow(AssertionError::new);
+            assertEquals(diagnostic.getState(), "QUARANTINED");
+            assertEquals(diagnostic.getActiveLeaseCount(), 1);
 
             listener.lease.close();
             long closeDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
