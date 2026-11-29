@@ -62,6 +62,7 @@ public final class ExecutionScopeContext implements AutoCloseable {
 
     private final Map<Object, Boolean> subscribers =
         new IdentityHashMap<Object, Boolean>();
+    private final Object closeMonitor = new Object();
     private Harvester harvester;
     private boolean active;
     private boolean closed;
@@ -111,47 +112,55 @@ public final class ExecutionScopeContext implements AutoCloseable {
 
     /** Retires every subscriber before the owning Guice scope is exited. */
     @Override
-    public synchronized void close() {
-        if (closed && subscribers.isEmpty()) {
-            return;
-        }
-        closed = true;
-        active = false;
-        Throwable firstFailure = null;
-        List<Object> snapshot = new ArrayList<Object>(subscribers.keySet());
-        for (Object subscriber : snapshot) {
-            try {
-                if (subscriber instanceof ScopedSubscriber) {
-                    ((ScopedSubscriber) subscriber).onScopeClosed();
+    public void close() {
+        // Serialize concurrent close attempts without holding this context's
+        // registration monitor while invoking arbitrary subscriber callbacks.
+        synchronized (closeMonitor) {
+            List<Object> snapshot;
+            synchronized (this) {
+                if (closed && subscribers.isEmpty()) {
+                    return;
                 }
-            } catch (Throwable failure) {
-                firstFailure = combineFailures(firstFailure, failure);
+                closed = true;
+                active = false;
+                snapshot = new ArrayList<Object>(subscribers.keySet());
             }
 
-            boolean unregistered = false;
-            try {
-                unregister(subscriber);
-                unregistered = true;
-            } catch (Throwable failure) {
-                firstFailure = combineFailures(firstFailure, failure);
+            Throwable firstFailure = null;
+            for (Object subscriber : snapshot) {
+                try {
+                    if (subscriber instanceof ScopedSubscriber) {
+                        ((ScopedSubscriber) subscriber).onScopeClosed();
+                    }
+                } catch (Throwable failure) {
+                    firstFailure = combineFailures(firstFailure, failure);
+                }
+
+                boolean unregistered = false;
+                try {
+                    unregister(subscriber);
+                    unregistered = true;
+                } catch (Throwable failure) {
+                    firstFailure = combineFailures(firstFailure, failure);
+                }
+
+                // Retain failed unregistrations for a later close() retry.
+                // A callback failure alone must not retain an unregistered subscriber.
+                if (unregistered) {
+                    synchronized (this) {
+                        subscribers.remove(subscriber);
+                        eventBuses.remove(subscriber);
+                    }
+                }
             }
 
-            // Keep a failed unregistration tracked so a later close() can retry.
-            // A callback failure alone must not retain an already-unregistered subscriber.
-            if (unregistered) {
-                subscribers.remove(subscriber);
-                eventBuses.remove(subscriber);
+            if (firstFailure instanceof Error) {
+                throw (Error) firstFailure;
             }
-        }
-        if (firstFailure instanceof Error) {
-            throw (Error) firstFailure;
-        }
-        if (firstFailure instanceof RuntimeException) {
-            throw new IllegalStateException(
-                "Execution subscribers could not be retired", firstFailure);
-        }
-        if (firstFailure != null) {
-            throw new IllegalStateException("Execution subscribers could not be retired", firstFailure);
+            if (firstFailure != null) {
+                throw new IllegalStateException(
+                    "Execution subscribers could not be retired", firstFailure);
+            }
         }
     }
 
