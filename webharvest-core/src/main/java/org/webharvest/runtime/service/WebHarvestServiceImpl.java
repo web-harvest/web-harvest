@@ -300,12 +300,13 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                 return;
             }
 
-            DynamicScopeContext context = new ScraperContext();
+            ScraperContext context = new ScraperContext();
             context.setConfig(session.getConfig());
             context.setEventBus(eventBus);
             context.setSession(session);
             context.setExecutionOwner(session.getExecutionOwner());
             context.setResourceAccess(task.resourceCoordinator.getAccess());
+            context.freezeExecutionBindings();
 
             if (task.options.hasTimeout()) {
                 timeoutFuture = timeoutScheduler.schedule(
