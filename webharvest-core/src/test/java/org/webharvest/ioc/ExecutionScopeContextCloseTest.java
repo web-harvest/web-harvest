@@ -6,6 +6,7 @@
 package org.webharvest.ioc;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.testng.annotations.Test;
 import org.webharvest.Harvester;
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 /** Regression tests for execution-scoped subscriber retirement. */
@@ -101,6 +103,44 @@ public class ExecutionScopeContextCloseTest {
             assertEquals(sharedFailure.getSuppressed().length, 0);
         }
         verify(eventBus, times(2)).unregister(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    public void invokesScopeCloseCallbacksWithoutHoldingRegistrationMonitor() {
+        EventBus eventBus = new EventBus();
+        ExecutionScopeContext context = new ExecutionScopeContext();
+        AtomicReference<Harvester> observedOwner = new AtomicReference<Harvester>();
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Harvester owner = mock(Harvester.class);
+
+        context.begin(owner);
+        context.register(eventBus, new ExecutionScopeContext.ScopedSubscriber() {
+            @Override
+            public void onScopeClosed() {
+                Thread observer = new Thread(() -> {
+                    try {
+                        observedOwner.set(context.getHarvester());
+                    } catch (Throwable thrown) {
+                        failure.set(thrown);
+                    }
+                });
+                observer.setDaemon(true);
+                observer.start();
+                try {
+                    observer.join(1000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                assertTrue(!observer.isAlive(),
+                    "Scope callback must not hold the registration monitor");
+            }
+        });
+
+        context.close();
+
+        assertSame(observedOwner.get(), owner);
+        assertEquals(failure.get(), null);
     }
 
     @Test
