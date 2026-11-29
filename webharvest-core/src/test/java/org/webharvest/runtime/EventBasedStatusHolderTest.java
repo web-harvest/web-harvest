@@ -122,7 +122,7 @@ public class EventBasedStatusHolderTest {
 
 
     @Test
-    public void ignoresEventsOwnedByAnotherHarvester() {
+    public void ignoresEventsOwnedByAnotherHarvester() throws Exception {
         Harvester owner = mock(Harvester.class);
         Harvester foreign = mock(Harvester.class);
         ExecutionScopeContext scope = new ExecutionScopeContext();
@@ -147,7 +147,7 @@ public class EventBasedStatusHolderTest {
     }
 
     @Test
-    public void exitEventRequiresMatchingHarvesterOwner() {
+    public void exitEventRequiresMatchingHarvesterOwner() throws Exception {
         Harvester owner = mock(Harvester.class);
         Harvester foreign = mock(Harvester.class);
         ExecutionScopeContext scope = new ExecutionScopeContext();
