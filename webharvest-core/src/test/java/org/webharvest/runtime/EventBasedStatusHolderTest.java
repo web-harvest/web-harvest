@@ -176,6 +176,54 @@ public class EventBasedStatusHolderTest {
     }
 
     @Test
+    public void terminalTransitionReleasesBlockedResumeCallback() throws Exception {
+        CountDownLatch callbackStarted = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread callback = new Thread(() -> {
+            callbackStarted.countDown();
+            try {
+                holder.resume(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        }, "blocked-resume-callback");
+
+        callback.start();
+        org.testng.Assert.assertTrue(callbackStarted.await(2, TimeUnit.SECONDS));
+        holder.exit(null);
+        callback.join(TimeUnit.SECONDS.toMillis(2));
+
+        org.testng.Assert.assertFalse(callback.isAlive(),
+            "A terminal transition must release callbacks waiting for PAUSED");
+        assertEquals(ScraperState.EXIT, holder.getStatus());
+        org.testng.Assert.assertNull(failure.get());
+    }
+
+    @Test
+    public void scopeRetirementReleasesBlockedResumeCallback() throws Exception {
+        CountDownLatch callbackStarted = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread callback = new Thread(() -> {
+            callbackStarted.countDown();
+            try {
+                holder.resume(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        }, "retired-resume-callback");
+
+        callback.start();
+        org.testng.Assert.assertTrue(callbackStarted.await(2, TimeUnit.SECONDS));
+        holder.onScopeClosed();
+        callback.join(TimeUnit.SECONDS.toMillis(2));
+
+        org.testng.Assert.assertFalse(callback.isAlive(),
+            "Scope retirement must release callbacks waiting for PAUSED");
+        assertEquals(ScraperState.RUNNING, holder.getStatus());
+        org.testng.Assert.assertNull(failure.get());
+    }
+
+    @Test
     public void interruptedPauseWaitPreservesInterruptedException() throws Exception {
         holder.pause(null);
         CountDownLatch callbackStarted = new CountDownLatch(1);
