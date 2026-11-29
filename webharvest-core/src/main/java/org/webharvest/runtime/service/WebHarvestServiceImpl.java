@@ -51,6 +51,7 @@ import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
+import org.webharvest.runtime.session.SessionResourceDiagnostic;
 import org.webharvest.ioc.RuntimeRegistrationCoordinator;
 import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 
@@ -1254,8 +1255,18 @@ public class WebHarvestServiceImpl implements WebHarvestService {
 
         private void drainResources(Duration budget) {
             try {
+                List<org.webharvest.runtime.resource.LedgerExecutionResourceContext.DrainReport> reports =
+                    resourceCoordinator.markOwnerQuiescentAndDrain(budget);
+                List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
                 for (org.webharvest.runtime.resource.LedgerExecutionResourceContext.DrainReport report
-                    : resourceCoordinator.markOwnerQuiescentAndDrain(budget)) {
+                        : reports) {
+                    diagnostics.add(new SessionResourceDiagnostic(
+                        report.getResourceId(),
+                        report.getState().name(),
+                        report.getActiveLeases(),
+                        report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
+                        failureType(report.getAbortFailure()),
+                        failureType(report.getCloseFailure())));
                     if (report.getState() != ResourceState.CLOSED) {
                         LOG.warn("Resource {} for session {} remains {} (active leases: {}, abort: {})",
                             report.getResourceId(), session.getSessionId(),
@@ -1270,18 +1281,28 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                         LOG.warn("Resource close failed for {}", report.getResourceId(), report.getCloseFailure());
                     }
                 }
+                session.recordResourceDiagnostics(diagnostics);
             } catch (InterruptedException interrupted) {
+                session.recordResourceDiagnostics(java.util.Collections.singletonList(
+                    new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
+                        "UNKNOWN", null, interrupted.getClass().getName())));
                 Thread.currentThread().interrupt();
                 LOG.warn("Interrupted while draining resources for session {} (owner {})",
                     session.getSessionId(), session.getExecutionOwner(), interrupted);
             } catch (RuntimeException | Error drainFailure) {
-                // submit() wraps task failures in FutureTask; without this log, a fatal
-                // cleanup failure can be retained by an unread Future and become invisible.
-                // Keep the failure visible with its owner identity, then preserve propagation.
+                session.recordResourceDiagnostics(java.util.Collections.singletonList(
+                    new SessionResourceDiagnostic("<owner-drain>", "DRAIN_FAILED", -1,
+                        "UNKNOWN", null, drainFailure.getClass().getName())));
+                // Keep the failure visible with its owner identity and through the
+                // service-owned Future, not only in an unread executor Future.
                 LOG.error("Fatal resource drain failure for session {} (owner {})",
                     session.getSessionId(), session.getExecutionOwner(), drainFailure);
                 throw drainFailure;
             }
+        }
+
+        private String failureType(Throwable failure) {
+            return failure == null ? null : failure.getClass().getName();
         }
     }
 
