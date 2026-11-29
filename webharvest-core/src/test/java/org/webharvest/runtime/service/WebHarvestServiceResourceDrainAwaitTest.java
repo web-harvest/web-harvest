@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.session.ResourceDrainTrackedSession;
+import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.events.SessionStartedEvent;
@@ -26,6 +27,13 @@ import static org.testng.Assert.assertTrue;
 
 /** Separates observed worker exit from completion of owner-resource cleanup. */
 public class WebHarvestServiceResourceDrainAwaitTest {
+
+    @Test
+    public void directlyConstructedSessionDoesNotClaimServiceOwnedDrainCapability() {
+        ScraperSessionImpl manual = new ScraperSessionImpl("manual-session", null, mock(Config.class));
+        assertFalse(manual instanceof ResourceDrainTrackedSession,
+            "Only sessions whose drain is owned by WebHarvestService may expose the drain wait");
+    }
 
     @Test
     public void hostCanAwaitResourceDrainAfterWorkerExit() throws Exception {
