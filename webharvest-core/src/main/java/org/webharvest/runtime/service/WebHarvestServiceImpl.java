@@ -620,6 +620,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      */
     private boolean retireRuntimeComponents(long deadline) throws InterruptedException {
         Throwable failure = null;
+        boolean resourcesCompleted = true;
         try {
             registrationCoordinator.close();
         } catch (RuntimeException | Error registrationFailure) {
@@ -631,7 +632,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             if (!result.isComplete()) {
                 LOG.warn("Runtime resource retirement exceeded the shutdown wait budget; "
                     + "close actions remain in progress");
-                return false;
+                resourcesCompleted = false;
             }
             if (result.getFailure() != null) {
                 failure = appendRetirementFailure(failure, result.getFailure());
@@ -645,7 +646,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             failure = appendRetirementFailure(failure, schedulerFailure);
         }
         rethrowRetirementFailure(failure);
-        return true;
+        return resourcesCompleted;
     }
 
     private static Throwable appendRetirementFailure(final Throwable current,
