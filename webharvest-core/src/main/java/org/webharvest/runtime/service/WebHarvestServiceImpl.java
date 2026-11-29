@@ -1283,9 +1283,23 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                 }
                 session.recordResourceDiagnostics(diagnostics);
             } catch (InterruptedException interrupted) {
-                session.recordResourceDiagnostics(java.util.Collections.singletonList(
-                    new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
-                        "UNKNOWN", null, interrupted.getClass().getName())));
+                List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
+                if (interrupted instanceof LedgerExecutionResourceContext.DrainInterruptedException) {
+                    LedgerExecutionResourceContext.DrainInterruptedException partial =
+                        (LedgerExecutionResourceContext.DrainInterruptedException) interrupted;
+                    for (LedgerExecutionResourceContext.DrainReport report : partial.getReports()) {
+                        diagnostics.add(new SessionResourceDiagnostic(
+                            report.getResourceId(),
+                            report.getState().name(),
+                            report.getActiveLeases(),
+                            report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
+                            failureType(report.getAbortFailure()),
+                            failureType(report.getCloseFailure())));
+                    }
+                }
+                diagnostics.add(new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
+                    "UNKNOWN", null, interrupted.getClass().getName()));
+                session.recordResourceDiagnostics(diagnostics);
                 Thread.currentThread().interrupt();
                 LOG.warn("Interrupted while draining resources for session {} (owner {})",
                     session.getSessionId(), session.getExecutionOwner(), interrupted);
