@@ -1299,7 +1299,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                     }
                 }
                 diagnostics.add(new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
-                    "UNKNOWN", null, interrupted.getClass().getName()));
+                    "UNKNOWN", null, null, interrupted.getClass().getName()));
                 session.recordResourceDiagnostics(diagnostics);
                 Thread.currentThread().interrupt();
                 LOG.warn("Interrupted while draining resources for session {} (owner {})",
@@ -1307,7 +1307,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             } catch (RuntimeException | Error drainFailure) {
                 session.recordResourceDiagnostics(java.util.Collections.singletonList(
                     new SessionResourceDiagnostic("<owner-drain>", "DRAIN_FAILED", -1,
-                        "UNKNOWN", null, drainFailure.getClass().getName())));
+                        "UNKNOWN", null, null, drainFailure.getClass().getName())));
                 // Keep the failure visible with its owner identity and through the
                 // service-owned Future, not only in an unread executor Future.
                 LOG.error("Fatal resource drain failure for session {} (owner {})",
