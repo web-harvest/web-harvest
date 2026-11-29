@@ -546,6 +546,12 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(listener.closeCount.get(), 1);
             assertTrue(listener.resource.getAbortFailure() instanceof IllegalStateException,
                 "Abort failure must remain observable even when the later close succeeds");
+            SessionResourceDiagnostic diagnostic =
+                tracked.getResourceDiagnostics().stream()
+                    .filter(item -> "test/abort-failure".equals(item.getResourceId()))
+                    .findFirst().orElseThrow(AssertionError::new);
+            assertEquals(diagnostic.getState(), "CLOSED");
+            assertEquals(diagnostic.getAbortFailureType(), IllegalStateException.class.getName());
         } finally {
             service.shutdown();
         }
