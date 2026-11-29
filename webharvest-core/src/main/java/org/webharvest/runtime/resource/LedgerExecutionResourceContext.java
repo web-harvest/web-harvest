@@ -196,33 +196,9 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             throw new IllegalStateException("Resource drain failed", fatalFailure);
         }
         if (interruption != null) {
-            throw new DrainInterruptedException(interruption, reports);
+            throw interruption;
         }
         return Collections.unmodifiableList(reports);
-    }
-
-    /**
-     * Interruption outcome that preserves every per-resource report collected
-     * during the drain attempt. Callers can expose partial cleanup diagnostics
-     * without confusing interruption with a successful or empty drain.
-     */
-    public static final class DrainInterruptedException extends InterruptedException {
-        private final List<DrainReport> reports;
-
-        private DrainInterruptedException(InterruptedException cause, List<DrainReport> reports) {
-            super(cause.getMessage());
-            initCause(cause);
-            for (Throwable suppressed : cause.getSuppressed()) {
-                if (suppressed != this && suppressed != cause) {
-                    addSuppressed(suppressed);
-                }
-            }
-            this.reports = Collections.unmodifiableList(new ArrayList<>(reports));
-        }
-
-        public List<DrainReport> getReports() {
-            return reports;
-        }
     }
 
     private void retryDrain(Handle handle) {
