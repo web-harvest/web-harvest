@@ -64,7 +64,8 @@ import com.google.inject.Inject;
 public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeContext.ScopedSubscriber {
 
     private final Monitor monitor;
-    private final Harvester executionOwner;
+    private volatile Harvester executionOwner;
+    private volatile boolean executionActive = true;
     private final Monitor.Guard pauseGuard;
     private final Monitor.Guard continueGuard;
 
@@ -129,7 +130,11 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         }
         try {
             monitor.enterWhen(pauseGuard);
-            status = ScraperState.PAUSED;
+            synchronized (this) {
+                if (belongsToExecution(event)) {
+                    status = ScraperState.PAUSED;
+                }
+            }
         } finally {
             monitor.leave();
         }
@@ -151,7 +156,11 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         }
         try {
             monitor.enterWhen(continueGuard);
-            status = ScraperState.RUNNING;
+            synchronized (this) {
+                if (belongsToExecution(event)) {
+                    status = ScraperState.RUNNING;
+                }
+            }
         } finally {
             monitor.leave();
         }
@@ -169,7 +178,11 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         if (!belongsToExecution(event)) {
             return;
         }
-        status = ScraperState.STOPPED;
+        synchronized (this) {
+            if (belongsToExecution(event)) {
+                status = ScraperState.STOPPED;
+            }
+        }
     }
 
     /**
@@ -184,14 +197,24 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         if (!belongsToExecution(event)) {
             return;
         }
-        status = ScraperState.EXIT;
+        synchronized (this) {
+            if (belongsToExecution(event)) {
+                status = ScraperState.EXIT;
+            }
+        }
     }
 
     private boolean belongsToExecution(final HarvesterEvent event) {
         // The one-argument constructor is retained for direct legacy use and
         // unit tests. Guice-created scoped holders always capture an owner.
-        return executionOwner == null
-            || (event != null && event.getHarvester() == executionOwner);
+        return executionActive && (executionOwner == null
+            || (event != null && event.getHarvester() == executionOwner));
+    }
+
+    @Override
+    public synchronized void onScopeClosed() {
+        executionActive = false;
+        executionOwner = null;
     }
 
     /**
