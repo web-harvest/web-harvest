@@ -102,14 +102,14 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         this.pauseGuard = new Monitor.Guard(monitor) {
             @Override
             public boolean isSatisfied() {
-                return status == ScraperState.RUNNING;
+                return status == ScraperState.RUNNING || isTerminalOrRetired();
             }
         };
         this.continueGuard = new Monitor.Guard(monitor) {
 
             @Override
             public boolean isSatisfied() {
-                return status == ScraperState.PAUSED;
+                return status == ScraperState.PAUSED || isTerminalOrRetired();
             }
         };
     }
@@ -128,15 +128,18 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         if (!belongsToExecution(event)) {
             return;
         }
+        boolean acquired = false;
         try {
             monitor.enterWhen(pauseGuard);
-            synchronized (this) {
-                if (belongsToExecution(event)) {
-                    status = ScraperState.PAUSED;
-                }
+            acquired = true;
+            if (belongsToExecution(event) && status == ScraperState.RUNNING) {
+                status = ScraperState.PAUSED;
+                monitor.signalAllWaiters();
             }
         } finally {
-            monitor.leave();
+            if (acquired) {
+                monitor.leave();
+            }
         }
     }
 
@@ -154,15 +157,18 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         if (!belongsToExecution(event)) {
             return;
         }
+        boolean acquired = false;
         try {
             monitor.enterWhen(continueGuard);
-            synchronized (this) {
-                if (belongsToExecution(event)) {
-                    status = ScraperState.RUNNING;
-                }
+            acquired = true;
+            if (belongsToExecution(event) && status == ScraperState.PAUSED) {
+                status = ScraperState.RUNNING;
+                monitor.signalAllWaiters();
             }
         } finally {
-            monitor.leave();
+            if (acquired) {
+                monitor.leave();
+            }
         }
     }
 
@@ -178,10 +184,14 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         if (!belongsToExecution(event)) {
             return;
         }
-        synchronized (this) {
+        monitor.enter();
+        try {
             if (belongsToExecution(event)) {
                 status = ScraperState.STOPPED;
+                monitor.signalAllWaiters();
             }
+        } finally {
+            monitor.leave();
         }
     }
 
@@ -197,10 +207,14 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         if (!belongsToExecution(event)) {
             return;
         }
-        synchronized (this) {
+        monitor.enter();
+        try {
             if (belongsToExecution(event)) {
                 status = ScraperState.EXIT;
+                monitor.signalAllWaiters();
             }
+        } finally {
+            monitor.leave();
         }
     }
 
@@ -212,16 +226,34 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
     }
 
     @Override
-    public synchronized void onScopeClosed() {
-        executionActive = false;
-        executionOwner = null;
+    public void onScopeClosed() {
+        monitor.enter();
+        try {
+            executionActive = false;
+            executionOwner = null;
+            monitor.signalAllWaiters();
+        } finally {
+            monitor.leave();
+        }
     }
 
     /**
      * {@inheritDoc}
      */
     public ScraperState getStatus() {
-        return status;
+        monitor.enter();
+        try {
+            return status;
+        } finally {
+            monitor.leave();
+        }
+    }
+
+    /** Must be evaluated while the Monitor is held by a guard. */
+    private boolean isTerminalOrRetired() {
+        return !executionActive || status == ScraperState.FINISHED
+            || status == ScraperState.ERROR || status == ScraperState.STOPPED
+            || status == ScraperState.EXIT;
     }
 
 }
