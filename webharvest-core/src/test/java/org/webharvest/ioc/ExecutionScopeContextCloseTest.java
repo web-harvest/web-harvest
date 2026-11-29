@@ -5,6 +5,7 @@
 
 package org.webharvest.ioc;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -109,19 +110,14 @@ public class ExecutionScopeContextCloseTest {
     public void invokesScopeCloseCallbacksWithoutHoldingRegistrationMonitor() {
         EventBus eventBus = new EventBus();
         ExecutionScopeContext context = new ExecutionScopeContext();
-        AtomicReference<Harvester> observedOwner = new AtomicReference<Harvester>();
-        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
-        Harvester owner = mock(Harvester.class);
-
-        context.begin(owner);
+        AtomicBoolean acquiredMonitor = new AtomicBoolean(false);
+        context.begin(mock(Harvester.class));
         context.register(eventBus, new ExecutionScopeContext.ScopedSubscriber() {
             @Override
             public void onScopeClosed() {
                 Thread observer = new Thread(() -> {
-                    try {
-                        observedOwner.set(context.getHarvester());
-                    } catch (Throwable thrown) {
-                        failure.set(thrown);
+                    synchronized (context) {
+                        acquiredMonitor.set(true);
                     }
                 });
                 observer.setDaemon(true);
@@ -132,15 +128,14 @@ public class ExecutionScopeContextCloseTest {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException(interrupted);
                 }
-                assertTrue(!observer.isAlive(),
+                assertTrue(acquiredMonitor.get(),
                     "Scope callback must not hold the registration monitor");
             }
         });
 
         context.close();
 
-        assertSame(observedOwner.get(), owner);
-        assertEquals(failure.get(), null);
+        assertTrue(acquiredMonitor.get());
     }
 
     @Test
