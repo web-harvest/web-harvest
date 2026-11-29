@@ -118,6 +118,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     private final ReentrantLock completionLock;
     private final Condition completionCondition;
     private final CountDownLatch executionCompletion = new CountDownLatch(1);
+    private final CountDownLatch resourceDrainCompletion = new CountDownLatch(1);
     private final CountDownLatch executionUnresponsive = new CountDownLatch(1);
     private volatile ExecutionState executionState = ExecutionState.NOT_SUBMITTED;
     private volatile TerminationDisposition terminationDisposition = TerminationDisposition.NOT_REQUESTED;
@@ -371,6 +372,29 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     @Override
     public List<SessionResourceDiagnostic> getResourceDiagnostics() {
         return resourceDiagnostics;
+    }
+
+    @Override
+    public boolean isResourceDrainComplete() {
+        return resourceDrainCompletion.getCount() == 0;
+    }
+
+    @Override
+    public void awaitResourceDrainCompletion() throws InterruptedException {
+        resourceDrainCompletion.await();
+    }
+
+    @Override
+    public boolean awaitResourceDrainCompletion(long timeoutMillis) throws InterruptedException {
+        if (timeoutMillis < 0) {
+            throw new IllegalArgumentException("Timeout cannot be negative: " + timeoutMillis);
+        }
+        return resourceDrainCompletion.await(timeoutMillis, TimeUnit.MILLISECONDS);
+    }
+
+    /** Marks the service-owned drain attempt complete after its diagnostics have been published. */
+    public void markResourceDrainCompleted() {
+        resourceDrainCompletion.countDown();
     }
 
     /** Publishes an immutable snapshot after the service-owned resource drain attempt. */
