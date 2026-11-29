@@ -37,6 +37,14 @@ import static org.testng.AssertJUnit.assertEquals;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.webharvest.Harvester;
+import org.webharvest.events.ScraperExecutionPausedEvent;
+import org.webharvest.events.ScraperExecutionContinuedEvent;
+import org.webharvest.events.ScraperExecutionStoppedEvent;
+import org.webharvest.events.ScraperExecutionExitEvent;
+import org.webharvest.ioc.ExecutionScopeContext;
+
+import static org.mockito.Mockito.mock;
 import org.unitils.util.ReflectionUtils;
 
 import com.google.common.util.concurrent.Monitor;
@@ -110,6 +118,46 @@ public class EventBasedStatusHolderTest {
 
         assertEquals("Unexpected status.", holder.getStatus(),
                 ScraperState.EXIT);
+    }
+
+
+    @Test
+    public void ignoresEventsOwnedByAnotherHarvester() {
+        Harvester owner = mock(Harvester.class);
+        Harvester foreign = mock(Harvester.class);
+        ExecutionScopeContext scope = new ExecutionScopeContext();
+        scope.begin(owner);
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(new Monitor(), scope);
+
+        scoped.pause(new ScraperExecutionPausedEvent(foreign));
+        assertEquals(scoped.getStatus(), ScraperState.RUNNING);
+
+        scoped.pause(new ScraperExecutionPausedEvent(owner));
+        assertEquals(scoped.getStatus(), ScraperState.PAUSED);
+
+        scoped.resume(new ScraperExecutionContinuedEvent(foreign));
+        assertEquals(scoped.getStatus(), ScraperState.PAUSED);
+        scoped.resume(new ScraperExecutionContinuedEvent(owner));
+        assertEquals(scoped.getStatus(), ScraperState.RUNNING);
+
+        scoped.stop(new ScraperExecutionStoppedEvent(foreign));
+        assertEquals(scoped.getStatus(), ScraperState.RUNNING);
+        scoped.stop(new ScraperExecutionStoppedEvent(owner));
+        assertEquals(scoped.getStatus(), ScraperState.STOPPED);
+    }
+
+    @Test
+    public void exitEventRequiresMatchingHarvesterOwner() {
+        Harvester owner = mock(Harvester.class);
+        Harvester foreign = mock(Harvester.class);
+        ExecutionScopeContext scope = new ExecutionScopeContext();
+        scope.begin(owner);
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(new Monitor(), scope);
+
+        scoped.exit(new ScraperExecutionExitEvent(foreign, "foreign"));
+        assertEquals(scoped.getStatus(), ScraperState.RUNNING);
+        scoped.exit(new ScraperExecutionExitEvent(owner, "owned"));
+        assertEquals(scoped.getStatus(), ScraperState.EXIT);
     }
 
 
