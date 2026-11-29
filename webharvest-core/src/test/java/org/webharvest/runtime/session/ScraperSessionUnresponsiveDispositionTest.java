@@ -22,6 +22,17 @@ import static org.testng.Assert.assertTrue;
 public class ScraperSessionUnresponsiveDispositionTest {
 
     @Test
+    public void workerExitCompletesUnresponsiveWaitWithoutFalsePositive() throws Exception {
+        ScraperSessionImpl session = new ScraperSessionImpl(
+            "already-exited-session", null, mock(Config.class), new EventBus());
+        session.markExecutionExited();
+
+        assertFalse(session.awaitExecutionUnresponsive(5000),
+            "Observed worker exit must release the wait without claiming unresponsiveness");
+        assertEquals(session.getExecutionState(), ExecutionState.EXITED);
+    }
+
+    @Test
     public void killDispositionIsPublishedBeforeUnresponsiveWaitersAreReleased() throws Exception {
         ScraperSessionImpl session = new ScraperSessionImpl(
             "unresponsive-session", null, mock(Config.class), new EventBus());
