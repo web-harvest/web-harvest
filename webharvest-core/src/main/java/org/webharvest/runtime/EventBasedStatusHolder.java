@@ -132,15 +132,15 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         try {
             monitor.enterWhen(pauseGuard);
             acquired = true;
+            if (belongsToExecution(event) && status == ScraperState.RUNNING) {
+                status = ScraperState.PAUSED;
+            }
         } catch (InterruptedException interrupted) {
             // Guava Monitor clears the interrupt flag when enterWhen is interrupted.
             // EventBus isolates subscriber exceptions, so restore the flag here
             // before allowing the InterruptedException to leave this callback.
             Thread.currentThread().interrupt();
             throw interrupted;
-            if (belongsToExecution(event) && status == ScraperState.RUNNING) {
-                status = ScraperState.PAUSED;
-            }
         } finally {
             if (acquired) {
                 monitor.leave();
@@ -166,15 +166,15 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         try {
             monitor.enterWhen(continueGuard);
             acquired = true;
+            if (belongsToExecution(event) && status == ScraperState.PAUSED) {
+                status = ScraperState.RUNNING;
+            }
         } catch (InterruptedException interrupted) {
             // Guava Monitor clears the interrupt flag when enterWhen is interrupted.
             // EventBus isolates subscriber exceptions, so restore the flag here
             // before allowing the InterruptedException to leave this callback.
             Thread.currentThread().interrupt();
             throw interrupted;
-            if (belongsToExecution(event) && status == ScraperState.PAUSED) {
-                status = ScraperState.RUNNING;
-            }
         } finally {
             if (acquired) {
                 monitor.leave();
