@@ -66,10 +66,17 @@ public final class EventBusTypeListener implements TypeListener {
 
         final Provider<RuntimeRegistrationCoordinator> coordinatorProvider =
             typeEncounter.getProvider(RuntimeRegistrationCoordinator.class);
+        final Provider<ExecutionScopeContext> executionScopeProvider =
+            typeEncounter.getProvider(ExecutionScopeContext.class);
         typeEncounter.register(new InjectionListener<I>() {
             @Override
             public void afterInjection(final I instance) {
-                coordinatorProvider.get().registerSubscriber(instance);
+                RuntimeRegistrationCoordinator coordinator = coordinatorProvider.get();
+                if (instance instanceof ExecutionScopeContext.ScopedSubscriber) {
+                    coordinator.registerExecutionSubscriber(instance, executionScopeProvider.get());
+                } else {
+                    coordinator.registerSubscriber(instance);
+                }
                 LOG.info("Subscribed to events {}", instance);
             }
         });
