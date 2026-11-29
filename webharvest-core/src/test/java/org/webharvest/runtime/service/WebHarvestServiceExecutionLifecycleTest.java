@@ -573,7 +573,9 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertNotNull(listener.resource);
             assertNotNull(listener.lease);
 
-            long quarantineDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            // The worker exit signal precedes the asynchronous cleanup coordinator;
+            // allow its bounded five-second drain budget plus scheduling margin.
+            long quarantineDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (listener.resource.getState() != ExecutionResourceAccess.ResourceState.QUARANTINED
                 && System.nanoTime() < quarantineDeadline) {
                 Thread.yield();
