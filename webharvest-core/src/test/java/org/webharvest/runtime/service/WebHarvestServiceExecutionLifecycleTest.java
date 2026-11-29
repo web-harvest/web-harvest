@@ -376,6 +376,42 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
+    public void resourceDrainRunsOnCleanupCoordinatorAfterSessionWorkerInvocationReturns()
+            throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicReference<Thread> workerThread = new AtomicReference<>();
+        AtomicReference<Thread> closeThread = new AtomicReference<>();
+        CountDownLatch resourceClosed = new CountDownLatch(1);
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                Thread worker = Thread.currentThread();
+                workerThread.set(worker);
+                event.getSession().getContext().getResourceAccess().registerSessionResource(
+                    "test/worker-exit-before-drain", null, () -> {
+                        closeThread.set(Thread.currentThread());
+                        resourceClosed.countDown();
+                    });
+            }
+        });
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+
+        try {
+            service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertTrue(resourceClosed.await(5, TimeUnit.SECONDS),
+                "Resource drain must complete after the submitted worker invocation returns");
+            assertNotNull(workerThread.get());
+            assertNotNull(closeThread.get());
+            assertTrue(workerThread.get() != closeThread.get(),
+                "Resource close must run on the separate cleanup coordinator, not the session worker");
+            assertTrue(closeThread.get().getName().startsWith("webharvest-session-cleanup-"));
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
     public void testCancellationAbortsSessionResourcesBeforeWorkerExit() throws InterruptedException {
         EventBus eventBus = new EventBus();
         BlockingResourceListener listener = new BlockingResourceListener();
