@@ -41,6 +41,8 @@ import org.webharvest.events.ScraperExecutionPausedEvent;
 import org.webharvest.events.ScraperExecutionStoppedEvent;
 import org.webharvest.ioc.ExecutionScopeContext;
 
+import java.util.concurrent.TimeUnit;
+
 import com.google.common.eventbus.Subscribe;
 import com.google.common.util.concurrent.Monitor;
 import com.google.inject.Inject;
@@ -66,6 +68,13 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
     private final Monitor monitor;
     private volatile Harvester executionOwner;
     private volatile boolean executionActive = true;
+
+    private static final long CALLBACK_QUIESCENCE_TIMEOUT_NANOS =
+        TimeUnit.SECONDS.toNanos(5);
+
+    private final Object callbackLifecycleMonitor = new Object();
+    private boolean callbackAdmissionOpen = true;
+    private int callbacksInFlight;
     private final Monitor.Guard pauseGuard;
     private final Monitor.Guard continueGuard;
 
@@ -125,12 +134,16 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
     @Subscribe
     public void pause(final ScraperExecutionPausedEvent event)
             throws InterruptedException {
-        if (!belongsToExecution(event)) {
+        if (!beginCallback()) {
             return;
         }
-        boolean acquired = false;
         try {
-            monitor.enterWhen(pauseGuard);
+            if (!belongsToExecution(event)) {
+                return;
+            }
+            boolean acquired = false;
+            try {
+                monitor.enterWhen(pauseGuard);
             acquired = true;
             if (belongsToExecution(event) && status == ScraperState.RUNNING) {
                 status = ScraperState.PAUSED;
@@ -141,10 +154,13 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
             // before allowing the InterruptedException to leave this callback.
             Thread.currentThread().interrupt();
             throw interrupted;
-        } finally {
-            if (acquired) {
-                monitor.leave();
+            } finally {
+                if (acquired) {
+                    monitor.leave();
+                }
             }
+        } finally {
+            endCallback();
         }
     }
 
@@ -159,12 +175,16 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
     @Subscribe
     public void resume(final ScraperExecutionContinuedEvent event)
             throws InterruptedException {
-        if (!belongsToExecution(event)) {
+        if (!beginCallback()) {
             return;
         }
-        boolean acquired = false;
         try {
-            monitor.enterWhen(continueGuard);
+            if (!belongsToExecution(event)) {
+                return;
+            }
+            boolean acquired = false;
+            try {
+                monitor.enterWhen(continueGuard);
             acquired = true;
             if (belongsToExecution(event) && status == ScraperState.PAUSED) {
                 status = ScraperState.RUNNING;
@@ -175,10 +195,13 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
             // before allowing the InterruptedException to leave this callback.
             Thread.currentThread().interrupt();
             throw interrupted;
-        } finally {
-            if (acquired) {
-                monitor.leave();
+            } finally {
+                if (acquired) {
+                    monitor.leave();
+                }
             }
+        } finally {
+            endCallback();
         }
     }
 
@@ -191,16 +214,23 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
      */
     @Subscribe
     public void stop(final ScraperExecutionStoppedEvent event) {
-        if (!belongsToExecution(event)) {
+        if (!beginCallback()) {
             return;
         }
-        monitor.enter();
         try {
-            if (belongsToExecution(event)) {
-                status = ScraperState.STOPPED;
+            if (!belongsToExecution(event)) {
+                return;
+            }
+            monitor.enter();
+            try {
+                if (belongsToExecution(event)) {
+                    status = ScraperState.STOPPED;
+                }
+            } finally {
+                monitor.leave();
             }
         } finally {
-            monitor.leave();
+            endCallback();
         }
     }
 
@@ -213,16 +243,62 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
      */
     @Subscribe
     public void exit(final ScraperExecutionExitEvent event) {
-        if (!belongsToExecution(event)) {
+        if (!beginCallback()) {
             return;
         }
-        monitor.enter();
         try {
-            if (belongsToExecution(event)) {
-                status = ScraperState.EXIT;
+            if (!belongsToExecution(event)) {
+                return;
+            }
+            monitor.enter();
+            try {
+                if (belongsToExecution(event)) {
+                    status = ScraperState.EXIT;
+                }
+            } finally {
+                monitor.leave();
             }
         } finally {
-            monitor.leave();
+            endCallback();
+        }
+    }
+
+    private boolean beginCallback() {
+        synchronized (callbackLifecycleMonitor) {
+            if (!callbackAdmissionOpen) {
+                return false;
+            }
+            callbacksInFlight++;
+            return true;
+        }
+    }
+
+    private void endCallback() {
+        synchronized (callbackLifecycleMonitor) {
+            callbacksInFlight--;
+            callbackLifecycleMonitor.notifyAll();
+        }
+    }
+
+    private void awaitCallbackQuiescence() {
+        long deadline = System.nanoTime() + CALLBACK_QUIESCENCE_TIMEOUT_NANOS;
+        synchronized (callbackLifecycleMonitor) {
+            while (callbacksInFlight > 0) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    throw new IllegalStateException(
+                        "Timed out waiting for execution status callbacks to quiesce: "
+                            + callbacksInFlight + " callback(s) remain");
+                }
+                try {
+                    TimeUnit.NANOSECONDS.timedWait(callbackLifecycleMonitor, remaining);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(
+                        "Interrupted while waiting for execution status callbacks to quiesce",
+                        interrupted);
+                }
+            }
         }
     }
 
@@ -235,6 +311,9 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
 
     @Override
     public void onScopeClosed() {
+        synchronized (callbackLifecycleMonitor) {
+            callbackAdmissionOpen = false;
+        }
         monitor.enter();
         try {
             executionActive = false;
@@ -242,6 +321,7 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         } finally {
             monitor.leave();
         }
+        awaitCallbackQuiescence();
     }
 
     /**
