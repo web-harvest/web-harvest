@@ -455,8 +455,8 @@ public class EventBasedStatusHolderTest {
         assertFalse(dispatcher.isAlive(),
                 "Scope retirement must wake a callback waiting on a status guard");
         assertNull(failure.get(), "EventBus dispatch should finish after scope retirement");
-        assertEquals(ScraperState.PAUSED, scoped.getStatus(),
-                "A callback captured before retirement must not mutate retired status");
+        assertEquals("A callback captured before retirement must not mutate retired status",
+                ScraperState.PAUSED, scoped.getStatus());
     }
 
     @Test
@@ -468,8 +468,8 @@ public class EventBasedStatusHolderTest {
         scoped.onScopeClosed();
         eventBus.post(new ScraperExecutionStoppedEvent(mock(Harvester.class)));
 
-        assertEquals(ScraperState.RUNNING, scoped.getStatus(),
-                "Retired subscriber must reject callbacks captured after closure");
+        assertEquals("Retired subscriber must reject callbacks captured after closure",
+                ScraperState.RUNNING, scoped.getStatus());
     }
 
     private void awaitGuardWait(final Monitor monitor, final EventBasedStatusHolder scoped,
