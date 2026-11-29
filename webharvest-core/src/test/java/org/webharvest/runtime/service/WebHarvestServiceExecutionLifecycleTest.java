@@ -345,6 +345,47 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
+    public void executionContextBindingsAreFrozenBeforeSessionStartedCallbacks() throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicInteger rejectedMutations = new AtomicInteger();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                ScraperContext context = (ScraperContext) event.getSession().getContext();
+                assertFrozenMutation(() -> context.setConfig(Mockito.mock(Config.class)), rejectedMutations);
+                assertFrozenMutation(() -> context.setEventBus(new EventBus()), rejectedMutations);
+                assertFrozenMutation(() -> context.setSession(Mockito.mock(ScraperSession.class)), rejectedMutations);
+                ExecutionTrackedSession tracked = (ExecutionTrackedSession) event.getSession();
+                assertFrozenMutation(() -> context.setExecutionOwner(tracked.getExecutionOwner()),
+                    rejectedMutations);
+                assertFrozenMutation(() -> context.setResourceAccess(context.getResourceAccess()),
+                    rejectedMutations);
+            }
+        });
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+
+        try {
+            service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertEquals(rejectedMutations.get(), 5,
+                "All service-managed execution bindings must reject mutation after publication");
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    private static void assertFrozenMutation(Runnable mutation, AtomicInteger rejectedMutations) {
+        try {
+            mutation.run();
+            fail("Published execution context must reject binding mutation");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("frozen"),
+                "Mutation must fail specifically because the context was published");
+            rejectedMutations.incrementAndGet();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
     public void testServiceAssignsRuntimeScopedMonotonicExecutionOwners() throws InterruptedException {
         WebHarvestServiceImpl firstRuntime = new WebHarvestServiceImpl(
             new InlineExecutorService(), new SessionRegistryImpl(), new EventBus());
