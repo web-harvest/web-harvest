@@ -116,7 +116,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
      * exit (or confirmed removal before start). All registrations are marked
      * quiescent before a single shared drain budget is distributed.
      */
-    List<DrainReport> markOwnerQuiescentAndDrain(Duration budget) throws InterruptedException {
+    List<DrainReport> markOwnerQuiescentAndDrain(Duration budget) throws DrainInterruptedException {
         Objects.requireNonNull(budget, "Drain budget cannot be null");
         if (budget.isNegative()) {
             throw new IllegalArgumentException("Drain budget cannot be negative");
@@ -212,11 +212,6 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
         private DrainInterruptedException(InterruptedException cause, List<DrainReport> reports) {
             super(cause.getMessage());
             initCause(cause);
-            for (Throwable suppressed : cause.getSuppressed()) {
-                if (suppressed != this && suppressed != cause) {
-                    addSuppressed(suppressed);
-                }
-            }
             this.reports = Collections.unmodifiableList(new ArrayList<>(reports));
         }
 
