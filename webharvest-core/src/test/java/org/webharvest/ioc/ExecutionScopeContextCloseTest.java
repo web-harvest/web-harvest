@@ -104,6 +104,30 @@ public class ExecutionScopeContextCloseTest {
     }
 
     @Test
+    public void reentrantCloseFromScopeHookDoesNotRepeatRetirement() {
+        EventBus eventBus = mock(EventBus.class);
+        ExecutionScopeContext context = new ExecutionScopeContext();
+        AtomicInteger closeCalls = new AtomicInteger();
+        ExecutionScopeContext.ScopedSubscriber subscriber = new ExecutionScopeContext.ScopedSubscriber() {
+            @Override
+            public void onScopeClosed() {
+                closeCalls.incrementAndGet();
+                context.close();
+            }
+        };
+
+        context.begin(mock(Harvester.class));
+        context.register(eventBus, subscriber);
+        context.close();
+
+        assertEquals(closeCalls.get(), 1,
+            "A reentrant close must leave retirement to the outer invocation");
+        verify(eventBus, times(1)).unregister(subscriber);
+        context.close();
+        assertEquals(closeCalls.get(), 1);
+    }
+
+    @Test
     public void closesPlainSubscriberWithoutScopedCallback() {
         EventBus eventBus = mock(EventBus.class);
         ExecutionScopeContext context = new ExecutionScopeContext();
