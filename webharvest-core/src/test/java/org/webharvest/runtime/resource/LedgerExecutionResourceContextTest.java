@@ -293,10 +293,15 @@ public class LedgerExecutionResourceContextTest {
     @Test(groups = {"unit", "runtime"})
     public void requestTerminationContinuesAbortFanOutAfterRuntimeDispatchFailure() throws InterruptedException {
         IllegalStateException dispatchFailure = new IllegalStateException("first dispatch failed");
+        IllegalArgumentException secondaryFailure = new IllegalArgumentException("second dispatch failed");
         AtomicInteger dispatches = new AtomicInteger();
         ResourceLedger ledger = new ResourceLedger("runtime-a", command -> {
-            if (dispatches.getAndIncrement() == 0) {
+            int attempt = dispatches.getAndIncrement();
+            if (attempt == 0) {
                 throw dispatchFailure;
+            }
+            if (attempt == 1 || attempt == 2) {
+                throw secondaryFailure;
             }
             command.run();
         });
@@ -304,30 +309,85 @@ public class LedgerExecutionResourceContextTest {
         LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
         AtomicInteger firstAborts = new AtomicInteger();
         AtomicInteger secondAborts = new AtomicInteger();
+        AtomicInteger thirdAborts = new AtomicInteger();
+        AtomicInteger fourthAborts = new AtomicInteger();
         ExecutionResourceAccess.ResourceHandle first = context.registerSessionResource(
-            "dispatch-fails", firstAborts::incrementAndGet, null);
+            "dispatch-fails-first", firstAborts::incrementAndGet, null);
         ExecutionResourceAccess.ResourceHandle second = context.registerSessionResource(
-            "dispatch-succeeds", secondAborts::incrementAndGet, null);
+            "dispatch-fails-second", secondAborts::incrementAndGet, null);
+        ExecutionResourceAccess.ResourceHandle third = context.registerSessionResource(
+            "dispatch-fails-same-instance", thirdAborts::incrementAndGet, null);
+        ExecutionResourceAccess.ResourceHandle fourth = context.registerSessionResource(
+            "dispatch-succeeds", fourthAborts::incrementAndGet, null);
 
         try {
             context.requestTermination();
             fail("The first dispatch failure must be rethrown after abort fan-out");
         } catch (IllegalStateException actual) {
             assertSame(actual, dispatchFailure);
+            assertEquals(actual.getSuppressed().length, 1);
+            assertSame(actual.getSuppressed()[0], secondaryFailure);
         }
 
-        assertEquals(dispatches.get(), 2,
+        assertEquals(dispatches.get(), 4,
             "The abort dispatcher must be invoked for every registered resource");
         assertEquals(firstAborts.get(), 0,
             "A rejected dispatch must not execute its provider abort callback");
-        assertEquals(secondAborts.get(), 1,
-            "A runtime failure for one resource must not skip later abort callbacks");
+        assertEquals(secondAborts.get(), 0);
+        assertEquals(thirdAborts.get(), 0);
+        assertEquals(fourthAborts.get(), 1,
+            "Runtime failures for earlier resources must not skip later abort callbacks");
         assertSame(first.getAbortFailure(), dispatchFailure);
-        assertNull(second.getAbortFailure());
+        assertSame(second.getAbortFailure(), secondaryFailure);
+        assertSame(third.getAbortFailure(), secondaryFailure);
+        assertNull(fourth.getAbortFailure());
 
         context.markOwnerQuiescentAndDrain(Duration.ZERO);
         assertEquals(first.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(second.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(third.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(fourth.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(ledger.size(), 0);
+    }
+
+
+    @Test(groups = {"unit", "runtime"})
+    public void fatalAbortFailureTakesPrecedenceAfterRuntimeDispatchFailure() throws InterruptedException {
+        IllegalStateException runtimeFailure = new IllegalStateException("runtime dispatch failed");
+        AssertionError fatalFailure = new AssertionError("fatal dispatch failed");
+        AtomicInteger dispatches = new AtomicInteger();
+        ResourceLedger ledger = new ResourceLedger("runtime-a", command -> {
+            int attempt = dispatches.getAndIncrement();
+            if (attempt == 0) {
+                throw runtimeFailure;
+            }
+            if (attempt == 1) {
+                throw fatalFailure;
+            }
+            command.run();
+        });
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        AtomicInteger laterAborts = new AtomicInteger();
+        context.registerSessionResource("runtime-failure", null, null);
+        context.registerSessionResource("fatal-failure", null, null);
+        ExecutionResourceAccess.ResourceHandle later = context.registerSessionResource(
+            "after-both-failures", laterAborts::incrementAndGet, null);
+
+        try {
+            context.requestTermination();
+            fail("Fatal failure must be rethrown after all abort attempts");
+        } catch (AssertionError actual) {
+            assertSame(actual, fatalFailure);
+            assertEquals(actual.getSuppressed().length, 1);
+            assertSame(actual.getSuppressed()[0], runtimeFailure);
+        }
+
+        assertEquals(dispatches.get(), 3);
+        assertEquals(laterAborts.get(), 1,
+            "Fatal dispatch failure must not stop later abort attempts");
+        context.markOwnerQuiescentAndDrain(Duration.ZERO);
+        assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(ledger.size(), 0);
     }
 
