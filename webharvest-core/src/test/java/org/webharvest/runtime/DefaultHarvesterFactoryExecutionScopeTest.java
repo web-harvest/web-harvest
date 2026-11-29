@@ -64,14 +64,14 @@ public class DefaultHarvesterFactoryExecutionScopeTest {
                 "A retired status holder must ignore events after execution scope exit");
     }
 
-    private static final class StatusHolderResolvingProvider implements Provider<WebScraper> {
+    public static final class StatusHolderResolvingProvider implements Provider<WebScraper> {
         private final Provider<StatusHolder> statusHolderProvider;
         private final Provider<ExecutionScopeContext> executionScopeProvider;
         private final TrackingEventBus eventBus;
         private final CapturedExecution captured;
 
         @Inject
-        private StatusHolderResolvingProvider(
+        public StatusHolderResolvingProvider(
                 final Provider<StatusHolder> statusHolderProvider,
                 final Provider<ExecutionScopeContext> executionScopeProvider,
                 final TrackingEventBus eventBus,
