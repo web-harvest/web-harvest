@@ -34,6 +34,7 @@
 package org.webharvest.runtime;
 
 import static org.testng.AssertJUnit.assertEquals;
+import static org.mockito.Mockito.mock;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
