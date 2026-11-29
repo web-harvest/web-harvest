@@ -367,6 +367,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             terminationDisposition = TerminationDisposition.WORKER_EXIT_CONFIRMED;
         }
         executionCompletion.countDown();
+        executionUnresponsive.countDown();
     }
 
     @Override
@@ -398,7 +399,8 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         if (timeoutMillis < 0) {
             throw new IllegalArgumentException("Timeout cannot be negative: " + timeoutMillis);
         }
-        return executionUnresponsive.await(timeoutMillis, TimeUnit.MILLISECONDS);
+        return executionUnresponsive.await(timeoutMillis, TimeUnit.MILLISECONDS)
+            && executionState == ExecutionState.UNRESPONSIVE;
     }
 
     @Override
