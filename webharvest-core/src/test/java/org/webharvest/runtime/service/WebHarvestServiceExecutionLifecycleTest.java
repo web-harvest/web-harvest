@@ -587,6 +587,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(listener.closeCount.get(), 1);
             assertTrue(listener.resource.getAbortFailure() instanceof IllegalStateException,
                 "Abort failure must remain observable even when the later close succeeds");
+            service.shutdown();
             SessionResourceDiagnostic diagnostic =
                 tracked.getResourceDiagnostics().stream()
                     .filter(item -> "test/abort-failure".equals(item.getResourceId()))
@@ -624,6 +625,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
             assertEquals(listener.resource.getActiveLeaseCount(), 1,
                 "Interrupted drain must not close a resource while its lease is active");
+            service.shutdown();
             SessionResourceDiagnostic diagnostic =
                 tracked.getResourceDiagnostics().stream()
                     .filter(item -> "test/interrupted-drain".equals(item.getResourceId()))
