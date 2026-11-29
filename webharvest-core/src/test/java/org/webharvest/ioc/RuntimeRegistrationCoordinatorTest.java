@@ -78,6 +78,69 @@ public class RuntimeRegistrationCoordinatorTest {
         }
     }
 
+    static class ExecutionSubscriber implements ExecutionScopeContext.ScopedSubscriber {
+        private final AtomicInteger events = new AtomicInteger();
+
+        @Subscribe
+        public void onEvent(String event) {
+            events.incrementAndGet();
+        }
+    }
+
+    @Test
+    public void executionSubscriberIsRetiredWhenItsScopeCloses() {
+        com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        ExecutionScopeContext scope = new ExecutionScopeContext();
+        scope.begin(mock(Harvester.class));
+        ExecutionSubscriber subscriber = new ExecutionSubscriber();
+
+        coordinator.registerExecutionSubscriber(subscriber, scope);
+        eventBus.post("during-execution");
+        assertEquals(subscriber.events.get(), 1);
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 0,
+            "Execution subscribers must not be retained as runtime registrations");
+
+        scope.close();
+        eventBus.post("after-execution");
+        assertEquals(subscriber.events.get(), 1,
+            "Closing the execution scope must unregister its subscriber");
+        scope.close();
+    }
+
+    @Test
+    public void failedExecutionUnregistrationCanBeRetried() {
+        ExecutionSubscriber subscriber = new ExecutionSubscriber();
+        AtomicBoolean failFirstUnregister = new AtomicBoolean(true);
+        com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus() {
+            @Override
+            public void unregister(Object candidate) {
+                if (candidate == subscriber && failFirstUnregister.compareAndSet(true, false)) {
+                    throw new IllegalStateException("temporary unregister failure");
+                }
+                super.unregister(candidate);
+            }
+        };
+        ExecutionScopeContext scope = new ExecutionScopeContext();
+        scope.begin(mock(Harvester.class));
+        scope.register(eventBus, subscriber);
+
+        try {
+            scope.close();
+            fail("First unregistration failure must be observable");
+        } catch (IllegalStateException expected) {
+            // The scope remains closed but retains the failed registration for retry.
+        }
+        eventBus.post("still-registered-until-retry");
+        assertEquals(subscriber.events.get(), 1);
+
+        scope.close();
+        eventBus.post("after-retry");
+        assertEquals(subscriber.events.get(), 1);
+    }
+
     @Test
     public void serviceShutdownRetiresOnlyItsRuntimeRegistrations() throws Exception {
         Injector first = Guice.createInjector(new ScraperModule("target"));
