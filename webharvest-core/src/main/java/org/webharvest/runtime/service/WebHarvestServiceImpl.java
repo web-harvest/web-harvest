@@ -256,8 +256,12 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             // Reserve under admissionLock, but call arbitrary executor code outside it.
             // The wrapper resolves the reservation even for direct/CallerRuns executors.
             FutureTask<Void> submittedTask = new FutureTask<>(() -> {
-                task.run();
-                return null;
+                try {
+                    task.run();
+                    return null;
+                } finally {
+                    task.markWorkerInvocationExited();
+                }
             });
             task.attachFuture(submittedTask);
             if (session.getStatus().isTerminal() || task.isCancellationRequested()) {
@@ -765,6 +769,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         private final LedgerExecutionResourceCoordinator resourceCoordinator;
         private final AtomicBoolean submissionResolved = new AtomicBoolean();
         private final CountDownLatch taskCompletion = new CountDownLatch(1);
+        private final CountDownLatch workerInvocationExited = new CountDownLatch(1);
         private Future<?> future;
         private ScheduledFuture<?> escalationFuture;
         private Thread worker;
@@ -806,9 +811,8 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             if (skipExecution) {
                 try {
                     session.markExecutionExited();
-                    drainResources(Duration.ZERO);
                 } finally {
-                    completeTaskRun();
+                    scheduleResourceDrainAfterWorkerInvocation();
                 }
                 return;
             }
@@ -816,18 +820,54 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             try {
                 executeSession(this);
             } finally {
+                synchronized (this) {
+                    exited = true;
+                    cancelEscalation();
+                }
                 try {
-                    synchronized (this) {
-                        exited = true;
-                        cancelEscalation();
-                    }
-                    // Worker exit and resource drain are separate lifecycle facts.
+                    // Publish execution-body exit before handing cleanup to a separate
+                    // coordinator. The coordinator waits until this Runnable returns.
                     session.markExecutionExited();
-                    drainResources(RESOURCE_DRAIN_BUDGET);
                 } finally {
-                    completeTaskRun();
+                    scheduleResourceDrainAfterWorkerInvocation();
                 }
             }
+        }
+
+        private void markWorkerInvocationExited() {
+            workerInvocationExited.countDown();
+        }
+
+        /**
+         * Resource drain must not run on the session worker. The separate cleanup
+         * coordinator waits until SessionTask.run() has returned through the
+         * executor's submitted wrapper before it begins owner quiescence.
+         */
+        private void scheduleResourceDrainAfterWorkerInvocation() {
+            Thread cleanup = new Thread(() -> {
+                boolean interrupted = false;
+                while (true) {
+                    try {
+                        workerInvocationExited.await();
+                        break;
+                    } catch (InterruptedException interruption) {
+                        interrupted = true;
+                    }
+                }
+                try {
+                    drainResources(RESOURCE_DRAIN_BUDGET);
+                } finally {
+                    if (interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                    completeTaskRun();
+                }
+            }, "webharvest-session-cleanup-" + session.getSessionId());
+            cleanup.setDaemon(true);
+            synchronized (this) {
+                cleanupThread = cleanup;
+            }
+            cleanup.start();
         }
 
         private boolean attachFuture(Future<?> submittedFuture) {
