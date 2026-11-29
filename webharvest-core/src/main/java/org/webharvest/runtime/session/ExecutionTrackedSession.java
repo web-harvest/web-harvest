@@ -55,20 +55,6 @@ public interface ExecutionTrackedSession extends ScraperSession {
     /** Returns immutable resource-drain diagnostics captured for this session. */
     List<SessionResourceDiagnostic> getResourceDiagnostics();
 
-    /** Returns whether the owner-resource drain attempt has finished publishing its diagnostics. */
-    boolean isResourceDrainComplete();
-
-    /** Blocks until the owner-resource drain attempt has finished. */
-    void awaitResourceDrainCompletion() throws InterruptedException;
-
-    /**
-     * Blocks until the owner-resource drain attempt has finished or the timeout expires.
-     *
-     * @param timeoutMillis maximum time to wait, in milliseconds
-     * @return true only when the drain attempt has finished
-     * @throws IllegalArgumentException if timeoutMillis is negative
-     */
-    boolean awaitResourceDrainCompletion(long timeoutMillis) throws InterruptedException;
 
     /** Returns the termination disposition, independently of business outcome. */
     TerminationDisposition getTerminationDisposition();
