@@ -114,7 +114,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             }
         }
         if (fatalFailure != null) {
-            if (runtimeFailure != null && runtimeFailure != fatalFailure) {
+            if (runtimeFailure != null) {
                 fatalFailure.addSuppressed(runtimeFailure);
             }
             throw fatalFailure;
