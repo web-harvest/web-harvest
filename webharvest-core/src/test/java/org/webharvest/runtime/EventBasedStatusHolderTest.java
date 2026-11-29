@@ -164,6 +164,8 @@ public class EventBasedStatusHolderTest {
 
         scoped.exit(new ScraperExecutionExitEvent(foreign, "foreign"));
         assertEquals(scoped.getStatus(), ScraperState.RUNNING);
+        scoped.exit(new ScraperExecutionExitEvent("ownerless"));
+        assertEquals(scoped.getStatus(), ScraperState.RUNNING);
         scoped.exit(new ScraperExecutionExitEvent(owner, "owned"));
         assertEquals(scoped.getStatus(), ScraperState.EXIT);
     }
