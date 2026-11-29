@@ -49,7 +49,6 @@ import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
-import org.webharvest.runtime.session.ServiceManagedScraperSession;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.SessionResourceDiagnostic;
