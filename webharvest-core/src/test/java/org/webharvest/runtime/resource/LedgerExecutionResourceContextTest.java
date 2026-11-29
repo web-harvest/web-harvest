@@ -300,8 +300,11 @@ public class LedgerExecutionResourceContextTest {
             if (attempt == 0) {
                 throw dispatchFailure;
             }
-            if (attempt == 1 || attempt == 2) {
+            if (attempt == 1) {
                 throw secondaryFailure;
+            }
+            if (attempt == 2) {
+                throw dispatchFailure;
             }
             command.run();
         });
@@ -339,7 +342,7 @@ public class LedgerExecutionResourceContextTest {
             "Runtime failures for earlier resources must not skip later abort callbacks");
         assertSame(first.getAbortFailure(), dispatchFailure);
         assertSame(second.getAbortFailure(), secondaryFailure);
-        assertSame(third.getAbortFailure(), secondaryFailure);
+        assertSame(third.getAbortFailure(), dispatchFailure);
         assertNull(fourth.getAbortFailure());
 
         context.markOwnerQuiescentAndDrain(Duration.ZERO);
