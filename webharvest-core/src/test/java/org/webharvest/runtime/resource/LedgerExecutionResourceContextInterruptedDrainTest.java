@@ -68,6 +68,12 @@ public class LedgerExecutionResourceContextInterruptedDrainTest {
         assertEquals(reports.get(1).getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(freeResourceCloses.get(), 1);
         assertNotNull(interrupted.getCause());
+        try {
+            reports.clear();
+            org.testng.Assert.fail("Interrupted drain reports must be immutable");
+        } catch (UnsupportedOperationException expected) {
+            // The report snapshot must not be mutable by the caller.
+        }
 
         lease.close();
         assertEquals(leased.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
