@@ -41,7 +41,7 @@ public final class LedgerExecutionResourceCoordinator {
      * using one shared budget.
      */
     public List<LedgerExecutionResourceContext.DrainReport> markOwnerQuiescentAndDrain(
-        Duration budget) throws InterruptedException {
+        Duration budget) throws LedgerExecutionResourceContext.DrainInterruptedException {
         return context.markOwnerQuiescentAndDrain(budget);
     }
 }
