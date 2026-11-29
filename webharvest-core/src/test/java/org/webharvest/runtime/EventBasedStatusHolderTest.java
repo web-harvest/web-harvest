@@ -44,7 +44,6 @@ import org.webharvest.events.ScraperExecutionStoppedEvent;
 import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.ioc.ExecutionScopeContext;
 
-import static org.mockito.Mockito.mock;
 import org.unitils.util.ReflectionUtils;
 
 import com.google.common.util.concurrent.Monitor;
