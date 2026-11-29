@@ -15,6 +15,7 @@ import com.google.common.eventbus.EventBus;
 
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
 /** Regression coverage for atomic unresponsive-state publication. */
@@ -44,7 +45,7 @@ public class ScraperSessionUnresponsiveDispositionTest {
         session.markExecutionUnresponsive(true);
         waiter.join(TimeUnit.SECONDS.toMillis(2));
 
-        assertTrue(!waiter.isAlive());
+        assertFalse(waiter.isAlive());
         assertEquals(session.getExecutionState(), ExecutionState.UNRESPONSIVE);
         assertEquals(session.getTerminationDisposition(), TerminationDisposition.KILL_UNRESPONSIVE);
         assertEquals(observedDisposition.get(), TerminationDisposition.KILL_UNRESPONSIVE,
