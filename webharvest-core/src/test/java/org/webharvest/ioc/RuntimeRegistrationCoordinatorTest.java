@@ -347,6 +347,36 @@ public class RuntimeRegistrationCoordinatorTest {
     }
 
     @Test
+    public void reentrantCloseDuringUnregistrationDoesNotRepeatRetirement() {
+        AtomicReference<RuntimeRegistrationCoordinator> coordinatorRef =
+            new AtomicReference<RuntimeRegistrationCoordinator>();
+        AtomicInteger unregisterCalls = new AtomicInteger();
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                unregisterCalls.incrementAndGet();
+                coordinatorRef.get().close();
+                super.unregister(subscriber);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator = new RuntimeRegistrationCoordinator(
+            eventBus, new ScrapingInterceptor.ScrapingAwareHelper());
+        coordinatorRef.set(coordinator);
+        Subscriber subscriber = new Subscriber();
+        coordinator.registerSubscriber(subscriber);
+
+        coordinator.close();
+
+        assertEquals(unregisterCalls.get(), 1,
+            "A reentrant close must not start a second retirement pass");
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
+        eventBus.post("after-close");
+        assertEquals(subscriber.events.get(), 0);
+        coordinator.close();
+        assertEquals(unregisterCalls.get(), 1);
+    }
+
+    @Test
     public void closeIsIdempotentAndRejectsNewRegistrations() {
         com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
         RuntimeRegistrationCoordinator coordinator =
