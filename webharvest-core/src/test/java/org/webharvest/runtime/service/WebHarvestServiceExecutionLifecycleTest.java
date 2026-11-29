@@ -271,7 +271,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertTrue(listener.shutdownReturned.await(5, TimeUnit.SECONDS),
                 "The session worker must return from its own shutdown request");
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            while (!coordinator.isCloseRequested() && System.nanoTime() < deadline) {
+            while ((!coordinator.isCloseRequested() || !runtimeResources.isClosed()
+                    || !runtimeResourceClosed.get()) && System.nanoTime() < deadline) {
                 Thread.yield();
             }
 
@@ -319,7 +320,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
             listener.releaseAbort.countDown();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            while (!coordinator.isCloseRequested() && System.nanoTime() < deadline) {
+            while ((!coordinator.isCloseRequested() || !runtimeResources.isClosed()
+                    || !runtimeResourceClosed.get()) && System.nanoTime() < deadline) {
                 Thread.yield();
             }
 
