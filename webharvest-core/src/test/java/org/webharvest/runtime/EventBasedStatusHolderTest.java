@@ -200,6 +200,7 @@ public class EventBasedStatusHolderTest {
             }
         });
 
+        waiter.setDaemon(true);
         waiter.start();
         awaitGuardWait(monitor, scoped, "pauseGuard");
         scoped.stop(null);
@@ -223,6 +224,7 @@ public class EventBasedStatusHolderTest {
             }
         });
 
+        waiter.setDaemon(true);
         waiter.start();
         awaitGuardWait(monitor, scoped, "continueGuard");
         scoped.exit(null);
@@ -251,6 +253,7 @@ public class EventBasedStatusHolderTest {
             }
         });
 
+        waiter.setDaemon(true);
         waiter.start();
         awaitGuardWait(monitor, scoped, "pauseGuard");
         scoped.onScopeClosed();
@@ -276,6 +279,7 @@ public class EventBasedStatusHolderTest {
             }
         });
 
+        waiter.setDaemon(true);
         waiter.start();
         awaitGuardWait(monitor, scoped, "pauseGuard");
         waiter.interrupt();
@@ -301,7 +305,8 @@ public class EventBasedStatusHolderTest {
 
         monitor.enter();
         try {
-            waiter.start();
+            waiter.setDaemon(true);
+        waiter.start();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (!monitor.hasQueuedThreads() && System.nanoTime() < deadline) {
                 Thread.yield();
