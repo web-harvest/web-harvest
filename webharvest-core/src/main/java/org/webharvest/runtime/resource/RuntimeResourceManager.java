@@ -144,10 +144,14 @@ public final class RuntimeResourceManager implements AutoCloseable {
 
         List<Map.Entry<String, AutoCloseable>> snapshot = beginClose();
         if (snapshot != null) {
-            Thread retirement = new Thread(() -> performClose(snapshot),
-                "webharvest-runtime-resource-retirement");
-            retirement.setDaemon(true);
-            retirement.start();
+            if (snapshot.isEmpty()) {
+                performClose(snapshot);
+            } else {
+                Thread retirement = new Thread(() -> performClose(snapshot),
+                    "webharvest-runtime-resource-retirement");
+                retirement.setDaemon(true);
+                retirement.start();
+            }
         }
 
         boolean completed = closeCompleted.await(timeoutNanos, TimeUnit.NANOSECONDS);
