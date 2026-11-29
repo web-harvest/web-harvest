@@ -256,13 +256,18 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             // Reserve under admissionLock, but call arbitrary executor code outside it.
             // The wrapper resolves the reservation even for direct/CallerRuns executors.
             FutureTask<Void> submittedTask = new FutureTask<>(() -> {
-                try {
-                    task.run();
-                    return null;
-                } finally {
-                    task.markWorkerInvocationExited();
+                task.run();
+                return null;
+            }) {
+                @Override
+                public void run() {
+                    try {
+                        super.run();
+                    } finally {
+                        task.markWorkerInvocationExited();
+                    }
                 }
-            });
+            };
             task.attachFuture(submittedTask);
             if (session.getStatus().isTerminal() || task.isCancellationRequested()) {
                 boolean finishBeforeStart = task.rejectBeforeStart();
