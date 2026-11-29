@@ -567,10 +567,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             if (killRequested) {
                 task.session.markKillRequested();
             }
-            task.session.markExecutionUnresponsive();
-            if (killRequested) {
-                task.session.markKillUnresponsive();
-            }
+            task.session.markExecutionUnresponsive(killRequested);
         }
     }
 
