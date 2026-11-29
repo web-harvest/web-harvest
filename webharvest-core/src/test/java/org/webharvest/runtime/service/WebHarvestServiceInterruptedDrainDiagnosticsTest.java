@@ -71,7 +71,8 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
             assertEquals(quarantined.getState(), "QUARANTINED");
             assertEquals(quarantined.getActiveLeaseCount(), 1);
             assertEquals(interrupted.getState(), "DRAIN_INTERRUPTED");
-            assertNotNull(interrupted.getCloseFailureType());
+            assertNotNull(interrupted.getDrainFailureType());
+            assertEquals(interrupted.getCloseFailureType(), null);
         } finally {
             service.shutdown();
             ExecutionResourceAccess.Lease lease = retainedLease.get();
