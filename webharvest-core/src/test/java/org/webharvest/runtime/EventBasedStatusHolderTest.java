@@ -161,4 +161,19 @@ public class EventBasedStatusHolderTest {
     }
 
 
+    @Test
+    public void ignoresEventsAfterExecutionScopeRetirement() {
+        Harvester owner = mock(Harvester.class);
+        ExecutionScopeContext scope = new ExecutionScopeContext();
+        scope.begin(owner);
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(new Monitor(), scope);
+
+        scoped.onScopeClosed();
+        scoped.stop(new ScraperExecutionStoppedEvent(owner));
+
+        assertEquals(scoped.getStatus(), ScraperState.RUNNING,
+            "A callback already captured by EventBus must not mutate a retired holder");
+    }
+
+
 }
