@@ -979,7 +979,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         private synchronized boolean isCurrentTaskThread() {
             Thread current = Thread.currentThread();
             return taskCompletion.getCount() > 0
-                && (worker == current || cleanupThread == current);
+                && ((worker == current && !exited) || cleanupThread == current);
         }
 
         private synchronized boolean hasWorkerStarted() {
