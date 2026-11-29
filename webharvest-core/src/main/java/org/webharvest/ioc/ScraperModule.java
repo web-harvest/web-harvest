@@ -179,6 +179,7 @@ public final class ScraperModule extends AbstractModule {
     
     private void bindScopes() {
         bindScope(ScrapingScope.class, scraperScope);
+        bind(ExecutionScopeContext.class).in(ScrapingScope.class);
         bind(ScraperScope.class).toInstance(scraperScope);
         
         bindListener(TypeMatchers.subclassesOf(ScrapingAware.class),
