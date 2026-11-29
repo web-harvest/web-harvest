@@ -135,8 +135,11 @@ public final class ScrapingInterceptor implements MethodInterceptor {
                 .getInstance(ScrapingAwareHelper.class);
         scope.enter(injector.getInstance(AttributeHolder.class));
 
+        ExecutionScopeContext executionScope = null;
         Throwable executionFailure = null;
         try {
+            executionScope = injector.getInstance(ExecutionScopeContext.class);
+            executionScope.begin(harvester);
             helper.onBeforeScraping(harvester);
             return callback.execute();
         } catch (Throwable failure) {
@@ -151,6 +154,18 @@ public final class ScrapingInterceptor implements MethodInterceptor {
                 helper.onAfterScraping(harvester);
             } catch (Throwable failure) {
                 cleanupFailure = failure;
+            }
+
+            if (executionScope != null) {
+                try {
+                    executionScope.close();
+                } catch (Throwable failure) {
+                    if (cleanupFailure == null) {
+                        cleanupFailure = failure;
+                    } else if (cleanupFailure != failure) {
+                        cleanupFailure.addSuppressed(failure);
+                    }
+                }
             }
 
             try {
