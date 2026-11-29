@@ -401,6 +401,18 @@ public class RuntimeRegistrationCoordinatorTest {
                 }
                 assertFalse(observer.isAlive(),
                     "EventBus unregistration must not run while the coordinator monitor is held");
+
+                Thread reentrantClose = new Thread(() -> coordinatorRef.get().close());
+                reentrantClose.setDaemon(true);
+                reentrantClose.start();
+                try {
+                    reentrantClose.join(1000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                assertFalse(reentrantClose.isAlive(),
+                    "Reentrant close must not wait on a lock held by unregistration");
                 super.unregister(subscriber);
             }
         };
