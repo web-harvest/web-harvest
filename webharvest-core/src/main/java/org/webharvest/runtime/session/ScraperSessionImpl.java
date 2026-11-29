@@ -101,7 +101,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * @see SessionStatus
  * @see SessionMetrics
  */
-public class ScraperSessionImpl implements ExecutionTrackedSession {
+public class ScraperSessionImpl implements ResourceDrainTrackedSession {
     
     private final String sessionId;
     private final String clientId;
