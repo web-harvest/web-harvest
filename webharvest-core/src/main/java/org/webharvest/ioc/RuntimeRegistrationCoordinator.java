@@ -76,7 +76,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
     private final EventBus eventBus;
     private final ScrapingAwareHelper scrapingAwareHelper;
     private final Map<Object, Boolean> subscribers = new IdentityHashMap<Object, Boolean>();
-    private final Object closeMonitor = new Object();
+    private boolean closeInProgress;
     private final Map<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> listeners =
         new IdentityHashMap<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>();
     private boolean closeRequested;
@@ -137,17 +137,24 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
      */
     @Override
     public void close() {
-        synchronized (closeMonitor) {
-            List<Object> subscriberSnapshot;
-            List<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>> listenerSnapshot;
-            synchronized (this) {
-                closeRequested = true;
-                subscriberSnapshot = new ArrayList<Object>(subscribers.keySet());
-                listenerSnapshot = new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
-                    listeners.entrySet());
+        List<Object> subscriberSnapshot;
+        List<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>> listenerSnapshot;
+        synchronized (this) {
+            // Reentrant/concurrent close must not wait while arbitrary unregistration
+            // callbacks are running. The active close owns the retirement snapshot.
+            if (closeInProgress
+                || closeRequested && subscribers.isEmpty() && listeners.isEmpty()) {
+                return;
             }
+            closeInProgress = true;
+            closeRequested = true;
+            subscriberSnapshot = new ArrayList<Object>(subscribers.keySet());
+            listenerSnapshot = new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
+                listeners.entrySet());
+        }
 
-            Throwable firstFailure = null;
+        Throwable firstFailure = null;
+        try {
             for (Object subscriber : subscriberSnapshot) {
                 try {
                     eventBus.unregister(subscriber);
@@ -170,14 +177,19 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
                     firstFailure = appendFailure(firstFailure, failure);
                 }
             }
+        } finally {
+            synchronized (this) {
+                closeInProgress = false;
+                notifyAll();
+            }
+        }
 
-            if (firstFailure instanceof Error) {
-                throw (Error) firstFailure;
-            }
-            if (firstFailure != null) {
-                throw new IllegalStateException(
-                    "One or more runtime registrations could not be retired", firstFailure);
-            }
+        if (firstFailure instanceof Error) {
+            throw (Error) firstFailure;
+        }
+        if (firstFailure != null) {
+            throw new IllegalStateException(
+                "One or more runtime registrations could not be retired", firstFailure);
         }
     }
 
