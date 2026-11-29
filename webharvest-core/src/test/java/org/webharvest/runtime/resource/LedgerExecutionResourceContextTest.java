@@ -291,6 +291,47 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void requestTerminationContinuesAbortFanOutAfterRuntimeDispatchFailure() throws InterruptedException {
+        IllegalStateException dispatchFailure = new IllegalStateException("first dispatch failed");
+        AtomicInteger dispatches = new AtomicInteger();
+        ResourceLedger ledger = new ResourceLedger("runtime-a", command -> {
+            if (dispatches.getAndIncrement() == 0) {
+                throw dispatchFailure;
+            }
+            command.run();
+        });
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        AtomicInteger firstAborts = new AtomicInteger();
+        AtomicInteger secondAborts = new AtomicInteger();
+        ExecutionResourceAccess.ResourceHandle first = context.registerSessionResource(
+            "dispatch-fails", firstAborts::incrementAndGet, null);
+        ExecutionResourceAccess.ResourceHandle second = context.registerSessionResource(
+            "dispatch-succeeds", secondAborts::incrementAndGet, null);
+
+        try {
+            context.requestTermination();
+            fail("The first dispatch failure must be rethrown after abort fan-out");
+        } catch (IllegalStateException actual) {
+            assertSame(actual, dispatchFailure);
+        }
+
+        assertEquals(dispatches.get(), 2,
+            "The abort dispatcher must be invoked for every registered resource");
+        assertEquals(firstAborts.get(), 0,
+            "A rejected dispatch must not execute its provider abort callback");
+        assertEquals(secondAborts.get(), 1,
+            "A runtime failure for one resource must not skip later abort callbacks");
+        assertSame(first.getAbortFailure(), dispatchFailure);
+        assertNull(second.getAbortFailure());
+
+        context.markOwnerQuiescentAndDrain(Duration.ZERO);
+        assertEquals(first.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(second.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(ledger.size(), 0);
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void requestTerminationIsIdempotent() throws InterruptedException {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
