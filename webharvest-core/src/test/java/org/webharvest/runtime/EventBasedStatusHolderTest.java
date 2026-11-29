@@ -306,7 +306,7 @@ public class EventBasedStatusHolderTest {
         monitor.enter();
         try {
             waiter.setDaemon(true);
-        waiter.start();
+            waiter.start();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (!monitor.hasQueuedThreads() && System.nanoTime() < deadline) {
                 Thread.yield();
