@@ -44,7 +44,6 @@ import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.resource.ExecutionResourceAccess.ResourceState;
 import org.webharvest.runtime.resource.LedgerExecutionResourceCoordinator;
-import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
 import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ScraperSession;
@@ -1284,23 +1283,9 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                 }
                 session.recordResourceDiagnostics(diagnostics);
             } catch (InterruptedException interrupted) {
-                List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
-                if (interrupted instanceof LedgerExecutionResourceContext.DrainInterruptedException) {
-                    LedgerExecutionResourceContext.DrainInterruptedException partial =
-                        (LedgerExecutionResourceContext.DrainInterruptedException) interrupted;
-                    for (LedgerExecutionResourceContext.DrainReport report : partial.getReports()) {
-                        diagnostics.add(new SessionResourceDiagnostic(
-                            report.getResourceId(),
-                            report.getState().name(),
-                            report.getActiveLeases(),
-                            report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
-                            failureType(report.getAbortFailure()),
-                            failureType(report.getCloseFailure())));
-                    }
-                }
-                diagnostics.add(new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
-                    "UNKNOWN", null, interrupted.getClass().getName()));
-                session.recordResourceDiagnostics(diagnostics);
+                session.recordResourceDiagnostics(java.util.Collections.singletonList(
+                    new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
+                        "UNKNOWN", null, interrupted.getClass().getName())));
                 Thread.currentThread().interrupt();
                 LOG.warn("Interrupted while draining resources for session {} (owner {})",
                     session.getSessionId(), session.getExecutionOwner(), interrupted);
