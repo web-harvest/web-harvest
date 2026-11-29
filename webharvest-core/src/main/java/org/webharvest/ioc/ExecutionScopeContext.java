@@ -124,23 +124,49 @@ public final class ExecutionScopeContext implements AutoCloseable {
                 if (subscriber instanceof ScopedSubscriber) {
                     ((ScopedSubscriber) subscriber).onScopeClosed();
                 }
+            } catch (Throwable failure) {
+                firstFailure = combineFailures(firstFailure, failure);
+            }
+
+            boolean unregistered = false;
+            try {
                 unregister(subscriber);
+                unregistered = true;
+            } catch (Throwable failure) {
+                firstFailure = combineFailures(firstFailure, failure);
+            }
+
+            // Keep a failed unregistration tracked so a later close() can retry.
+            // A callback failure alone must not retain an already-unregistered subscriber.
+            if (unregistered) {
                 subscribers.remove(subscriber);
                 eventBuses.remove(subscriber);
-            } catch (RuntimeException | Error failure) {
-                if (firstFailure == null) {
-                    firstFailure = failure;
-                } else if (firstFailure != failure) {
-                    firstFailure.addSuppressed(failure);
-                }
             }
         }
         if (firstFailure instanceof Error) {
             throw (Error) firstFailure;
         }
+        if (firstFailure instanceof RuntimeException) {
+            throw new IllegalStateException(
+                "Execution subscribers could not be retired", firstFailure);
+        }
         if (firstFailure != null) {
             throw new IllegalStateException("Execution subscribers could not be retired", firstFailure);
         }
+    }
+
+    private static Throwable combineFailures(final Throwable first, final Throwable next) {
+        if (first == null) {
+            return next;
+        }
+        if (next instanceof Error && !(first instanceof Error)) {
+            next.addSuppressed(first);
+            return next;
+        }
+        if (first != next) {
+            first.addSuppressed(next);
+        }
+        return first;
     }
 
     private void unregister(final Object subscriber) {
