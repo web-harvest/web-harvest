@@ -29,6 +29,7 @@
 
 package org.webharvest.runtime.resource;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.IdentityHashMap;
@@ -109,29 +110,74 @@ public final class RuntimeResourceManager implements AutoCloseable {
      */
     @Override
     public void close() {
-        List<Map.Entry<String, AutoCloseable>> snapshot = null;
+        List<Map.Entry<String, AutoCloseable>> snapshot = beginClose();
+        if (snapshot != null) {
+            performClose(snapshot);
+        } else {
+            awaitCloseCompletion();
+        }
+        throwCloseFailure(getCloseFailure());
+    }
+
+    /**
+     * Starts runtime-resource retirement if necessary and waits no longer than
+     * the supplied budget. A timeout does not cancel a close action already in
+     * progress: the manager remains closed to registration while the daemon
+     * retirement thread finishes the remaining actions and publishes failures.
+     *
+     * @param timeout maximum time this caller waits for retirement
+     * @return the observed completion state and any failure published so far
+     * @throws InterruptedException if this caller is interrupted while waiting;
+     *         retirement continues independently
+     */
+    public CloseResult close(Duration timeout) throws InterruptedException {
+        Objects.requireNonNull(timeout, "Timeout cannot be null");
+        if (timeout.isNegative()) {
+            throw new IllegalArgumentException("Timeout cannot be negative");
+        }
+        final long timeoutNanos;
+        try {
+            timeoutNanos = timeout.toNanos();
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("Timeout is too large", overflow);
+        }
+
+        List<Map.Entry<String, AutoCloseable>> snapshot = beginClose();
+        if (snapshot != null) {
+            Thread retirement = new Thread(() -> performClose(snapshot),
+                "webharvest-runtime-resource-retirement");
+            retirement.setDaemon(true);
+            retirement.start();
+        }
+
+        boolean completed = closeCompleted.await(timeoutNanos, TimeUnit.NANOSECONDS);
+        return new CloseResult(completed, getCloseFailure());
+    }
+
+    /** Returns the current retirement outcome without waiting. */
+    public CloseResult getCloseResult() {
+        return new CloseResult(closeCompleted.getCount() == 0, getCloseFailure());
+    }
+
+    /** True only after every close action has returned and its outcome is published. */
+    public boolean isCloseCompleted() {
+        return closeCompleted.getCount() == 0;
+    }
+
+    private List<Map.Entry<String, AutoCloseable>> beginClose() {
         synchronized (this) {
             if (closed) {
-                // A concurrent caller must observe completed retirement, not only
-                // the admission barrier being closed.
-            } else {
-                closed = true;
-                snapshot = new ArrayList<>(resources.entrySet());
-                resources.clear();
-                resourceIds.clear();
+                return null;
             }
+            closed = true;
+            List<Map.Entry<String, AutoCloseable>> snapshot = new ArrayList<>(resources.entrySet());
+            resources.clear();
+            resourceIds.clear();
+            return snapshot;
         }
+    }
 
-        if (snapshot == null) {
-            awaitCloseCompletion();
-            Throwable failure;
-            synchronized (this) {
-                failure = closeFailure;
-            }
-            throwCloseFailure(failure);
-            return;
-        }
-
+    private void performClose(List<Map.Entry<String, AutoCloseable>> snapshot) {
         Throwable failure = null;
         try {
             for (int i = snapshot.size() - 1; i >= 0; i--) {
@@ -149,7 +195,31 @@ public final class RuntimeResourceManager implements AutoCloseable {
             }
             closeCompleted.countDown();
         }
-        throwCloseFailure(failure);
+    }
+
+    private Throwable getCloseFailure() {
+        synchronized (this) {
+            return closeFailure;
+        }
+    }
+
+    /** Immutable snapshot of runtime-resource retirement. */
+    public static final class CloseResult {
+        private final boolean complete;
+        private final Throwable failure;
+
+        private CloseResult(boolean complete, Throwable failure) {
+            this.complete = complete;
+            this.failure = failure;
+        }
+
+        public boolean isComplete() {
+            return complete;
+        }
+
+        public Throwable getFailure() {
+            return failure;
+        }
     }
 
     private void awaitCloseCompletion() {
