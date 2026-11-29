@@ -428,6 +428,50 @@ public class EventBasedStatusHolderTest {
                 "Subscriber interruption must remain visible on the EventBus dispatch thread");
     }
 
+    @Test
+    public void scopeRetirementWakesAndWaitsForInFlightEventBusCallback() throws Exception {
+        Monitor monitor = new Monitor();
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
+        ReflectionUtils.setFieldValue(scoped,
+                EventBasedStatusHolder.class.getDeclaredField("status"), ScraperState.PAUSED);
+        EventBus eventBus = new EventBus();
+        eventBus.register(scoped);
+
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread dispatcher = new Thread(() -> {
+            try {
+                eventBus.post(new ScraperExecutionPausedEvent(null));
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+        dispatcher.setDaemon(true);
+        dispatcher.start();
+        awaitGuardWait(monitor, scoped, "pauseGuard");
+
+        scoped.onScopeClosed();
+        dispatcher.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(dispatcher.isAlive(),
+                "Scope retirement must wake a callback waiting on a status guard");
+        assertNull(failure.get(), "EventBus dispatch should finish after scope retirement");
+        assertEquals(ScraperState.PAUSED, scoped.getStatus(),
+                "A callback captured before retirement must not mutate retired status");
+    }
+
+    @Test
+    public void eventBusCallbacksCapturedAfterScopeRetirementAreRejected() {
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(new Monitor());
+        EventBus eventBus = new EventBus();
+        eventBus.register(scoped);
+
+        scoped.onScopeClosed();
+        eventBus.post(new ScraperExecutionStoppedEvent(null));
+
+        assertEquals(ScraperState.RUNNING, scoped.getStatus(),
+                "Retired subscriber must reject callbacks captured after closure");
+    }
+
     private void awaitGuardWait(final Monitor monitor, final EventBasedStatusHolder scoped,
                                 final String guardFieldName) throws Exception {
         Field field = EventBasedStatusHolder.class.getDeclaredField(guardFieldName);
