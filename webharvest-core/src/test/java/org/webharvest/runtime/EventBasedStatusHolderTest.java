@@ -35,6 +35,7 @@ package org.webharvest.runtime;
 
 import java.lang.reflect.Field;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.mockito.Mockito.mock;
@@ -55,6 +56,7 @@ import org.webharvest.events.ScraperExecutionPausedEvent;
 import org.webharvest.events.ScraperExecutionStoppedEvent;
 import org.webharvest.ioc.ExecutionScopeContext;
 
+import com.google.common.eventbus.EventBus;
 import com.google.common.util.concurrent.Monitor;
 
 public class EventBasedStatusHolderTest {
@@ -372,6 +374,58 @@ public class EventBasedStatusHolderTest {
         assertFalse(waiter.isAlive(), "Interrupted monitor acquisition must terminate");
         assertTrue(failure.get() instanceof InterruptedException,
                 "Interrupted acquisition must not be replaced by IllegalMonitorStateException");
+    }
+
+    @Test
+    public void eventBusPauseDispatchRestoresInterruptFlagAfterInterruptedGuardWait() throws Exception {
+        Monitor monitor = new Monitor();
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
+        ReflectionUtils.setFieldValue(scoped,
+                EventBasedStatusHolder.class.getDeclaredField("status"), ScraperState.PAUSED);
+        EventBus eventBus = new EventBus();
+        eventBus.register(scoped);
+
+        assertEventBusDispatchRestoresInterruptFlag(eventBus,
+                new ScraperExecutionPausedEvent(null), monitor, scoped, "pauseGuard");
+    }
+
+    @Test
+    public void eventBusResumeDispatchRestoresInterruptFlagAfterInterruptedGuardWait() throws Exception {
+        Monitor monitor = new Monitor();
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
+        EventBus eventBus = new EventBus();
+        eventBus.register(scoped);
+
+        assertEventBusDispatchRestoresInterruptFlag(eventBus,
+                new ScraperExecutionContinuedEvent(null), monitor, scoped, "continueGuard");
+    }
+
+    private void assertEventBusDispatchRestoresInterruptFlag(final EventBus eventBus,
+                                                              final Object event,
+                                                              final Monitor monitor,
+                                                              final EventBasedStatusHolder scoped,
+                                                              final String guardFieldName) throws Exception {
+        AtomicBoolean interruptRestored = new AtomicBoolean(false);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread dispatcher = new Thread(() -> {
+            try {
+                eventBus.post(event);
+                interruptRestored.set(Thread.currentThread().isInterrupted());
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+
+        dispatcher.setDaemon(true);
+        dispatcher.start();
+        awaitGuardWait(monitor, scoped, guardFieldName);
+        dispatcher.interrupt();
+        dispatcher.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(dispatcher.isAlive(), "Interrupted EventBus dispatch must terminate");
+        assertNull(failure.get(), "EventBus should isolate subscriber exceptions");
+        assertTrue(interruptRestored.get(),
+                "Subscriber interruption must remain visible on the EventBus dispatch thread");
     }
 
     private void awaitGuardWait(final Monitor monitor, final EventBasedStatusHolder scoped,
