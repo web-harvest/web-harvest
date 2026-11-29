@@ -33,19 +33,19 @@
 
 package org.webharvest.runtime;
 
-import static org.testng.AssertJUnit.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.testng.AssertJUnit.assertEquals;
+
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.webharvest.Harvester;
-import org.webharvest.events.ScraperExecutionPausedEvent;
-import org.webharvest.events.ScraperExecutionContinuedEvent;
-import org.webharvest.events.ScraperExecutionStoppedEvent;
-import org.webharvest.events.ScraperExecutionExitEvent;
-import org.webharvest.ioc.ExecutionScopeContext;
-
 import org.unitils.util.ReflectionUtils;
+import org.webharvest.Harvester;
+import org.webharvest.events.ScraperExecutionContinuedEvent;
+import org.webharvest.events.ScraperExecutionExitEvent;
+import org.webharvest.events.ScraperExecutionPausedEvent;
+import org.webharvest.events.ScraperExecutionStoppedEvent;
+import org.webharvest.ioc.ExecutionScopeContext;
 
 import com.google.common.util.concurrent.Monitor;
 
