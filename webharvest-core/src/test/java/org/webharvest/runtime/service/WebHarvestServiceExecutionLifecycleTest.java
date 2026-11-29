@@ -596,6 +596,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
             ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
 
             assertTrue(tracked.awaitExecutionCompletion(0));
+            // Execution exit is published before asynchronous owner-resource drain.
+            service.shutdown();
             assertNotNull(listener.resource);
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
             assertEquals(listener.closeCount.get(), 1);
