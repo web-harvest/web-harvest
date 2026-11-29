@@ -265,6 +265,57 @@ public class EventBasedStatusHolderTest {
     }
 
     @Test
+    public void scopeRetirementWakesResumeWaiterWithoutChangingStatus() throws Exception {
+        Monitor monitor = new Monitor();
+        Harvester owner = mock(Harvester.class);
+        ExecutionScopeContext scope = new ExecutionScopeContext();
+        scope.begin(owner);
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor, scope);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread waiter = new Thread(() -> {
+            try {
+                scoped.resume(new ScraperExecutionContinuedEvent(owner));
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+
+        waiter.setDaemon(true);
+        waiter.start();
+        awaitGuardWait(monitor, scoped, "continueGuard");
+        scoped.onScopeClosed();
+        waiter.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(waiter.isAlive(), "Scope retirement must release a blocked resume callback");
+        assertNull(failure.get(), "Retirement wake-up must not fail the callback");
+        assertEquals(scoped.getStatus(), ScraperState.RUNNING);
+    }
+
+    @Test
+    public void interruptionWhileWaitingForContinueGuardRemainsInterruptedException() throws Exception {
+        Monitor monitor = new Monitor();
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread waiter = new Thread(() -> {
+            try {
+                scoped.resume(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+
+        waiter.setDaemon(true);
+        waiter.start();
+        awaitGuardWait(monitor, scoped, "continueGuard");
+        waiter.interrupt();
+        waiter.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(waiter.isAlive(), "Interrupted continue-guard wait must terminate");
+        assertTrue(failure.get() instanceof InterruptedException,
+                "Interrupted resume must preserve InterruptedException");
+    }
+
+    @Test
     public void interruptionWhileWaitingForGuardRemainsInterruptedException() throws Exception {
         Monitor monitor = new Monitor();
         EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
