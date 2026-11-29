@@ -40,6 +40,7 @@ import com.google.common.eventbus.Subscribe;
 import org.mockito.Mockito;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
+import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
