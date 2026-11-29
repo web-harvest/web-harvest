@@ -33,6 +33,8 @@ public class ScrapingInterceptorTest {
         methodInvocation = mock(MethodInvocation.class);
         injector = mock(Injector.class);
         harvester = mock(Harvester.class);
+        when(injector.getInstance(ExecutionScopeContext.class))
+                .thenReturn(new ExecutionScopeContext());
     }
 
     @Test
@@ -69,6 +71,8 @@ public class ScrapingInterceptorTest {
         when(owningInjector.getInstance(ScrapingInterceptor.ScrapingAwareHelper.class))
                 .thenReturn(owningHelper);
         when(owningInjector.getInstance(AttributeHolder.class)).thenReturn(owningHolder);
+        when(owningInjector.getInstance(ExecutionScopeContext.class))
+                .thenReturn(new ExecutionScopeContext());
 
         MethodInvocation invocation = mock(MethodInvocation.class);
         when(invocation.getThis()).thenReturn(harvester);
@@ -79,6 +83,7 @@ public class ScrapingInterceptorTest {
         verify(owningInjector).getInstance(ScraperScope.class);
         verify(owningInjector).getInstance(ScrapingInterceptor.ScrapingAwareHelper.class);
         verify(owningInjector).getInstance(AttributeHolder.class);
+        verify(owningInjector).getInstance(ExecutionScopeContext.class);
         verifyNoInteractions(unrelatedInjector);
     }
 
