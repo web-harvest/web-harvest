@@ -110,7 +110,7 @@ public final class ExecutionScopeContext implements AutoCloseable {
     /** Retires every subscriber before the owning Guice scope is exited. */
     @Override
     public synchronized void close() {
-        if (closed) {
+        if (closed && subscribers.isEmpty()) {
             return;
         }
         closed = true;
