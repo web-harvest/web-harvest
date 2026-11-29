@@ -171,8 +171,7 @@ public class EventBasedStatusHolderTest {
         scoped.onScopeClosed();
         scoped.stop(new ScraperExecutionStoppedEvent(owner));
 
-        assertEquals(scoped.getStatus(), ScraperState.RUNNING,
-            "A callback already captured by EventBus must not mutate a retired holder");
+        assertEquals(scoped.getStatus(), ScraperState.RUNNING);
     }
 
 
