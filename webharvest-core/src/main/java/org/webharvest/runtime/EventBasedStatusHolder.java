@@ -33,12 +33,12 @@
 
 package org.webharvest.runtime;
 
+import org.webharvest.Harvester;
+import org.webharvest.events.HarvesterEvent;
 import org.webharvest.events.ScraperExecutionContinuedEvent;
 import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.events.ScraperExecutionPausedEvent;
 import org.webharvest.events.ScraperExecutionStoppedEvent;
-import org.webharvest.events.HarvesterEvent;
-import org.webharvest.Harvester;
 import org.webharvest.ioc.ExecutionScopeContext;
 
 import com.google.common.eventbus.Subscribe;
