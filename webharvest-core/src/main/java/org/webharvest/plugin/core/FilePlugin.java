@@ -83,6 +83,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -1274,17 +1275,17 @@ public class FilePlugin extends AbstractPlugin {
             throw new InterruptedException("Interrupted before file write");
         }
 
-        Path absoluteTarget = target.toAbsolutePath();
-        // FileOutputStream follows an existing symbolic link. Resolve it before staging so
-        // the atomic replacement updates the linked file rather than replacing the link.
-        if (Files.isSymbolicLink(absoluteTarget)) {
-            absoluteTarget = absoluteTarget.toRealPath();
-        }
+        // FileOutputStream follows symbolic links, including links whose final target
+        // does not exist yet. Resolve the link chain before staging so publication updates
+        // the linked path rather than replacing the link itself.
+        Path absoluteTarget = resolveSymbolicLinkTarget(target);
         Path parent = absoluteTarget.getParent();
         if (parent == null) {
             throw new IOException("Target has no parent directory: " + target);
         }
         Files.createDirectories(parent);
+        parent = parent.toRealPath();
+        absoluteTarget = parent.resolve(absoluteTarget.getFileName());
 
         if (append) {
             try (OutputStream output = Files.newOutputStream(absoluteTarget,
@@ -1343,6 +1344,24 @@ public class FilePlugin extends AbstractPlugin {
                 }
             }
         }
+    }
+
+    private static Path resolveSymbolicLinkTarget(Path target) throws IOException {
+        Path candidate = target.toAbsolutePath().normalize();
+        Set<Path> visitedLinks = new HashSet<>();
+        while (Files.isSymbolicLink(candidate)) {
+            if (!visitedLinks.add(candidate)) {
+                throw new IOException("Symbolic link cycle for file target: " + target);
+            }
+            Path linkTarget = Files.readSymbolicLink(candidate);
+            Path linkParent = candidate.getParent();
+            if (!linkTarget.isAbsolute() && linkParent == null) {
+                throw new IOException("Relative symbolic link has no parent directory: " + candidate);
+            }
+            candidate = (linkTarget.isAbsolute() ? linkTarget : linkParent.resolve(linkTarget))
+                .toAbsolutePath().normalize();
+        }
+        return candidate;
     }
 
     private Variable handleFileList(String path, String listFilter, boolean listFiles, boolean listDirs, boolean listRecursive, DynamicScopeContext context) {
