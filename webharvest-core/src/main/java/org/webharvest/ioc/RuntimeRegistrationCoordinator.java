@@ -76,6 +76,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
     private final EventBus eventBus;
     private final ScrapingAwareHelper scrapingAwareHelper;
     private final Map<Object, Boolean> subscribers = new IdentityHashMap<Object, Boolean>();
+    private final Object closeMonitor = new Object();
     private final Map<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> listeners =
         new IdentityHashMap<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>();
     private boolean closeRequested;
@@ -132,40 +133,51 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
 
     /**
      * Stops admission and retires all registrations owned by this runtime.
-     * Failed EventBus unregistrations remain tracked so a later close call can
-     * retry; failures are surfaced rather than silently discarded.
+     * Failed registrations remain tracked so a later close call can retry.
      */
     @Override
-    public synchronized void close() {
-        closeRequested = true;
-        Throwable firstFailure = null;
-
-        for (Object subscriber : new ArrayList<Object>(subscribers.keySet())) {
-            try {
-                eventBus.unregister(subscriber);
-                subscribers.remove(subscriber);
-            } catch (RuntimeException | Error failure) {
-                firstFailure = appendFailure(firstFailure, failure);
+    public void close() {
+        synchronized (closeMonitor) {
+            List<Object> subscriberSnapshot;
+            List<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>> listenerSnapshot;
+            synchronized (this) {
+                closeRequested = true;
+                subscriberSnapshot = new ArrayList<Object>(subscribers.keySet());
+                listenerSnapshot = new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
+                    listeners.entrySet());
             }
-        }
 
-        for (Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> entry
-                : new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
-                    listeners.entrySet())) {
-            try {
-                entry.getValue().close();
-                listeners.remove(entry.getKey());
-            } catch (RuntimeException | Error failure) {
-                firstFailure = appendFailure(firstFailure, failure);
+            Throwable firstFailure = null;
+            for (Object subscriber : subscriberSnapshot) {
+                try {
+                    eventBus.unregister(subscriber);
+                    synchronized (this) {
+                        subscribers.remove(subscriber);
+                    }
+                } catch (RuntimeException | Error failure) {
+                    firstFailure = appendFailure(firstFailure, failure);
+                }
             }
-        }
 
-        if (firstFailure instanceof Error) {
-            throw (Error) firstFailure;
-        }
-        if (firstFailure != null) {
-            throw new IllegalStateException(
-                "One or more runtime registrations could not be retired", firstFailure);
+            for (Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> entry
+                    : listenerSnapshot) {
+                try {
+                    entry.getValue().close();
+                    synchronized (this) {
+                        listeners.remove(entry.getKey());
+                    }
+                } catch (RuntimeException | Error failure) {
+                    firstFailure = appendFailure(firstFailure, failure);
+                }
+            }
+
+            if (firstFailure instanceof Error) {
+                throw (Error) firstFailure;
+            }
+            if (firstFailure != null) {
+                throw new IllegalStateException(
+                    "One or more runtime registrations could not be retired", firstFailure);
+            }
         }
     }
 
