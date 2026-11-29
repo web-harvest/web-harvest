@@ -31,18 +31,8 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
     @Test
     public void hostCanQueryPartialResourceReportsAfterInterruptedDrain() throws Exception {
         EventBus eventBus = new EventBus();
-        AtomicReference<ExecutionResourceAccess.Lease> retainedLease = new AtomicReference<>();
-        eventBus.register(new Object() {
-            @com.google.common.eventbus.Subscribe
-            public void onSessionStarted(SessionStartedEvent event) {
-                ExecutionResourceAccess access = event.getSession().getContext().getResourceAccess();
-                access.registerSessionResource("test/interrupt-cleanup", null,
-                    () -> Thread.currentThread().interrupt());
-                ExecutionResourceAccess.ResourceHandle leased =
-                    access.registerSessionResource("test/leased-resource", null, null);
-                retainedLease.set(leased.acquire());
-            }
-        });
+        InterruptingDrainListener listener = new InterruptingDrainListener();
+        eventBus.register(listener);
 
         ExecutorService workers = Executors.newSingleThreadExecutor();
         WebHarvestServiceImpl service =
@@ -75,10 +65,25 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
             assertEquals(interrupted.getCloseFailureType(), null);
         } finally {
             service.shutdown();
-            ExecutionResourceAccess.Lease lease = retainedLease.get();
+            ExecutionResourceAccess.Lease lease = listener.retainedLease.get();
             if (lease != null) {
                 lease.close();
             }
+        }
+    }
+
+    private static final class InterruptingDrainListener {
+        private final AtomicReference<ExecutionResourceAccess.Lease> retainedLease =
+            new AtomicReference<>();
+
+        @com.google.common.eventbus.Subscribe
+        public void onSessionStarted(SessionStartedEvent event) {
+            ExecutionResourceAccess access = event.getSession().getContext().getResourceAccess();
+            access.registerSessionResource("test/interrupt-cleanup", null,
+                () -> Thread.currentThread().interrupt());
+            ExecutionResourceAccess.ResourceHandle leased =
+                access.registerSessionResource("test/leased-resource", null, null);
+            retainedLease.set(leased.acquire());
         }
     }
 }
