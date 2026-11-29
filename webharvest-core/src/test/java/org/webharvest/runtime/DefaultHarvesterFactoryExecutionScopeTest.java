@@ -90,18 +90,27 @@ public class DefaultHarvesterFactoryExecutionScopeTest {
             captured.statusHolder.set(statusHolder);
             captured.owner.set(owner);
 
-            return context -> {
-                eventBus.post(new ScraperExecutionPausedEvent(owner));
-                assertEquals(statusHolder.getStatus(), ScraperState.PAUSED,
-                        "The owner event must reach the active scoped status holder");
+            return new WebScraper() {
+                @Override
+                public void execute(final DynamicScopeContext context) {
+                    eventBus.post(new ScraperExecutionPausedEvent(owner));
+                    assertEquals(statusHolder.getStatus(), ScraperState.PAUSED,
+                            "The owner event must reach the active scoped status holder");
 
-                eventBus.post(new ScraperExecutionContinuedEvent(foreignOwner));
-                assertEquals(statusHolder.getStatus(), ScraperState.PAUSED,
-                        "An event from another Harvester must be ignored");
+                    eventBus.post(new ScraperExecutionContinuedEvent(foreignOwner));
+                    assertEquals(statusHolder.getStatus(), ScraperState.PAUSED,
+                            "An event from another Harvester must be ignored");
 
-                eventBus.post(new ScraperExecutionContinuedEvent(owner));
-                assertEquals(statusHolder.getStatus(), ScraperState.RUNNING,
-                        "The matching owner event must resume the scoped status holder");
+                    eventBus.post(new ScraperExecutionContinuedEvent(owner));
+                    assertEquals(statusHolder.getStatus(), ScraperState.RUNNING,
+                            "The matching owner event must resume the scoped status holder");
+                }
+
+                @Override
+                @Deprecated
+                public void informListenersAboutError(final Exception failure) {
+                    // Not used by this focused execution-scope regression.
+                }
             };
         }
     }
