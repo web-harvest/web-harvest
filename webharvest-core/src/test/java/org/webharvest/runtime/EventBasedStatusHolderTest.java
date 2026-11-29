@@ -33,7 +33,15 @@
 
 package org.webharvest.runtime;
 
+import java.lang.reflect.Field;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
 import static org.mockito.Mockito.mock;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.fail;
 import static org.testng.AssertJUnit.assertEquals;
 
 import org.testng.annotations.AfterMethod;
@@ -174,5 +182,158 @@ public class EventBasedStatusHolderTest {
         assertEquals(scoped.getStatus(), ScraperState.RUNNING);
     }
 
+
+    @Test
+    public void pauseWaiterWakesWhenExecutionStops() throws Exception {
+        Monitor monitor = new Monitor();
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
+        ReflectionUtils.setFieldValue(scoped,
+                EventBasedStatusHolder.class.getDeclaredField("status"), ScraperState.PAUSED);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread waiter = new Thread(() -> {
+            try {
+                scoped.pause(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+
+        waiter.start();
+        awaitGuardWait(monitor, scoped, "pauseGuard");
+        scoped.stop(null);
+        waiter.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(waiter.isAlive(), "STOPPED must release a pause callback waiting for RUNNING");
+        assertNull(failure.get(), "Terminal wake-up must not fail the callback");
+        assertEquals(scoped.getStatus(), ScraperState.STOPPED);
+    }
+
+    @Test
+    public void resumeWaiterWakesWhenExecutionExits() throws Exception {
+        Monitor monitor = new Monitor();
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread waiter = new Thread(() -> {
+            try {
+                scoped.resume(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+
+        waiter.start();
+        awaitGuardWait(monitor, scoped, "continueGuard");
+        scoped.exit(null);
+        waiter.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(waiter.isAlive(), "EXIT must release a resume callback waiting for PAUSED");
+        assertNull(failure.get(), "Terminal wake-up must not fail the callback");
+        assertEquals(scoped.getStatus(), ScraperState.EXIT);
+    }
+
+    @Test
+    public void scopeRetirementWakesPauseWaiterWithoutChangingStatus() throws Exception {
+        Monitor monitor = new Monitor();
+        Harvester owner = mock(Harvester.class);
+        ExecutionScopeContext scope = new ExecutionScopeContext();
+        scope.begin(owner);
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor, scope);
+        ReflectionUtils.setFieldValue(scoped,
+                EventBasedStatusHolder.class.getDeclaredField("status"), ScraperState.PAUSED);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread waiter = new Thread(() -> {
+            try {
+                scoped.pause(new ScraperExecutionPausedEvent(owner));
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+
+        waiter.start();
+        awaitGuardWait(monitor, scoped, "pauseGuard");
+        scoped.onScopeClosed();
+        waiter.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(waiter.isAlive(), "Scope retirement must release a blocked callback");
+        assertNull(failure.get(), "Retirement wake-up must not fail the callback");
+        assertEquals(scoped.getStatus(), ScraperState.PAUSED);
+    }
+
+    @Test
+    public void interruptionWhileWaitingForGuardRemainsInterruptedException() throws Exception {
+        Monitor monitor = new Monitor();
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
+        ReflectionUtils.setFieldValue(scoped,
+                EventBasedStatusHolder.class.getDeclaredField("status"), ScraperState.PAUSED);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread waiter = new Thread(() -> {
+            try {
+                scoped.pause(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+
+        waiter.start();
+        awaitGuardWait(monitor, scoped, "pauseGuard");
+        waiter.interrupt();
+        waiter.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(waiter.isAlive(), "Interrupted guard wait must terminate");
+        assertTrue(failure.get() instanceof InterruptedException,
+                "The original InterruptedException must not be masked by an illegal monitor leave");
+    }
+
+    @Test
+    public void interruptionBeforeMonitorAcquisitionDoesNotLeaveAnUnownedMonitor() throws Exception {
+        Monitor monitor = new Monitor();
+        EventBasedStatusHolder scoped = new EventBasedStatusHolder(monitor);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread waiter = new Thread(() -> {
+            try {
+                scoped.pause(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        });
+
+        monitor.enter();
+        try {
+            waiter.start();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!monitor.hasQueuedThreads() && System.nanoTime() < deadline) {
+                Thread.yield();
+            }
+            assertTrue(monitor.hasQueuedThreads(), "Callback must queue while another thread owns the monitor");
+            waiter.interrupt();
+        } finally {
+            monitor.leave();
+        }
+        waiter.join(TimeUnit.SECONDS.toMillis(2));
+
+        assertFalse(waiter.isAlive(), "Interrupted monitor acquisition must terminate");
+        assertTrue(failure.get() instanceof InterruptedException,
+                "Interrupted acquisition must not be replaced by IllegalMonitorStateException");
+    }
+
+    private void awaitGuardWait(final Monitor monitor, final EventBasedStatusHolder scoped,
+                                final String guardFieldName) throws Exception {
+        Field field = EventBasedStatusHolder.class.getDeclaredField(guardFieldName);
+        field.setAccessible(true);
+        Monitor.Guard guard = (Monitor.Guard) field.get(scoped);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            monitor.enter();
+            try {
+                if (monitor.hasWaiters(guard)) {
+                    return;
+                }
+            } finally {
+                monitor.leave();
+            }
+            Thread.yield();
+        }
+        fail("Timed out waiting for callback to block on " + guardFieldName);
+    }
 
 }
