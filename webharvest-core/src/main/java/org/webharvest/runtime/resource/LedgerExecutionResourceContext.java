@@ -94,10 +94,17 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             lifecycle = Lifecycle.CLOSE_REQUESTED;
             snapshot = new ArrayList<>(registrations);
         }
+        RuntimeException runtimeFailure = null;
         Error fatalFailure = null;
         for (Handle handle : snapshot) {
             try {
                 handle.requestTermination();
+            } catch (RuntimeException failure) {
+                if (runtimeFailure == null) {
+                    runtimeFailure = failure;
+                } else if (runtimeFailure != failure) {
+                    runtimeFailure.addSuppressed(failure);
+                }
             } catch (Error failure) {
                 if (fatalFailure == null) {
                     fatalFailure = failure;
@@ -107,7 +114,13 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             }
         }
         if (fatalFailure != null) {
+            if (runtimeFailure != null && runtimeFailure != fatalFailure) {
+                fatalFailure.addSuppressed(runtimeFailure);
+            }
             throw fatalFailure;
+        }
+        if (runtimeFailure != null) {
+            throw runtimeFailure;
         }
     }
 
