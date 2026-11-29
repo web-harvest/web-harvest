@@ -47,6 +47,7 @@ import org.webharvest.Harvester;
 import org.webharvest.ScrapingAware;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.service.WebHarvestService;
 
 import com.google.common.eventbus.EventBus;
@@ -344,6 +345,42 @@ public class RuntimeRegistrationCoordinatorTest {
         eventBus.post("after-retry");
         assertEquals(retained.events.get(), 1,
             "A later close must retry and retire the failed registration");
+    }
+
+    @Test
+    public void retiringOneRuntimeLeavesAnotherRuntimeOnSharedEventBusAndResourcesAlive() {
+        EventBus sharedEventBus = new EventBus();
+        RuntimeRegistrationCoordinator runtimeA =
+            new RuntimeRegistrationCoordinator(sharedEventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        RuntimeRegistrationCoordinator runtimeB =
+            new RuntimeRegistrationCoordinator(sharedEventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        RuntimeResourceManager resourcesA = new RuntimeResourceManager();
+        RuntimeResourceManager resourcesB = new RuntimeResourceManager();
+        Subscriber subscriberA = new Subscriber();
+        Subscriber subscriberB = new Subscriber();
+        AtomicBoolean resourceAClosed = new AtomicBoolean(false);
+        AtomicBoolean resourceBClosed = new AtomicBoolean(false);
+
+        runtimeA.registerSubscriber(subscriberA);
+        runtimeB.registerSubscriber(subscriberB);
+        resourcesA.register("runtime-a/resource", () -> resourceAClosed.set(true));
+        resourcesB.register("runtime-b/resource", () -> resourceBClosed.set(true));
+
+        runtimeA.close();
+        resourcesA.close();
+        sharedEventBus.post("runtime-b-still-active");
+
+        assertEquals(subscriberA.events.get(), 0);
+        assertEquals(subscriberB.events.get(), 1);
+        assertTrue(resourceAClosed.get());
+        assertFalse(resourceBClosed.get());
+        assertEquals(resourcesB.getRegisteredCount(), 1);
+
+        runtimeB.close();
+        resourcesB.close();
+        assertTrue(resourceBClosed.get());
     }
 
     @Test
