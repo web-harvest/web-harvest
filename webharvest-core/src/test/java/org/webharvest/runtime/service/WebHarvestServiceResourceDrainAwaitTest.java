@@ -78,6 +78,41 @@ public class WebHarvestServiceResourceDrainAwaitTest {
         }
     }
 
+    @Test
+    public void resourceDrainWaitCompletesAfterFatalDrainFailureIsPublished() throws Exception {
+        EventBus eventBus = new EventBus();
+        eventBus.register(new FatalResourceCloseListener());
+        ExecutorService workers = Executors.newSingleThreadExecutor();
+        WebHarvestServiceImpl service =
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+
+        try {
+            ScraperSession session = service.executeAsync(mock(Config.class), null, null);
+            ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
+
+            assertTrue(tracked.awaitExecutionCompletion(5000),
+                "Worker invocation should exit before the detached drain reports its fatal failure");
+            assertTrue(tracked.awaitResourceDrainCompletion(5000),
+                "The drain wait must complete even when the drain coordinator records a fatal failure");
+            assertTrue(tracked.isResourceDrainComplete());
+            assertEquals(tracked.getResourceDiagnostics().get(0).getState(), "DRAIN_FAILED",
+                "The failure diagnostic must be published before the completion signal");
+
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    private static final class FatalResourceCloseListener {
+        @Subscribe
+        public void onSessionStarted(SessionStartedEvent event) {
+            event.getSession().getContext().getResourceAccess().registerSessionResource(
+                "test/fatal-close", null, () -> {
+                    throw new AssertionError("controlled fatal close failure");
+                });
+        }
+    }
+
     private static final class BlockingResourceCloseListener {
         private final CountDownLatch closeEntered = new CountDownLatch(1);
         private final CountDownLatch releaseClose = new CountDownLatch(1);
