@@ -89,6 +89,10 @@ public class RuntimeRegistrationCoordinatorTest {
             events.incrementAndGet();
             DELIVERIES.incrementAndGet();
         }
+
+        @Override
+        public void onScopeClosed() {
+        }
     }
 
     public static class InterceptedHarvester implements Harvester {
