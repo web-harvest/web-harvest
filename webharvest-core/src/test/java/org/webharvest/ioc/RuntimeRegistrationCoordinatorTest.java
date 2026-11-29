@@ -347,6 +347,38 @@ public class RuntimeRegistrationCoordinatorTest {
     }
 
     @Test
+    public void runtimeUnregisterCallbacksRunOutsideCoordinatorMonitor() {
+        AtomicReference<RuntimeRegistrationCoordinator> coordinatorRef = new AtomicReference<>();
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                Thread observer = new Thread(() ->
+                    coordinatorRef.get().getSubscriberRegistrationCount());
+                observer.setDaemon(true);
+                observer.start();
+                try {
+                    observer.join(1000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                assertFalse(observer.isAlive(),
+                    "EventBus unregistration must not run while the coordinator monitor is held");
+                super.unregister(subscriber);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        coordinatorRef.set(coordinator);
+        coordinator.registerSubscriber(new Subscriber());
+
+        coordinator.close();
+
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
+    }
+
+    @Test
     public void closeIsIdempotentAndRejectsNewRegistrations() {
         com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
         RuntimeRegistrationCoordinator coordinator =
