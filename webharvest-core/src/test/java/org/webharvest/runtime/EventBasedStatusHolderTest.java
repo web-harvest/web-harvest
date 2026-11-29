@@ -39,6 +39,10 @@ import static org.testng.AssertJUnit.assertEquals;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.unitils.util.ReflectionUtils;
 import org.webharvest.Harvester;
 import org.webharvest.events.ScraperExecutionContinuedEvent;
@@ -120,6 +124,103 @@ public class EventBasedStatusHolderTest {
                 ScraperState.EXIT);
     }
 
+
+    @Test
+    public void terminalTransitionReleasesBlockedPauseCallback() throws Exception {
+        holder.pause(null);
+        CountDownLatch callbackStarted = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread callback = new Thread(() -> {
+            callbackStarted.countDown();
+            try {
+                holder.pause(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        }, "blocked-pause-callback");
+
+        callback.start();
+        org.testng.Assert.assertTrue(callbackStarted.await(2, TimeUnit.SECONDS));
+        holder.stop(null);
+        callback.join(TimeUnit.SECONDS.toMillis(2));
+
+        org.testng.Assert.assertFalse(callback.isAlive(),
+            "A terminal transition must release callbacks waiting for RUNNING");
+        assertEquals(ScraperState.STOPPED, holder.getStatus());
+        org.testng.Assert.assertNull(failure.get());
+    }
+
+    @Test
+    public void scopeRetirementReleasesBlockedPauseCallback() throws Exception {
+        holder.pause(null);
+        CountDownLatch callbackStarted = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread callback = new Thread(() -> {
+            callbackStarted.countDown();
+            try {
+                holder.pause(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        }, "retired-pause-callback");
+
+        callback.start();
+        org.testng.Assert.assertTrue(callbackStarted.await(2, TimeUnit.SECONDS));
+        holder.onScopeClosed();
+        callback.join(TimeUnit.SECONDS.toMillis(2));
+
+        org.testng.Assert.assertFalse(callback.isAlive(),
+            "Scope retirement must release callbacks waiting for RUNNING");
+        assertEquals(ScraperState.PAUSED, holder.getStatus());
+        org.testng.Assert.assertNull(failure.get());
+    }
+
+    @Test
+    public void interruptedPauseWaitPreservesInterruptedException() throws Exception {
+        holder.pause(null);
+        CountDownLatch callbackStarted = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread callback = new Thread(() -> {
+            callbackStarted.countDown();
+            try {
+                holder.pause(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        }, "interrupted-pause-callback");
+
+        callback.start();
+        org.testng.Assert.assertTrue(callbackStarted.await(2, TimeUnit.SECONDS));
+        callback.interrupt();
+        callback.join(TimeUnit.SECONDS.toMillis(2));
+
+        org.testng.Assert.assertFalse(callback.isAlive());
+        org.testng.Assert.assertTrue(failure.get() instanceof InterruptedException,
+            "An interrupted Monitor acquisition must not be masked by IllegalMonitorStateException");
+    }
+
+    @Test
+    public void interruptedResumeWaitPreservesInterruptedException() throws Exception {
+        CountDownLatch callbackStarted = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+        Thread callback = new Thread(() -> {
+            callbackStarted.countDown();
+            try {
+                holder.resume(null);
+            } catch (Throwable thrown) {
+                failure.set(thrown);
+            }
+        }, "interrupted-resume-callback");
+
+        callback.start();
+        org.testng.Assert.assertTrue(callbackStarted.await(2, TimeUnit.SECONDS));
+        callback.interrupt();
+        callback.join(TimeUnit.SECONDS.toMillis(2));
+
+        org.testng.Assert.assertFalse(callback.isAlive());
+        org.testng.Assert.assertTrue(failure.get() instanceof InterruptedException,
+            "An interrupted Monitor acquisition must not be masked by IllegalMonitorStateException");
+    }
 
     @Test
     public void ignoresEventsOwnedByAnotherHarvester() throws Exception {
