@@ -79,6 +79,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
     private final Map<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> listeners =
         new IdentityHashMap<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>();
     private boolean closeRequested;
+    private Thread closingThread;
 
     @Inject
     public RuntimeRegistrationCoordinator(final EventBus eventBus,
@@ -137,35 +138,45 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
      */
     @Override
     public synchronized void close() {
-        closeRequested = true;
-        Throwable firstFailure = null;
+        // A listener retirement callback may re-enter close() on this thread.
+        // The outer invocation owns the snapshot and failure aggregation.
+        if (closingThread == Thread.currentThread()) {
+            return;
+        }
+        closingThread = Thread.currentThread();
+        try {
+            closeRequested = true;
+            Throwable firstFailure = null;
 
-        for (Object subscriber : new ArrayList<Object>(subscribers.keySet())) {
-            try {
-                eventBus.unregister(subscriber);
-                subscribers.remove(subscriber);
-            } catch (RuntimeException | Error failure) {
-                firstFailure = appendFailure(firstFailure, failure);
+            for (Object subscriber : new ArrayList<Object>(subscribers.keySet())) {
+                try {
+                    eventBus.unregister(subscriber);
+                    subscribers.remove(subscriber);
+                } catch (RuntimeException | Error failure) {
+                    firstFailure = appendFailure(firstFailure, failure);
+                }
             }
-        }
 
-        for (Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> entry
-                : new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
-                    listeners.entrySet())) {
-            try {
-                entry.getValue().close();
-                listeners.remove(entry.getKey());
-            } catch (RuntimeException | Error failure) {
-                firstFailure = appendFailure(firstFailure, failure);
+            for (Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> entry
+                    : new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
+                        listeners.entrySet())) {
+                try {
+                    entry.getValue().close();
+                    listeners.remove(entry.getKey());
+                } catch (RuntimeException | Error failure) {
+                    firstFailure = appendFailure(firstFailure, failure);
+                }
             }
-        }
 
-        if (firstFailure instanceof Error) {
-            throw (Error) firstFailure;
-        }
-        if (firstFailure != null) {
-            throw new IllegalStateException(
-                "One or more runtime registrations could not be retired", firstFailure);
+            if (firstFailure instanceof Error) {
+                throw (Error) firstFailure;
+            }
+            if (firstFailure != null) {
+                throw new IllegalStateException(
+                    "One or more runtime registrations could not be retired", firstFailure);
+            }
+        } finally {
+            closingThread = null;
         }
     }
 
