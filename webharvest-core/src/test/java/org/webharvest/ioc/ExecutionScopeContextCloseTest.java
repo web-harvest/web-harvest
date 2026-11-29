@@ -111,6 +111,7 @@ public class ExecutionScopeContextCloseTest {
         EventBus eventBus = new EventBus();
         ExecutionScopeContext context = new ExecutionScopeContext();
         AtomicBoolean acquiredMonitor = new AtomicBoolean(false);
+        AtomicBoolean reentrantCloseReturned = new AtomicBoolean(false);
         context.begin(mock(Harvester.class));
         context.register(eventBus, new ExecutionScopeContext.ScopedSubscriber() {
             @Override
@@ -118,6 +119,16 @@ public class ExecutionScopeContextCloseTest {
                 Thread observer = new Thread(() -> {
                     synchronized (context) {
                         acquiredMonitor.set(true);
+                    }
+                    Thread reentrantClose = new Thread(context::close);
+                    reentrantClose.setDaemon(true);
+                    reentrantClose.start();
+                    try {
+                        reentrantClose.join(1000);
+                        reentrantCloseReturned.set(!reentrantClose.isAlive());
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(interrupted);
                     }
                 });
                 observer.setDaemon(true);
@@ -130,12 +141,15 @@ public class ExecutionScopeContextCloseTest {
                 }
                 assertTrue(acquiredMonitor.get(),
                     "Scope callback must not hold the registration monitor");
+                assertTrue(reentrantCloseReturned.get(),
+                    "Reentrant close must not wait on a lock held by the callback");
             }
         });
 
         context.close();
 
         assertTrue(acquiredMonitor.get());
+        assertTrue(reentrantCloseReturned.get());
     }
 
     @Test
