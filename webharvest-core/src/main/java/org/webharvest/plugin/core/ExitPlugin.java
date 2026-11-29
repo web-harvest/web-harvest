@@ -38,7 +38,6 @@ import com.google.inject.Inject;
 import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.ioc.ExecutionScopeContext;
-import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -155,9 +154,6 @@ public class ExitPlugin extends AbstractPlugin {
 
     @Inject
     private EventBus eventBus;
-
-    @Inject
-    private ExecutionScopeContext executionScopeContext;
 
     @Inject
     private ExecutionScopeContext executionScope;
@@ -554,11 +550,11 @@ public class ExitPlugin extends AbstractPlugin {
             }
             
             // Post exit event
-            // Address the event to the exact execution that owns this scoped plugin.
             // Legacy manually-created plugin instances may not have an execution scope.
             if (executionScope == null) {
-                eventBus.post(new ScraperExecutionExitEvent(executionScopeContext.getHarvester(), evaluatedMessage));
+                eventBus.post(new ScraperExecutionExitEvent(evaluatedMessage));
             } else {
+                // Address the event to the exact Harvester that owns this scoped plugin.
                 eventBus.post(new ScraperExecutionExitEvent(
                     executionScope.getHarvester(), evaluatedMessage));
             }
