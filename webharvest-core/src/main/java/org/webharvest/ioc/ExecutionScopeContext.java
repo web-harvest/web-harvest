@@ -56,6 +56,8 @@ public final class ExecutionScopeContext implements AutoCloseable {
 
     /** Marker for subscribers whose lifetime is exactly one scraping scope. */
     public interface ScopedSubscriber {
+        /** Stops accepting already-dispatched callbacks before unregistration. */
+        void onScopeClosed();
     }
 
     private final Map<Object, Boolean> subscribers =
@@ -119,6 +121,9 @@ public final class ExecutionScopeContext implements AutoCloseable {
         List<Object> snapshot = new ArrayList<Object>(subscribers.keySet());
         for (Object subscriber : snapshot) {
             try {
+                if (subscriber instanceof ScopedSubscriber) {
+                    ((ScopedSubscriber) subscriber).onScopeClosed();
+                }
                 unregister(subscriber);
                 subscribers.remove(subscriber);
                 eventBuses.remove(subscriber);
