@@ -90,6 +90,19 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
         this.scrapingAwareHelper = scrapingAwareHelper;
     }
 
+    /**
+     * Registers a subscriber for exactly one intercepted execution scope.
+     * The scope owns unregistration; it must already be bound to a Harvester.
+     */
+    public synchronized void registerExecutionSubscriber(
+            final Object subscriber, final ExecutionScopeContext executionScope) {
+        requireOpen();
+        if (subscriber == null || executionScope == null) {
+            throw new IllegalArgumentException("Subscriber and execution scope are required");
+        }
+        executionScope.register(eventBus, subscriber);
+    }
+
     /** Registers one exact subscriber instance for this runtime's lifetime. */
     public synchronized void registerSubscriber(final Object subscriber) {
         requireOpen();
