@@ -188,6 +188,25 @@ public class HttpPluginTest {
     }
 
     @Test
+    public void unboundedExecutionDeadlinePreservesConfiguredHttpTimeout() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(context.getResourceAccess()).thenReturn(resourceAccess);
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
+        when(context.getExecutionDeadline()).thenReturn(ExecutionDeadline.unbounded(owner));
+        when(configuration.getProperty("url")).thenReturn("https://example.com/data");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(configuration.getProperty("timeout", "30000")).thenReturn("750");
+        when(httpService.request(anyString(), anyString(), anyString(), anyMap(),
+            any(Duration.class), same(resourceAccess))).thenReturn(httpResponse);
+
+        plugin.initialize(configuration);
+        plugin.execute(context);
+
+        verify(httpService).request(eq("GET"), eq("https://example.com/data"), eq(""),
+            anyMap(), eq(Duration.ofMillis(750)), same(resourceAccess));
+    }
+
+    @Test
     public void managedExecutionRejectsExpiredDeadlineBeforeHttpProviderInvocation() throws Exception {
         HttpPlugin plugin = createHttpPluginWithInjection();
         when(context.getResourceAccess()).thenReturn(resourceAccess);
