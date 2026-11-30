@@ -471,7 +471,8 @@ public class RuntimeRegistrationCoordinatorTest {
             }
         };
         RuntimeRegistrationCoordinator coordinator =
-            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
+            new RuntimeRegistrationCoordinator(eventBus,
+            new ScrapingInterceptor.ScrapingAwareHelper());
         coordinator.registerSubscriber(firstRuntimeSubscriber);
         coordinator.registerSubscriber(fatalSubscriber);
         coordinator.registerSubscriber(laterRuntimeSubscriber);
