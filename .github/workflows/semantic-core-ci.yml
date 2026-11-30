@@ -98,7 +98,7 @@ jobs:
               sys.exit(1)
           PY
       - name: Run unqualified Core verify
-        run: mvn --batch-mode --no-transfer-progress -U -pl webharvest-core -am verify
+        run: mvn --batch-mode --no-transfer-progress -U -Dquality=true -pl webharvest-core -am verify
       - name: Run Checkstyle independently if full verify is blocked
         if: failure()
         run: mvn --batch-mode --no-transfer-progress -U -pl webharvest-core -am checkstyle:check
