@@ -35,6 +35,7 @@ package org.webharvest.plugin.core;
 
 import com.google.inject.Inject;
 import org.webharvest.exception.FileException;
+import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.ioc.WorkingDir;
 import org.webharvest.plugin.AbstractPlugin;
 // REMOVED in v2.2.x - BodyContentProvider no longer exists
@@ -69,12 +70,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FilenameFilter;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -90,7 +102,7 @@ import java.util.regex.PatternSyntaxException;
  * <h2>Supported Operations</h2>
  * <ul>
  *   <li><strong>read:</strong> Read file content (text or binary)</li>
- *   <li><strong>write:</strong> Write content to file (creates parent directories if needed)</li>
+ *   <li><strong>write:</strong> Write content to file (parent directory must already exist)</li>
  *   <li><strong>append:</strong> Append content to existing file</li>
  *   <li><strong>list:</strong> List directory contents with optional filtering</li>
  * </ul>
@@ -272,11 +284,11 @@ import java.util.regex.PatternSyntaxException;
  * Binary files ignore the charset attribute.
  * </p>
  * 
- * <h3>Directory Creation</h3>
+ * <h3>Directory Requirements</h3>
  * <p>
- * When writing files, parent directories are created automatically if they don't exist.
- * For example, {@code <file path="output/data/results.txt" action="write">} will create
- * both {@code output/} and {@code output/data/} directories.
+ * When writing files, the target's parent directory must already exist.
+ * The file processor does not create missing parent directories; a write to a
+ * path whose parent does not exist fails without creating that directory chain.
  * </p>
  * 
  * <h3>List Filter Wildcards</h3>
@@ -1120,9 +1132,13 @@ public class FilePlugin extends AbstractPlugin {
                     LOGGER.warn("Unknown file action: " + action);
                     return EmptyVariable.INSTANCE;
             }
+        } catch (ScraperExecutionExitException exit) {
+            throw exit;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw interrupted;
+        } catch (FileException fileFailure) {
+            throw fileFailure;
         } catch (Exception e) {
             LOGGER.error("Error during file operation", e);
             return EmptyVariable.INSTANCE;
@@ -1177,12 +1193,13 @@ public class FilePlugin extends AbstractPlugin {
                     LOGGER.warn("FilePlugin: bodyContent is null or EmptyVariable!");
                     LOGGER.debug("FilePlugin.handleFileWrite: bodyContent is null or EmptyVariable");
                 }
+            } catch (ScraperExecutionExitException exit) {
+                throw exit;
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 throw interrupted;
             } catch (Exception e) {
-                LOGGER.error("FilePlugin.handleFileWrite: Error executing body content: " + e.getMessage(), e);
-                bodyContent = EmptyVariable.INSTANCE;
+                throw new FileException("Failed to generate file content for: " + path, e);
             }
             
             // Bug #41 Fix: Write binary or text data
@@ -1199,9 +1216,7 @@ public class FilePlugin extends AbstractPlugin {
                     bytes = content.getBytes(charset);
                 }
                 
-                try (FileOutputStream fos = new FileOutputStream(file, append)) {
-                    fos.write(bytes);
-                }
+                writeFileContent(file.toPath(), bytes, append);
             } else {
                 // For text files, convert to String first
                 String content = "";
@@ -1229,20 +1244,126 @@ public class FilePlugin extends AbstractPlugin {
                     }
                 }
                 
-                try (FileOutputStream fos = new FileOutputStream(file, append)) {
-                    fos.write(content.getBytes(charset));
-                }
+                writeFileContent(file.toPath(), content.getBytes(charset), append);
             }
             
             LOGGER.debug("File written successfully: " + file.getAbsolutePath());
             return EmptyVariable.INSTANCE;
+        } catch (ScraperExecutionExitException exit) {
+            throw exit;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw interrupted;
+        } catch (FileException fileFailure) {
+            throw fileFailure;
         } catch (Exception e) {
             LOGGER.error("Error writing file: " + path, e);
-            return EmptyVariable.INSTANCE;
+            throw new FileException("Failed to write file: " + path, e);
         }
+    }
+
+    /**
+     * Writes replacement content through a sibling temporary file and an atomic move.
+     * Append operations remain in-place and may be partially applied if the filesystem
+     * reports an I/O failure after bytes have been written.
+     *
+     * @throws InterruptedException if cancellation is observed before publishing a replacement
+     */
+    static void writeFileContent(Path target, byte[] content, boolean append)
+            throws IOException, InterruptedException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Interrupted before file write");
+        }
+
+        // FileOutputStream follows symbolic links, including links whose final target
+        // does not exist yet. Resolve the link chain before staging so publication updates
+        // the linked path rather than replacing the link itself.
+        Path absoluteTarget = resolveSymbolicLinkTarget(target);
+        Path parent = absoluteTarget.getParent();
+        if (parent == null) {
+            throw new IOException("Target has no parent directory: " + target);
+        }
+        if (!Files.isDirectory(parent)) {
+            throw new NoSuchFileException(parent.toString());
+        }
+        parent = parent.toRealPath();
+        absoluteTarget = parent.resolve(absoluteTarget.getFileName());
+
+        if (append) {
+            try (OutputStream output = Files.newOutputStream(absoluteTarget,
+                    StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+                output.write(content);
+            }
+            return;
+        }
+
+        String fileName = absoluteTarget.getFileName().toString();
+        Set<PosixFilePermission> existingPermissions = null;
+        try {
+            existingPermissions = Files.getPosixFilePermissions(absoluteTarget, LinkOption.NOFOLLOW_LINKS);
+        } catch (NoSuchFileException targetDoesNotExist) {
+            // New files retain the filesystem's normal create-file permissions.
+        } catch (UnsupportedOperationException nonPosixFileSystem) {
+            // The provider does not expose POSIX permissions; its inherited defaults apply.
+        }
+
+        // CREATE_NEW preserves normal create-file permission semantics (unlike the
+        // deliberately restrictive default permissions of Files.createTempFile).
+        Path temporary = parent.resolve("." + fileName + "." + UUID.randomUUID() + ".tmp");
+        boolean created = false;
+        boolean published = false;
+        try {
+            try (OutputStream output = Files.newOutputStream(temporary,
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                created = true;
+                output.write(content);
+            }
+
+            if (existingPermissions != null) {
+                Files.setPosixFilePermissions(temporary, existingPermissions);
+            }
+
+            // File I/O is not guaranteed to react to Thread.interrupt(). Do not publish
+            // the staged bytes if cancellation arrived while the temporary file was written.
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("Interrupted before publishing file replacement");
+            }
+
+            try {
+                Files.move(temporary, absoluteTarget,
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                throw new IOException("Atomic replacement is not supported for target: " + target,
+                        unsupported);
+            }
+            published = true;
+        } finally {
+            if (created && !published) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException cleanupFailure) {
+                    LOGGER.warn("Failed to remove staged file: {}", temporary, cleanupFailure);
+                }
+            }
+        }
+    }
+
+    private static Path resolveSymbolicLinkTarget(Path target) throws IOException {
+        Path candidate = target.toAbsolutePath().normalize();
+        Set<Path> visitedLinks = new HashSet<>();
+        while (Files.isSymbolicLink(candidate)) {
+            if (!visitedLinks.add(candidate)) {
+                throw new IOException("Symbolic link cycle for file target: " + target);
+            }
+            Path linkTarget = Files.readSymbolicLink(candidate);
+            Path linkParent = candidate.getParent();
+            if (!linkTarget.isAbsolute() && linkParent == null) {
+                throw new IOException("Relative symbolic link has no parent directory: " + candidate);
+            }
+            candidate = (linkTarget.isAbsolute() ? linkTarget : linkParent.resolve(linkTarget))
+                .toAbsolutePath().normalize();
+        }
+        return candidate;
     }
 
     private Variable handleFileList(String path, String listFilter, boolean listFiles, boolean listDirs, boolean listRecursive, DynamicScopeContext context) {
