@@ -11,6 +11,18 @@ The canonical operating contract is [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW
 3. Inspect the target issue and its comments, linked/superseding work, current `main`, and affected code/tests.
 4. Confirm the issue is current, not fixed or superseded, and sufficiently specified.
 5. Use GitHub as the sole source of truth. Never use SourceForge as upstream, reference, fetch, sync, or fallback source.
+6. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (see Branch reuse below). Do not create a parallel branch for the same work.
+
+## Branch reuse
+
+Prevent branch proliferation across agent sessions. Before creating a branch, every agent must:
+
+1. Inspect existing local and remote branches and open PRs.
+2. Check whether the same work is already in progress in another session.
+3. Continue an existing branch when the scope and work ownership match.
+4. Not create another branch merely because a previous test or CI attempt failed.
+
+Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) §8. Do not invent a parallel workflow.
 
 ## Goal and work selection
 
@@ -46,3 +58,16 @@ Explicit maintainer authorization is required before creating/pushing a release 
 - Keep Issues, PRs, commits and repository docs in English; maintainer coordination in chat may be Polish.
 - Distinguish FACT, INFERENCE, UNKNOWN and PROPOSAL. Never invent reviewers, approvals, CI results, labels, milestones, test outcomes or capabilities.
 - If a tool/permission is unavailable, state the limitation and continue independent safe work; do not claim an action occurred when it did not.
+
+## Mandatory session closeout
+
+Before ending every session, every agent must:
+
+1. Inspect branches and PRs created or used in the session.
+2. Inspect local worktrees.
+3. Inspect the working tree and uncommitted changes.
+4. Verify whether each own branch is already merged, superseded, or still needed.
+5. Delete the agent's own branch after merge when it is not the base of another active PR.
+6. Leave unfinished work in a state that allows safe continuation.
+
+Do not delete branches belonging to other sessions, or branches with unverified unique work. Full closeout checklist: [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) §13.

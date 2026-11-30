@@ -36,6 +36,7 @@ At session start:
 3. Inspect current `main` SHA, open PRs and relevant CI.
 4. Read target issue and all material comments, linked PRs and dependencies.
 5. Revalidate issue scope and evidence against current `main`.
+6. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (§8).
 
 ## 3. Priority model
 
@@ -98,6 +99,12 @@ Do not select solely by age, convenience, title prefix, or Semantic Model stage.
 ## 8. Branch and PR workflow
 
 - Use a short-lived branch from current `main`; one bounded issue per PR by default.
+- One bounded task = one branch = one PR, unless a documented architectural dependency requires a PR stack.
+- Implementation, test, CI-fix and rebase iterations stay on the same branch.
+- Names such as `verify2`, `verify3`, `rebased-final`, `main2` and similar are not justification for new branches.
+- A new branch requires a genuinely new work scope or a deliberate split of independent changes.
+- Before reusing an existing branch, verify its scope, current SHA, work ownership and related PRs.
+- An agent must not overwrite or delete branches belonging to another active session.
 - PR body states issue link, problem/evidence, scope/non-goals, implementation, compatibility/security risks, tests/commands actually run, skipped/pending/environment-limited checks and exact head SHA.
 - Use `Closes #N` only when the PR fully satisfies the issue.
 - Update the canonical issue with PR link, status, dependencies, evidence and next action.
@@ -154,6 +161,7 @@ Before implementation:
 - [ ] Inspect current `main`, open PRs, target issue/comments and linked work.
 - [ ] Confirm issue validity, priority, readiness, Gate workstream/dependency and release impact.
 - [ ] Confirm evidence, scope, non-goals, acceptance and verification plan.
+- [ ] Inspect existing branches/PRs for the same work; reuse a matching active branch or justify a new one (§8).
 
 Before merge/closeout:
 - [ ] Exact current PR head SHA recorded.
@@ -162,3 +170,10 @@ Before merge/closeout:
 - [ ] Acceptance criteria demonstrated with evidence.
 - [ ] Canonical issue updated with status, results, dependencies and next action.
 - [ ] Any release/production action has explicit maintainer authorization.
+
+Before ending every session:
+- [ ] Inspect branches and PRs created or used in the session.
+- [ ] Inspect local worktrees, working tree and uncommitted changes.
+- [ ] Verify whether each own branch is merged, superseded or still needed.
+- [ ] Delete the agent's own merged branch when it is not the base of another active PR.
+- [ ] Leave unfinished work safely continuable; do not delete other sessions' branches or unverified unique work.
