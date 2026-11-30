@@ -29,6 +29,7 @@ on:
       - "implementation/**"
       - "stabilization/**"
       - "quality/**"
+      - "feature/**"
       - "maintenance/**"
       - "fix/**"
       - "test/**"
