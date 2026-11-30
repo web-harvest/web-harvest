@@ -241,7 +241,7 @@ public class StreamingXmlParser implements ConfigParser {
         private final long maximumCharacters;
         private long charactersRead;
 
-        private BoundedReader(final Reader reader, final long maximumCharacters) {
+        BoundedReader(final Reader reader, final long maximumCharacters) {
             super(reader);
             this.maximumCharacters = maximumCharacters;
         }
