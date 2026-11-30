@@ -67,8 +67,8 @@ import java.util.Map;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -155,22 +155,90 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
-    public void runtimeRetirementPreservesFatalRegistrationFailureAndAttemptsResourceClose()
+    public void shutdownNowBoundsBlockedRegistrationRetirementAndDefersRuntimeResourceClose()
             throws Exception {
-        final AssertionError registrationFailure =
-            new AssertionError("fatal registration retirement failure");
-        final RuntimeException resourceFailure =
-            new RuntimeException("runtime resource close failure");
+        final CountDownLatch unregisterStarted = new CountDownLatch(1);
+        final CountDownLatch releaseUnregister = new CountDownLatch(1);
+        final AtomicBoolean runtimeResourceClosed = new AtomicBoolean();
         final Object subscriber = new Object() {
             @Subscribe
             public void onEvent(String event) {
-                // No-op; the subscriber exists only to exercise registration retirement.
+                // No-op; the subscriber exists only to exercise runtime retirement.
             }
         };
         EventBus eventBus = new EventBus() {
             @Override
             public void unregister(Object object) {
                 if (object == subscriber) {
+                    unregisterStarted.countDown();
+                    try {
+                        releaseUnregister.await();
+                    } catch (InterruptedException interruption) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("Blocked unregister was interrupted", interruption);
+                    }
+                }
+                super.unregister(object);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
+        coordinator.registerSubscriber(subscriber);
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        runtimeResources.register("registration-dependent-resource",
+            () -> runtimeResourceClosed.set(true));
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus,
+            coordinator, runtimeResources);
+
+        try {
+            long started = System.nanoTime();
+            service.shutdownNow();
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+
+            assertTrue(unregisterStarted.await(2, TimeUnit.SECONDS),
+                "Runtime registration retirement must start independently");
+            assertTrue(elapsedMillis < 3000,
+                "shutdownNow must honor its one-second caller deadline when unregister blocks");
+            assertFalse(runtimeResourceClosed.get(),
+                "Runtime dependencies must remain open while their registrations are still active");
+            assertFalse(runtimeResources.isClosed(),
+                "The resource manager must not begin retirement before registration retirement completes");
+
+            releaseUnregister.countDown();
+            long completionDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while ((!runtimeResources.isClosed() || !runtimeResourceClosed.get()
+                    || coordinator.getSubscriberRegistrationCount() != 0)
+                    && System.nanoTime() < completionDeadline) {
+                Thread.yield();
+            }
+            assertTrue(runtimeResources.isClosed(),
+                "Deferred retirement must close runtime resources after unregister completes");
+            assertTrue(runtimeResourceClosed.get());
+            assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
+        } finally {
+            releaseUnregister.countDown();
+            service.shutdownNow();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void runtimeRetirementRetainsDependenciesAfterFatalRegistrationFailureAndRetries()
+            throws Exception {
+        final AssertionError registrationFailure =
+            new AssertionError("fatal registration retirement failure");
+        final AtomicBoolean failFirstUnregister = new AtomicBoolean(true);
+        final AtomicInteger deliveries = new AtomicInteger();
+        final Object subscriber = new Object() {
+            @Subscribe
+            public void onEvent(String event) {
+                deliveries.incrementAndGet();
+            }
+        };
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object object) {
+                if (object == subscriber && failFirstUnregister.compareAndSet(true, false)) {
                     throw registrationFailure;
                 }
                 super.unregister(object);
@@ -181,9 +249,9 @@ public class WebHarvestServiceExecutionLifecycleTest {
         coordinator.registerSubscriber(subscriber);
 
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
-        runtimeResources.register("failing-runtime-resource", () -> {
-            throw resourceFailure;
-        });
+        AtomicBoolean runtimeResourceClosed = new AtomicBoolean();
+        runtimeResources.register("registration-dependent-resource",
+            () -> runtimeResourceClosed.set(true));
         WebHarvestServiceImpl service = new WebHarvestServiceImpl(
             java.util.concurrent.Executors.newSingleThreadExecutor(),
             new SessionRegistryImpl(), eventBus, coordinator, runtimeResources);
@@ -193,28 +261,36 @@ public class WebHarvestServiceExecutionLifecycleTest {
             fail("Fatal registration retirement failure must remain observable");
         } catch (AssertionError actual) {
             assertSame(actual, registrationFailure);
-            assertEquals(actual.getSuppressed().length, 1,
-                "The resource-manager failure must not mask or disappear behind the fatal registration error");
-            assertTrue(actual.getSuppressed()[0] instanceof IllegalStateException);
-            Throwable[] resourceFailures = actual.getSuppressed()[0].getSuppressed();
-            assertEquals(resourceFailures.length, 1);
-            assertSame(resourceFailures[0].getCause(), resourceFailure);
+            assertEquals(actual.getSuppressed().length, 0,
+                "A resource close must not be attempted while its subscriber remains registered");
         }
 
-        assertTrue(runtimeResources.isClosed(),
-            "Runtime resources must still be retired after registration retirement fails");
-        assertEquals(runtimeResources.getRegisteredCount(), 0);
-        assertEquals(coordinator.getSubscriberRegistrationCount(), 1,
-            "The failed subscriber retirement must remain tracked for retry");
+        assertFalse(runtimeResourceClosed.get(),
+            "Runtime dependencies must remain open while the failed subscriber is still active");
+        assertFalse(runtimeResources.isClosed());
+        assertEquals(runtimeResources.getRegisteredCount(), 1);
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 1);
+        eventBus.post("subscriber-still-active");
+        assertEquals(deliveries.get(), 1);
+
+        service.shutdown();
+
+        assertTrue(runtimeResourceClosed.get(),
+            "A later successful registration retirement must allow dependent resources to close");
+        assertTrue(runtimeResources.isClosed());
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
+        eventBus.post("subscriber-retired");
+        assertEquals(deliveries.get(), 1);
     }
 
     @Test(groups = {"unit", "service"})
-    public void runtimeRetirementPromotesLaterFatalResourceFailureOverRegistrationFailure()
+    public void runtimeRetirementDoesNotAttemptFatalResourceCloseUntilRegistrationRetires()
             throws Exception {
         final RuntimeException registrationFailure =
             new RuntimeException("registration retirement failure");
         final AssertionError resourceFailure =
             new AssertionError("fatal resource retirement failure");
+        final AtomicBoolean failFirstUnregister = new AtomicBoolean(true);
         final Object subscriber = new Object() {
             @Subscribe
             public void onEvent(String event) {
@@ -224,7 +300,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus() {
             @Override
             public void unregister(Object object) {
-                if (object == subscriber) {
+                if (object == subscriber && failFirstUnregister.compareAndSet(true, false)) {
                     throw registrationFailure;
                 }
                 super.unregister(object);
@@ -234,7 +310,9 @@ public class WebHarvestServiceExecutionLifecycleTest {
             new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
         coordinator.registerSubscriber(subscriber);
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        AtomicBoolean resourceCloseAttempted = new AtomicBoolean();
         runtimeResources.register("fatal-runtime-resource", () -> {
+            resourceCloseAttempted.set(true);
             throw resourceFailure;
         });
         WebHarvestServiceImpl service = new WebHarvestServiceImpl(
@@ -243,33 +321,45 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
         try {
             service.shutdown();
-            fail("A fatal resource failure must remain the primary retirement outcome");
-        } catch (AssertionError actual) {
-            assertSame(actual, resourceFailure);
-            assertEquals(actual.getSuppressed().length, 1);
-            assertTrue(actual.getSuppressed()[0] instanceof IllegalStateException);
-            assertSame(actual.getSuppressed()[0].getCause(), registrationFailure);
+            fail("The registration retirement failure must remain observable");
+        } catch (IllegalStateException actual) {
+            assertSame(actual.getCause(), registrationFailure);
         }
 
-        assertTrue(runtimeResources.isClosed(),
-            "The resource manager must complete its retirement attempt");
+        assertFalse(resourceCloseAttempted.get(),
+            "A fatal resource close must not run while a subscriber can still use the resource");
+        assertFalse(runtimeResources.isClosed());
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 1);
+
+        try {
+            service.shutdown();
+            fail("The resource close failure must be observable after registration retirement succeeds");
+        } catch (AssertionError actual) {
+            assertSame(actual, resourceFailure);
+        }
+
+        assertTrue(resourceCloseAttempted.get());
+        assertTrue(runtimeResources.isClosed());
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
     }
 
     @Test(groups = {"unit", "service"})
-    public void runtimeRetirementSurfacesOrdinaryRegistrationFailureAfterResourceClose()
+    public void runtimeRetirementKeepsSubscriberAndDependenciesAliveAfterOrdinaryUnregisterFailure()
             throws Exception {
         final RuntimeException registrationFailure =
-            new RuntimeException("registration retirement failure");
+            new RuntimeException("temporary registration retirement failure");
+        final AtomicBoolean failFirstUnregister = new AtomicBoolean(true);
+        final AtomicInteger deliveries = new AtomicInteger();
         final Object subscriber = new Object() {
             @Subscribe
             public void onEvent(String event) {
-                // No-op; the subscriber exists only to exercise registration retirement.
+                deliveries.incrementAndGet();
             }
         };
         EventBus eventBus = new EventBus() {
             @Override
             public void unregister(Object object) {
-                if (object == subscriber) {
+                if (object == subscriber && failFirstUnregister.compareAndSet(true, false)) {
                     throw registrationFailure;
                 }
                 super.unregister(object);
@@ -292,9 +382,28 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertSame(actual.getCause(), registrationFailure);
         }
 
-        assertTrue(resourceClosed.get(),
-            "Runtime resources must still be closed after an ordinary registration failure");
+        assertFalse(resourceClosed.get(),
+            "Runtime resources must remain available to a subscriber whose unregister failed");
+        assertFalse(runtimeResources.isClosed());
+        RuntimeTerminationReport failedReport = service.getTerminationReport();
+        assertEquals(failedReport.getRuntimeRegistrationFailureType(),
+            IllegalStateException.class.getName());
+        assertFalse(failedReport.isComplete(),
+            "A retained subscriber means runtime termination is not complete");
+        assertFalse(failedReport.isSuccessful());
+        eventBus.post("still-registered");
+        assertEquals(deliveries.get(), 1);
+
+        service.shutdown();
+
+        assertTrue(resourceClosed.get());
         assertTrue(runtimeResources.isClosed());
+        RuntimeTerminationReport completedReport = service.getTerminationReport();
+        assertNull(completedReport.getRuntimeRegistrationFailureType());
+        assertTrue(completedReport.isComplete());
+        assertTrue(completedReport.isSuccessful());
+        eventBus.post("after-successful-retry");
+        assertEquals(deliveries.get(), 1);
     }
 
     @Test(groups = {"unit", "service"})
@@ -464,7 +573,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
-    public void resourceDrainRunsOnCleanupCoordinatorAfterSessionWorkerInvocationReturns()
+    public void resourceCloseRunsOnBoundedCloseWorkerAfterSessionWorkerInvocationReturns()
             throws Exception {
         EventBus eventBus = new EventBus();
         AtomicReference<Thread> workerThread = new AtomicReference<>();
@@ -493,8 +602,102 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertNotNull(closeThread.get());
             assertTrue(workerThread.get() != closeThread.get(),
                 "Resource close must run on the separate cleanup coordinator, not the session worker");
-            assertTrue(closeThread.get().getName().startsWith("webharvest-session-cleanup-"));
+            assertTrue(closeThread.get().getName().startsWith("webharvest-resource-close-"),
+                "Provider close must run on the bounded resource-close executor");
         } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void runtimeResourcesStayOpenUntilLateSessionResourceCloseCompletes() throws Exception {
+        EventBus eventBus = new EventBus();
+        CountDownLatch sessionCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseSessionClose = new CountDownLatch(1);
+        CountDownLatch runtimeCloseCompleted = new CountDownLatch(1);
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                event.getSession().getContext().getResourceAccess().registerSessionResource(
+                    "test/blocked-session-close", null, () -> {
+                        sessionCloseStarted.countDown();
+                        releaseSessionClose.await();
+                    });
+            }
+        });
+
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        runtimeResources.register("test/runtime-resource", runtimeCloseCompleted::countDown);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus,
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+
+        try {
+            service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertTrue(sessionCloseStarted.await(5, TimeUnit.SECONDS),
+                "Session resource close should be in progress before runtime shutdown");
+
+            service.shutdownNow();
+            assertFalse(runtimeResources.isClosed(),
+                "Runtime resources must remain open while a session close action is still running");
+            assertEquals(runtimeCloseCompleted.getCount(), 1L);
+
+            releaseSessionClose.countDown();
+            assertTrue(runtimeCloseCompleted.await(5, TimeUnit.SECONDS),
+                "Deferred runtime finalization should continue after the session resource retires");
+        } finally {
+            releaseSessionClose.countDown();
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void deferredRuntimeRetirementResumesAfterAnUnresolvedLeaseIsReleased() throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicReference<ExecutionResourceAccess.Lease> retainedLease = new AtomicReference<>();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                ExecutionResourceAccess access = event.getSession().getContext().getResourceAccess();
+                ExecutionResourceAccess.ResourceHandle resource =
+                    access.registerSessionResource("test/late-lease", null, null);
+                retainedLease.set(resource.acquire());
+            }
+        });
+
+        CountDownLatch runtimeClosed = new CountDownLatch(1);
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        runtimeResources.register("test/runtime-resource", runtimeClosed::countDown);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus,
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+
+        try {
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            assertTrue(session.awaitCompletion(5000), "Business execution should complete");
+            assertTrue(tracked.awaitExecutionCompletion(10000), "The worker invocation should exit");
+
+            service.shutdown();
+            assertFalse(runtimeResources.isClosed(),
+                "Runtime resources must remain open while the session lease is unresolved");
+            assertEquals(runtimeClosed.getCount(), 1L);
+
+            ExecutionResourceAccess.Lease lease = retainedLease.get();
+            assertNotNull(lease, "The session must retain its resource lease");
+            lease.close();
+
+            assertTrue(runtimeClosed.await(5, TimeUnit.SECONDS),
+                "Late lease release must resume deferred runtime retirement");
+            assertTrue(runtimeResources.close(Duration.ofSeconds(2)).isComplete(),
+                "The runtime close result must be fully published after the close callback returns");
+            assertTrue(service.getRuntimeResourceRetirementResult().isComplete(),
+                "The host must observe the eventual runtime-resource retirement");
+        } finally {
+            ExecutionResourceAccess.Lease lease = retainedLease.get();
+            if (lease != null) {
+                lease.close();
+            }
             service.shutdown();
         }
     }
@@ -525,8 +728,21 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED,
                 "A resource must remain quarantined while its execution owner is still active");
 
+            assertTrue(tracked.awaitExecutionUnresponsive(7000),
+                "A non-cooperative worker must transition from GRACE to KILL_UNRESPONSIVE");
+            assertEquals(tracked.getExecutionState(), ExecutionState.UNRESPONSIVE);
+            assertEquals(tracked.getTerminationDisposition(), TerminationDisposition.KILL_UNRESPONSIVE);
+            assertEquals(listener.abortCount.get(), 1,
+                "GRACE-to-KILL escalation must not redispatch an already-claimed abort callback");
+            assertFalse(tracked.awaitExecutionCompletion(0),
+                "KILL_UNRESPONSIVE must not be reported as worker exit");
+            assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED,
+                "KILL_UNRESPONSIVE must retain resources until the worker actually exits");
+
             listener.release.countDown();
             assertTrue(tracked.awaitExecutionCompletion(5000));
+            assertEquals(tracked.getExecutionState(), ExecutionState.EXITED);
+            assertEquals(tracked.getTerminationDisposition(), TerminationDisposition.WORKER_EXIT_CONFIRMED);
             assertTrue(listener.closed.await(5, TimeUnit.SECONDS),
                 "Resource cleanup follows the observed execution-exit signal");
             assertEquals(listener.closeCount.get(), 1);
