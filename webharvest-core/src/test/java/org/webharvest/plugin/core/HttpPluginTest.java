@@ -45,6 +45,8 @@ import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -159,6 +161,51 @@ public class HttpPluginTest {
             eq(Duration.ofMillis(750)),
             same(resourceAccess));
         verify(httpService, never()).get(anyString(), anyMap());
+    }
+
+    @Test
+    public void managedExecutionCapsConfiguredTimeoutToRemainingExecutionDeadline() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(context.getResourceAccess()).thenReturn(resourceAccess);
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
+        when(context.getExecutionDeadline()).thenReturn(
+            ExecutionDeadline.after(owner, Duration.ofSeconds(5)));
+        when(configuration.getProperty("url")).thenReturn("https://example.com/data");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(configuration.getProperty("timeout", "30000")).thenReturn("30000");
+        when(httpService.request(anyString(), anyString(), anyString(), anyMap(),
+            any(Duration.class), same(resourceAccess))).thenReturn(httpResponse);
+
+        plugin.initialize(configuration);
+        plugin.execute(context);
+
+        ArgumentCaptor<Duration> timeout = ArgumentCaptor.forClass(Duration.class);
+        verify(httpService).request(eq("GET"), eq("https://example.com/data"), eq(""),
+            anyMap(), timeout.capture(), same(resourceAccess));
+        assertTrue(timeout.getValue().compareTo(Duration.ofSeconds(5)) <= 0,
+            "Provider timeout must not exceed the execution's remaining budget");
+        assertTrue(!timeout.getValue().isZero() && !timeout.getValue().isNegative());
+    }
+
+    @Test
+    public void managedExecutionRejectsExpiredDeadlineBeforeHttpProviderInvocation() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(context.getResourceAccess()).thenReturn(resourceAccess);
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
+        when(context.getExecutionDeadline()).thenReturn(
+            ExecutionDeadline.after(owner, Duration.ZERO));
+        when(configuration.getProperty("url")).thenReturn("https://example.com/data");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+
+        plugin.initialize(configuration);
+        try {
+            plugin.execute(context);
+            fail("An expired execution deadline must prevent HTTP dispatch");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("HTTP request failed"));
+            assertTrue(expected.getCause().getMessage().contains("deadline expired"));
+        }
+        verifyNoInteractions(httpService);
     }
 
     @Test
