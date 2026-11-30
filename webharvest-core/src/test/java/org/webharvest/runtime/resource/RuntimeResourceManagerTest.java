@@ -297,6 +297,7 @@ public class RuntimeResourceManagerTest {
         AtomicBoolean laterCloseSawInterrupt = new AtomicBoolean(true);
         manager.register("later", () -> laterCloseSawInterrupt.set(Thread.currentThread().isInterrupted()));
         manager.register("interrupted", () -> {
+            Thread.currentThread().interrupt();
             throw new InterruptedException("controlled provider-close interruption");
         });
 
