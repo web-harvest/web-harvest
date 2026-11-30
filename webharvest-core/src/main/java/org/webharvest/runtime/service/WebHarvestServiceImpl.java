@@ -759,10 +759,6 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                         startDeferredRuntimeRetirement();
                     }
                 });
-            } catch (InterruptedException interruption) {
-                Thread.currentThread().interrupt();
-                LOG.error("Deferred runtime finalization was interrupted; runtime retirement outcome is incomplete",
-                    interruption);
             } catch (RuntimeException | Error failure) {
                 LOG.error("Deferred runtime finalization failed; runtime retirement outcome is incomplete", failure);
                 if (failure instanceof Error) {
