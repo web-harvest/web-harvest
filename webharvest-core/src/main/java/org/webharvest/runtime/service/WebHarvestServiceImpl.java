@@ -607,6 +607,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         boolean terminated = resourceAbortExecutor.awaitTermination(
             remainingNanos(deadline), TimeUnit.NANOSECONDS);
         if (!terminated) {
+            scheduleDeferredRuntimeFinalizationIfQuiescent();
             return false;
         }
         // A session drain may publish a truthful DRAINING/QUARANTINED snapshot
@@ -614,6 +615,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         // alive until every session/operation registration is actually retired.
         if (!resourceLedger.awaitExecutionResourcesRetired(
                 Duration.ofNanos(remainingNanos(deadline)))) {
+            // The public shutdown wait remains bounded. A daemon continuation
+            // owns eventual retirement so a late lease release cannot strand
+            // runtime resources indefinitely.
+            scheduleDeferredRuntimeFinalizationIfQuiescent();
             return false;
         }
         return retireRuntimeComponents(deadline);
