@@ -128,6 +128,7 @@ public class ScraperContext implements DynamicScopeContext {
     }
 
     public void setLocalVar(String name, Object value) {
+        assertVariableAccessOwner();
         setLocalVar(name, CommonUtil.createVariable(value));
     }
 
@@ -186,13 +187,34 @@ public class ScraperContext implements DynamicScopeContext {
     @SuppressWarnings({"unchecked"})
     public Iterator<KeyValuePair<Variable>> iterator() {
         assertVariableAccessOwner();
-        return IteratorUtils.transformedIterator(centralReferenceTable.entrySet().iterator(), new Transformer() {
+        final Iterator<KeyValuePair<Variable>> delegate = IteratorUtils.transformedIterator(
+            centralReferenceTable.entrySet().iterator(), new Transformer() {
+                @Override
+                public Object transform(Object input) {
+                    final Map.Entry<String, Stack<Variable>> crtEntry =
+                        (Map.Entry<String, Stack<Variable>>) input;
+                    return new KeyValuePair<Variable>(crtEntry.getKey(), crtEntry.getValue().peek());
+                }
+            });
+        return new Iterator<KeyValuePair<Variable>>() {
             @Override
-            public Object transform(Object input) {
-                final Map.Entry<String, Stack<Variable>> crtEntry = (Map.Entry<String, Stack<Variable>>) input;
-                return new KeyValuePair<Variable>(crtEntry.getKey(), crtEntry.getValue().peek());
+            public boolean hasNext() {
+                assertVariableAccessOwner();
+                return delegate.hasNext();
             }
-        });
+
+            @Override
+            public KeyValuePair<Variable> next() {
+                assertVariableAccessOwner();
+                return delegate.next();
+            }
+
+            @Override
+            public void remove() {
+                assertVariableAccessOwner();
+                delegate.remove();
+            }
+        };
     }
 
     @Override
@@ -277,6 +299,7 @@ public class ScraperContext implements DynamicScopeContext {
     @Override
     // TODO Add unit test
     public void setLocalVar(final Map<String, Object> map) {
+        assertVariableAccessOwner();
         // FIXME rbala code moved from Scraper object. Refactore ASAP
         if (map != null) {
             for (Map.Entry<String, Object> entry : map.entrySet()) {
@@ -291,6 +314,7 @@ public class ScraperContext implements DynamicScopeContext {
     @Override
     @Deprecated
     public ScriptingLanguage getScriptingLanguage() {
+        assertVariableAccessOwner();
         return scriptingLanguage;
     }
 
@@ -300,6 +324,7 @@ public class ScraperContext implements DynamicScopeContext {
     @Override
     @Deprecated
     public void setScriptingLanguage(final ScriptingLanguage language) {
+        assertVariableAccessOwner();
         this.scriptingLanguage = language;
     }
 
@@ -308,6 +333,7 @@ public class ScraperContext implements DynamicScopeContext {
      */
     @Override
     public String getCharset() {
+        assertVariableAccessOwner();
         return charset;
     }
 
@@ -316,6 +342,7 @@ public class ScraperContext implements DynamicScopeContext {
      */
     @Override
     public void setCharset(final String charset) {
+        assertVariableAccessOwner();
         this.charset = charset;
     }
 
