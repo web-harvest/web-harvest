@@ -270,6 +270,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             // Abort completion is the missing continuation when the owner and all
             // leases became quiescent while the provider callback was still running.
             registration.setAbortCompletionListener(() -> retryDrain(this));
+            registration.setCloseCompletionListener(() -> registration.close());
         }
 
         @Override
