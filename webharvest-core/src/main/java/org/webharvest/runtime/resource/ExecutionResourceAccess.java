@@ -69,6 +69,8 @@ public interface ExecutionResourceAccess {
         DRAINING,
         CLOSED,
         CLOSE_FAILED,
-        QUARANTINED
+        QUARANTINED,
+        /** Diagnostic-only state for a fatal error raised while draining a resource. */
+        DRAIN_FAILED
     }
 }
