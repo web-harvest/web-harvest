@@ -101,6 +101,7 @@ public class ScraperContext implements DynamicScopeContext {
     private ScriptEngineFactory scriptEngineFactory;
 
     private Config config;
+    private volatile boolean executionBindingsFrozen;
     
     // Bug #24: Event Sourcing for Inter-Processor Communication
     // These fields are set once during initialization and then immutable
@@ -292,8 +293,34 @@ public class ScraperContext implements DynamicScopeContext {
 
     @Override
     @Deprecated
-    public void setConfig(final Config config) {
+    public synchronized void setConfig(final Config config) {
+        ensureExecutionBindingsMutable();
         this.config = config;
+    }
+
+    /**
+     * Freezes service-managed execution bindings before the context is published
+     * to session listeners or plugins.
+     */
+    public synchronized void freezeExecutionBindings() {
+        if (executionBindingsFrozen) {
+            return;
+        }
+        if (config == null || eventBus == null || session == null
+            || executionOwner == null || resourceAccess == null) {
+            throw new IllegalStateException(
+                "Config, EventBus, session, execution owner and resource access must be bound before publication");
+        }
+        if (!session.getSessionId().equals(executionOwner.getSessionId())) {
+            throw new IllegalStateException("Session does not match the execution owner");
+        }
+        executionBindingsFrozen = true;
+    }
+
+    private void ensureExecutionBindingsMutable() {
+        if (executionBindingsFrozen) {
+            throw new IllegalStateException("Execution context bindings are frozen after publication");
+        }
     }
     
     /**
@@ -309,6 +336,7 @@ public class ScraperContext implements DynamicScopeContext {
      */
     @Override
     public synchronized void setEventBus(EventBus eventBus) {
+        ensureExecutionBindingsMutable();
         // Null remains a compatibility no-op; it must never clear a published binding.
         if (eventBus == null) {
             return;
@@ -337,6 +365,7 @@ public class ScraperContext implements DynamicScopeContext {
     /** Binds this context exactly once to its service-managed execution owner. */
     @Override
     public synchronized void setExecutionOwner(ExecutionOwner owner) {
+        ensureExecutionBindingsMutable();
         if (owner == null) {
             throw new IllegalArgumentException("Execution owner cannot be null");
         }
@@ -362,6 +391,7 @@ public class ScraperContext implements DynamicScopeContext {
     /** Binds one resource facade whose immutable owner must match this context. */
     @Override
     public synchronized void setResourceAccess(ExecutionResourceAccess resourceAccess) {
+        ensureExecutionBindingsMutable();
         if (resourceAccess == null) {
             throw new IllegalArgumentException("Execution resource access cannot be null");
         }
@@ -379,6 +409,7 @@ public class ScraperContext implements DynamicScopeContext {
      */
     @Override
     public synchronized void setSession(ScraperSession session) {
+        ensureExecutionBindingsMutable();
         if (executionOwner != null && session != null
             && !session.getSessionId().equals(executionOwner.getSessionId())) {
             throw new IllegalArgumentException("Context session does not match its execution owner");
