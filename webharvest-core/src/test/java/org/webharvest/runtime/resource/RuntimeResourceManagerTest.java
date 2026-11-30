@@ -142,6 +142,49 @@ public class RuntimeResourceManagerTest {
     }
 
     @Test
+    public void boundedCloseWaitsForRejectedRegistrationCloseRacingRetirement() throws Exception {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        CountDownLatch registeredCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseRegisteredClose = new CountDownLatch(1);
+        CountDownLatch lateCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseLateClose = new CountDownLatch(1);
+        manager.register("registered", () -> {
+            registeredCloseStarted.countDown();
+            releaseRegisteredClose.await();
+        });
+
+        ExecutorService callers = Executors.newSingleThreadExecutor();
+        try {
+            RuntimeResourceManager.CloseResult pending = manager.close(Duration.ofMillis(50));
+            assertFalse(pending.isComplete());
+            assertTrue(registeredCloseStarted.await(2, TimeUnit.SECONDS));
+
+            Future<?> lateRegistration = callers.submit(() -> manager.register("late", () -> {
+                lateCloseStarted.countDown();
+                releaseLateClose.await();
+            }));
+            assertTrue(lateCloseStarted.await(2, TimeUnit.SECONDS));
+
+            releaseRegisteredClose.countDown();
+            RuntimeResourceManager.CloseResult stillPending = manager.close(Duration.ofMillis(50));
+            assertFalse(stillPending.isComplete(),
+                "Retirement must include a rejected registration whose immediate close is still running");
+
+            releaseLateClose.countDown();
+            Throwable rejection = failureOf(lateRegistration);
+            assertTrue(rejection instanceof IllegalStateException);
+
+            RuntimeResourceManager.CloseResult completed = manager.close(Duration.ofSeconds(2));
+            assertTrue(completed.isComplete());
+            assertTrue(manager.getCloseResult().isComplete());
+        } finally {
+            releaseRegisteredClose.countDown();
+            releaseLateClose.countDown();
+            callers.shutdownNow();
+        }
+    }
+
+    @Test
     public void boundedClosePublishesFailuresAfterBackgroundRetirementCompletes() throws Exception {
         RuntimeResourceManager manager = new RuntimeResourceManager();
         CountDownLatch closeStarted = new CountDownLatch(1);
