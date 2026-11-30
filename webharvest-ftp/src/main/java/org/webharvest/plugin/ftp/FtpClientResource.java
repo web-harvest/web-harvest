@@ -7,6 +7,7 @@ package org.webharvest.plugin.ftp;
 import org.apache.commons.net.ftp.FTPClient;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.session.ExecutionDeadline;
 
 import java.io.IOException;
 import java.util.UUID;
@@ -34,7 +35,8 @@ final class FtpClientResource implements AutoCloseable {
     }
 
     static FtpClientResource open(DynamicScopeContext context) {
-        FTPClient client = FtpClientFactory.create();
+        ExecutionDeadline deadline = context == null ? null : context.getExecutionDeadline();
+        FTPClient client = FtpClientFactory.create(deadline);
         ExecutionResourceAccess access = context == null ? null : context.getResourceAccess();
         if (access == null) {
             return new FtpClientResource(client, null, null);
@@ -67,6 +69,12 @@ final class FtpClientResource implements AutoCloseable {
 
     FTPClient getClient() {
         return client;
+    }
+
+    void applyDeadlineToConnectedSocket() throws IOException {
+        if (client instanceof FtpClientFactory.ManagedFtpClient) {
+            ((FtpClientFactory.ManagedFtpClient) client).applyDeadlineToConnectedSocket();
+        }
     }
 
     @Override
