@@ -339,8 +339,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             }
 
             session.markRunning(context);
-            if (task.isCancellationRequested() || task.isTimedOut()
+            if (task.isCancellationRequested() || task.isTimedOut() || deadline.isExpired()
                 || Thread.currentThread().isInterrupted()) {
+                if (deadline.isExpired() && !task.isTimedOut()) {
+                    task.requestTimeout();
+                }
                 throw new InterruptedException("Session cancellation or deadline reached before scraper entry");
             }
 
@@ -351,7 +354,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 throw new TimeoutException("Session execution exceeded timeout: " + task.options.getTimeout());
             }
 
-            if (!task.completeSuccessfully()) {
+            if (!task.completeSuccessfully(deadline)) {
                 if (task.isTimedOut()) {
                     throw new TimeoutException("Session execution exceeded timeout: " + task.options.getTimeout());
                 }
@@ -1352,8 +1355,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
          * used by the timeout callback. A deadline cannot interrupt a worker
          * after success has been committed.
          */
-        private boolean completeSuccessfully() {
+        private boolean completeSuccessfully(ExecutionDeadline deadline) {
             synchronized (this) {
+                if (deadline.isExpired()) {
+                    timedOut = true;
+                }
                 if (timedOut || cancellationRequested || exited || session.getStatus().isTerminal()) {
                     return false;
                 }
