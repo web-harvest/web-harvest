@@ -254,6 +254,9 @@ public class ResourceLedgerTest {
 
         assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
         assertSame(result.getCloseFailure(), closeFailure);
+        ResourceLedger.DrainResult repeated = registration.drainAndClose(Duration.ZERO);
+        assertSame(repeated.getCloseFailure(), closeFailure,
+            "A later drain must preserve the already-published close failure");
         assertEquals(ledger.size(), 1);
         expectThrows(IllegalStateException.class, registration::close);
     }
@@ -342,6 +345,40 @@ public class ResourceLedgerTest {
         assertSame(observed, fatal);
         assertEquals(registration.getState(), ResourceLedger.State.CLOSE_FAILED);
         assertSame(registration.getCloseFailure(), fatal);
+        assertEquals(ledger.size(), 1);
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void closeCompletionListenerRegisteredAfterCloseRunsImmediatelyAndOnlyOnce() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ResourceLedger.Registration registration =
+            ledger.registerRuntime("late-close-listener", null, null);
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+        assertTrue(registration.drainAndClose(Duration.ZERO).isClosed());
+
+        AtomicInteger callbacks = new AtomicInteger();
+        registration.setCloseCompletionListener(callbacks::incrementAndGet);
+        assertEquals(callbacks.get(), 1);
+        expectThrows(IllegalStateException.class,
+            () -> registration.setCloseCompletionListener(callbacks::incrementAndGet));
+        registration.close();
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void interruptedCloseActionIsRetainedAsCloseFailure() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ResourceLedger.Registration registration = ledger.registerRuntime(
+            "interrupted-close", null, () -> {
+                throw new InterruptedException("provider close interrupted");
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        ResourceLedger.DrainResult result = registration.drainAndClose(Duration.ofSeconds(2));
+        assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
+        assertTrue(result.getCloseFailure() instanceof InterruptedException);
+        assertSame(registration.getCloseFailure(), result.getCloseFailure());
         assertEquals(ledger.size(), 1);
     }
 
