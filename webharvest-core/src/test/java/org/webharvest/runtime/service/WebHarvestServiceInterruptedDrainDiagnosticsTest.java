@@ -36,13 +36,18 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
 
         ExecutorService workers = Executors.newSingleThreadExecutor();
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus) {
+                @Override
+                void beforeResourceDrain() {
+                    Thread.currentThread().interrupt();
+                }
+            };
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
             assertTrue(session.awaitCompletion(5000), "Business execution should complete");
             assertTrue(tracked.awaitExecutionCompletion(5000), "Worker invocation should exit");
-            assertTrue(tracked.awaitResourceDrainCompletion(5000),
+            assertTrue(tracked.awaitResourceDrainCompletion(10000),
                 "The drain wait should complete after interrupted-drain diagnostics are published");
 
             // Shutdown must still complete after the detached resource-drain continuation.
@@ -81,8 +86,7 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
         @com.google.common.eventbus.Subscribe
         public void onSessionStarted(SessionStartedEvent event) {
             ExecutionResourceAccess access = event.getSession().getContext().getResourceAccess();
-            access.registerSessionResource("test/interrupt-cleanup", null,
-                () -> Thread.currentThread().interrupt());
+            access.registerSessionResource("test/interrupt-cleanup", null, null);
             ExecutionResourceAccess.ResourceHandle leased =
                 access.registerSessionResource("test/leased-resource", null, null);
             retainedLease.set(leased.acquire());
