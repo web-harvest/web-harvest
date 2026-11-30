@@ -49,6 +49,7 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.KeyValuePair;
@@ -163,6 +164,21 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     default void setExecutionOwner(ExecutionOwner owner) {
         if (owner != null) {
             throw new UnsupportedOperationException("This context does not support execution ownership");
+        }
+    }
+
+    /**
+     * Returns the immutable monotonic deadline shared by nested work in this execution.
+     * Legacy contexts may return null when no execution deadline is available.
+     */
+    default ExecutionDeadline getExecutionDeadline() {
+        return null;
+    }
+
+    /** Binds the owner-matching deadline before a service-managed context is published. */
+    default void setExecutionDeadline(ExecutionDeadline deadline) {
+        if (deadline != null) {
+            throw new UnsupportedOperationException("This context does not support execution deadlines");
         }
     }
 
