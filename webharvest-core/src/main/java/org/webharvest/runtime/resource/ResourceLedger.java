@@ -380,6 +380,8 @@ public final class ResourceLedger {
         private Throwable closeFailure;
         private Runnable abortCompletionListener;
         private boolean abortCompletionNotified;
+        private Runnable closeCompletionListener;
+        private boolean closeCompletionNotified;
 
         private Entry(RegistrationKey key, String resourceId, Scope scope, ExecutionOwner owner,
                       RegistryGenerationId generationId, AbortAction abortAction, CloseAction closeAction) {
@@ -588,6 +590,44 @@ public final class ResourceLedger {
             if (notifyImmediately) {
                 listener.run();
             }
+        }
+
+        /**
+         * Registers an owner continuation to run after provider close succeeds.
+         * The callback runs outside the entry monitor and is invoked immediately
+         * if the resource has already reached CLOSED.
+         *
+         * @param listener owner continuation to invoke after successful close
+         */
+        public void setCloseCompletionListener(Runnable listener) {
+            Objects.requireNonNull(listener, "Close completion listener cannot be null");
+            boolean notifyImmediately;
+            synchronized (entry) {
+                if (entry.closeCompletionListener != null) {
+                    throw new IllegalStateException("Close completion listener is already registered");
+                }
+                entry.closeCompletionListener = listener;
+                notifyImmediately = entry.state == State.CLOSED && !entry.closeCompletionNotified;
+                if (notifyImmediately) {
+                    entry.closeCompletionNotified = true;
+                }
+            }
+            if (notifyImmediately) {
+                listener.run();
+            }
+        }
+
+        private void notifyCloseCompletion() {
+            Runnable listener;
+            synchronized (entry) {
+                if (entry.state != State.CLOSED || entry.closeCompletionNotified
+                    || entry.closeCompletionListener == null) {
+                    return;
+                }
+                entry.closeCompletionNotified = true;
+                listener = entry.closeCompletionListener;
+            }
+            listener.run();
         }
 
         private boolean isAbortTerminal(AbortState state) {
@@ -852,6 +892,9 @@ public final class ResourceLedger {
                     entry.state = State.CLOSE_FAILED;
                 }
                 entry.notifyAll();
+            }
+            if (failure == null) {
+                notifyCloseCompletion();
             }
         }
 
