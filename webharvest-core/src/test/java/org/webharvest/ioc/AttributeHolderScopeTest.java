@@ -235,4 +235,21 @@ public class AttributeHolderScopeTest {
         }
     }
 
+
+    @Test
+    public void snapshotCannotBeInstalledIntoAnotherScopeInstance() {
+        scope.enter(mockHolder);
+        AttributeHolderScope<AttributeHolder>.ScopeSnapshot snapshot = scope.capture();
+        scope.exit();
+
+        AttributeHolderScope<AttributeHolder> otherScope =
+                new AttributeHolderScope<AttributeHolder>();
+        try {
+            otherScope.install(snapshot);
+            fail("A snapshot must only be installed by its originating scope");
+        } catch (IllegalArgumentException expected) {
+            // Expected: snapshots are bound to their originating scope instance.
+        }
+    }
+
 }
