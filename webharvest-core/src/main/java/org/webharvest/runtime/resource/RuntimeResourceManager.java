@@ -358,6 +358,11 @@ public final class RuntimeResourceManager implements AutoCloseable {
             return null;
         } catch (Error fatalFailure) {
             return fatalFailure;
+        } catch (InterruptedException interrupted) {
+            // AutoCloseable providers may surface interruption as a checked close
+            // failure. Do not let this boundary silently consume the signal.
+            Thread.currentThread().interrupt();
+            return new IllegalStateException("Failed to close runtime resource: " + resourceId, interrupted);
         } catch (Exception failure) {
             return new IllegalStateException("Failed to close runtime resource: " + resourceId, failure);
         }
