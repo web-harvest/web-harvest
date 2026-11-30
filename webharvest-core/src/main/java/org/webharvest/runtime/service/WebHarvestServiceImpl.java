@@ -292,6 +292,14 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
     }
 
+    /**
+     * Package-private seam for deterministic tests of interruption in the
+     * detached resource-drain coordinator. Production services leave it empty.
+     */
+    void beforeResourceDrain() {
+        // No-op in production.
+    }
+
     private void executeSession(SessionTask task) {
         ScraperSessionImpl session = task.session;
         ScheduledFuture<?> timeoutFuture = null;
@@ -948,6 +956,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     }
                 }
                 try {
+                    beforeResourceDrain();
                     drainResources(RESOURCE_DRAIN_BUDGET);
                 } catch (RuntimeException | Error failure) {
                     drainFailure = failure;
