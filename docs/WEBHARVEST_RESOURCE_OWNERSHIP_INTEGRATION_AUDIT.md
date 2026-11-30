@@ -294,3 +294,17 @@ Before adopting this class as the runtime ledger, add deterministic tests for:
 ### 8.4 Review conclusion
 
 Keep ResourceLedger as a promising low-level ownership/lease primitive, not yet as a complete runtime resource lifecycle manager. The largest gap is not another lock or map; it is the missing aggregate lifecycle boundary that ties registration admission, owner quiescence, generation retirement, worker exit, lease drain and failure reporting together. Do not duplicate the ledger in a second abstraction, but do not integrate it unchanged until these contracts are explicit.
+
+
+## Post-audit implementation delta — 2026-11-30
+
+The inspected source baseline above predates the runtime/resource integration now present on `main`. Its finding that `WebHarvestServiceImpl` did not construct or own a `ResourceLedger` was accurate for the recorded baseline but is no longer current.
+
+Merged implementation since that audit:
+
+- #403 integrated runtime-owned session/resource lifecycle composition and owner identity into the service path.
+- #442–#447 added interruption-safe status/termination handling, partial drain diagnostics, explicit session drain-completion waiting and bounded runtime retirement.
+- #448 connected the built-in `ResourceLedger` to the service/session execution context and integrated bounded resource ownership/close paths for Core, HTTP, JDBC, FTP, mail and browser modules. It includes failure/saturation diagnostics and module-specific lifecycle tests.
+- #449 completed the XML exit-owner/runtime termination integration checks.
+
+**Current conclusion:** the resource ledger is now part of the built-in runtime composition rather than an isolated primitive. The original source/call-site findings remain a valid historical baseline; remaining work is to continue expanding external-provider conformance and operation-specific cancellation/uncertain-outcome coverage. This does not imply that every external side effect is reversible or that all network operations are forcibly interruptible.
