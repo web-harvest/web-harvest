@@ -33,6 +33,8 @@
 
 package org.webharvest.runtime.session;
 
+import java.util.List;
+
 /**
  * Optional execution-tracking view implemented by sessions managed by the
  * built-in WebHarvest service.
@@ -49,6 +51,9 @@ public interface ExecutionTrackedSession extends ScraperSession {
 
     /** Returns the latest observed worker execution state. */
     ExecutionState getExecutionState();
+
+    /** Returns immutable resource-drain diagnostics captured for this session. */
+    List<SessionResourceDiagnostic> getResourceDiagnostics();
 
     /** Returns the termination disposition, independently of business outcome. */
     TerminationDisposition getTerminationDisposition();
