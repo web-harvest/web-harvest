@@ -1061,7 +1061,7 @@ public final class ResourceLedger {
             if (failure == null) {
                 notifyCloseCompletion();
             }
-            publishExecutionResourcesRetirementIfReady();
+            ledger.publishExecutionResourcesRetirementIfReady();
         }
 
         private DrainResult snapshot(Entry entry) {
