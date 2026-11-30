@@ -43,9 +43,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -102,6 +104,7 @@ public final class ResourceLedger {
 
     private final String runtimeId;
     private final Executor abortExecutor;
+    private final ThreadPoolExecutor closeExecutor;
     private final ConcurrentHashMap<RegistrationKey, Entry> entries = new ConcurrentHashMap<>();
     // Retired entries remain as tombstones so a stale generation ID can never be re-pinned.
     private final ConcurrentHashMap<RegistryGenerationId, GenerationEntry> generations =
@@ -119,6 +122,15 @@ public final class ResourceLedger {
         }
         this.runtimeId = runtimeId;
         this.abortExecutor = Objects.requireNonNull(abortExecutor, "Abort executor cannot be null");
+        AtomicInteger closeThreadSequence = new AtomicInteger();
+        this.closeExecutor = new ThreadPoolExecutor(0, 2, 30L, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(128), runnable -> {
+                Thread thread = new Thread(runnable,
+                    "webharvest-resource-close-" + closeThreadSequence.incrementAndGet());
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
+        this.closeExecutor.allowCoreThreadTimeOut(true);
     }
 
     public String getRuntimeId() {
@@ -810,19 +822,19 @@ public final class ResourceLedger {
                 completeClose(null);
                 return;
             }
-            Thread closer = new Thread(() -> {
-                Throwable failure = null;
-                try {
-                    entry.closeAction.close();
-                } catch (Throwable closeFailure) {
-                    failure = closeFailure;
-                }
-                completeClose(failure);
-            }, "webharvest-resource-close");
-            closer.setDaemon(true);
             try {
-                closer.start();
-            } catch (Throwable dispatchFailure) {
+                closeExecutor.execute(() -> {
+                    Throwable failure = null;
+                    try {
+                        entry.closeAction.close();
+                    } catch (Throwable closeFailure) {
+                        failure = closeFailure;
+                    }
+                    completeClose(failure);
+                });
+            } catch (RejectedExecutionException dispatchFailure) {
+                completeClose(dispatchFailure);
+            } catch (RuntimeException | Error dispatchFailure) {
                 completeClose(dispatchFailure);
             }
         }
