@@ -96,6 +96,9 @@ public final class RuntimeResourceManager implements AutoCloseable {
 
         if (closeImmediately) {
             Throwable failure = closeOne(resourceId, resource);
+            if (isInterruptedCloseFailure(failure)) {
+                Thread.currentThread().interrupt();
+            }
             if (trackLateClose) {
                 completeLateClose(failure);
             }
@@ -197,10 +200,16 @@ public final class RuntimeResourceManager implements AutoCloseable {
     }
 
     private void performClose(List<Map.Entry<String, AutoCloseable>> snapshot) {
+        // Keep later provider close actions runnable after one provider reports
+        // interruption; restore the signal once the complete retirement batch ends.
+        boolean interrupted = Thread.interrupted();
         try {
             for (int i = snapshot.size() - 1; i >= 0; i--) {
                 Map.Entry<String, AutoCloseable> entry = snapshot.get(i);
                 Throwable closeError = closeOne(entry.getKey(), entry.getValue());
+                if (isInterruptedCloseFailure(closeError) || Thread.interrupted()) {
+                    interrupted = true;
+                }
                 synchronized (this) {
                     if (closeError != null) {
                         closeFailure = mergeCloseFailure(closeFailure, closeError);
@@ -209,13 +218,18 @@ public final class RuntimeResourceManager implements AutoCloseable {
                 }
             }
         } finally {
+            if (Thread.interrupted()) {
+                interrupted = true;
+            }
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
             synchronized (this) {
                 closeCoordinatorFinished = true;
                 completeRetirementIfReady();
             }
         }
     }
-
     private void completeLateClose(Throwable failure) {
         synchronized (this) {
             if (failure != null) {
@@ -307,6 +321,10 @@ public final class RuntimeResourceManager implements AutoCloseable {
         throw new IllegalStateException("One or more runtime resources failed to close", failure);
     }
 
+    private static boolean isInterruptedCloseFailure(Throwable failure) {
+        return failure != null && failure.getCause() instanceof InterruptedException;
+    }
+
     private Throwable closeOne(String resourceId, AutoCloseable resource) {
         try {
             resource.close();
@@ -314,9 +332,8 @@ public final class RuntimeResourceManager implements AutoCloseable {
         } catch (Error fatalFailure) {
             return fatalFailure;
         } catch (InterruptedException interrupted) {
-            // AutoCloseable providers may surface interruption as a checked close
-            // failure. Do not let this boundary silently consume the signal.
-            Thread.currentThread().interrupt();
+            // The caller restores the interrupt after the relevant close boundary;
+            // the batch coordinator defers restoration until all resources were tried.
             return new IllegalStateException("Failed to close runtime resource: " + resourceId, interrupted);
         } catch (Exception failure) {
             return new IllegalStateException("Failed to close runtime resource: " + resourceId, failure);
