@@ -43,10 +43,17 @@ public final class SessionResourceDiagnostic {
     private final String abortState;
     private final String abortFailureType;
     private final String closeFailureType;
+    private final String drainFailureType;
 
     public SessionResourceDiagnostic(String resourceId, String state, int activeLeaseCount,
                                       String abortState, String abortFailureType,
                                       String closeFailureType) {
+        this(resourceId, state, activeLeaseCount, abortState, abortFailureType, closeFailureType, null);
+    }
+
+    public SessionResourceDiagnostic(String resourceId, String state, int activeLeaseCount,
+                                      String abortState, String abortFailureType,
+                                      String closeFailureType, String drainFailureType) {
         if (resourceId == null || state == null || abortState == null) {
             throw new IllegalArgumentException("Resource diagnostic identity and state are required");
         }
@@ -56,6 +63,7 @@ public final class SessionResourceDiagnostic {
         this.abortState = abortState;
         this.abortFailureType = abortFailureType;
         this.closeFailureType = closeFailureType;
+        this.drainFailureType = drainFailureType;
     }
 
     public String getResourceId() {
@@ -80,5 +88,9 @@ public final class SessionResourceDiagnostic {
 
     public String getCloseFailureType() {
         return closeFailureType;
+    }
+
+    public String getDrainFailureType() {
+        return drainFailureType;
     }
 }
