@@ -435,7 +435,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 + "retirement did not complete within " + SHUTDOWN_TIMEOUT_SECONDS + " seconds");
         }
         finalizeTimeoutSchedulerIfQuiescent();
-        LOG.info("WebHarvestService shut down after all accepted tasks and resource-drain paths completed");
+        if (resourceLedger.hasExecutionResourcesAwaitingRetirement()) {
+            LOG.warn("WebHarvestService stopped accepting work; runtime resource retirement remains deferred "
+                + "because execution-scoped resources are still retained");
+        } else {
+            LOG.info("WebHarvestService shut down after all accepted tasks and resource-drain paths completed");
+        }
     }
 
     @Override

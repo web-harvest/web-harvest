@@ -92,6 +92,12 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
     private final CloseableHttpClient httpClient;
     private final boolean followRedirects;
     private final boolean configurePerRequestTimeouts;
+    private final Object requestLifecycleMonitor = new Object();
+    private int activeRequests;
+    private boolean closeRequested;
+    private boolean closeInProgress;
+    private boolean closed;
+    private IOException closeFailure;
 
     /**
      * Creates the default Guice-managed HTTP service and registers its shared
@@ -247,7 +253,7 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
         }
 
         if (resourceAccess == null) {
-            return executeRequest(request);
+            return executeAdmittedRequest(request);
         }
 
         // The operation handle owns only this request. It must never close the
@@ -256,7 +262,7 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
                  resourceAccess.registerOperationResource(
                      "http-request-" + UUID.randomUUID(), request::cancel, () -> { });
              ExecutionResourceAccess.Lease lease = operation.acquire()) {
-            return executeRequest(request);
+            return executeAdmittedRequest(request);
         }
     }
 
@@ -293,6 +299,36 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
      * @return the HTTP response
      * @throws HttpServiceException if the request fails
      */
+    /**
+     * Atomically admits one request before it touches the shared client.
+     * Runtime close first closes admission, then waits for all admitted requests.
+     */
+    private HttpResponse executeAdmittedRequest(ClassicHttpRequest request) throws HttpServiceException {
+        synchronized (requestLifecycleMonitor) {
+            if (closeRequested || closed || closeFailure != null) {
+                throw new HttpServiceException("HTTP service is closing or closed");
+            }
+            activeRequests++;
+        }
+        try {
+            return executeRequest(request);
+        } finally {
+            synchronized (requestLifecycleMonitor) {
+                activeRequests--;
+                if (activeRequests == 0) {
+                    requestLifecycleMonitor.notifyAll();
+                }
+            }
+        }
+    }
+
+    /** Package-private lifecycle observation for deterministic concurrency tests. */
+    boolean isCloseRequested() {
+        synchronized (requestLifecycleMonitor) {
+            return closeRequested;
+        }
+    }
+
     private HttpResponse executeRequest(ClassicHttpRequest request) throws HttpServiceException {
         try (CloseableHttpResponse response = httpClient.execute(request)) {
             int statusCode = response.getCode();
@@ -329,7 +365,59 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
      */
     @Override
     public void close() throws IOException {
-        httpClient.close();
+        synchronized (requestLifecycleMonitor) {
+            closeRequested = true;
+            while (activeRequests > 0 || closeInProgress) {
+                if (closed) {
+                    return;
+                }
+                if (closeFailure != null) {
+                    throw closeFailure;
+                }
+                try {
+                    requestLifecycleMonitor.wait();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Interrupted while waiting for active HTTP requests to finish",
+                        interrupted);
+                }
+            }
+            if (closed) {
+                return;
+            }
+            if (closeFailure != null) {
+                throw closeFailure;
+            }
+            closeInProgress = true;
+        }
+
+        IOException failure = null;
+        try {
+            httpClient.close();
+        } catch (IOException closeException) {
+            failure = closeException;
+        } catch (RuntimeException closeException) {
+            failure = new IOException("HTTP client close failed", closeException);
+        } catch (Error fatalFailure) {
+            synchronized (requestLifecycleMonitor) {
+                closeInProgress = false;
+                requestLifecycleMonitor.notifyAll();
+            }
+            throw fatalFailure;
+        }
+
+        synchronized (requestLifecycleMonitor) {
+            closeInProgress = false;
+            if (failure == null) {
+                closed = true;
+            } else {
+                closeFailure = failure;
+            }
+            requestLifecycleMonitor.notifyAll();
+        }
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     /**
