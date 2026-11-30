@@ -64,6 +64,24 @@ public class ScraperContextThreadConfinementTest {
     }
 
     @Test
+    public void iteratorCannotBeConsumedByAnotherThread() throws Exception {
+        ScraperContext context = new ScraperContext();
+        context.setLocalVar("entry", "value");
+        context.confineVariableAccessToCurrentThread();
+        java.util.Iterator<org.webharvest.utils.KeyValuePair<org.webharvest.runtime.variables.Variable>> iterator =
+            context.iterator();
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> consume = executor.submit(() -> iterator.next());
+            assertConfinementFailure(consume);
+        } finally {
+            executor.shutdownNow();
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
     public void anotherThreadCannotTakeOwnershipAfterConfinement() throws Exception {
         ScraperContext context = new ScraperContext();
         context.confineVariableAccessToCurrentThread();
