@@ -99,6 +99,29 @@ public class ScraperContextThreadConfinementTest {
     }
 
     @Test
+    public void confinementCanOnlyBeReleasedByOwnerAndAllowsPostExecutionInspection() throws Exception {
+        ScraperContext context = new ScraperContext();
+        context.setLocalVar("result", "completed-value");
+        context.confineVariableAccessToCurrentThread();
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> wrongThreadRelease = executor.submit(() -> {
+                context.releaseVariableAccessConfinement();
+                return null;
+            });
+            assertConfinementFailure(wrongThreadRelease);
+
+            context.releaseVariableAccessConfinement();
+            Future<?> inspect = executor.submit(() -> context.getVar("result").toString());
+            assertEquals(inspect.get(5, TimeUnit.SECONDS), "completed-value");
+        } finally {
+            executor.shutdownNow();
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
     public void anotherThreadCannotTakeOwnershipAfterConfinement() throws Exception {
         ScraperContext context = new ScraperContext();
         context.confineVariableAccessToCurrentThread();
