@@ -1,6 +1,10 @@
 package org.webharvest.utils;
 
 import org.testng.annotations.Test;
+
+import net.sf.saxon.Configuration;
+import net.sf.saxon.query.DynamicQueryContext;
+import net.sf.saxon.query.StaticQueryContext;
 import org.w3c.dom.Document;
 import org.xml.sax.InputSource;
 // REMOVED in v2.2.x - RuntimeConfig no longer exists
@@ -146,5 +150,24 @@ public class XmlUtilTest {
         assertNotNull(result);
         // The pretty printed XML might format as self-closing tag: <root/>
         assertTrue(result.contains("root") && (result.contains("<root") || result.contains("<root/>")));
+    }
+
+    @Test
+    public void testCreateListOfXmlNodesInterruptiblyPreservesPreexistingInterrupt() throws Exception {
+        Configuration configuration = new Configuration();
+        StaticQueryContext staticContext = new StaticQueryContext(configuration);
+        net.sf.saxon.query.XQueryExpression expression = staticContext.compileQuery("1 to 3");
+        DynamicQueryContext dynamicContext = new DynamicQueryContext(configuration);
+
+        Thread.currentThread().interrupt();
+        try {
+            XmlUtil.createListOfXmlNodesInterruptibly(expression, dynamicContext);
+            fail("Expected interruption to be propagated");
+        } catch (InterruptedException expected) {
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "The interrupted status must remain set");
+        } finally {
+            Thread.interrupted();
+        }
     }
 }
