@@ -88,6 +88,9 @@ public class ScraperContext implements DynamicScopeContext {
 
     private Map<String, Stack<Variable>> centralReferenceTable = new HashMap<String, Stack<Variable>>();
 
+    /** Null for legacy contexts; otherwise only this thread may access mutable context state. */
+    private volatile Thread variableAccessOwner;
+
     // map of function definitions - REMOVED in v2.2.x (FunctionDef deleted)
     // @Deprecated
     // private final Map<String, FunctionDef> functionDefs = new HashMap<String, FunctionDef>();
@@ -130,6 +133,7 @@ public class ScraperContext implements DynamicScopeContext {
 
     @Override
     public void setLocalVar(String name, Variable variable) {
+        assertVariableAccessOwner();
         // TODO rbala Currently used only for the sake of validation.
         new VariableName(name);
         Stack<Variable> variableValueStack = centralReferenceTable.get(name);
@@ -154,6 +158,7 @@ public class ScraperContext implements DynamicScopeContext {
     @Override
     @SuppressWarnings({"ConstantConditions"})
     public Variable replaceExistingVar(String name, Variable variable) {
+        assertVariableAccessOwner();
         // TODO rbala Currently used only for the sake of validation.
         new VariableName(name);
         final Stack<Variable> variableValueStack = centralReferenceTable.get(name);
@@ -163,6 +168,7 @@ public class ScraperContext implements DynamicScopeContext {
 
     @Override
     public Variable getVar(String name) {
+        assertVariableAccessOwner();
         // TODO rbala Currently used only for the sake of validation.
         new VariableName(name);
         final Stack<Variable> stack = centralReferenceTable.get(name);
@@ -179,6 +185,7 @@ public class ScraperContext implements DynamicScopeContext {
     @Override
     @SuppressWarnings({"unchecked"})
     public Iterator<KeyValuePair<Variable>> iterator() {
+        assertVariableAccessOwner();
         return IteratorUtils.transformedIterator(centralReferenceTable.entrySet().iterator(), new Transformer() {
             @Override
             public Object transform(Object input) {
@@ -190,6 +197,7 @@ public class ScraperContext implements DynamicScopeContext {
 
     @Override
     public <R> R executeWithinNewContext(Callable<R> callable) throws InterruptedException {
+        assertVariableAccessOwner();
         try {
             scopeStack.push(new ScopeFrame());
             return callable.call();
@@ -219,6 +227,37 @@ public class ScraperContext implements DynamicScopeContext {
                     centralReferenceTable.remove(entry.getKey());
                 }
             }
+        }
+    }
+
+    /**
+     * Pins mutable variable-frame access to the calling thread. Service-managed
+     * executions use this before publishing the context to session listeners or plugins.
+     * Legacy contexts remain unrestricted unless this method is explicitly invoked.
+     * Repeating the call on the owner thread is harmless; another thread cannot
+     * take ownership after it has been established.
+     */
+    public void confineVariableAccessToCurrentThread() {
+        Thread current = Thread.currentThread();
+        Thread owner = variableAccessOwner;
+        if (owner == null) {
+            synchronized (this) {
+                owner = variableAccessOwner;
+                if (owner == null) {
+                    variableAccessOwner = current;
+                    return;
+                }
+            }
+        }
+        if (owner != current) {
+            throw new IllegalStateException("ScraperContext mutable state is confined to its execution thread");
+        }
+    }
+
+    private void assertVariableAccessOwner() {
+        Thread owner = variableAccessOwner;
+        if (owner != null && owner != Thread.currentThread()) {
+            throw new IllegalStateException("ScraperContext mutable state is confined to its execution thread");
         }
     }
 
