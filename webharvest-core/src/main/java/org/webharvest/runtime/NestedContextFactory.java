@@ -113,6 +113,7 @@ public final class NestedContextFactory {
         @Override
         public Object invoke(final Object proxy,
                 final Method method, final Object[] args) throws Throwable {
+            delegate.checkExecutionThreadAccess();
             if (isGetter(method) && isShaded(method)) {
                 return values.get(getPropertyName(method));
             }
