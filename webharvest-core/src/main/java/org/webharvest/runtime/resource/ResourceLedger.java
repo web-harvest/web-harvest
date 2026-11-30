@@ -43,11 +43,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -102,12 +107,16 @@ public final class ResourceLedger {
 
     private final String runtimeId;
     private final Executor abortExecutor;
+    private final ThreadPoolExecutor closeExecutor;
     private final ConcurrentHashMap<RegistrationKey, Entry> entries = new ConcurrentHashMap<>();
     // Retired entries remain as tombstones so a stale generation ID can never be re-pinned.
     private final ConcurrentHashMap<RegistryGenerationId, GenerationEntry> generations =
         new ConcurrentHashMap<>();
+    private final Object executionResourceRetirementMonitor = new Object();
+    private final CompletableFuture<Boolean> executionResourcesRetirement = new CompletableFuture<>();
+    private boolean executionAdmissionClosed;
 
-    /** Historical synchronous mode; production coordinators should inject a bounded executor. */
+    /** Historical constructor with synchronous abort dispatch; close actions use bounded waits. */
     public ResourceLedger(String runtimeId) {
         this(runtimeId, Runnable::run);
     }
@@ -119,6 +128,15 @@ public final class ResourceLedger {
         }
         this.runtimeId = runtimeId;
         this.abortExecutor = Objects.requireNonNull(abortExecutor, "Abort executor cannot be null");
+        AtomicInteger closeThreadSequence = new AtomicInteger();
+        this.closeExecutor = new ThreadPoolExecutor(2, 2, 30L, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(128), runnable -> {
+                Thread thread = new Thread(runnable,
+                    "webharvest-resource-close-" + closeThreadSequence.incrementAndGet());
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
+        this.closeExecutor.allowCoreThreadTimeOut(true);
     }
 
     public String getRuntimeId() {
@@ -191,6 +209,13 @@ public final class ResourceLedger {
             synchronized (generation) {
                 if (generation.retiring) {
                     throw new IllegalStateException("Registry generation is retiring: " + generationId);
+                }
+                existing = entries.putIfAbsent(key, entry);
+            }
+        } else if (scope == Scope.SESSION || scope == Scope.OPERATION) {
+            synchronized (executionResourceRetirementMonitor) {
+                if (executionAdmissionClosed) {
+                    throw new IllegalStateException("Runtime no longer admits execution-scoped resources");
                 }
                 existing = entries.putIfAbsent(key, entry);
             }
@@ -287,24 +312,193 @@ public final class ResourceLedger {
         }
     }
 
+    /**
+     * Waits until every SESSION and OPERATION registration has been successfully
+     * closed and retired. Call only after runtime admission is closed and all
+     * accepted execution cleanup coordinators have published their drain results.
+     * A quarantined lease or a failed provider close keeps runtime resources alive.
+     *
+     * @param timeout maximum wait for execution-scoped resource retirement
+     * @return true only when no SESSION or OPERATION registrations remain; false
+     *         on timeout or a terminal provider close failure
+     * @throws InterruptedException if this waiter is interrupted
+     */
+    public boolean awaitExecutionResourcesRetired(Duration timeout) throws InterruptedException {
+        Objects.requireNonNull(timeout, "Timeout cannot be null");
+        if (timeout.isNegative()) {
+            throw new IllegalArgumentException("Timeout cannot be negative");
+        }
+        final long timeoutNanos;
+        try {
+            timeoutNanos = timeout.toNanos();
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("Timeout is too large", overflow);
+        }
+        final long started = System.nanoTime();
+        synchronized (executionResourceRetirementMonitor) {
+            while (hasExecutionScopedRegistrations()) {
+                if (hasExecutionScopedCloseFailure()) {
+                    return false;
+                }
+                long remaining = timeoutNanos - (System.nanoTime() - started);
+                if (remaining <= 0) {
+                    return false;
+                }
+                TimeUnit.NANOSECONDS.timedWait(executionResourceRetirementMonitor, remaining);
+            }
+            return true;
+        }
+    }
+
+    /**
+     * Waits without a deadline for all execution-scoped registrations to retire.
+     * Intended only for the daemon finalizer after worker and abort dispatch have
+     * terminated; unresolved leases deliberately keep runtime resources alive.
+     */
+    public void awaitExecutionResourcesRetired() throws InterruptedException {
+        synchronized (executionResourceRetirementMonitor) {
+            while (hasExecutionScopedRegistrations()) {
+                executionResourceRetirementMonitor.wait();
+            }
+        }
+    }
+
+    /**
+     * Returns the completion outcome without initiating execution-resource retirement.
+     * The returned stage cannot be used to complete or cancel the ledger's internal future.
+     */
+    public CompletionStage<Boolean> getExecutionResourcesRetirementResult() {
+        return executionResourcesRetirement.minimalCompletionStage();
+    }
+
+    /** Returns whether the runtime has stopped admitting SESSION and OPERATION registrations. */
+    public boolean isExecutionAdmissionClosed() {
+        synchronized (executionResourceRetirementMonitor) {
+            return executionAdmissionClosed;
+        }
+    }
+
+    /** Returns the current number of retained SESSION and OPERATION registrations. */
+    public int getExecutionScopedRegistrationCount() {
+        synchronized (executionResourceRetirementMonitor) {
+            int count = 0;
+            for (RegistrationKey key : entries.keySet()) {
+                if (key.scope == Scope.SESSION || key.scope == Scope.OPERATION) {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
+
+    /**
+     * Returns whether any SESSION or OPERATION registration is still retained.
+     * Retained registrations include quarantined leases and failed close actions;
+     * callers must not close runtime-scoped dependencies while this is true.
+     */
+    public boolean hasExecutionResourcesAwaitingRetirement() {
+        return getExecutionScopedRegistrationCount() > 0;
+    }
+
+    /**
+     * Closes admission for SESSION and OPERATION registrations and returns a
+     * completion stage for their eventual retirement. The stage completes with
+     * true only after every execution-scoped token is successfully retired; it
+     * completes with false on a terminal provider close failure.
+     *
+     * <p>This method is non-blocking. An unresolved lease keeps the stage pending
+     * without requiring a thread to wait for it. A later successful lease release
+     * and close completes the stage.</p>
+     */
+    public CompletionStage<Boolean> closeExecutionAdmission() {
+        synchronized (executionResourceRetirementMonitor) {
+            executionAdmissionClosed = true;
+        }
+        publishExecutionResourcesRetirementIfReady();
+        return executionResourcesRetirement;
+    }
+
+    private void publishExecutionResourcesRetirementIfReady() {
+        Boolean outcome = null;
+        synchronized (executionResourceRetirementMonitor) {
+            if (!executionAdmissionClosed || executionResourcesRetirement.isDone()) {
+                return;
+            }
+            if (hasExecutionScopedCloseFailure()) {
+                outcome = Boolean.FALSE;
+            } else if (!hasExecutionScopedRegistrations()) {
+                outcome = Boolean.TRUE;
+            }
+        }
+        if (outcome != null) {
+            executionResourcesRetirement.complete(outcome);
+        }
+    }
+
+    /**
+     * Waits for execution-scoped resources to retire, but stops waiting when a
+     * provider close has failed permanently. A failed resource remains retained
+     * and must continue to block runtime-scoped resource closure.
+     *
+     * @return true when all execution-scoped registrations retired; false when
+     *         at least one provider close failed
+     */
+    public boolean awaitExecutionResourcesRetiredOrFailed() throws InterruptedException {
+        synchronized (executionResourceRetirementMonitor) {
+            while (hasExecutionScopedRegistrations()) {
+                if (hasExecutionScopedCloseFailure()) {
+                    return false;
+                }
+                executionResourceRetirementMonitor.wait();
+            }
+            return true;
+        }
+    }
+
+    private boolean hasExecutionScopedCloseFailure() {
+        for (Entry entry : entries.values()) {
+            if (entry.scope == Scope.SESSION || entry.scope == Scope.OPERATION) {
+                synchronized (entry) {
+                    if (entry.state == State.CLOSE_FAILED) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean hasExecutionScopedRegistrations() {
+        for (RegistrationKey key : entries.keySet()) {
+            if (key.scope == Scope.SESSION || key.scope == Scope.OPERATION) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Returns the number of retained registrations, including quarantined and failed closes. */
     public int size() {
         return entries.size();
     }
 
     private void retire(Entry entry) {
-        synchronized (entry) {
-            if (entry.state != State.CLOSED) {
-                throw new IllegalStateException(
-                    "Only successfully closed resources may be retired: " + entry.resourceId
-                        + " (" + entry.state + ')');
+        synchronized (executionResourceRetirementMonitor) {
+            synchronized (entry) {
+                if (entry.state != State.CLOSED) {
+                    throw new IllegalStateException(
+                        "Only successfully closed resources may be retired: " + entry.resourceId
+                            + " (" + entry.state + ')');
+                }
+                if (entry.registrationRetired) {
+                    return;
+                }
+                entries.remove(entry.key, entry);
+                entry.registrationRetired = true;
             }
-            if (entry.registrationRetired) {
-                return;
-            }
-            entry.registrationRetired = true;
+            executionResourceRetirementMonitor.notifyAll();
         }
-        entries.remove(entry.key, entry);
+        publishExecutionResourcesRetirementIfReady();
     }
 
     /** Composite ownership key; the same local resource ID may exist in different owners/generations. */
@@ -367,6 +561,8 @@ public final class ResourceLedger {
         private Throwable closeFailure;
         private Runnable abortCompletionListener;
         private boolean abortCompletionNotified;
+        private Runnable closeCompletionListener;
+        private boolean closeCompletionNotified;
 
         private Entry(RegistrationKey key, String resourceId, Scope scope, ExecutionOwner owner,
                       RegistryGenerationId generationId, AbortAction abortAction, CloseAction closeAction) {
@@ -417,6 +613,13 @@ public final class ResourceLedger {
             }
         }
 
+        /** Returns whether this exact registration token has been removed from the ledger. */
+        public boolean isRetired() {
+            synchronized (entry) {
+                return entry.registrationRetired;
+            }
+        }
+
         public int getActiveLeaseCount() {
             synchronized (entry) {
                 return entry.activeLeases.size();
@@ -444,6 +647,13 @@ public final class ResourceLedger {
         public Throwable getCloseFailure() {
             synchronized (entry) {
                 return entry.closeFailure;
+            }
+        }
+
+        /** Returns an immutable point-in-time snapshot of this exact registration. */
+        public DrainResult snapshot() {
+            synchronized (entry) {
+                return snapshot(entry);
             }
         }
 
@@ -575,6 +785,46 @@ public final class ResourceLedger {
             if (notifyImmediately) {
                 listener.run();
             }
+        }
+
+        /**
+         * Registers an owner continuation to run after provider close reaches a
+         * terminal state, whether CLOSED or CLOSE_FAILED. The callback runs
+         * outside the entry monitor and is invoked immediately when the resource
+         * has already reached either terminal state.
+         *
+         * @param listener owner continuation to invoke after terminal close outcome
+         */
+        public void setCloseCompletionListener(Runnable listener) {
+            Objects.requireNonNull(listener, "Close completion listener cannot be null");
+            boolean notifyImmediately;
+            synchronized (entry) {
+                if (entry.closeCompletionListener != null) {
+                    throw new IllegalStateException("Close completion listener is already registered");
+                }
+                entry.closeCompletionListener = listener;
+                notifyImmediately = (entry.state == State.CLOSED || entry.state == State.CLOSE_FAILED)
+                    && !entry.closeCompletionNotified;
+                if (notifyImmediately) {
+                    entry.closeCompletionNotified = true;
+                }
+            }
+            if (notifyImmediately) {
+                listener.run();
+            }
+        }
+
+        private void notifyCloseCompletion() {
+            Runnable listener;
+            synchronized (entry) {
+                if ((entry.state != State.CLOSED && entry.state != State.CLOSE_FAILED)
+                    || entry.closeCompletionNotified || entry.closeCompletionListener == null) {
+                    return;
+                }
+                entry.closeCompletionNotified = true;
+                listener = entry.closeCompletionListener;
+            }
+            listener.run();
         }
 
         private boolean isAbortTerminal(AbortState state) {
@@ -712,10 +962,12 @@ public final class ResourceLedger {
         /**
          * Stops admission, waits up to the supplied budget for the appropriate
          * ownership boundary (owner quiescence or all generation pins) and lease
-         * drain, then invokes close exactly once.
+         * drain, then dispatches close exactly once.
          *
-         * <p>Timeout retains the resource in QUARANTINED state. A later call may
-         * complete the drain after the owner and all leases become quiescent.</p>
+         * <p>Timeout before close dispatch retains the resource in QUARANTINED
+         * state. If the provider close action has started, timeout leaves the
+         * resource in DRAINING; a later call waits for that same attempt and
+         * never dispatches a duplicate close.</p>
          */
         public DrainResult drainAndClose(Duration timeout) throws InterruptedException {
             Objects.requireNonNull(timeout, "Timeout cannot be null");
@@ -748,51 +1000,104 @@ public final class ResourceLedger {
             } else {
                 requestClose();
             }
+
             boolean performClose = false;
             synchronized (entry) {
-                if (entry.state == State.CLOSED || entry.state == State.CLOSE_FAILED
-                    || entry.state == State.DRAINING) {
+                if (entry.state == State.CLOSED) {
                     return snapshot(entry);
                 }
-                while ((entry.scope != Scope.GENERATION && !entry.ownerQuiescent)
-                    || !entry.activeLeases.isEmpty() || entry.abortInProgress) {
+                if (entry.state == State.CLOSE_FAILED) {
+                    if (entry.closeFailure instanceof Error) {
+                        throw (Error) entry.closeFailure;
+                    }
+                    return snapshot(entry);
+                }
+                while (entry.state != State.DRAINING
+                    && ((entry.scope != Scope.GENERATION && !entry.ownerQuiescent)
+                        || !entry.activeLeases.isEmpty() || entry.abortInProgress)) {
                     long remaining = timeoutNanos - (System.nanoTime() - started);
                     if (remaining <= 0) {
                         entry.state = State.QUARANTINED;
                         return snapshot(entry);
                     }
                     TimeUnit.NANOSECONDS.timedWait(entry, remaining);
+                    if (entry.state == State.CLOSED || entry.state == State.CLOSE_FAILED) {
+                        return snapshot(entry);
+                    }
                 }
-                entry.state = State.DRAINING;
-                performClose = true;
+                if (entry.state != State.DRAINING) {
+                    entry.state = State.DRAINING;
+                    performClose = true;
+                }
             }
 
             if (performClose) {
-                try {
-                    if (entry.closeAction != null) {
-                        entry.closeAction.close();
-                    }
-                    synchronized (entry) {
-                        entry.state = State.CLOSED;
-                        entry.notifyAll();
-                    }
-                } catch (Throwable failure) {
-                    if (failure instanceof InterruptedException) {
-                        Thread.currentThread().interrupt();
-                    }
-                    synchronized (entry) {
-                        entry.closeFailure = failure;
-                        entry.state = State.CLOSE_FAILED;
-                        entry.notifyAll();
-                    }
-                    if (failure instanceof Error) {
-                        throw (Error) failure;
-                    }
-                }
+                startCloseAction();
             }
+
             synchronized (entry) {
+                while (entry.state == State.DRAINING) {
+                    long remaining = timeoutNanos - (System.nanoTime() - started);
+                    if (remaining <= 0) {
+                        return snapshot(entry);
+                    }
+                    TimeUnit.NANOSECONDS.timedWait(entry, remaining);
+                }
+                if (entry.state == State.CLOSE_FAILED && entry.closeFailure instanceof Error) {
+                    throw (Error) entry.closeFailure;
+                }
                 return snapshot(entry);
             }
+        }
+
+        /**
+         * Runs provider close outside the caller's bounded drain wait. A timeout
+         * leaves the entry DRAINING; later drain calls observe the same close
+         * attempt and never dispatch a duplicate close action.
+         */
+        private void startCloseAction() {
+            if (entry.closeAction == null) {
+                completeClose(null);
+                return;
+            }
+            try {
+                ledger.closeExecutor.execute(() -> {
+                    Throwable failure = null;
+                    try {
+                        entry.closeAction.close();
+                    } catch (Throwable closeFailure) {
+                        failure = closeFailure;
+                    }
+                    completeClose(failure);
+                });
+            } catch (RejectedExecutionException dispatchFailure) {
+                completeClose(dispatchFailure);
+            } catch (RuntimeException | Error dispatchFailure) {
+                completeClose(dispatchFailure);
+            }
+        }
+
+        private void completeClose(Throwable failure) {
+            if (failure instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            synchronized (entry) {
+                if (failure == null) {
+                    entry.state = State.CLOSED;
+                } else {
+                    entry.closeFailure = failure;
+                    entry.state = State.CLOSE_FAILED;
+                }
+                entry.notifyAll();
+            }
+            synchronized (ledger.executionResourceRetirementMonitor) {
+                ledger.executionResourceRetirementMonitor.notifyAll();
+            }
+            // Publish both successful and failed terminal outcomes. Hosts need
+            // the final CLOSE_FAILED snapshot just as much as CLOSED; a failed
+            // registration remains retained and is never retired.
+            notifyCloseCompletion();
+            ledger.publishExecutionResourcesRetirementIfReady();
         }
 
         private DrainResult snapshot(Entry entry) {
