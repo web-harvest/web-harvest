@@ -152,7 +152,7 @@ public class ResourceLedgerTest {
         java.util.concurrent.CompletionStage<Boolean> retirement = ledger.closeExecutionAdmission();
         assertFalse(retirement.toCompletableFuture().isDone(),
             "An unresolved lease must keep retirement pending without a waiter thread");
-        assertThrows(IllegalStateException.class, () -> ledger.registerOwned(
+        expectThrows(IllegalStateException.class, () -> ledger.registerOwned(
             "session/late", ResourceLedger.Scope.SESSION, owner, null, null));
 
         lease.close();

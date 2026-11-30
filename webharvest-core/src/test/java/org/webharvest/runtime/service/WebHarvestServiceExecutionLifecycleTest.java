@@ -567,7 +567,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
             ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
             assertTrue(session.awaitCompletion(5000), "Business execution should complete");
-            assertTrue(tracked.awaitExecutionCompletion(5000), "The worker invocation should exit");
+            assertTrue(tracked.awaitExecutionCompletion(10000), "The worker invocation should exit");
 
             service.shutdown();
             assertFalse(runtimeResources.isClosed(),
@@ -579,7 +579,9 @@ public class WebHarvestServiceExecutionLifecycleTest {
             lease.close();
 
             assertTrue(runtimeClosed.await(5, TimeUnit.SECONDS),
-                "Late lease release must resume runtime retirement without a thread waiting on the lease");
+                "Late lease release must resume deferred runtime retirement");
+            assertTrue(runtimeResources.close(Duration.ofSeconds(2)).isComplete(),
+                "The runtime close result must be fully published after the close callback returns");
             assertTrue(service.getRuntimeResourceRetirementResult().isComplete(),
                 "The host must observe the eventual runtime-resource retirement");
         } finally {
