@@ -207,7 +207,9 @@ public final class RuntimeResourceManager implements AutoCloseable {
             for (int i = snapshot.size() - 1; i >= 0; i--) {
                 Map.Entry<String, AutoCloseable> entry = snapshot.get(i);
                 Throwable closeError = closeOne(entry.getKey(), entry.getValue());
-                if (isInterruptedCloseFailure(closeError) || Thread.interrupted()) {
+                boolean interruptedClose = isInterruptedCloseFailure(closeError);
+                boolean interruptFlag = Thread.interrupted();
+                if (interruptedClose || interruptFlag) {
                     interrupted = true;
                 }
                 synchronized (this) {
