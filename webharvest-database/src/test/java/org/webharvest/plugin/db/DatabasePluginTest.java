@@ -75,9 +75,9 @@ public class DatabasePluginTest {
         assertFalse(plugin.getMetadata().isCorePlugin());
     }
 
-    @Test(expectedExceptions = PluginException.class)
-    public void testNullConfigurationIsRejectedBeforeSchemaValidation() throws Exception {
-        new DatabasePlugin().initialize(null);
+    @Test(expectedExceptions = org.webharvest.plugin.exceptions.PluginValidationException.class)
+    public void testNullConfigurationIsRejectedByPluginSpecificValidation() throws Exception {
+        new DatabasePlugin().doValidateConfiguration(null);
     }
 
     @Test
