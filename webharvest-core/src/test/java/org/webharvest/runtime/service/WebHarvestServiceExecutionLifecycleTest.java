@@ -42,6 +42,7 @@ import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.session.ExecutionState;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistry;
@@ -511,7 +512,15 @@ public class WebHarvestServiceExecutionLifecycleTest {
                 assertFrozenMutation(() -> context.setEventBus(new EventBus()), rejectedMutations);
                 assertFrozenMutation(() -> context.setSession(Mockito.mock(ScraperSession.class)), rejectedMutations);
                 ExecutionTrackedSession tracked = (ExecutionTrackedSession) event.getSession();
+                assertNotNull(context.getExecutionDeadline(),
+                    "Service-managed contexts must publish their execution deadline");
+                assertSame(context.getExecutionDeadline().getOwner(), tracked.getExecutionOwner(),
+                    "The published deadline must belong to the exact execution generation");
+                assertFalse(context.getExecutionDeadline().isBounded(),
+                    "Default session options must publish an explicit unbounded deadline");
                 assertFrozenMutation(() -> context.setExecutionOwner(tracked.getExecutionOwner()),
+                    rejectedMutations);
+                assertFrozenMutation(() -> context.setExecutionDeadline(context.getExecutionDeadline()),
                     rejectedMutations);
                 assertFrozenMutation(() -> context.setResourceAccess(context.getResourceAccess()),
                     rejectedMutations);
@@ -522,8 +531,34 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
         try {
             service.executeAsync(Mockito.mock(Config.class), null, null);
-            assertEquals(rejectedMutations.get(), 5,
-                "All service-managed execution bindings must reject mutation after publication");
+            assertEquals(rejectedMutations.get(), 6,
+                "All service-managed execution bindings, including the deadline, must reject mutation after publication");
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void servicePublishesBoundedDeadlineForTimedExecution() throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicReference<ExecutionDeadline> publishedDeadline = new AtomicReference<>();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                publishedDeadline.set(event.getSession().getContext().getExecutionDeadline());
+            }
+        });
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+
+        try {
+            ScraperSession executed = service.executeAsync(Mockito.mock(Config.class), null,
+                SessionOptions.builder().timeout(Duration.ofSeconds(30)).build());
+            assertNotNull(publishedDeadline.get());
+            assertTrue(publishedDeadline.get().isBounded());
+            assertTrue(publishedDeadline.get().remainingNanos() > 0L);
+            assertEquals(publishedDeadline.get().getOwner(),
+                ((ExecutionTrackedSession) executed).getExecutionOwner());
         } finally {
             service.shutdown();
         }
