@@ -120,7 +120,7 @@ public class StreamingXmlParserSecurityTest {
     @Test(groups = {"unit", "security", "parser"})
     public void boundedReaderAccountsForSkippedCharacters() throws Exception {
         StreamingXmlParser.BoundedReader reader =
-            new StreamingXmlParser.BoundedReader(new StringReader("123456"), 5);
+            new StreamingXmlParser.BoundedReader(new StringReader("12345"), 5);
         assertEquals(reader.skip(5), 5L);
         assertEquals(reader.read(), -1);
         reader.close();
