@@ -301,6 +301,27 @@ public class RuntimeResourceManagerTest {
     }
 
     @Test
+    public void lateProviderCloseInterruptionRestoresCallingThreadInterruptFlag() {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        manager.close();
+
+        try {
+            IllegalStateException rejected = assertThrows(IllegalStateException.class,
+                () -> manager.register("late-interrupted", () -> {
+                    throw new InterruptedException("controlled provider-close interruption");
+                }));
+
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "A provider close interruption must be restored at the resource-manager boundary");
+            assertEquals(rejected.getSuppressed().length, 1);
+            assertTrue(rejected.getSuppressed()[0].getCause() instanceof InterruptedException);
+        } finally {
+            // Do not leak the test thread's interrupt flag into the TestNG worker.
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     public void attemptsEveryCloseAndRetainsAggregateFailure() {
         RuntimeResourceManager manager = new RuntimeResourceManager();
         AtomicBoolean secondClosed = new AtomicBoolean();
