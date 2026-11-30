@@ -352,7 +352,7 @@ public class LedgerExecutionResourceContextTest {
 
         assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.OPEN);
         assertEquals(closes.get(), 0);
-        context.markOwnerQuiescentAndDrain(Duration.ZERO);
+        context.markOwnerQuiescentAndDrain(Duration.ofSeconds(1));
         assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(closes.get(), 1);
     }
