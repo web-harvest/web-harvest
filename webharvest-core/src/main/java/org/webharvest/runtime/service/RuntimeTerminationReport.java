@@ -16,8 +16,10 @@ import org.webharvest.runtime.session.SessionResourceDiagnostic;
  * Immutable point-in-time view of service shutdown across execution, registration,
  * execution-resource and runtime-resource scopes.
  *
- * <p>The report is deliberately a snapshot. Call {@link RuntimeTerminationTracked#getTerminationReport()}
- * again to observe late worker exits, resource-drain completions or close failures.</p>
+ * <p>The report is a best-effort immutable snapshot assembled from independently
+ * synchronized lifecycle owners, not an atomic transaction across those owners.
+ * Call {@link RuntimeTerminationTracked#getTerminationReport()} again to observe
+ * late worker exits, resource-drain completions or close failures.</p>
  */
 public final class RuntimeTerminationReport {
 
@@ -25,6 +27,7 @@ public final class RuntimeTerminationReport {
     private final boolean shutdownRequested;
     private final int pendingSubmissionCount;
     private final int activeTaskCount;
+    private final boolean executorTerminated;
     private final int registeredSessionCount;
     private final boolean executionAdmissionClosed;
     private final int retainedExecutionResourceCount;
@@ -42,7 +45,7 @@ public final class RuntimeTerminationReport {
     private final boolean successful;
 
     RuntimeTerminationReport(String runtimeId, boolean shutdownRequested,
-                             int pendingSubmissionCount, int activeTaskCount,
+                             int pendingSubmissionCount, int activeTaskCount, boolean executorTerminated,
                              int registeredSessionCount, boolean executionAdmissionClosed,
                              int retainedExecutionResourceCount, boolean executionRetirementPending,
                              boolean executionResourcesRetired, boolean executionRetirementFailed,
@@ -57,6 +60,7 @@ public final class RuntimeTerminationReport {
         this.shutdownRequested = shutdownRequested;
         this.pendingSubmissionCount = pendingSubmissionCount;
         this.activeTaskCount = activeTaskCount;
+        this.executorTerminated = executorTerminated;
         this.registeredSessionCount = registeredSessionCount;
         this.executionAdmissionClosed = executionAdmissionClosed;
         this.retainedExecutionResourceCount = retainedExecutionResourceCount;
@@ -89,6 +93,10 @@ public final class RuntimeTerminationReport {
 
     public int getActiveTaskCount() {
         return activeTaskCount;
+    }
+
+    public boolean isExecutorTerminated() {
+        return executorTerminated;
     }
 
     public int getRegisteredSessionCount() {

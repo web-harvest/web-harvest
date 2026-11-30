@@ -163,6 +163,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             assertTrue(report.isShutdownRequested());
             assertEquals(report.getPendingSubmissionCount(), 0);
             assertEquals(report.getActiveTaskCount(), 0);
+            assertTrue(report.isExecutorTerminated());
             assertEquals(report.getRegisteredSessionCount(), 1);
             assertTrue(report.isExecutionAdmissionClosed());
             assertEquals(report.getRetainedExecutionResourceCount(), 0);
@@ -186,6 +187,49 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             assertTrue(sessionReport.isResourceDrainComplete());
         } finally {
             service.shutdown();
+        }
+    }
+
+    @Test
+    public void terminationReportSeparatesRuntimeCloseFailureFromCompletion() throws Exception {
+        EventBus eventBus = new EventBus();
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        runtimeResources.register("test/runtime-close-failure", () -> {
+            throw new IllegalStateException("injected runtime close failure");
+        });
+        ExecutorService workers = Executors.newSingleThreadExecutor();
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            workers, new SessionRegistryImpl(), eventBus,
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+        try {
+            ScraperSession session = service.executeAsync(mock(Config.class), null, null);
+            ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
+            assertTrue(session.awaitCompletion(5000));
+            assertTrue(tracked.awaitExecutionCompletion(5000));
+            assertTrue(tracked.awaitResourceDrainCompletion(5000));
+
+            try {
+                service.shutdown();
+                fail("Runtime provider close failure must remain visible to the shutdown caller");
+            } catch (RuntimeException expected) {
+                // The report below preserves the terminal failure without the raw exception message.
+            }
+
+            RuntimeTerminationReport report = service.getTerminationReport();
+            assertTrue(report.isComplete(),
+                "All shutdown stages reached terminal outcomes even though one close failed");
+            assertFalse(report.isSuccessful());
+            assertTrue(report.isRuntimeResourceRetirementComplete());
+            assertEquals(report.getRuntimeResourceFailures().size(), 1);
+            assertEquals(report.getRuntimeResourceFailures().get(0).getFailureType(),
+                IllegalStateException.class.getName());
+            assertTrue(report.isExecutorTerminated());
+        } finally {
+            try {
+                service.shutdown();
+            } catch (RuntimeException expected) {
+                // Preserve the original terminal outcome during cleanup.
+            }
         }
     }
 
@@ -231,6 +275,13 @@ public class WebHarvestServiceDrainDiagnosticsTest {
                 "Runtime resources must remain retained while an execution resource close has failed");
             assertEquals(runtimeResourceClosed.getCount(), 1L,
                 "A session close failure must not close a runtime-scoped dependency");
+            RuntimeTerminationReport report = service.getTerminationReport();
+            assertTrue(report.isExecutionRetirementFailed());
+            assertFalse(report.isExecutionResourcesRetired());
+            assertTrue(report.getRetainedExecutionResourceCount() > 0);
+            assertFalse(report.isRuntimeResourceRetirementComplete());
+            assertFalse(report.isComplete());
+            assertFalse(report.isSuccessful());
         } finally {
             service.shutdown();
         }

@@ -364,13 +364,11 @@ public final class ResourceLedger {
     }
 
     /**
-     * Returns whether any SESSION or OPERATION registration is still retained.
-     * Retained registrations include quarantined leases and failed close actions;
-     * callers must not close runtime-scoped dependencies while this is true.
+     * Returns the completion outcome without initiating execution-resource retirement.
+     * The returned stage cannot be used to complete or cancel the ledger's internal future.
      */
-    /** Returns the completion outcome without initiating execution-resource retirement. */
     public CompletionStage<Boolean> getExecutionResourcesRetirementResult() {
-        return executionResourcesRetirement;
+        return executionResourcesRetirement.minimalCompletionStage();
     }
 
     /** Returns whether the runtime has stopped admitting SESSION and OPERATION registrations. */
@@ -393,6 +391,11 @@ public final class ResourceLedger {
         }
     }
 
+    /**
+     * Returns whether any SESSION or OPERATION registration is still retained.
+     * Retained registrations include quarantined leases and failed close actions;
+     * callers must not close runtime-scoped dependencies while this is true.
+     */
     public boolean hasExecutionResourcesAwaitingRetirement() {
         return getExecutionScopedRegistrationCount() > 0;
     }

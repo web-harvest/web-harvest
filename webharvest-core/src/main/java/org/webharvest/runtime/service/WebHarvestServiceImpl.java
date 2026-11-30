@@ -841,28 +841,25 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         boolean retirementFailed = false;
         boolean executionResourcesRetired = false;
         if (retirementDone) {
-            if (retirement.isCompletedExceptionally() || retirement.isCancelled()) {
-                retirementFailed = true;
-            } else {
-                Boolean outcome = retirement.getNow(Boolean.FALSE);
-                executionResourcesRetired = Boolean.TRUE.equals(outcome);
-                retirementFailed = !executionResourcesRetired;
-            }
+            Boolean outcome = retirement.getNow(Boolean.FALSE);
+            executionResourcesRetired = Boolean.TRUE.equals(outcome);
+            retirementFailed = !executionResourcesRetired;
         }
 
         RuntimeResourceManager.CloseResult runtimeClose = runtimeResourceManager.getCloseResult();
         int activeTasks = executionTasks.size();
+        boolean executorTerminated = executorService.isTerminated();
         int subscriberRegistrations = registrationCoordinator.getSubscriberRegistrationCount();
         int scrapingAwareRegistrations = registrationCoordinator.getScrapingAwareRegistrationCount();
         boolean registrationsCloseRequested = registrationCoordinator.isCloseRequested();
-        boolean complete = shutdown && pending == 0 && activeTasks == 0
+        boolean complete = shutdown && pending == 0 && activeTasks == 0 && executorTerminated
             && resourceLedger.isExecutionAdmissionClosed() && retirementDone
             && registrationsCloseRequested && subscriberRegistrations == 0
             && scrapingAwareRegistrations == 0 && runtimeClose.isComplete();
         boolean successful = complete && executionResourcesRetired && !retirementFailed
             && runtimeRegistrationFailureType == null && runtimeClose.getFailures().isEmpty();
 
-        return new RuntimeTerminationReport(runtimeId, shutdown, pending, activeTasks,
+        return new RuntimeTerminationReport(runtimeId, shutdown, pending, activeTasks, executorTerminated,
             sessionSnapshots.size(), resourceLedger.isExecutionAdmissionClosed(),
             resourceLedger.getExecutionScopedRegistrationCount(), !retirementDone,
             executionResourcesRetired, retirementFailed, registrationsCloseRequested,
