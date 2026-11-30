@@ -259,6 +259,74 @@ public class ResourceLedgerTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void blockedCloseActionOutlivesDrainBudgetWithoutBlockingOrDuplicateDispatch() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        AtomicInteger closeCount = new AtomicInteger();
+        ResourceLedger.Registration registration = ledger.registerRuntime(
+            "blocked-close", null, () -> {
+                closeCount.incrementAndGet();
+                closeStarted.countDown();
+                releaseClose.await();
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        try {
+            ResourceLedger.DrainResult timedOut = registration.drainAndClose(Duration.ofMillis(50));
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+            assertEquals(timedOut.getState(), ResourceLedger.State.DRAINING,
+                "A close action that outlives the budget must remain explicitly in progress");
+            assertEquals(closeCount.get(), 1);
+
+            ResourceLedger.DrainResult stillDraining = registration.drainAndClose(Duration.ofMillis(50));
+            assertEquals(stillDraining.getState(), ResourceLedger.State.DRAINING);
+            assertEquals(closeCount.get(), 1,
+                "A later drain attempt must wait for the existing close, not dispatch a duplicate");
+
+            releaseClose.countDown();
+            ResourceLedger.DrainResult completed = registration.drainAndClose(Duration.ofSeconds(2));
+            assertEquals(completed.getState(), ResourceLedger.State.CLOSED);
+            assertEquals(closeCount.get(), 1);
+            registration.close();
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void closeFailureAfterDrainTimeoutIsPublishedToLaterWaiter() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        IllegalStateException failure = new IllegalStateException("late close failure");
+        ResourceLedger.Registration registration = ledger.registerRuntime(
+            "late-close-failure", null, () -> {
+                closeStarted.countDown();
+                releaseClose.await();
+                throw failure;
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        try {
+            ResourceLedger.DrainResult timedOut = registration.drainAndClose(Duration.ofMillis(50));
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+            assertEquals(timedOut.getState(), ResourceLedger.State.DRAINING);
+
+            releaseClose.countDown();
+            ResourceLedger.DrainResult failed = registration.drainAndClose(Duration.ofSeconds(2));
+            assertEquals(failed.getState(), ResourceLedger.State.CLOSE_FAILED);
+            assertSame(failed.getCloseFailure(), failure);
+            assertEquals(ledger.size(), 1,
+                "A resource whose close failed must remain retained for diagnostics");
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void abortIsNotInvokedAfterCloseFailure() throws InterruptedException {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         AtomicInteger aborts = new AtomicInteger();
@@ -1055,7 +1123,7 @@ public class ResourceLedgerTest {
 
         assertEquals(registration.getAbortState(), ResourceLedger.AbortState.SUCCEEDED);
         registration.markOwnerQuiescent();
-        assertTrue(registration.drainAndClose(Duration.ZERO).isClosed());
+        assertTrue(registration.drainAndClose(Duration.ofSeconds(1)).isClosed());
         registration.close();
         assertEquals(closes.get(), 1);
         assertEquals(ledger.size(), 0);
