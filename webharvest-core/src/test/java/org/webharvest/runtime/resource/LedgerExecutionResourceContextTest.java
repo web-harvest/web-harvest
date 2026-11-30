@@ -159,6 +159,50 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void lateProviderCloseFailurePublishesFinalDiagnostic() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "late-failure-session", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        CountDownLatch failureSnapshotPublished = new CountDownLatch(1);
+        AtomicReference<LedgerExecutionResourceContext.DrainReport> latest = new AtomicReference<>();
+
+        context.setDiagnosticListener(reports -> {
+            if (!reports.isEmpty()) {
+                LedgerExecutionResourceContext.DrainReport report = reports.get(0);
+                latest.set(report);
+                if (report.getState() == ExecutionResourceAccess.ResourceState.CLOSE_FAILED) {
+                    failureSnapshotPublished.countDown();
+                }
+            }
+        });
+        ExecutionResourceAccess.ResourceHandle resource = context.registerSessionResource(
+            "late-close-failure-diagnostic", null, () -> {
+                closeStarted.countDown();
+                releaseClose.await();
+                throw new IllegalStateException("injected late close failure");
+            });
+
+        try {
+            java.util.List<LedgerExecutionResourceContext.DrainReport> initial =
+                context.markOwnerQuiescentAndDrain(Duration.ZERO);
+            assertEquals(initial.get(0).getState(), ExecutionResourceAccess.ResourceState.DRAINING);
+            assertTrue(closeStarted.await(5, TimeUnit.SECONDS));
+
+            releaseClose.countDown();
+            assertTrue(failureSnapshotPublished.await(5, TimeUnit.SECONDS),
+                "A late terminal close failure must update the host diagnostic");
+            assertEquals(latest.get().getState(), ExecutionResourceAccess.ResourceState.CLOSE_FAILED);
+            assertNotNull(latest.get().getCloseFailure());
+            assertFalse(resource.isRetired(), "Failed close registrations must remain retained");
+            assertEquals(ledger.size(), 1);
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void sessionResourceRemainsQuarantinedUntilOwnerAndLeasesAreQuiescent() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);

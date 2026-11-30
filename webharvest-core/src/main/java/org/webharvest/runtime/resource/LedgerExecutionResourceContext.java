@@ -312,7 +312,9 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
                 publishDiagnostics();
             });
             registration.setCloseCompletionListener(() -> {
-                registration.close();
+                if (registration.getState() == ResourceLedger.State.CLOSED) {
+                    registration.close();
+                }
                 publishDiagnostics();
             });
         }

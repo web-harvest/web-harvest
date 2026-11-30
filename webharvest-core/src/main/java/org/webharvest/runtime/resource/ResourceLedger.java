@@ -789,8 +789,8 @@ public final class ResourceLedger {
         private void notifyCloseCompletion() {
             Runnable listener;
             synchronized (entry) {
-                if (entry.state != State.CLOSED || entry.closeCompletionNotified
-                    || entry.closeCompletionListener == null) {
+                if ((entry.state != State.CLOSED && entry.state != State.CLOSE_FAILED)
+                    || entry.closeCompletionNotified || entry.closeCompletionListener == null) {
                     return;
                 }
                 entry.closeCompletionNotified = true;
