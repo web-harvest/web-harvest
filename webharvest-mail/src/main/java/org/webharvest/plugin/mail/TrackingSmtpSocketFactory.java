@@ -9,7 +9,6 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -66,9 +65,10 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
 
     @Override
     public Socket createSocket() throws IOException {
+        int readTimeout = readTimeoutMillis();
         Socket socket = register(new Socket());
         try {
-            socket.setSoTimeout(readTimeoutMillis());
+            socket.setSoTimeout(readTimeout);
             return socket;
         } catch (IOException | RuntimeException failure) {
             closeAfterFailure(socket, failure);
