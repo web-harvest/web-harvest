@@ -137,6 +137,54 @@ public class ResourceLedgerTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void executionRetirementStageCompletesAfterTheLastTokenIsRetired() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-retirement-stage");
+        ExecutionOwner owner = new ExecutionOwner("runtime-retirement-stage", "session-a", 1);
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/retained", ResourceLedger.Scope.SESSION, owner, null, null);
+        ResourceLedger.Lease lease = registration.acquire(owner);
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        ResourceLedger.DrainResult quarantined = registration.drainAndClose(Duration.ZERO);
+        assertEquals(quarantined.getState(), ResourceLedger.State.QUARANTINED);
+
+        java.util.concurrent.CompletionStage<Boolean> retirement = ledger.closeExecutionAdmission();
+        assertFalse(retirement.toCompletableFuture().isDone(),
+            "An unresolved lease must keep retirement pending without a waiter thread");
+        assertThrows(IllegalStateException.class, () -> ledger.registerOwned(
+            "session/late", ResourceLedger.Scope.SESSION, owner, null, null));
+
+        lease.close();
+        ResourceLedger.DrainResult closed = registration.drainAndClose(Duration.ofSeconds(2));
+        assertEquals(closed.getState(), ResourceLedger.State.CLOSED);
+        registration.close();
+
+        assertTrue(retirement.toCompletableFuture().get(2, TimeUnit.SECONDS));
+        assertEquals(ledger.size(), 0);
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void executionRetirementStageCompletesFalseOnTerminalProviderCloseFailure() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-retirement-failure");
+        ExecutionOwner owner = new ExecutionOwner("runtime-retirement-failure", "session-a", 1);
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/failing-close", ResourceLedger.Scope.SESSION, owner, null,
+            () -> { throw new IllegalStateException("injected close failure"); });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        ResourceLedger.DrainResult failed = registration.drainAndClose(Duration.ofSeconds(2));
+        assertEquals(failed.getState(), ResourceLedger.State.CLOSE_FAILED);
+
+        java.util.concurrent.CompletionStage<Boolean> retirement = ledger.closeExecutionAdmission();
+        assertFalse(retirement.toCompletableFuture().get(1, TimeUnit.SECONDS),
+            "A terminal close failure must stop deferred runtime retirement");
+        assertEquals(ledger.size(), 1,
+            "A failed registration remains retained and is never falsely reported as retired");
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void testConcurrentAcquireAndCloseRequestHaveOneAtomicBoundary() throws InterruptedException {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);

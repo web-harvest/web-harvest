@@ -44,6 +44,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -111,6 +113,8 @@ public final class ResourceLedger {
     private final ConcurrentHashMap<RegistryGenerationId, GenerationEntry> generations =
         new ConcurrentHashMap<>();
     private final Object executionResourceRetirementMonitor = new Object();
+    private final CompletableFuture<Boolean> executionResourcesRetirement = new CompletableFuture<>();
+    private boolean executionAdmissionClosed;
 
     /** Historical constructor with synchronous abort dispatch; close actions use bounded waits. */
     public ResourceLedger(String runtimeId) {
@@ -205,6 +209,13 @@ public final class ResourceLedger {
             synchronized (generation) {
                 if (generation.retiring) {
                     throw new IllegalStateException("Registry generation is retiring: " + generationId);
+                }
+                existing = entries.putIfAbsent(key, entry);
+            }
+        } else if (scope == Scope.SESSION || scope == Scope.OPERATION) {
+            synchronized (executionResourceRetirementMonitor) {
+                if (executionAdmissionClosed) {
+                    throw new IllegalStateException("Runtime no longer admits execution-scoped resources");
                 }
                 existing = entries.putIfAbsent(key, entry);
             }
@@ -364,6 +375,41 @@ public final class ResourceLedger {
     }
 
     /**
+     * Closes admission for SESSION and OPERATION registrations and returns a
+     * completion stage for their eventual retirement. The stage completes with
+     * true only after every execution-scoped token is successfully retired; it
+     * completes with false on a terminal provider close failure.
+     *
+     * <p>This method is non-blocking. An unresolved lease keeps the stage pending
+     * without requiring a thread to wait for it. A later successful lease release
+     * and close completes the stage.</p>
+     */
+    public CompletionStage<Boolean> closeExecutionAdmission() {
+        synchronized (executionResourceRetirementMonitor) {
+            executionAdmissionClosed = true;
+        }
+        publishExecutionResourcesRetirementIfReady();
+        return executionResourcesRetirement;
+    }
+
+    private void publishExecutionResourcesRetirementIfReady() {
+        Boolean outcome = null;
+        synchronized (executionResourceRetirementMonitor) {
+            if (!executionAdmissionClosed || executionResourcesRetirement.isDone()) {
+                return;
+            }
+            if (hasExecutionScopedCloseFailure()) {
+                outcome = Boolean.FALSE;
+            } else if (!hasExecutionScopedRegistrations()) {
+                outcome = Boolean.TRUE;
+            }
+        }
+        if (outcome != null) {
+            executionResourcesRetirement.complete(outcome);
+        }
+    }
+
+    /**
      * Waits for execution-scoped resources to retire, but stops waiting when a
      * provider close has failed permanently. A failed resource remains retained
      * and must continue to block runtime-scoped resource closure.
@@ -426,6 +472,8 @@ public final class ResourceLedger {
             }
             executionResourceRetirementMonitor.notifyAll();
         }
+    }
+        publishExecutionResourcesRetirementIfReady();
     }
 
     /** Composite ownership key; the same local resource ID may exist in different owners/generations. */
@@ -1014,6 +1062,7 @@ public final class ResourceLedger {
             if (failure == null) {
                 notifyCloseCompletion();
             }
+            publishExecutionResourcesRetirementIfReady();
         }
 
         private DrainResult snapshot(Entry entry) {

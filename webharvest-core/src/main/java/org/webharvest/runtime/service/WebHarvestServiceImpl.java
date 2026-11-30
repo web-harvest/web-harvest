@@ -619,7 +619,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         // when its local budget expires. Do not block shutdown on an unresolved
         // lease or failed provider close: keep runtime dependencies alive and let
         // the daemon finalizer retire them only after the ledger becomes empty.
-        if (resourceLedger.hasExecutionResourcesAwaitingRetirement()) {
+        CompletableFuture<Boolean> executionRetirement =
+            resourceLedger.closeExecutionAdmission().toCompletableFuture();
+        if (!executionRetirement.isDone()
+            || !Boolean.TRUE.equals(executionRetirement.getNow(Boolean.FALSE))) {
             scheduleDeferredRuntimeFinalizationIfQuiescent();
             return true;
         }
@@ -699,23 +702,6 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
     }
 
-    private boolean awaitExecutionResourcesRetiredUninterruptibly() {
-        boolean interrupted = false;
-        try {
-            while (true) {
-                try {
-                    return resourceLedger.awaitExecutionResourcesRetiredOrFailed();
-                } catch (InterruptedException interruption) {
-                    interrupted = true;
-                }
-            }
-        } finally {
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        }
-    }
-
     private static void awaitTerminationUninterruptibly(ExecutorService executor) {
         boolean interrupted = false;
         try {
@@ -762,20 +748,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 awaitTerminationUninterruptibly(executorService);
                 resourceAbortExecutor.shutdown();
                 awaitTerminationUninterruptibly(resourceAbortExecutor);
-                boolean executionResourcesRetired = awaitExecutionResourcesRetiredUninterruptibly();
-                if (!executionResourcesRetired) {
-                    LOG.error("Deferred runtime finalization stopped because an execution-scoped provider close "
-                        + "failed; runtime-scoped dependencies remain retained");
-                    return;
-                }
-                boolean retired = retireRuntimeComponents(
-                    System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
-                if (retired) {
-                    LOG.info("Deferred WebHarvestService runtime finalization completed after worker-initiated shutdown");
-                } else {
-                    LOG.error("Deferred runtime finalization exceeded its bounded resource-retirement wait; "
-                        + "provider close actions remain in progress");
-                }
+                resourceLedger.closeExecutionAdmission().whenComplete((executionResourcesRetired, failure) -> {
+                    if (failure != null) {
+                        LOG.error("Deferred runtime finalization could not observe execution-resource retirement; "
+                            + "runtime-scoped dependencies remain retained", failure);
+                    } else if (!Boolean.TRUE.equals(executionResourcesRetired)) {
+                        LOG.error("Deferred runtime finalization stopped because an execution-scoped provider close "
+                            + "failed; runtime-scoped dependencies remain retained");
+                    } else {
+                        startDeferredRuntimeRetirement();
+                    }
+                });
             } catch (InterruptedException interruption) {
                 Thread.currentThread().interrupt();
                 LOG.error("Deferred runtime finalization was interrupted; runtime retirement outcome is incomplete",
@@ -789,6 +772,32 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }, "webharvest-runtime-finalizer-" + runtimeId);
         finalizer.setDaemon(true);
         finalizer.start();
+    }
+
+    private void startDeferredRuntimeRetirement() {
+        Thread retirement = new Thread(() -> {
+            try {
+                boolean retired = retireRuntimeComponents(
+                    System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
+                if (retired) {
+                    LOG.info("Deferred WebHarvestService runtime finalization completed after worker-initiated shutdown");
+                } else {
+                    LOG.error("Deferred runtime finalization exceeded its bounded resource-retirement wait; "
+                        + "provider close actions remain in progress");
+                }
+            } catch (InterruptedException interruption) {
+                Thread.currentThread().interrupt();
+                LOG.error("Deferred runtime retirement was interrupted; runtime dependencies remain retained",
+                    interruption);
+            } catch (RuntimeException | Error failure) {
+                LOG.error("Deferred runtime retirement failed; runtime dependencies remain retained", failure);
+                if (failure instanceof Error) {
+                    throw (Error) failure;
+                }
+            }
+        }, "webharvest-runtime-retirement-" + runtimeId);
+        retirement.setDaemon(true);
+        retirement.start();
     }
 
     @Override

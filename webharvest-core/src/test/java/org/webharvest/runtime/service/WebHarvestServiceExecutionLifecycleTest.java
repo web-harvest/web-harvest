@@ -543,6 +543,55 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
+    public void deferredRuntimeRetirementResumesAfterAnUnresolvedLeaseIsReleased() throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicReference<ExecutionResourceAccess.Lease> retainedLease = new AtomicReference<>();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                ExecutionResourceAccess access = event.getSession().getContext().getResourceAccess();
+                ExecutionResourceAccess.ResourceHandle resource =
+                    access.registerSessionResource("test/late-lease", null, null);
+                retainedLease.set(resource.acquire());
+            }
+        });
+
+        CountDownLatch runtimeClosed = new CountDownLatch(1);
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        runtimeResources.register("test/runtime-resource", runtimeClosed::countDown);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus,
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+
+        try {
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            assertTrue(session.awaitCompletion(5000), "Business execution should complete");
+            assertTrue(tracked.awaitExecutionCompletion(5000), "The worker invocation should exit");
+
+            service.shutdown();
+            assertFalse(runtimeResources.isClosed(),
+                "Runtime resources must remain open while the session lease is unresolved");
+            assertEquals(runtimeClosed.getCount(), 1L);
+
+            ExecutionResourceAccess.Lease lease = retainedLease.get();
+            assertNotNull(lease, "The session must retain its resource lease");
+            lease.close();
+
+            assertTrue(runtimeClosed.await(5, TimeUnit.SECONDS),
+                "Late lease release must resume runtime retirement without a thread waiting on the lease");
+            assertTrue(service.getRuntimeResourceRetirementResult().isComplete(),
+                "The host must observe the eventual runtime-resource retirement");
+        } finally {
+            ExecutionResourceAccess.Lease lease = retainedLease.get();
+            if (lease != null) {
+                lease.close();
+            }
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
     public void testCancellationAbortsSessionResourcesBeforeWorkerExit() throws InterruptedException {
         EventBus eventBus = new EventBus();
         BlockingResourceListener listener = new BlockingResourceListener();
