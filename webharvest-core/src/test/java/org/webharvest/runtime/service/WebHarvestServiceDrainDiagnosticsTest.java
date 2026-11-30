@@ -210,7 +210,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
 
             try {
                 service.shutdown();
-                fail("Runtime provider close failure must remain visible to the shutdown caller");
+                throw new AssertionError("Runtime provider close failure must remain visible to the shutdown caller");
             } catch (RuntimeException expected) {
                 // The report below preserves the terminal failure without the raw exception message.
             }
