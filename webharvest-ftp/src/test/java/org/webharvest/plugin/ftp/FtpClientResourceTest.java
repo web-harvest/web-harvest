@@ -21,6 +21,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.testng.annotations.Test;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.resource.LedgerExecutionResourceCoordinator;
+import org.webharvest.runtime.resource.ResourceLedger;
+import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -242,60 +245,64 @@ public class FtpClientResourceTest {
     }
 
     @Test
-    public void abortActionClosesBlockedDataSocketAndUnblocksTransfer() throws Exception {
+    public void graceTerminationAbortsBlockedRetrieveAndWaitsForWorkerExit() throws Exception {
         ServerSocket controlServer = new ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
         ServerSocket dataServer = new ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
         CountDownLatch dataAccepted = new CountDownLatch(1);
         CountDownLatch dataClosed = new CountDownLatch(1);
         AtomicReference<Throwable> serverFailure = new AtomicReference<>();
         Thread serverThread = new Thread(() -> serveBlockedRetrieve(
-            controlServer, dataServer, dataAccepted, dataClosed, serverFailure), "ftp-abort-test-server");
+            controlServer, dataServer, dataAccepted, dataClosed, serverFailure), "ftp-grace-test-server");
         serverThread.start();
 
+        ExecutionOwner owner = new ExecutionOwner("ftp-grace-runtime", "ftp-grace-session", 1);
+        ResourceLedger ledger = new ResourceLedger(owner.getRuntimeId());
+        LedgerExecutionResourceCoordinator resources =
+            new LedgerExecutionResourceCoordinator(ledger, owner);
+        DynamicScopeContext context = mock(DynamicScopeContext.class);
+        when(context.getResourceAccess()).thenReturn(resources.getAccess());
+
         ExecutorService worker = Executors.newSingleThreadExecutor();
+        FtpClientResource resource = null;
         try {
-            DynamicScopeContext context = mock(DynamicScopeContext.class);
-            ExecutionResourceAccess access = mock(ExecutionResourceAccess.class);
-            ExecutionResourceAccess.OperationResource operation =
-                mock(ExecutionResourceAccess.OperationResource.class);
-            ExecutionResourceAccess.Lease lease = mock(ExecutionResourceAccess.Lease.class);
-            when(context.getResourceAccess()).thenReturn(access);
-            when(access.registerOperationResource(anyString(),
-                    any(ExecutionResourceAccess.AbortAction.class),
-                    any(ExecutionResourceAccess.CloseAction.class))).thenReturn(operation);
-            when(operation.acquire()).thenReturn(lease);
+            resource = FtpClientResource.open(context);
+            FTPClient client = resource.getClient();
+            client.connect("127.0.0.1", controlServer.getLocalPort());
+            assertTrue(client.login("user", "secret"));
+            client.enterLocalPassiveMode();
+            assertTrue(client.setFileType(FTPClient.BINARY_FILE_TYPE));
 
-            FtpClientResource resource = FtpClientResource.open(context);
+            Future<Boolean> transfer = worker.submit(
+                () -> client.retrieveFile("blocked.bin", new ByteArrayOutputStream()));
+            assertTrue(dataAccepted.await(3, TimeUnit.SECONDS),
+                "The local server must observe the active data connection before GRACE");
+
+            // GRACE closes admission and requests provider abort, but it does not
+            // claim owner quiescence or retire the operation while its lease is held.
+            resources.requestTermination();
+            assertTrue(dataClosed.await(3, TimeUnit.SECONDS),
+                "GRACE must close the tracked data socket and unblock the local server");
+            assertFalse(client.isConnected(),
+                "The control connection must be aborted together with the data connection");
+            assertEquals(ledger.size(), 1,
+                "The operation registration must remain retained until the worker releases its lease");
+
             try {
-                FTPClient client = resource.getClient();
-                client.connect("127.0.0.1", controlServer.getLocalPort());
-                assertTrue(client.login("user", "secret"));
-                client.enterLocalPassiveMode();
-                assertTrue(client.setFileType(FTPClient.BINARY_FILE_TYPE));
+                transfer.get(3, TimeUnit.SECONDS);
+                throw new AssertionError("Aborted FTP transfer must not report success");
+            } catch (ExecutionException expected) {
+                // The worker has now exited the blocked provider call.
+            }
 
-                Future<Boolean> transfer = worker.submit(
-                    () -> client.retrieveFile("blocked.bin", new ByteArrayOutputStream()));
-                assertTrue(dataAccepted.await(3, TimeUnit.SECONDS),
-                    "The server must observe the active data connection before abort");
-
-                ArgumentCaptor<ExecutionResourceAccess.AbortAction> abort =
-                    ArgumentCaptor.forClass(ExecutionResourceAccess.AbortAction.class);
-                verify(access).registerOperationResource(anyString(), abort.capture(), any());
-                abort.getValue().abort();
-
-                try {
-                    transfer.get(3, TimeUnit.SECONDS);
-                    throw new AssertionError("Aborted FTP transfer must not report success");
-                } catch (ExecutionException expected) {
-                    // Closing the tracked data and control sockets terminates the blocked read.
-                }
-                assertTrue(dataClosed.await(3, TimeUnit.SECONDS),
-                    "Owner abort must close the data socket, not only the FTP control socket");
-                assertFalse(client.isConnected(), "Owner abort must disconnect the control socket");
-            } finally {
+            // Operation close releases the lease and retires the exact ledger token.
+            resource.close();
+            resource = null;
+            assertEquals(ledger.size(), 0,
+                "The operation resource may retire only after the worker has exited and its lease is released");
+        } finally {
+            if (resource != null) {
                 resource.close();
             }
-        } finally {
             worker.shutdownNow();
             controlServer.close();
             dataServer.close();
