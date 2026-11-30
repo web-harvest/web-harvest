@@ -1,6 +1,8 @@
 package org.webharvest.plugin.webbrowser;
 
 import com.sun.net.httpserver.HttpServer;
+import org.htmlunit.BrowserVersion;
+import org.htmlunit.WebClient;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -125,6 +127,16 @@ public class WebBrowserPluginLifecycleTest {
         int timeout = WebBrowserPlugin.timeoutMillis(bounded, 30_000);
         assertTrue(timeout > 0);
         assertTrue(timeout <= 2_000);
+        DynamicScopeContext boundedContext = new ScraperContext();
+        boundedContext.setExecutionOwner(owner);
+        boundedContext.setExecutionDeadline(bounded);
+        try (WebClient webClient = new WebClient(BrowserVersion.CHROME)) {
+            WebBrowserPlugin.applyRemainingTimeout(webClient, boundedContext);
+            assertTrue(webClient.getOptions().getTimeout() > 0);
+            assertTrue(webClient.getOptions().getTimeout() <= 2_000);
+            assertTrue(webClient.getJavaScriptTimeout() > 0);
+            assertTrue(webClient.getJavaScriptTimeout() <= 2_000);
+        }
 
         context.setExecutionOwner(owner);
         context.setExecutionDeadline(ExecutionDeadline.after(owner, Duration.ZERO));
