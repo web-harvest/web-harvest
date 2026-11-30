@@ -762,11 +762,12 @@ public final class ResourceLedger {
         }
 
         /**
-         * Registers an owner continuation to run after provider close succeeds.
-         * The callback runs outside the entry monitor and is invoked immediately
-         * if the resource has already reached CLOSED.
+         * Registers an owner continuation to run after provider close reaches a
+         * terminal state, whether CLOSED or CLOSE_FAILED. The callback runs
+         * outside the entry monitor and is invoked immediately when the resource
+         * has already reached either terminal state.
          *
-         * @param listener owner continuation to invoke after successful close
+         * @param listener owner continuation to invoke after terminal close outcome
          */
         public void setCloseCompletionListener(Runnable listener) {
             Objects.requireNonNull(listener, "Close completion listener cannot be null");
@@ -776,7 +777,8 @@ public final class ResourceLedger {
                     throw new IllegalStateException("Close completion listener is already registered");
                 }
                 entry.closeCompletionListener = listener;
-                notifyImmediately = entry.state == State.CLOSED && !entry.closeCompletionNotified;
+                notifyImmediately = (entry.state == State.CLOSED || entry.state == State.CLOSE_FAILED)
+                    && !entry.closeCompletionNotified;
                 if (notifyImmediately) {
                     entry.closeCompletionNotified = true;
                 }
