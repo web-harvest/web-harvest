@@ -86,6 +86,7 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
     private EventBus registeredEventBus;
     private String registeredSessionId;
     private boolean abortRequested;
+    private long lifecycleGeneration;
 
     /**
      * Registers this pool with the execution context's session event bus so its
@@ -136,6 +137,7 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
         List<ConnectionProxy> connections;
         synchronized (lifecycleLock) {
             abortRequested = true;
+            lifecycleGeneration++;
             connections = detachAllConnectionsLocked();
         }
         closeConnections(connections);
@@ -171,6 +173,7 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
             }
             alreadyAborting = abortRequested;
             abortRequested = true;
+            lifecycleGeneration++;
             connections = detachAllConnectionsLocked();
             eventBus = registeredEventBus;
             registeredEventBus = null;
@@ -206,10 +209,12 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
             final String username, final String password) {
 
         final String connectionKey = getConnectionKey(driver, url, username);
+        final long generation;
         synchronized (lifecycleLock) {
             if (abortRequested) {
                 throw new IllegalStateException("Connection pool is aborting or retired");
             }
+            generation = lifecycleGeneration;
             ConnectionProxy existing = registry.lookup(connectionKey);
             if (existing != null) {
                 return existing;
@@ -223,7 +228,7 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
         ConnectionProxy existing;
         boolean rejected;
         synchronized (lifecycleLock) {
-            rejected = abortRequested;
+            rejected = abortRequested || generation != lifecycleGeneration;
             existing = rejected ? null : registry.lookup(connectionKey);
             if (!rejected && existing == null) {
                 try {

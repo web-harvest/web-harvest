@@ -142,6 +142,56 @@ public class StandaloneConnectionPoolTest {
     }
 
     @Test
+    public void sessionCompletionRejectsConnectionCreatedAfterOwnerRetirement() throws Exception {
+        String url = "jdbc:webharvest-test:late-session-connection";
+        Connection physical = mock(Connection.class);
+        AtomicBoolean physicallyClosed = new AtomicBoolean();
+        doAnswer(invocation -> {
+            physicallyClosed.set(true);
+            return null;
+        }).when(physical).close();
+        FailingCloseDriver.connections.put(url, physical);
+        CountDownLatch connectionStarted = new CountDownLatch(1);
+        CountDownLatch releaseConnection = new CountDownLatch(1);
+        FailingCloseDriver.connectionStarted.put(url, connectionStarted);
+        FailingCloseDriver.connectionRelease.put(url, releaseConnection);
+
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        EventBus eventBus = new EventBus();
+        pool.registerForSession(eventBus, "late-session");
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            Future<Connection> creation = worker.submit(() -> pool.getConnection(
+                FailingCloseDriver.class.getName(), url, "user", "password"));
+            assertTrue(connectionStarted.await(2, TimeUnit.SECONDS));
+
+            ScraperSession session = mock(ScraperSession.class);
+            when(session.getSessionId()).thenReturn("late-session");
+            when(session.getMetrics()).thenReturn(mock(SessionMetrics.class));
+            eventBus.post(new SessionCompletedEvent(session));
+            releaseConnection.countDown();
+
+            try {
+                creation.get(2, TimeUnit.SECONDS);
+                throw new AssertionError("A late connection must not outlive its completed session");
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertTrue(expected.getCause() instanceof IllegalStateException);
+            }
+            assertTrue(physicallyClosed.get(),
+                "The connection created after the session event must be physically closed");
+
+            pool.registerForSession(new EventBus(), "replacement-session");
+        } finally {
+            releaseConnection.countDown();
+            worker.shutdownNow();
+            pool.closeAllConnections();
+            FailingCloseDriver.connections.remove(url);
+            FailingCloseDriver.connectionStarted.remove(url);
+            FailingCloseDriver.connectionRelease.remove(url);
+        }
+    }
+
+    @Test
     public void doesNotBlockAbortBehindInProgressDriverConnectionCreation() throws Exception {
         String url = "jdbc:webharvest-test:blocked-connection-creation";
         Connection physical = mock(Connection.class);
