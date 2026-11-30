@@ -15,7 +15,7 @@ import com.google.inject.Provider;
 import com.google.inject.TypeLiteral;
 import com.google.inject.spi.InjectionListener;
 import com.google.inject.spi.TypeEncounter;
-import org.webharvest.config.Config;
+import org.webharvest.definition.Config;
 import org.webharvest.runtime.service.WebHarvestService;
 import org.webharvest.runtime.session.events.SessionCreatedEvent;
 
