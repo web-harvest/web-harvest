@@ -472,7 +472,6 @@ public final class ResourceLedger {
             }
             executionResourceRetirementMonitor.notifyAll();
         }
-    }
         publishExecutionResourcesRetirementIfReady();
     }
 
