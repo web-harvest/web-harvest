@@ -329,6 +329,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             context.setExecutionDeadline(deadline);
             context.setResourceAccess(task.resourceCoordinator.getAccess());
             context.freezeExecutionBindings();
+            // Mutable variable frames are single-thread confined. Plugins that need
+            // parallel work must use independent child contexts or immutable values.
+            context.confineVariableAccessToCurrentThread();
 
             if (deadline.isBounded()) {
                 timeoutFuture = timeoutScheduler.schedule(
