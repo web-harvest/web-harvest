@@ -343,6 +343,9 @@ public class ResourceLedgerTest {
         AssertionError observed = expectThrows(AssertionError.class,
             () -> registration.drainAndClose(Duration.ofSeconds(2)));
         assertSame(observed, fatal);
+        AssertionError repeated = expectThrows(AssertionError.class,
+            () -> registration.drainAndClose(Duration.ZERO));
+        assertSame(repeated, fatal);
         assertEquals(registration.getState(), ResourceLedger.State.CLOSE_FAILED);
         assertSame(registration.getCloseFailure(), fatal);
         assertEquals(ledger.size(), 1);
