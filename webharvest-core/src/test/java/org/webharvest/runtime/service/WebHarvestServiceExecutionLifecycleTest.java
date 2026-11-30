@@ -732,6 +732,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
                 "A non-cooperative worker must transition from GRACE to KILL_UNRESPONSIVE");
             assertEquals(tracked.getExecutionState(), ExecutionState.UNRESPONSIVE);
             assertEquals(tracked.getTerminationDisposition(), TerminationDisposition.KILL_UNRESPONSIVE);
+            assertEquals(listener.abortCount.get(), 1,
+                "GRACE-to-KILL escalation must not redispatch an already-claimed abort callback");
             assertFalse(tracked.awaitExecutionCompletion(0),
                 "KILL_UNRESPONSIVE must not be reported as worker exit");
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED,
