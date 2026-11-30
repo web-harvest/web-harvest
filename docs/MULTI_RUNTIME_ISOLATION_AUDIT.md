@@ -95,3 +95,9 @@ Test-source blobs:
 - `ScrapingInterceptorTest.java`: `3eb90ecee27a679f956f22fcde4c8b0cc99ab4ff`
 - `EventBusTypeListenerTest.java`: `9eb438cdd6cc8cd44b2636f777f661d0a3ea4bde`
 - `ScrapingAwareTypeListenerTest.java`: `6d854e1107fc16d42b31f1207021e3d6e59faaae`
+
+## Follow-up implementation status — 2026-11-30
+
+This audit is a historical source snapshot at `1729bdf4620a66686d02605083e27e27d1ab3944`. Its finding that `ScraperModule` shares a process-static `ScraperScope` has since been resolved in the supported module path: each `ScraperModule` now owns a distinct scope instance. The runtime session service is bound to the injector-owned EventBus, and `ScrapingInterceptor` receives the owning injector through a provider. Runtime EventBus and `ScrapingAware` registrations are now owner-tracked and retired by the runtime registration coordinator (#403, #442).
+
+The broader host-IoC-neutral migration is **not** complete: Guice remains a production Core dependency, and a deprecated no-argument interceptor constructor still exists for compatibility. The audit's remaining concerns about classloader isolation, dynamic registry generations, host-effect authorization and third-party conformance remain separate gates.
