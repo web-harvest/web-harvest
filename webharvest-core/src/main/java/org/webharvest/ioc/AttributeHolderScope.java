@@ -143,9 +143,7 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
                 throw new IllegalStateException("Scope installations must be closed in LIFO order");
             }
             Stack<AHT> current = holder.get();
-            if (current != installed && current != null) {
-                throw new IllegalStateException("The installed scope stack was replaced before close");
-            }
+            boolean replaced = current != installed && current != null;
             active.pop();
             if (active.isEmpty()) {
                 installations.remove();
@@ -156,6 +154,9 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
                 holder.set(previous);
             }
             closed = true;
+            if (replaced) {
+                throw new IllegalStateException("The installed scope stack was replaced before close");
+            }
         }
     }
 
