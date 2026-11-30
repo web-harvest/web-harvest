@@ -552,13 +552,13 @@ public class WebHarvestServiceExecutionLifecycleTest {
             new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
 
         try {
-            service.executeAsync(Mockito.mock(Config.class), null,
+            ScraperSession executed = service.executeAsync(Mockito.mock(Config.class), null,
                 SessionOptions.builder().timeout(Duration.ofSeconds(30)).build());
             assertNotNull(publishedDeadline.get());
             assertTrue(publishedDeadline.get().isBounded());
             assertTrue(publishedDeadline.get().remainingNanos() > 0L);
             assertEquals(publishedDeadline.get().getOwner(),
-                ((ExecutionTrackedSession) service.listAllSessions().get(0)).getExecutionOwner());
+                ((ExecutionTrackedSession) executed).getExecutionOwner());
         } finally {
             service.shutdown();
         }
