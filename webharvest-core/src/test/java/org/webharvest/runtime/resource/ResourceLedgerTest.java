@@ -38,7 +38,10 @@ import org.webharvest.runtime.registry.RegistryGenerationId;
 import org.webharvest.runtime.session.ExecutionOwner;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -75,6 +78,110 @@ public class ResourceLedgerTest {
         registration.close();
         registration.close();
         assertEquals(ledger.size(), 0);
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void runtimeRetirementWaitsForLateSessionResourceClose() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/late-close", ResourceLedger.Scope.SESSION, owner, null, () -> {
+                closeStarted.countDown();
+                releaseClose.await();
+            });
+        registration.setCloseCompletionListener(registration::close);
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        try {
+            ResourceLedger.DrainResult timedOut = registration.drainAndClose(Duration.ZERO);
+            assertEquals(timedOut.getState(), ResourceLedger.State.DRAINING);
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+
+            assertFalse(ledger.awaitExecutionResourcesRetired(Duration.ofMillis(50)),
+                "A runtime must not retire while a session provider close is still in progress");
+
+            releaseClose.countDown();
+            assertTrue(ledger.awaitExecutionResourcesRetired(Duration.ofSeconds(2)),
+                "Late successful close must release the runtime-retirement barrier");
+            assertEquals(ledger.size(), 0);
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void failedExecutionResourceCloseBlocksRuntimeRetirementWithoutWaitingForever()
+            throws InterruptedException {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        IllegalStateException failure = new IllegalStateException("controlled provider close failure");
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/failed-close", ResourceLedger.Scope.SESSION, owner, null, () -> {
+                throw failure;
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        ResourceLedger.DrainResult result = registration.drainAndClose(Duration.ofSeconds(2));
+        assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
+        assertSame(result.getCloseFailure(), failure);
+        assertFalse(ledger.awaitExecutionResourcesRetired(Duration.ofSeconds(1)),
+            "A timed runtime-retirement wait must stop promptly on terminal provider close failure");
+        assertFalse(ledger.awaitExecutionResourcesRetiredOrFailed(),
+            "A failed provider close must block runtime retirement without stranding its finalizer");
+        assertEquals(ledger.size(), 1,
+            "Failed registrations remain retained for diagnostics and must not be reported as retired");
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void executionRetirementStageCompletesAfterTheLastTokenIsRetired() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-retirement-stage");
+        ExecutionOwner owner = new ExecutionOwner("runtime-retirement-stage", "session-a", 1);
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/retained", ResourceLedger.Scope.SESSION, owner, null, null);
+        ResourceLedger.Lease lease = registration.acquire(owner);
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        ResourceLedger.DrainResult quarantined = registration.drainAndClose(Duration.ZERO);
+        assertEquals(quarantined.getState(), ResourceLedger.State.QUARANTINED);
+
+        java.util.concurrent.CompletionStage<Boolean> retirement = ledger.closeExecutionAdmission();
+        assertFalse(retirement.toCompletableFuture().isDone(),
+            "An unresolved lease must keep retirement pending without a waiter thread");
+        expectThrows(IllegalStateException.class, () -> ledger.registerOwned(
+            "session/late", ResourceLedger.Scope.SESSION, owner, null, null));
+
+        lease.close();
+        ResourceLedger.DrainResult closed = registration.drainAndClose(Duration.ofSeconds(2));
+        assertEquals(closed.getState(), ResourceLedger.State.CLOSED);
+        registration.close();
+
+        assertTrue(retirement.toCompletableFuture().get(2, TimeUnit.SECONDS));
+        assertEquals(ledger.size(), 0);
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void executionRetirementStageCompletesFalseOnTerminalProviderCloseFailure() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-retirement-failure");
+        ExecutionOwner owner = new ExecutionOwner("runtime-retirement-failure", "session-a", 1);
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/failing-close", ResourceLedger.Scope.SESSION, owner, null,
+            () -> { throw new IllegalStateException("injected close failure"); });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        ResourceLedger.DrainResult failed = registration.drainAndClose(Duration.ofSeconds(2));
+        assertEquals(failed.getState(), ResourceLedger.State.CLOSE_FAILED);
+
+        java.util.concurrent.CompletionStage<Boolean> retirement = ledger.closeExecutionAdmission();
+        assertFalse(retirement.toCompletableFuture().get(1, TimeUnit.SECONDS),
+            "A terminal close failure must stop deferred runtime retirement");
+        assertEquals(ledger.size(), 1,
+            "A failed registration remains retained and is never falsely reported as retired");
     }
 
     @Test(groups = {"unit", "runtime"})
@@ -254,8 +361,180 @@ public class ResourceLedgerTest {
 
         assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
         assertSame(result.getCloseFailure(), closeFailure);
+        ResourceLedger.DrainResult repeated = registration.drainAndClose(Duration.ZERO);
+        assertSame(repeated.getCloseFailure(), closeFailure,
+            "A later drain must preserve the already-published close failure");
         assertEquals(ledger.size(), 1);
         expectThrows(IllegalStateException.class, registration::close);
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void blockedCloseActionOutlivesDrainBudgetWithoutBlockingOrDuplicateDispatch() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        AtomicInteger closeCount = new AtomicInteger();
+        ResourceLedger.Registration registration = ledger.registerRuntime(
+            "blocked-close", null, () -> {
+                closeCount.incrementAndGet();
+                closeStarted.countDown();
+                releaseClose.await();
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        try {
+            ResourceLedger.DrainResult timedOut = registration.drainAndClose(Duration.ofMillis(50));
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+            assertEquals(timedOut.getState(), ResourceLedger.State.DRAINING,
+                "A close action that outlives the budget must remain explicitly in progress");
+            assertEquals(closeCount.get(), 1);
+
+            ResourceLedger.DrainResult stillDraining = registration.drainAndClose(Duration.ofMillis(50));
+            assertEquals(stillDraining.getState(), ResourceLedger.State.DRAINING);
+            assertEquals(closeCount.get(), 1,
+                "A later drain attempt must wait for the existing close, not dispatch a duplicate");
+
+            releaseClose.countDown();
+            ResourceLedger.DrainResult completed = registration.drainAndClose(Duration.ofSeconds(2));
+            assertEquals(completed.getState(), ResourceLedger.State.CLOSED);
+            assertEquals(closeCount.get(), 1);
+            registration.close();
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void closeFailureAfterDrainTimeoutIsPublishedToLaterWaiter() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        IllegalStateException failure = new IllegalStateException("late close failure");
+        ResourceLedger.Registration registration = ledger.registerRuntime(
+            "late-close-failure", null, () -> {
+                closeStarted.countDown();
+                releaseClose.await();
+                throw failure;
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        try {
+            ResourceLedger.DrainResult timedOut = registration.drainAndClose(Duration.ofMillis(50));
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+            assertEquals(timedOut.getState(), ResourceLedger.State.DRAINING);
+
+            releaseClose.countDown();
+            ResourceLedger.DrainResult failed = registration.drainAndClose(Duration.ofSeconds(2));
+            assertEquals(failed.getState(), ResourceLedger.State.CLOSE_FAILED);
+            assertSame(failed.getCloseFailure(), failure);
+            assertEquals(ledger.size(), 1,
+                "A resource whose close failed must remain retained for diagnostics");
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void fatalCloseFailureIsPropagatedAfterAsynchronousCloseCompletes() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        AssertionError fatal = new AssertionError("fatal resource close failure");
+        ResourceLedger.Registration registration = ledger.registerRuntime(
+            "fatal-close", null, () -> {
+                throw fatal;
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        AssertionError observed = expectThrows(AssertionError.class,
+            () -> registration.drainAndClose(Duration.ofSeconds(2)));
+        assertSame(observed, fatal);
+        AssertionError repeated = expectThrows(AssertionError.class,
+            () -> registration.drainAndClose(Duration.ZERO));
+        assertSame(repeated, fatal);
+        assertEquals(registration.getState(), ResourceLedger.State.CLOSE_FAILED);
+        assertSame(registration.getCloseFailure(), fatal);
+        assertEquals(ledger.size(), 1);
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void closeCompletionListenerRegisteredAfterCloseRunsImmediatelyAndOnlyOnce() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ResourceLedger.Registration registration =
+            ledger.registerRuntime("late-close-listener", null, null);
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+        assertTrue(registration.drainAndClose(Duration.ZERO).isClosed());
+
+        AtomicInteger callbacks = new AtomicInteger();
+        registration.setCloseCompletionListener(callbacks::incrementAndGet);
+        assertEquals(callbacks.get(), 1);
+        expectThrows(IllegalStateException.class,
+            () -> registration.setCloseCompletionListener(callbacks::incrementAndGet));
+        registration.close();
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void interruptedCloseActionIsRetainedAsCloseFailure() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ResourceLedger.Registration registration = ledger.registerRuntime(
+            "interrupted-close", null, () -> {
+                throw new InterruptedException("provider close interrupted");
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        ResourceLedger.DrainResult result = registration.drainAndClose(Duration.ofSeconds(2));
+        assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
+        assertTrue(result.getCloseFailure() instanceof InterruptedException);
+        assertSame(registration.getCloseFailure(), result.getCloseFailure());
+        assertEquals(ledger.size(), 1);
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void boundedCloseExecutorRejectsBeyondItsWorkerAndQueueCapacity() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        CountDownLatch workersStarted = new CountDownLatch(2);
+        CountDownLatch acceptedClosesCompleted = new CountDownLatch(130);
+        List<ResourceLedger.Registration> accepted = new ArrayList<>();
+        ResourceLedger.Registration rejected = null;
+
+        for (int i = 0; i < 131; i++) {
+            ResourceLedger.Registration registration = ledger.registerRuntime(
+                "bounded-close-" + i, null, () -> {
+                    workersStarted.countDown();
+                    releaseClose.await();
+                    acceptedClosesCompleted.countDown();
+                });
+            registration.requestClose();
+            registration.markOwnerQuiescent();
+            ResourceLedger.DrainResult result = registration.drainAndClose(Duration.ZERO);
+            if (i < 130) {
+                accepted.add(registration);
+                assertEquals(result.getState(), ResourceLedger.State.DRAINING);
+            } else {
+                rejected = registration;
+                assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
+            }
+        }
+
+        try {
+            assertTrue(workersStarted.await(2, TimeUnit.SECONDS));
+            assertTrue(rejected.getCloseFailure() instanceof RejectedExecutionException,
+                "Saturation must be reported, not converted into unbounded thread creation");
+        } finally {
+            releaseClose.countDown();
+        }
+
+        assertTrue(acceptedClosesCompleted.await(5, TimeUnit.SECONDS));
+        for (ResourceLedger.Registration registration : accepted) {
+            assertEquals(registration.getState(), ResourceLedger.State.CLOSED);
+            registration.close();
+        }
+        assertEquals(ledger.size(), 1,
+            "The rejected close remains retained for diagnostics");
     }
 
     @Test(groups = {"unit", "runtime"})
@@ -1055,7 +1334,7 @@ public class ResourceLedgerTest {
 
         assertEquals(registration.getAbortState(), ResourceLedger.AbortState.SUCCEEDED);
         registration.markOwnerQuiescent();
-        assertTrue(registration.drainAndClose(Duration.ZERO).isClosed());
+        assertTrue(registration.drainAndClose(Duration.ofSeconds(1)).isClosed());
         registration.close();
         assertEquals(closes.get(), 1);
         assertEquals(ledger.size(), 0);
