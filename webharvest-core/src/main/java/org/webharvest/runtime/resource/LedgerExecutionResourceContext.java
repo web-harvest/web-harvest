@@ -399,7 +399,10 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
         }
 
         private DrainReport toReport(ResourceLedger.DrainResult result) {
-            return new DrainReport(getResourceId(), ResourceState.valueOf(result.getState().name()),
+            ResourceState reportState = result.getState() == ResourceLedger.State.CLOSE_FAILED
+                && result.getCloseFailure() instanceof Error
+                ? ResourceState.DRAIN_FAILED : ResourceState.valueOf(result.getState().name());
+            return new DrainReport(getResourceId(), reportState,
                 result.getActiveLeases(), result.getAbortState(),
                 result.getAbortFailure(), result.getCloseFailure(), result.getOutstandingLeases());
         }
