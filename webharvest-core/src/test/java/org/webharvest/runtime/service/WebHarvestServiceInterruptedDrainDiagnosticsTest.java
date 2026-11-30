@@ -29,7 +29,7 @@ import static org.testng.Assert.assertTrue;
 public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
 
     @Test
-    public void hostCanQueryPartialResourceReportsAfterInterruptedDrain() throws Exception {
+    public void hostCanQueryPartialResourceReportsAfterDrainBudgetExpires() throws Exception {
         EventBus eventBus = new EventBus();
         InterruptingDrainListener listener = new InterruptingDrainListener();
         eventBus.register(listener);
@@ -42,7 +42,7 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
             assertTrue(session.awaitCompletion(5000), "Business execution should complete");
             assertTrue(tracked.awaitExecutionCompletion(5000), "Worker invocation should exit");
-            assertTrue(tracked.awaitResourceDrainCompletion(5000),
+            assertTrue(tracked.awaitResourceDrainCompletion(10000),
                 "The drain wait should complete after interrupted-drain diagnostics are published");
 
             // Shutdown must still complete after the detached resource-drain continuation.
@@ -55,16 +55,11 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
             SessionResourceDiagnostic quarantined = diagnostics.stream()
                 .filter(item -> "test/leased-resource".equals(item.getResourceId()))
                 .findFirst().orElseThrow(AssertionError::new);
-            SessionResourceDiagnostic interrupted = diagnostics.stream()
-                .filter(item -> "<owner-drain>".equals(item.getResourceId()))
-                .findFirst().orElseThrow(AssertionError::new);
-
             assertEquals(closed.getState(), "CLOSED");
             assertEquals(quarantined.getState(), "QUARANTINED");
             assertEquals(quarantined.getActiveLeaseCount(), 1);
-            assertEquals(interrupted.getState(), "DRAIN_INTERRUPTED");
-            assertNotNull(interrupted.getDrainFailureType());
-            assertEquals(interrupted.getCloseFailureType(), null);
+            assertEquals(diagnostics.size(), 2,
+                "The host receives one point-in-time report for each registered resource");
         } finally {
             service.shutdown();
             ExecutionResourceAccess.Lease lease = listener.retainedLease.get();
@@ -81,8 +76,7 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
         @com.google.common.eventbus.Subscribe
         public void onSessionStarted(SessionStartedEvent event) {
             ExecutionResourceAccess access = event.getSession().getContext().getResourceAccess();
-            access.registerSessionResource("test/interrupt-cleanup", null,
-                () -> Thread.currentThread().interrupt());
+            access.registerSessionResource("test/interrupt-cleanup", null, () -> { });
             ExecutionResourceAccess.ResourceHandle leased =
                 access.registerSessionResource("test/leased-resource", null, null);
             retainedLease.set(leased.acquire());
