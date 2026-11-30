@@ -189,6 +189,7 @@ public final class RuntimeResourceManager implements AutoCloseable {
             }
             closed = true;
             List<Map.Entry<String, AutoCloseable>> snapshot = new ArrayList<>(resources.entrySet());
+            activeCloseActions += snapshot.size();
             resources.clear();
             resourceIds.clear();
             return snapshot;
@@ -196,21 +197,37 @@ public final class RuntimeResourceManager implements AutoCloseable {
     }
 
     private void performClose(List<Map.Entry<String, AutoCloseable>> snapshot) {
-        Throwable failure = null;
         try {
             for (int i = snapshot.size() - 1; i >= 0; i--) {
                 Map.Entry<String, AutoCloseable> entry = snapshot.get(i);
                 Throwable closeError = closeOne(entry.getKey(), entry.getValue());
-                if (closeError != null) {
-                    failure = mergeCloseFailure(failure, closeError);
+                synchronized (this) {
+                    if (closeError != null) {
+                        closeFailure = mergeCloseFailure(closeFailure, closeError);
+                    }
+                    activeCloseActions--;
                 }
             }
-        } catch (Throwable unexpectedFailure) {
-            failure = mergeCloseFailure(failure, unexpectedFailure);
         } finally {
             synchronized (this) {
-                closeFailure = failure;
+                closeCoordinatorFinished = true;
+                completeRetirementIfReady();
             }
+        }
+    }
+
+    private void completeLateClose(Throwable failure) {
+        synchronized (this) {
+            if (failure != null) {
+                closeFailure = mergeCloseFailure(closeFailure, failure);
+            }
+            activeCloseActions--;
+            completeRetirementIfReady();
+        }
+    }
+
+    private void completeRetirementIfReady() {
+        if (closeCoordinatorFinished && activeCloseActions == 0) {
             closeCompleted.countDown();
         }
     }
