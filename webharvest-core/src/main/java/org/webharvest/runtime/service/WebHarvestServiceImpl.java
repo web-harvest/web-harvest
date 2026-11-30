@@ -42,6 +42,7 @@ import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ResourceDrainTrackedSession;
@@ -315,19 +316,25 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 return;
             }
 
+            ExecutionOwner owner = session.getExecutionOwner();
+            ExecutionDeadline deadline = task.options.hasTimeout()
+                ? ExecutionDeadline.after(owner, task.options.getTimeout())
+                : ExecutionDeadline.unbounded(owner);
+
             ScraperContext context = new ScraperContext();
             context.setConfig(session.getConfig());
             context.setEventBus(eventBus);
             context.setSession(session);
-            context.setExecutionOwner(session.getExecutionOwner());
+            context.setExecutionOwner(owner);
+            context.setExecutionDeadline(deadline);
             context.setResourceAccess(task.resourceCoordinator.getAccess());
             context.freezeExecutionBindings();
 
-            if (task.options.hasTimeout()) {
+            if (deadline.isBounded()) {
                 timeoutFuture = timeoutScheduler.schedule(
                     task::requestTimeout,
-                    task.options.getTimeout().toMillis(),
-                    TimeUnit.MILLISECONDS
+                    deadline.remainingNanos(),
+                    TimeUnit.NANOSECONDS
                 );
             }
 
