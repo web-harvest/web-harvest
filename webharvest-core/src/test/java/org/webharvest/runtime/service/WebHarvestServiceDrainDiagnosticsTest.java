@@ -81,6 +81,58 @@ public class WebHarvestServiceDrainDiagnosticsTest {
     }
 
     @Test
+    public void hostSessionDiagnosticsAdvanceWhenProviderCloseFinishesLate() throws Exception {
+        EventBus eventBus = new EventBus();
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        eventBus.register(new Object() {
+            @com.google.common.eventbus.Subscribe
+            public void onSessionStarted(SessionStartedEvent event) {
+                event.getSession().getContext().getResourceAccess().registerSessionResource(
+                    "test/late-provider-close", null, () -> {
+                        closeStarted.countDown();
+                        releaseClose.await();
+                    });
+            }
+        });
+
+        ExecutorService workers = Executors.newSingleThreadExecutor();
+        WebHarvestServiceImpl service =
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+        try {
+            ScraperSession session = service.executeAsync(mock(Config.class), null, null);
+            ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
+            assertTrue(session.awaitCompletion(5000), "Business execution should complete");
+            assertTrue(closeStarted.await(5, java.util.concurrent.TimeUnit.SECONDS),
+                "Provider close should be dispatched");
+            assertTrue(tracked.awaitResourceDrainCompletion(10000),
+                "The initial bounded drain should publish its pending state");
+
+            SessionResourceDiagnostic pending = tracked.getResourceDiagnostics().stream()
+                .filter(item -> "test/late-provider-close".equals(item.getResourceId()))
+                .findFirst().orElseThrow(AssertionError::new);
+            assertEquals(pending.getState(), "DRAINING",
+                "The first host snapshot must not claim a still-running provider close is complete");
+
+            releaseClose.countDown();
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            SessionResourceDiagnostic latest = pending;
+            while (!"CLOSED".equals(latest.getState()) && System.nanoTime() < deadline) {
+                latest = tracked.getResourceDiagnostics().stream()
+                    .filter(item -> "test/late-provider-close".equals(item.getResourceId()))
+                    .findFirst().orElse(latest);
+                Thread.yield();
+            }
+            assertEquals(latest.getState(), "CLOSED",
+                "The host-visible session snapshot must advance after late provider completion");
+            service.shutdown();
+        } finally {
+            releaseClose.countDown();
+            service.shutdown();
+        }
+    }
+
+    @Test
     public void hostCanQueryProviderCloseFailureInResourceReport() throws Exception {
         EventBus eventBus = new EventBus();
         eventBus.register(new Object() {
