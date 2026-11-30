@@ -1,6 +1,7 @@
 package org.webharvest.plugin.ftp;
 
 import org.apache.commons.net.ftp.FTPClient;
+import org.webharvest.runtime.session.ExecutionDeadline;
 
 import java.io.IOException;
 import java.net.Socket;
@@ -30,12 +31,31 @@ final class FtpClientFactory {
     }
 
     static FTPClient create() {
-        ManagedFtpClient client = new ManagedFtpClient();
+        return create(null);
+    }
+
+    static FTPClient create(ExecutionDeadline deadline) {
+        int connectTimeout = timeoutMillis(deadline, CONNECT_TIMEOUT_MILLIS);
+        int controlTimeout = timeoutMillis(deadline, CONTROL_TIMEOUT_MILLIS);
+        int dataTimeout = timeoutMillis(deadline, DATA_TIMEOUT_MILLIS);
+        ManagedFtpClient client = new ManagedFtpClient(deadline);
         client.setIpAddressFromPasvResponse(false);
-        client.setConnectTimeout(CONNECT_TIMEOUT_MILLIS);
-        client.setDefaultTimeout(CONTROL_TIMEOUT_MILLIS);
-        client.setDataTimeout(Duration.ofMillis(DATA_TIMEOUT_MILLIS));
+        client.setConnectTimeout(connectTimeout);
+        client.setDefaultTimeout(controlTimeout);
+        client.setDataTimeout(Duration.ofMillis(dataTimeout));
         return client;
+    }
+
+    private static int timeoutMillis(ExecutionDeadline deadline, int configuredMillis) {
+        if (deadline == null || !deadline.isBounded()) {
+            return configuredMillis;
+        }
+        long remainingNanos = deadline.remainingNanos();
+        if (remainingNanos <= 0L) {
+            throw new IllegalStateException("Execution deadline expired before FTP operation");
+        }
+        long remainingMillis = Math.max(1L, (remainingNanos + 999_999L) / 1_000_000L);
+        return (int) Math.min(configuredMillis, Math.min(Integer.MAX_VALUE, remainingMillis));
     }
 
     /**
@@ -50,9 +70,23 @@ final class FtpClientFactory {
         private final Object dataSocketLock = new Object();
         private final CountDownLatch firstDataSocketTracked = new CountDownLatch(1);
         private boolean disconnecting;
+        private final ExecutionDeadline deadline;
+
+        ManagedFtpClient(ExecutionDeadline deadline) {
+            this.deadline = deadline;
+        }
+
+        void applyDeadlineToConnectedSocket() throws IOException {
+            if (deadline != null && deadline.isBounded()) {
+                setSoTimeout(timeoutMillis(deadline, CONTROL_TIMEOUT_MILLIS));
+            }
+        }
 
         @Override
         protected Socket _openDataConnection_(String command, String argument) throws IOException {
+            if (deadline != null && deadline.isBounded()) {
+                setDataTimeout(Duration.ofMillis(timeoutMillis(deadline, DATA_TIMEOUT_MILLIS)));
+            }
             Socket socket = super._openDataConnection_(command, argument);
             if (socket != null) {
                 trackDataSocket(socket);
