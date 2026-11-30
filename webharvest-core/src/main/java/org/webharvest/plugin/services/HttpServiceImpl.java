@@ -252,17 +252,22 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
             request.setConfig(requestConfig);
         }
 
-        if (resourceAccess == null) {
-            return executeAdmittedRequest(request);
-        }
+        beginRequest();
+        try {
+            if (resourceAccess == null) {
+                return executeRequest(request);
+            }
 
-        // The operation handle owns only this request. It must never close the
-        // runtime-wide pooled client, which may be serving other executions.
-        try (ExecutionResourceAccess.OperationResource operation =
-                 resourceAccess.registerOperationResource(
-                     "http-request-" + UUID.randomUUID(), request::cancel, () -> { });
-             ExecutionResourceAccess.Lease lease = operation.acquire()) {
-            return executeAdmittedRequest(request);
+            // The operation handle owns only this request. It must never close the
+            // runtime-wide pooled client, which may be serving other executions.
+            try (ExecutionResourceAccess.OperationResource operation =
+                     resourceAccess.registerOperationResource(
+                         "http-request-" + UUID.randomUUID(), request::cancel, () -> { });
+                 ExecutionResourceAccess.Lease lease = operation.acquire()) {
+                return executeRequest(request);
+            }
+        } finally {
+            endRequest();
         }
     }
 
@@ -289,29 +294,22 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
         }
     }
 
-    /**
-     * Atomically admits one request before it touches the shared client.
-     * Runtime close first closes admission, then waits for all admitted requests.
-     *
-     * @param request request to execute after admission
-     * @return the HTTP response
-     * @throws HttpServiceException if request admission or execution fails
-     */
-    private HttpResponse executeAdmittedRequest(ClassicHttpRequest request) throws HttpServiceException {
+    /** Atomically admits a request before it can register or use the shared client. */
+    private void beginRequest() throws HttpServiceException {
         synchronized (requestLifecycleMonitor) {
             if (closeRequested || closed || closeFailure != null) {
                 throw new HttpServiceException("HTTP service is closing or closed");
             }
             activeRequests++;
         }
-        try {
-            return executeRequest(request);
-        } finally {
-            synchronized (requestLifecycleMonitor) {
-                activeRequests--;
-                if (activeRequests == 0) {
-                    requestLifecycleMonitor.notifyAll();
-                }
+    }
+
+    /** Releases request admission only after its execution-resource lease is released. */
+    private void endRequest() {
+        synchronized (requestLifecycleMonitor) {
+            activeRequests--;
+            if (activeRequests == 0) {
+                requestLifecycleMonitor.notifyAll();
             }
         }
     }
@@ -324,12 +322,13 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
     }
 
     /**
-     * Executes an admitted HTTP request and returns its response.
+     * Executes one HTTP request and consumes its response before releasing
+     * the shared client admission permit.
      *
      * <p>Response bodies are read as binary data to avoid corrupting images,
      * PDFs and other non-text content.</p>
      *
-     * @param request the admitted HTTP request to execute
+     * @param request the HTTP request to execute
      * @return the HTTP response
      * @throws HttpServiceException if the request fails
      */
