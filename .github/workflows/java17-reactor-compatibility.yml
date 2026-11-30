@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - "maintenance/**"
+      - "fix/**"
+      - "feature/**"
     paths:
       - "pom.xml"
       - "webharvest-*/**"
