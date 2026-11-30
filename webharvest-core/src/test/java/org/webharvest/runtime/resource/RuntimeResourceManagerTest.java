@@ -1,5 +1,6 @@
 package org.webharvest.runtime.resource;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.testng.annotations.Test;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 
@@ -86,9 +88,9 @@ public class RuntimeResourceManagerTest {
 
         ExecutorService callers = Executors.newFixedThreadPool(2);
         try {
-            Future<?> first = callers.submit(manager::close);
+            Future<?> first = callers.submit(() -> manager.close());
             assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
-            Future<?> second = callers.submit(manager::close);
+            Future<?> second = callers.submit(() -> manager.close());
 
             try {
                 second.get(100, TimeUnit.MILLISECONDS);
@@ -105,6 +107,110 @@ public class RuntimeResourceManagerTest {
         } finally {
             releaseClose.countDown();
             callers.shutdownNow();
+        }
+    }
+
+    @Test
+    public void boundedCloseReportsTimeoutAndPublishesCompletionAfterBlockedActionReturns() throws Exception {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        manager.register("blocking", () -> {
+            closeStarted.countDown();
+            releaseClose.await();
+        });
+
+        try {
+            RuntimeResourceManager.CloseResult pending = manager.close(Duration.ofMillis(50));
+
+            assertFalse(pending.isComplete());
+            assertTrue(manager.isClosed(), "Registration admission must close before retirement starts");
+            assertFalse(manager.isCloseCompleted(), "A timed-out close must not be reported as complete");
+            assertEquals(manager.getRegisteredCount(), 0);
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+
+            releaseClose.countDown();
+            RuntimeResourceManager.CloseResult completed = manager.close(Duration.ofSeconds(2));
+
+            assertTrue(completed.isComplete());
+            assertEquals(completed.getFailure(), null);
+            assertTrue(manager.isCloseCompleted());
+            assertTrue(manager.getCloseResult().isComplete());
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test
+    public void boundedCloseWaitsForRejectedRegistrationCloseRacingRetirement() throws Exception {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        CountDownLatch registeredCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseRegisteredClose = new CountDownLatch(1);
+        CountDownLatch lateCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseLateClose = new CountDownLatch(1);
+        manager.register("registered", () -> {
+            registeredCloseStarted.countDown();
+            releaseRegisteredClose.await();
+        });
+
+        ExecutorService callers = Executors.newSingleThreadExecutor();
+        try {
+            RuntimeResourceManager.CloseResult pending = manager.close(Duration.ofMillis(50));
+            assertFalse(pending.isComplete());
+            assertTrue(registeredCloseStarted.await(2, TimeUnit.SECONDS));
+
+            Future<?> lateRegistration = callers.submit(() -> manager.register("late", () -> {
+                lateCloseStarted.countDown();
+                releaseLateClose.await();
+            }));
+            assertTrue(lateCloseStarted.await(2, TimeUnit.SECONDS));
+
+            releaseRegisteredClose.countDown();
+            RuntimeResourceManager.CloseResult stillPending = manager.close(Duration.ofMillis(50));
+            assertFalse(stillPending.isComplete(),
+                "Retirement must include a rejected registration whose immediate close is still running");
+
+            releaseLateClose.countDown();
+            Throwable rejection = failureOf(lateRegistration);
+            assertTrue(rejection instanceof IllegalStateException);
+
+            RuntimeResourceManager.CloseResult completed = manager.close(Duration.ofSeconds(2));
+            assertTrue(completed.isComplete());
+            assertTrue(manager.getCloseResult().isComplete());
+        } finally {
+            releaseRegisteredClose.countDown();
+            releaseLateClose.countDown();
+            callers.shutdownNow();
+        }
+    }
+
+    @Test
+    public void boundedClosePublishesFailuresAfterBackgroundRetirementCompletes() throws Exception {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        RuntimeException failure = new IllegalStateException("controlled close failure");
+        manager.register("blocking-failure", () -> {
+            closeStarted.countDown();
+            releaseClose.await();
+            throw failure;
+        });
+
+        try {
+            RuntimeResourceManager.CloseResult pending = manager.close(Duration.ZERO);
+            assertFalse(pending.isComplete());
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+            releaseClose.countDown();
+
+            RuntimeResourceManager.CloseResult completed = manager.close(Duration.ofSeconds(2));
+            assertTrue(completed.isComplete());
+            assertTrue(completed.getFailure() instanceof IllegalStateException);
+            Throwable[] failures = completed.getFailure().getSuppressed();
+            assertEquals(failures.length, 1);
+            assertSame(failures[0].getCause(), failure);
+            assertSame(manager.getCloseResult().getFailure(), completed.getFailure());
+        } finally {
+            releaseClose.countDown();
         }
     }
 
@@ -132,9 +238,9 @@ public class RuntimeResourceManagerTest {
 
         ExecutorService callers = Executors.newFixedThreadPool(2);
         try {
-            Future<?> first = callers.submit(manager::close);
+            Future<?> first = callers.submit(() -> manager.close());
             assertTrue(firstCloseStarted.await(2, TimeUnit.SECONDS));
-            Future<?> second = callers.submit(manager::close);
+            Future<?> second = callers.submit(() -> manager.close());
 
             try {
                 second.get(100, TimeUnit.MILLISECONDS);
@@ -164,6 +270,48 @@ public class RuntimeResourceManagerTest {
             throw new AssertionError("Expected resource close failure");
         } catch (java.util.concurrent.ExecutionException failure) {
             return failure.getCause();
+        }
+    }
+
+    @Test
+    public void lateProviderCloseInterruptionRestoresCallingThreadInterruptFlag() {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        manager.close();
+
+        try {
+            IllegalStateException rejected = assertThrows(IllegalStateException.class,
+                () -> manager.register("late-interrupted", () -> {
+                    throw new InterruptedException("controlled provider-close interruption");
+                }));
+
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "A provider close interruption must be restored at the resource-manager boundary");
+            assertEquals(rejected.getSuppressed().length, 1);
+            assertTrue(rejected.getSuppressed()[0].getCause() instanceof InterruptedException);
+        } finally {
+            // Do not leak the test thread's interrupt flag into the TestNG worker.
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void closeBatchAttemptsRemainingResourcesBeforeRestoringProviderInterruption() {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        AtomicBoolean laterCloseSawInterrupt = new AtomicBoolean(true);
+        manager.register("later", () -> laterCloseSawInterrupt.set(Thread.currentThread().isInterrupted()));
+        manager.register("interrupted", () -> {
+            Thread.currentThread().interrupt();
+            throw new InterruptedException("controlled provider-close interruption");
+        });
+
+        try {
+            assertThrows(IllegalStateException.class, manager::close);
+            assertFalse(laterCloseSawInterrupt.get(),
+                "One provider's interruption must not prevent later close actions from being attempted");
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "The retirement boundary must restore the interruption after all close actions");
+        } finally {
+            Thread.interrupted();
         }
     }
 
