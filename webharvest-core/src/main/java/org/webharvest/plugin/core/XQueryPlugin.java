@@ -743,6 +743,12 @@ public class XQueryPlugin extends AbstractPlugin {
         }
     }
     
+    private static void checkInterrupted() throws InterruptedException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("XQuery execution interrupted");
+        }
+    }
+
     /**
      * Execute child elements of a configuration to get their result.
      * 
@@ -763,12 +769,6 @@ public class XQueryPlugin extends AbstractPlugin {
      * @throws InterruptedException If execution is interrupted
      * @since 2.2.0 (r824)
      */
-    private static void checkInterrupted() throws InterruptedException {
-        if (Thread.currentThread().isInterrupted()) {
-            throw new InterruptedException("XQuery execution interrupted");
-        }
-    }
-
     private Variable executeChildElements(PluginConfiguration config, DynamicScopeContext context) throws InterruptedException {
         if (!config.hasChildren()) {
             return EmptyVariable.INSTANCE;
