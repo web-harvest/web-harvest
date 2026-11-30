@@ -16,6 +16,8 @@ import java.util.Set;
 
 import javax.net.SocketFactory;
 
+import org.webharvest.runtime.session.ExecutionDeadline;
+
 /**
  * Tracks the sockets created for one SMTP send operation.
  *
@@ -29,11 +31,49 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
 
     private final Object lock = new Object();
     private final Set<Socket> sockets = new HashSet<>();
+    private final ExecutionDeadline deadline;
     private boolean closed;
+
+    TrackingSmtpSocketFactory() {
+        this(null);
+    }
+
+    TrackingSmtpSocketFactory(ExecutionDeadline deadline) {
+        this.deadline = deadline;
+    }
+
+    static int timeoutMillis(ExecutionDeadline deadline, int configuredMillis) {
+        if (deadline == null || !deadline.isBounded()) {
+            return configuredMillis;
+        }
+        long remainingNanos = deadline.remainingNanos();
+        if (remainingNanos <= 0L) {
+            throw new IllegalStateException("Execution deadline expired before SMTP operation");
+        }
+        long remainingMillis = remainingNanos / 1_000_000L
+            + (remainingNanos % 1_000_000L == 0L ? 0L : 1L);
+        return (int) Math.min(configuredMillis, Math.max(1L, remainingMillis));
+    }
+
+    private int connectTimeoutMillis() {
+        return timeoutMillis(deadline, SmtpSocketResource.CONNECT_TIMEOUT_MILLIS);
+    }
+
+    private int readTimeoutMillis() {
+        return timeoutMillis(deadline, SmtpSocketResource.READ_TIMEOUT_MILLIS);
+    }
 
     @Override
     public Socket createSocket() throws IOException {
-        return register(new Socket());
+        int readTimeout = readTimeoutMillis();
+        Socket socket = register(new Socket());
+        try {
+            socket.setSoTimeout(readTimeout);
+            return socket;
+        } catch (IOException | RuntimeException failure) {
+            closeAfterFailure(socket, failure);
+            throw failure;
+        }
     }
 
     @Override
@@ -61,22 +101,27 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
     }
 
     private Socket createAndConnect(InetSocketAddress remoteAddress,
-                                     InetSocketAddress localAddress) throws IOException {
+                                   InetSocketAddress localAddress) throws IOException {
+        int connectTimeout = connectTimeoutMillis();
         Socket socket = register(new Socket());
         try {
             if (localAddress != null) {
                 socket.bind(localAddress);
             }
-            socket.connect(remoteAddress, SmtpSocketResource.CONNECT_TIMEOUT_MILLIS);
-            socket.setSoTimeout(SmtpSocketResource.READ_TIMEOUT_MILLIS);
+            socket.connect(remoteAddress, connectTimeout);
+            socket.setSoTimeout(readTimeoutMillis());
             return socket;
-        } catch (IOException connectionFailure) {
-            try {
-                socket.close();
-            } catch (IOException closeFailure) {
-                connectionFailure.addSuppressed(closeFailure);
-            }
-            throw connectionFailure;
+        } catch (IOException | RuntimeException failure) {
+            closeAfterFailure(socket, failure);
+            throw failure;
+        }
+    }
+
+    private static void closeAfterFailure(Socket socket, Throwable failure) {
+        try {
+            socket.close();
+        } catch (IOException closeFailure) {
+            failure.addSuppressed(closeFailure);
         }
     }
 

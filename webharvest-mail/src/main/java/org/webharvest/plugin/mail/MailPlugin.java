@@ -53,6 +53,7 @@ import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -389,18 +390,24 @@ public class MailPlugin extends AbstractPlugin {
             String bodyContent = getBodyContent(context);
             setBodyContent(email, bodyContent, "html".equalsIgnoreCase(type));
             
-            // Commons Email defaults to 60-second socket timeouts. Keep SMTP
-            // connection and I/O waits finite and expose the underlying socket to
-            // the execution owner through the session's SocketFactory instance.
-            email.setSocketConnectionTimeout(Duration.ofMillis(SmtpSocketResource.CONNECT_TIMEOUT_MILLIS));
-            email.setSocketTimeout(Duration.ofMillis(SmtpSocketResource.READ_TIMEOUT_MILLIS));
+            // Cap every provider timeout to the remaining owner-bound execution budget.
+            // Legacy and unbounded executions retain the established finite defaults.
+            ExecutionDeadline deadline = context == null ? null : context.getExecutionDeadline();
+            int connectTimeout = TrackingSmtpSocketFactory.timeoutMillis(
+                deadline, SmtpSocketResource.CONNECT_TIMEOUT_MILLIS);
+            int readTimeout = TrackingSmtpSocketFactory.timeoutMillis(
+                deadline, SmtpSocketResource.READ_TIMEOUT_MILLIS);
+            int writeTimeout = TrackingSmtpSocketFactory.timeoutMillis(
+                deadline, SmtpSocketResource.WRITE_TIMEOUT_MILLIS);
+            email.setSocketConnectionTimeout(Duration.ofMillis(connectTimeout));
+            email.setSocketTimeout(Duration.ofMillis(readTimeout));
             javax.mail.Session mailSession = email.getMailSession();
-            TrackingSmtpSocketFactory socketFactory = new TrackingSmtpSocketFactory();
+            TrackingSmtpSocketFactory socketFactory = new TrackingSmtpSocketFactory(deadline);
             mailSession.getProperties().put("mail.smtp.socketFactory", socketFactory);
             // Do not let JavaMail silently fall back to an untracked raw socket.
             mailSession.getProperties().setProperty("mail.smtp.socketFactory.fallback", "false");
             mailSession.getProperties().setProperty(
-                "mail.smtp.writetimeout", Integer.toString(SmtpSocketResource.WRITE_TIMEOUT_MILLIS));
+                "mail.smtp.writetimeout", Integer.toString(writeTimeout));
 
             try (SmtpSocketResource smtpResource = SmtpSocketResource.open(context, socketFactory)) {
                 sendStarted = true;
