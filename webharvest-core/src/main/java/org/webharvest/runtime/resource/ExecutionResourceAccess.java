@@ -40,6 +40,15 @@ public interface ExecutionResourceAccess {
         int getActiveLeaseCount();
         Throwable getAbortFailure();
         Throwable getCloseFailure();
+
+        /**
+         * Returns whether the ownership token has been removed from its ledger.
+         * Implementations with no separate retirement phase may use CLOSED as
+         * their compatibility default.
+         */
+        default boolean isRetired() {
+            return getState() == ResourceState.CLOSED;
+        }
     }
 
     interface OperationResource extends ResourceHandle, AutoCloseable {

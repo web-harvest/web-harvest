@@ -308,6 +308,11 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             return registration.getCloseFailure();
         }
 
+        @Override
+        public boolean isRetired() {
+            return registration.isRetired();
+        }
+
         private void requestTermination() {
             registration.requestClose();
             registration.abort();

@@ -407,19 +407,19 @@ public final class ResourceLedger {
     }
 
     private void retire(Entry entry) {
-        synchronized (entry) {
-            if (entry.state != State.CLOSED) {
-                throw new IllegalStateException(
-                    "Only successfully closed resources may be retired: " + entry.resourceId
-                        + " (" + entry.state + ')');
-            }
-            if (entry.registrationRetired) {
-                return;
-            }
-            entry.registrationRetired = true;
-        }
         synchronized (executionResourceRetirementMonitor) {
-            entries.remove(entry.key, entry);
+            synchronized (entry) {
+                if (entry.state != State.CLOSED) {
+                    throw new IllegalStateException(
+                        "Only successfully closed resources may be retired: " + entry.resourceId
+                            + " (" + entry.state + ')');
+                }
+                if (entry.registrationRetired) {
+                    return;
+                }
+                entries.remove(entry.key, entry);
+                entry.registrationRetired = true;
+            }
             executionResourceRetirementMonitor.notifyAll();
         }
     }
@@ -533,6 +533,13 @@ public final class ResourceLedger {
         public State getState() {
             synchronized (entry) {
                 return entry.state;
+            }
+        }
+
+        /** Returns whether this exact registration token has been removed from the ledger. */
+        public boolean isRetired() {
+            synchronized (entry) {
+                return entry.registrationRetired;
             }
         }
 
