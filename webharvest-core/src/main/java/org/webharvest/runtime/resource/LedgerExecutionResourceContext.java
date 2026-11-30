@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * Owner-bound facade over the runtime's single ResourceLedger.
@@ -27,6 +28,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
     private final ExecutionOwner owner;
     private final Object gate = new Object();
     private final List<Handle> registrations = new ArrayList<>();
+    private volatile Consumer<List<DrainReport>> diagnosticListener;
     private Lifecycle lifecycle = Lifecycle.OPEN;
 
     private enum Lifecycle {
@@ -46,6 +48,36 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
     @Override
     public ExecutionOwner getOwner() {
         return owner;
+    }
+
+    /**
+     * Installs a host observer for immutable resource-drain snapshots. The
+     * observer is called again when a late lease/abort/close completion changes
+     * the resource state, not only when the initial bounded drain returns.
+     */
+    public void setDiagnosticListener(Consumer<List<DrainReport>> listener) {
+        diagnosticListener = Objects.requireNonNull(listener, "Diagnostic listener cannot be null");
+        publishDiagnostics();
+    }
+
+    private void publishDiagnostics() {
+        Consumer<List<DrainReport>> listener = diagnosticListener;
+        if (listener == null) {
+            return;
+        }
+        List<Handle> snapshot;
+        synchronized (gate) {
+            snapshot = new ArrayList<>(registrations);
+        }
+        List<DrainReport> reports = new ArrayList<>(snapshot.size());
+        for (Handle handle : snapshot) {
+            reports.add(handle.snapshot());
+        }
+        try {
+            listener.accept(Collections.unmodifiableList(reports));
+        } catch (RuntimeException observerFailure) {
+            // Diagnostics must never interfere with lease release or provider cleanup.
+        }
     }
 
     @Override
@@ -106,6 +138,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
                 }
             }
         }
+        publishDiagnostics();
         if (fatalFailure != null) {
             throw fatalFailure;
         }
@@ -195,6 +228,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             }
             throw new IllegalStateException("Resource drain failed", fatalFailure);
         }
+        publishDiagnostics();
         if (interruption != null) {
             throw new DrainInterruptedException(interruption, reports);
         }
@@ -273,8 +307,14 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             this.registration = registration;
             // Abort completion is the missing continuation when the owner and all
             // leases became quiescent while the provider callback was still running.
-            registration.setAbortCompletionListener(() -> retryDrain(this));
-            registration.setCloseCompletionListener(() -> registration.close());
+            registration.setAbortCompletionListener(() -> {
+                retryDrain(this);
+                publishDiagnostics();
+            });
+            registration.setCloseCompletionListener(() -> {
+                registration.close();
+                publishDiagnostics();
+            });
         }
 
         @Override
@@ -339,6 +379,16 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             if (result.isClosed()) {
                 registration.close();
             }
+            DrainReport report = toReport(result);
+            publishDiagnostics();
+            return report;
+        }
+
+        private DrainReport snapshot() {
+            return toReport(registration.snapshot());
+        }
+
+        private DrainReport toReport(ResourceLedger.DrainResult result) {
             return new DrainReport(getResourceId(), ResourceState.valueOf(result.getState().name()),
                 result.getActiveLeases(), result.getAbortState(),
                 result.getAbortFailure(), result.getCloseFailure(), result.getOutstandingLeases());
@@ -346,6 +396,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
 
         private void leaseReleased() {
             retryDrain(this);
+            publishDiagnostics();
         }
     }
 

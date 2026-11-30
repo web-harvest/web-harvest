@@ -115,6 +115,50 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void lateProviderClosePublishesUpdatedDiagnosticSnapshot() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "late-diagnostic-session", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        CountDownLatch closedSnapshotPublished = new CountDownLatch(1);
+        AtomicReference<LedgerExecutionResourceContext.DrainReport> latest = new AtomicReference<>();
+
+        context.setDiagnosticListener(reports -> {
+            if (!reports.isEmpty()) {
+                LedgerExecutionResourceContext.DrainReport report = reports.get(0);
+                latest.set(report);
+                if (report.getState() == ExecutionResourceAccess.ResourceState.CLOSED) {
+                    closedSnapshotPublished.countDown();
+                }
+            }
+        });
+        ExecutionResourceAccess.ResourceHandle resource = context.registerSessionResource(
+            "late-close-diagnostic", null, () -> {
+                closeStarted.countDown();
+                releaseClose.await();
+            });
+
+        try {
+            java.util.List<LedgerExecutionResourceContext.DrainReport> initial =
+                context.markOwnerQuiescentAndDrain(Duration.ZERO);
+            assertEquals(initial.get(0).getState(), ExecutionResourceAccess.ResourceState.DRAINING);
+            assertTrue(closeStarted.await(5, TimeUnit.SECONDS));
+            assertEquals(latest.get().getState(), ExecutionResourceAccess.ResourceState.DRAINING,
+                "The host must see the provider close while it remains in progress");
+
+            releaseClose.countDown();
+            assertTrue(closedSnapshotPublished.await(5, TimeUnit.SECONDS),
+                "Late provider completion must publish a fresh CLOSED diagnostic");
+            assertEquals(latest.get().getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+            assertTrue(resource.isRetired());
+            assertEquals(ledger.size(), 0);
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void sessionResourceRemainsQuarantinedUntilOwnerAndLeasesAreQuiescent() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);

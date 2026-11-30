@@ -31,6 +31,12 @@ public final class LedgerExecutionResourceCoordinator {
         return context;
     }
 
+    /** Installs a host observer for initial and late resource-drain snapshots. */
+    public void setDiagnosticListener(
+            java.util.function.Consumer<List<LedgerExecutionResourceContext.DrainReport>> listener) {
+        context.setDiagnosticListener(listener);
+    }
+
     /** Stops admission and requests best-effort abort without asserting quiescence. */
     public void requestTermination() {
         context.requestTermination();

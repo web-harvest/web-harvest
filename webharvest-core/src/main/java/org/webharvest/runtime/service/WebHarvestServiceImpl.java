@@ -220,6 +220,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         LedgerExecutionResourceCoordinator resourceCoordinator =
             new LedgerExecutionResourceCoordinator(resourceLedger, owner);
         SessionTask task = new SessionTask(session, opts, resourceCoordinator);
+        resourceCoordinator.setDiagnosticListener(task::recordResourceDiagnostics);
         session.attachCancellationHandler(task::requestCancellation);
 
         RuntimeException admissionFailure = null;
@@ -1340,7 +1341,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                         LOG.warn("Resource close failed for {}", report.getResourceId(), report.getCloseFailure());
                     }
                 }
-                session.recordResourceDiagnostics(diagnostics);
+                recordResourceDiagnostics(reports);
             } catch (LedgerExecutionResourceContext.DrainInterruptedException interrupted) {
                 List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
                 for (LedgerExecutionResourceContext.DrainReport report : interrupted.getReports()) {
@@ -1362,6 +1363,15 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     session.getSessionId(), session.getExecutionOwner(), drainFailure);
                 throw drainFailure;
             }
+        }
+
+        private void recordResourceDiagnostics(
+                List<LedgerExecutionResourceContext.DrainReport> reports) {
+            List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
+            for (LedgerExecutionResourceContext.DrainReport report : reports) {
+                diagnostics.add(toDiagnostic(report));
+            }
+            session.recordResourceDiagnostics(diagnostics);
         }
 
         private SessionResourceDiagnostic toDiagnostic(LedgerExecutionResourceContext.DrainReport report) {

@@ -624,6 +624,13 @@ public final class ResourceLedger {
             }
         }
 
+        /** Returns an immutable point-in-time snapshot of this exact registration. */
+        public DrainResult snapshot() {
+            synchronized (entry) {
+                return snapshot(entry);
+            }
+        }
+
         /**
          * Acquires a use lease attributed to the actual execution owner.
          * Every scope requires explicit attribution; a session-scoped
