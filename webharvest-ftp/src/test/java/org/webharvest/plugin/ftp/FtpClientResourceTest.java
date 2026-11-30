@@ -297,8 +297,11 @@ public class FtpClientResourceTest {
             // Operation close releases the lease and retires the exact ledger token.
             resource.close();
             resource = null;
+            assertTrue(ledger.awaitExecutionResourcesRetired(java.time.Duration.ofSeconds(3)),
+                "The ledger must publish operation retirement after asynchronous provider close completes");
             assertEquals(ledger.size(), 0,
-                "The operation resource may retire only after the worker has exited and its lease is released");
+                "The operation resource may retire only after the worker has exited, its lease is released, "
+                    + "and provider close completes");
         } finally {
             if (resource != null) {
                 resource.close();
