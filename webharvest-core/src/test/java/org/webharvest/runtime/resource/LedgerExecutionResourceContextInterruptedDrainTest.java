@@ -72,6 +72,11 @@ public class LedgerExecutionResourceContextInterruptedDrainTest {
         assertEquals(reports.get(1).getState(), ExecutionResourceAccess.ResourceState.DRAINING,
             "The interrupted caller must not wait beyond its exhausted cleanup budget");
         assertTrue(freeCloseCompleted.await(2, TimeUnit.SECONDS));
+        long closeDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (freeResource.getState() != ExecutionResourceAccess.ResourceState.CLOSED
+            && System.nanoTime() < closeDeadline) {
+            Thread.yield();
+        }
         assertEquals(freeResource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(freeResourceCloses.get(), 1);
         assertNotNull(interrupted.getCause());
