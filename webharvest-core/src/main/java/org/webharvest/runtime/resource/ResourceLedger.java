@@ -712,10 +712,12 @@ public final class ResourceLedger {
         /**
          * Stops admission, waits up to the supplied budget for the appropriate
          * ownership boundary (owner quiescence or all generation pins) and lease
-         * drain, then invokes close exactly once.
+         * drain, then dispatches close exactly once.
          *
-         * <p>Timeout retains the resource in QUARANTINED state. A later call may
-         * complete the drain after the owner and all leases become quiescent.</p>
+         * <p>Timeout before close dispatch retains the resource in QUARANTINED
+         * state. If the provider close action has started, timeout leaves the
+         * resource in DRAINING; a later call waits for that same attempt and
+         * never dispatches a duplicate close.</p>
          */
         public DrainResult drainAndClose(Duration timeout) throws InterruptedException {
             Objects.requireNonNull(timeout, "Timeout cannot be null");
