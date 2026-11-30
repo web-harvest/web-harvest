@@ -257,9 +257,10 @@ public class ScraperContext implements DynamicScopeContext {
      * Pins mutable variable-frame access to the calling thread. Service-managed
      * executions use this before publishing the context to session listeners or plugins.
      * Legacy contexts remain unrestricted unless this method is explicitly invoked.
-     * Repeating the call on the owner thread is harmless; another thread cannot
-     * take ownership after it has been established. Variable objects returned by
-     * this context are not deep-frozen and must not be shared for concurrent mutation.
+     * The returned lease must be retained by the runtime owner and closed only
+     * after execution stops using this context. A second confinement attempt is rejected.
+     * Variable objects returned by this context are not deep-frozen and must not be
+     * shared for concurrent mutation.
      */
     public ThreadConfinement confineVariableAccessToCurrentThread() {
         Thread current = Thread.currentThread();
