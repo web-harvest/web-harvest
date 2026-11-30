@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
-import org.webharvest.runtime.session.ExecutionTrackedSession;
+import org.webharvest.runtime.session.ResourceDrainTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.SessionResourceDiagnostic;
@@ -39,11 +39,13 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
             new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
-            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
             assertTrue(session.awaitCompletion(5000), "Business execution should complete");
             assertTrue(tracked.awaitExecutionCompletion(5000), "Worker invocation should exit");
+            assertTrue(tracked.awaitResourceDrainCompletion(5000),
+                "The drain wait should complete after interrupted-drain diagnostics are published");
 
-            // Shutdown waits for the detached resource-drain continuation to publish its report.
+            // Shutdown must still complete after the detached resource-drain continuation.
             service.shutdown();
 
             List<SessionResourceDiagnostic> diagnostics = tracked.getResourceDiagnostics();
