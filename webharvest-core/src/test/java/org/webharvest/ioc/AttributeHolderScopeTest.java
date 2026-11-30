@@ -210,4 +210,29 @@ public class AttributeHolderScopeTest {
         outer.close();
     }
 
+
+    @Test
+    public void installationRestoresPreviousScopeEvenWhenInstalledPathIsExited() {
+        scope.enter(mockHolder);
+        AttributeHolderScope<AttributeHolder>.ScopeSnapshot snapshot = scope.capture();
+        scope.exit();
+
+        try (AttributeHolderScope<AttributeHolder>.ScopeInstallation ignored = scope.install(snapshot)) {
+            scope.exit();
+            try {
+                scope.get();
+                fail("The installed scope should be empty after its final exit");
+            } catch (OutOfScopeException expected) {
+                // Expected while the captured scope path has been exited.
+            }
+        }
+
+        try {
+            scope.get();
+            fail("No previous worker scope should remain");
+        } catch (OutOfScopeException expected) {
+            // Expected: installation restored the prior empty worker state.
+        }
+    }
+
 }
