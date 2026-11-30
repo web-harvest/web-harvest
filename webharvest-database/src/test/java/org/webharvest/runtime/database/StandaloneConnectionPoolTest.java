@@ -58,13 +58,12 @@ public class StandaloneConnectionPoolTest {
     }
 
     @Test
-    public void abortClosesActiveJdbcUseBeforeLeaseDrainAndRejectsNewLeases() throws Exception {
-        String url = "jdbc:webharvest-test:active-lease-abort";
+    public void defersPhysicalJdbcCloseUntilActiveLeaseDrainsAndRejectsNewLeases() throws Exception {
+        String url = "jdbc:webharvest-test:active-lease-drain";
         Connection physical = mock(Connection.class);
         PreparedStatement statement = mock(PreparedStatement.class);
         CountDownLatch queryStarted = new CountDownLatch(1);
         CountDownLatch releaseQuery = new CountDownLatch(1);
-        CountDownLatch queryReturned = new CountDownLatch(1);
         CountDownLatch allowLeaseRelease = new CountDownLatch(1);
         AtomicBoolean physicallyClosed = new AtomicBoolean();
         when(physical.prepareStatement("SELECT 1")).thenReturn(statement);
@@ -75,7 +74,6 @@ public class StandaloneConnectionPoolTest {
         });
         doAnswer(invocation -> {
             physicallyClosed.set(true);
-            releaseQuery.countDown();
             return null;
         }).when(physical).close();
         when(physical.isClosed()).thenAnswer(invocation -> physicallyClosed.get());
@@ -86,7 +84,7 @@ public class StandaloneConnectionPoolTest {
         ExecutionOwner owner = new ExecutionOwner("runtime-jdbc", "session-jdbc", 1);
         ResourceLedger.Registration handle = ledger.registerOwned(
             "jdbc/named/test", ResourceLedger.Scope.SESSION, owner,
-            pool::abortActiveConnections, pool::closeAndRetire);
+            null, pool::closeAndRetire);
         ResourceLedger.Lease lease = handle.acquire(owner);
         Connection connection = pool.getConnection(
             FailingCloseDriver.class.getName(), url, "user", "password");
@@ -97,7 +95,6 @@ public class StandaloneConnectionPoolTest {
             } catch (SQLException failure) {
                 throw new RuntimeException(failure);
             } finally {
-                queryReturned.countDown();
                 try {
                     allowLeaseRelease.await();
                 } catch (InterruptedException interrupted) {
@@ -112,10 +109,8 @@ public class StandaloneConnectionPoolTest {
                 "JDBC work must be active while its session resource lease is held");
             handle.requestClose();
             handle.abort();
-            assertTrue(queryReturned.await(2, TimeUnit.SECONDS),
-                "Closing the physical connection must unblock the active JDBC call");
-            assertTrue(physicallyClosed.get(),
-                "The abort phase must close the physical JDBC connection before lease drain");
+            assertFalse(physicallyClosed.get(),
+                "The session pool must not close while an operation lease is active");
             assertEquals(handle.getState(), ResourceLedger.State.CLOSE_REQUESTED);
             assertEquals(handle.getActiveLeaseCount(), 1);
             try {
@@ -126,20 +121,25 @@ public class StandaloneConnectionPoolTest {
             }
 
             ResourceLedger.DrainResult pending = handle.drainAndClose(Duration.ZERO);
-            assertFalse(pending.isClosed(), "The active JDBC lease must keep final pool close deferred");
+            assertFalse(pending.isClosed(), "The active JDBC lease must defer final pool close");
+            releaseQuery.countDown();
             allowLeaseRelease.countDown();
             query.get(2, TimeUnit.SECONDS);
             handle.markOwnerQuiescent();
-            handle.drainAndClose(Duration.ofSeconds(2));
+            ResourceLedger.DrainResult closed = handle.drainAndClose(Duration.ofSeconds(2));
+            assertTrue(closed.isClosed());
+            handle.close();
             assertEquals(handle.getState(), ResourceLedger.State.CLOSED);
-            assertEquals(ledger.size(), 0);
+            assertEquals(ledger.size(), 0, "A successfully closed registration must be retired");
+            assertTrue(physicallyClosed.get(), "The physical pool closes after its lease drains");
         } finally {
-            allowLeaseRelease.countDown();
             releaseQuery.countDown();
+            allowLeaseRelease.countDown();
             worker.shutdownNow();
             handle.requestClose();
             handle.markOwnerQuiescent();
             handle.drainAndClose(Duration.ofSeconds(2));
+            handle.close();
             pool.closeAllConnections();
             FailingCloseDriver.connections.remove(url);
         }
