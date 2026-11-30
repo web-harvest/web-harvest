@@ -2,12 +2,15 @@ package org.webharvest.plugin.mail;
 
 import java.net.Socket;
 import java.net.SocketException;
+import java.time.Duration;
 
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.testng.annotations.Test;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ExecutionOwner;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -22,6 +25,39 @@ import static org.testng.Assert.assertTrue;
 
 /** Contract tests for execution-owned SMTP sockets. */
 public class SmtpSocketResourceTest {
+
+
+    @Test
+    public void timeoutIsCappedToRemainingExecutionBudget() {
+        ExecutionOwner owner = new ExecutionOwner("smtp-test-runtime", "smtp-test-session", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, Duration.ofSeconds(2));
+
+        int timeout = TrackingSmtpSocketFactory.timeoutMillis(deadline, 30_000);
+
+        assertTrue(timeout > 0);
+        assertTrue(timeout <= 2_000);
+    }
+
+    @Test
+    public void timeoutPreservesConfiguredMaximumForUnboundedExecution() {
+        ExecutionOwner owner = new ExecutionOwner("smtp-test-runtime", "smtp-test-session", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.unbounded(owner);
+
+        assertEquals(TrackingSmtpSocketFactory.timeoutMillis(deadline, 30_000), 30_000);
+    }
+
+    @Test
+    public void timeoutRejectsExpiredExecutionBeforeOpeningSocket() {
+        ExecutionOwner owner = new ExecutionOwner("smtp-test-runtime", "smtp-test-session", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, Duration.ZERO);
+
+        try {
+            TrackingSmtpSocketFactory.timeoutMillis(deadline, 30_000);
+            throw new AssertionError("An expired execution must not start SMTP transport");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("deadline expired"));
+        }
+    }
 
     @Test
     public void socketFactoryTracksAndClosesEveryCreatedSocket() throws Exception {
