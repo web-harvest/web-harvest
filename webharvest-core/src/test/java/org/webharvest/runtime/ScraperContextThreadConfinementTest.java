@@ -82,6 +82,23 @@ public class ScraperContextThreadConfinementTest {
     }
 
     @Test
+    public void nestedContextShadedPropertiesRespectParentConfinement() throws Exception {
+        ScraperContext parent = new ScraperContext();
+        parent.confineVariableAccessToCurrentThread();
+        DynamicScopeContext nested = NestedContextFactory.create(parent);
+        nested.setCharset("UTF-8");
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> read = executor.submit(() -> nested.getCharset());
+            assertConfinementFailure(read);
+        } finally {
+            executor.shutdownNow();
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
     public void anotherThreadCannotTakeOwnershipAfterConfinement() throws Exception {
         ScraperContext context = new ScraperContext();
         context.confineVariableAccessToCurrentThread();
