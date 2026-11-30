@@ -824,7 +824,7 @@ public final class ResourceLedger {
                 return;
             }
             try {
-                closeExecutor.execute(() -> {
+                ledger.closeExecutor.execute(() -> {
                     Throwable failure = null;
                     try {
                         entry.closeAction.close();
