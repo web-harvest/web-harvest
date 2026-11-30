@@ -301,6 +301,8 @@ public class FtpClientResourceTest {
                 "The local server must observe the active data connection before GRACE");
             FtpClientFactory.ManagedFtpClient managedClient =
                 (FtpClientFactory.ManagedFtpClient) client;
+            assertTrue(managedClient.awaitDataSocketTracked(3, TimeUnit.SECONDS),
+                "The client must publish the accepted data socket into its abort registry");
             assertTrue(managedClient.getActiveDataSocketCount() > 0,
                 "The active data socket must be tracked by the managed client");
 
