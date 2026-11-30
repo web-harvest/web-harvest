@@ -655,6 +655,7 @@ public class XQueryPlugin extends AbstractPlugin {
         LOGGER.debug("Evaluating XQuery expression with {} parameters", xqParams.size());
         
         try {
+            checkInterrupted();
             // Use Saxon for XQuery evaluation - same as original XQueryProcessor
             Configuration saxonConfig = new Configuration();
             StaticQueryContext sqc = new StaticQueryContext(saxonConfig);
@@ -733,10 +734,10 @@ public class XQueryPlugin extends AbstractPlugin {
             
             return XmlUtil.createListOfXmlNodesInterruptibly(exp, dynamicContext);
             
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
         } catch (Exception e) {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new InterruptedException("XQuery evaluation interrupted");
-            }
             LOGGER.error("Failed to evaluate XQuery expression: {}", e.getMessage(), e);
             throw new ScraperXQueryException("Error executing XQuery expression (XQuery = [" + xqExpression + "])!", e);
         }
