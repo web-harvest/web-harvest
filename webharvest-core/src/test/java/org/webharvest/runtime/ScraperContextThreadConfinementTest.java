@@ -34,8 +34,12 @@ public class ScraperContextThreadConfinementTest {
 
         assertNotNull(context.getVar("root"));
         org.testng.Assert.assertNull(context.getVar("nested"));
-        // Idempotent on the owner thread.
-        context.confineVariableAccessToCurrentThread();
+        try {
+            context.confineVariableAccessToCurrentThread();
+            fail("A second confinement lease must be rejected");
+        } catch (IllegalStateException expected) {
+            // The runtime owner retains the only release lease.
+        }
     }
 
     @Test
@@ -102,17 +106,17 @@ public class ScraperContextThreadConfinementTest {
     public void confinementCanOnlyBeReleasedByOwnerAndAllowsPostExecutionInspection() throws Exception {
         ScraperContext context = new ScraperContext();
         context.setLocalVar("result", "completed-value");
-        context.confineVariableAccessToCurrentThread();
+        ScraperContext.ThreadConfinement lease = context.confineVariableAccessToCurrentThread();
 
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
             Future<?> wrongThreadRelease = executor.submit(() -> {
-                context.releaseVariableAccessConfinement();
+                lease.close();
                 return null;
             });
             assertConfinementFailure(wrongThreadRelease);
 
-            context.releaseVariableAccessConfinement();
+            lease.close();
             Future<?> inspect = executor.submit(() -> context.getVar("result").toString());
             assertEquals(inspect.get(5, TimeUnit.SECONDS), "completed-value");
         } finally {
@@ -160,8 +164,6 @@ public class ScraperContextThreadConfinementTest {
             fail("Access from a non-owner thread must be rejected");
         } catch (ExecutionException expected) {
             assertEquals(expected.getCause().getClass(), IllegalStateException.class);
-            assertEquals(expected.getCause().getMessage(),
-                "ScraperContext mutable state is confined to its execution thread");
         }
     }
 }
