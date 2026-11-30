@@ -33,6 +33,9 @@
 
 package org.webharvest.ioc;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Stack;
 
 import com.google.inject.Key;
@@ -42,9 +45,13 @@ import com.google.inject.Scope;
 
 /**
  * A {@code Scope} that uses an {@link AttributeHolder} as the backing store for
- * its scoped objects. {@link AttributeHolderScope} supports nested scopes, that
- * is, client code can enter scope as many times as required. Nested scopes are
- * separated from each other.
+ * its scoped objects. Nested scopes are separated from each other.
+ *
+ * <p>A captured snapshot copies the current holder stack, not the holders or
+ * their attributes. Installing it on another thread therefore propagates the
+ * Guice scope identity only; it does not make mutable objects stored in a
+ * holder safe for concurrent use. In particular, this class does not propagate
+ * {@code ScraperContext} variable frames.</p>
  *
  * Based on work by Matthias Treydte (waldheinz at gmail.com).
  *
@@ -57,12 +64,115 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
         implements Scope, Provider<AHT> {
 
     private final ThreadLocal<Stack<AHT>> holder = new ThreadLocal<Stack<AHT>>();
+    private final ThreadLocal<Stack<ScopeInstallation>> installations =
+            new ThreadLocal<Stack<ScopeInstallation>>();
+
+    /**
+     * Immutable, reusable description of the current nested scope path.
+     * Holder instances are intentionally shared by reference.
+     */
+    public final class ScopeSnapshot {
+        private final AttributeHolderScope<AHT> owner = AttributeHolderScope.this;
+        private final List<AHT> holders;
+
+        private ScopeSnapshot(List<AHT> holders) {
+            this.holders = Collections.unmodifiableList(new ArrayList<AHT>(holders));
+        }
+
+        /**
+         * Returns the number of nested holders captured by this snapshot.
+         *
+         * @return the captured scope depth
+         */
+        public int size() {
+            return holders.size();
+        }
+    }
+
+    /**
+     * Captures the current scope path for explicit installation around work
+     * submitted to another thread. The snapshot does not capture thread locals
+     * other than this scope and does not copy holder state.
+     */
+    public final ScopeSnapshot capture() {
+        assertInScope();
+        return new ScopeSnapshot(holder.get());
+    }
+
+    /**
+     * Installs a previously captured scope path on the current thread.
+     * Installation is nest-safe and must be closed in LIFO order on the same
+     * thread. Any scope that was already active on the worker is restored.
+     */
+    public final ScopeInstallation install(ScopeSnapshot snapshot) {
+        if (snapshot == null || snapshot.owner != this || snapshot.holders.isEmpty()) {
+            throw new IllegalArgumentException("A non-empty scope snapshot is required");
+        }
+        Stack<AHT> previous = holder.get();
+        Stack<AHT> installed = new Stack<AHT>();
+        installed.addAll(snapshot.holders);
+        holder.set(installed);
+        ScopeInstallation installation =
+                new ScopeInstallation(Thread.currentThread(), previous, installed);
+        Stack<ScopeInstallation> active = installations.get();
+        if (active == null) {
+            active = new Stack<ScopeInstallation>();
+            installations.set(active);
+        }
+        active.push(installation);
+        return installation;
+    }
+
+    /**
+     * A thread-bound installation handle that restores the previous worker scope.
+     */
+    public final class ScopeInstallation implements AutoCloseable {
+        private final Thread installingThread;
+        private final Stack<AHT> previous;
+        private final Stack<AHT> installed;
+        private boolean closed;
+
+        private ScopeInstallation(Thread installingThread, Stack<AHT> previous,
+                Stack<AHT> installed) {
+            this.installingThread = installingThread;
+            this.previous = previous;
+            this.installed = installed;
+        }
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            if (Thread.currentThread() != installingThread) {
+                throw new IllegalStateException("Scope installation must be closed by its installing thread");
+            }
+            Stack<ScopeInstallation> active = installations.get();
+            if (active == null || active.isEmpty() || active.peek() != this) {
+                throw new IllegalStateException("Scope installations must be closed in LIFO order");
+            }
+            Stack<AHT> current = holder.get();
+            boolean replaced = current != installed && current != null;
+            active.pop();
+            if (active.isEmpty()) {
+                installations.remove();
+            }
+            if (previous == null) {
+                holder.remove();
+            } else {
+                holder.set(previous);
+            }
+            closed = true;
+            if (replaced) {
+                throw new IllegalStateException("The installed scope stack was replaced before close");
+            }
+        }
+    }
 
     /**
      * Lets the current {@code Thread} enter this {@code Scope}.
      *
-     * @param holder
-     *            the {@link AttributeHolder} instance for the {@code Scope}
+     * @param holder the {@link AttributeHolder} instance for the {@code Scope}
      */
     public void enter(final AHT holder) {
         if (holder == null) {
@@ -80,8 +190,7 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
     /**
      * Lets the current {@code Thread} leave this {@code Scope}.
      *
-     * @throws OutOfScopeException if the current thread is not in
-     *      this {@code Scope}
+     * @throws OutOfScopeException if the current thread is not in this scope
      */
     public void exit() throws OutOfScopeException {
         assertInScope();
@@ -95,9 +204,8 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
     /**
      * {@inheritDoc}
      *
-     * @return {@docRoot}
-     * @throws OutOfScopeException if the current thread is not in
-     *      this {@code Scope}
+     * @return the current scope's holder
+     * @throws OutOfScopeException if the current thread is not in this scope
      */
     @Override
     public AHT get() throws OutOfScopeException {
