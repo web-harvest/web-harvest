@@ -18,7 +18,7 @@ public class ExecutionDeadlineTest {
         assertFalse(deadline.isExpired());
         assertEquals(deadline.remainingNanos(), Long.MAX_VALUE);
         assertEquals(deadline.cap(Duration.ofSeconds(30)), Duration.ofSeconds(30));
-        assertNull(deadline.remainingDuration());
+        assertFalse(deadline.remainingDuration().isPresent());
     }
 
     @Test
