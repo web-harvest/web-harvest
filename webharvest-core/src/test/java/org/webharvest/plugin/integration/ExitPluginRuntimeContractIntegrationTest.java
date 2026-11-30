@@ -29,14 +29,22 @@
  */
 package org.webharvest.plugin.integration;
 
+import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
+import com.google.common.util.concurrent.Monitor;
 import org.testng.annotations.Test;
-import org.webharvest.events.ScraperExecutionExitEvent;
+import org.webharvest.Harvester;
 import org.webharvest.definition.BufferConfigSource;
 import org.webharvest.definition.ConfigSource;
-import org.webharvest.Harvester;
+import org.webharvest.events.ScraperExecutionExitEvent;
+import org.webharvest.events.ScraperExecutionStoppedEvent;
+import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.EventBasedStatusHolder;
+import org.webharvest.runtime.ScraperState;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.testng.Assert.assertEquals;
@@ -44,6 +52,7 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 
 /**
  * Runtime control-flow contracts for the Exit plugin.
@@ -63,6 +72,8 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
         DynamicScopeContext context = executeXmlStringWithObserver(xml, observer);
 
         assertNotNull(observer.event.get(), "Exit must publish ScraperExecutionExitEvent");
+        assertSame(observer.event.get().getHarvester(), observer.expectedOwner,
+            "The real XML Exit producer must address the event to its exact Harvester");
         assertEquals(observer.event.get().getMessage(), "stop-now");
         assertNull(context.getVar("afterExit"),
             "No sibling after a true Exit condition may execute");
@@ -70,6 +81,71 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
             "A clean exit must leave an empty root result");
         assertFalse(Thread.currentThread().isInterrupted(),
             "A requested exit must not leave the worker thread interrupted");
+    }
+
+    @Test(groups = {"integration", "core-plugins"})
+    public void twoXmlExitExecutionsRemainIsolatedByHarvesterOwner() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+            + "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
+            + "  <exit condition=\"true\" message=\"owner-stop\"/>"
+            + "</config>";
+        Harvester ownerA = createHarvester(xml);
+        Harvester ownerB = createHarvester(xml);
+        ExecutionScopeContext scopeA = new ExecutionScopeContext();
+        scopeA.begin(ownerA);
+        ExecutionScopeContext scopeB = new ExecutionScopeContext();
+        scopeB.begin(ownerB);
+        EventBasedStatusHolder statusA = new EventBasedStatusHolder(new Monitor(), scopeA);
+        EventBasedStatusHolder statusB = new EventBasedStatusHolder(new Monitor(), scopeB);
+        ExitObserver observer = new ExitObserver();
+        AtomicReference<EventBus> sharedBus = new AtomicReference<>();
+
+        try {
+            DynamicScopeContext contextA = ownerA.execute(new Harvester.ContextInitCallback() {
+                @Override
+                public void onSuccess(DynamicScopeContext context) {
+                    EventBus bus = context.getEventBus();
+                    sharedBus.set(bus);
+                    scopeA.register(bus, statusA);
+                    scopeB.register(bus, statusB);
+                    bus.register(observer);
+                }
+            });
+
+            assertSame(contextA.getEventBus(), sharedBus.get());
+            assertEquals(observer.events.size(), 1);
+            assertSame(observer.events.get(0).getHarvester(), ownerA);
+            assertEquals(statusA.getStatus(), ScraperState.EXIT);
+            assertEquals(statusB.getStatus(), ScraperState.RUNNING,
+                "The first real XML exit must not change the other Harvester's status");
+
+            statusA.stop(new ScraperExecutionStoppedEvent(ownerA));
+            assertEquals(statusA.getStatus(), ScraperState.STOPPED);
+
+            DynamicScopeContext contextB = ownerB.execute(new Harvester.ContextInitCallback() {
+                @Override
+                public void onSuccess(DynamicScopeContext context) {
+                    assertSame(context.getEventBus(), sharedBus.get(),
+                        "Both Harvesters must publish through the same injector-owned EventBus");
+                }
+            });
+
+            assertSame(contextB.getEventBus(), sharedBus.get());
+            assertEquals(observer.events.size(), 2);
+            assertSame(observer.events.get(1).getHarvester(), ownerB);
+            assertEquals(statusA.getStatus(), ScraperState.STOPPED,
+                "The second Harvester's real XML exit must not change the first owner's status");
+            assertEquals(statusB.getStatus(), ScraperState.EXIT);
+        } finally {
+            if (sharedBus.get() != null) {
+                sharedBus.get().unregister(observer);
+            }
+            try {
+                scopeA.close();
+            } finally {
+                scopeB.close();
+            }
+        }
     }
 
     @Test(groups = {"integration", "core-plugins"})
@@ -180,6 +256,15 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
             "Root siblings after a Try containing Exit must not execute");
     }
 
+    private Harvester createHarvester(String xml) {
+        return harvest.getHarvester(new BufferConfigSource(xml), new org.webharvest.HarvestLoadCallback() {
+            @Override
+            public void onSuccess(org.webharvest.definition.PluginConfigurationTree configTree) {
+                // Configuration loading is complete before execution begins.
+            }
+        });
+    }
+
     private DynamicScopeContext executeXmlStringWithObserver(String xml, ExitObserver observer) throws Exception {
         ConfigSource configSource = new BufferConfigSource(xml);
         Harvester harvester = harvest.getHarvester(configSource, new org.webharvest.HarvestLoadCallback() {
@@ -188,6 +273,7 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
                 // Configuration is loaded before the context callback registers the observer.
             }
         });
+        observer.expectedOwner = harvester;
         return harvester.execute(new Harvester.ContextInitCallback() {
             @Override
             public void onSuccess(DynamicScopeContext context) {
@@ -198,10 +284,13 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
 
     private static final class ExitObserver {
         private final AtomicReference<ScraperExecutionExitEvent> event = new AtomicReference<>();
+        private final List<ScraperExecutionExitEvent> events = new CopyOnWriteArrayList<>();
+        private Harvester expectedOwner;
 
         @Subscribe
         public void onExit(ScraperExecutionExitEvent exitEvent) {
             event.set(exitEvent);
+            events.add(exitEvent);
         }
     }
 }
