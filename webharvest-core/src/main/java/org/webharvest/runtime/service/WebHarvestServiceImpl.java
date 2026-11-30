@@ -215,8 +215,8 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         // Construct without publishing. A creation event is observable only after
         // successful admission and registration, and subscriber code stays outside
         // the admission lock.
-        ScraperSessionImpl session = new ScraperSessionImpl(
-            sessionId, clientId, config, eventBus, owner, false);
+        ServiceManagedScraperSession session = new ServiceManagedScraperSession(
+            sessionId, clientId, config, eventBus, owner);
         LedgerExecutionResourceCoordinator resourceCoordinator =
             new LedgerExecutionResourceCoordinator(resourceLedger, owner);
         SessionTask task = new SessionTask(session, opts, resourceCoordinator);
@@ -830,7 +830,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
     }
 
     private final class SessionTask implements Runnable {
-        private final ScraperSessionImpl session;
+        private final ServiceManagedScraperSession session;
         private final SessionOptions options;
         private final LedgerExecutionResourceCoordinator resourceCoordinator;
         private final AtomicBoolean submissionResolved = new AtomicBoolean();
@@ -847,7 +847,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         private boolean completionCommitted;
         private boolean exited;
 
-        private SessionTask(ScraperSessionImpl session, SessionOptions options,
+        private SessionTask(ServiceManagedScraperSession session, SessionOptions options,
                             LedgerExecutionResourceCoordinator resourceCoordinator) {
             this.session = session;
             this.options = options;
@@ -1001,6 +1001,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         }
 
         private void completeTaskRun() {
+            session.markResourceDrainCompleted();
             synchronized (this) {
                 worker = null;
                 cleanupThread = null;
