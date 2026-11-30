@@ -240,6 +240,31 @@ public class XmlUtil {
     }
 
     /**
+     * Creates XQuery results while preserving thread interruption between items.
+     *
+     * @throws XPathException if Saxon cannot evaluate the expression
+     * @throws InterruptedException if cancellation is observed between result items
+     */
+    public static ListVariable createListOfXmlNodesInterruptibly(
+            XQueryExpression exp, DynamicQueryContext dynamicContext)
+            throws XPathException, InterruptedException {
+        final SequenceIterator iter = exp.iterator(dynamicContext);
+        final ListVariable listVariable = new ListVariable();
+
+        while (true) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("XQuery result iteration interrupted");
+            }
+            Item item = iter.next();
+            if (item == null) {
+                return listVariable;
+            }
+            listVariable.addVariable(new NodeVariable(
+                    new XmlNodeWrapper(item, exp.getExecutable().getDefaultOutputProperties())));
+        }
+    }
+
+    /**
      * Gets a SAXParserFactory with the specified configuration.
      * 
      * <p>

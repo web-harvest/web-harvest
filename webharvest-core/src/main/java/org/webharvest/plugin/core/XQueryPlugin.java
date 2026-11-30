@@ -586,6 +586,7 @@ public class XQueryPlugin extends AbstractPlugin {
         // Parse child elements: <xq-expression> and <xq-param>
         if (config.hasChildren()) {
             for (PluginConfiguration child : config.getChildren()) {
+                checkInterrupted();
                 String elementName = child.getElementName();
                 LOGGER.debug("XQueryPlugin: Processing child element: {}", elementName);
                 
@@ -654,6 +655,7 @@ public class XQueryPlugin extends AbstractPlugin {
         LOGGER.debug("Evaluating XQuery expression with {} parameters", xqParams.size());
         
         try {
+            checkInterrupted();
             // Use Saxon for XQuery evaluation - same as original XQueryProcessor
             Configuration saxonConfig = new Configuration();
             StaticQueryContext sqc = new StaticQueryContext(saxonConfig);
@@ -663,6 +665,7 @@ public class XQueryPlugin extends AbstractPlugin {
             
             // Bind XQuery parameters
             for (Map.Entry<String, Object> entry : xqParams.entrySet()) {
+                checkInterrupted();
                 String paramName = entry.getKey();
                 Object paramValue = entry.getValue();
                 
@@ -680,6 +683,9 @@ public class XQueryPlugin extends AbstractPlugin {
                         dynamicContext.setParameter(paramName, contextItem);
                         LOGGER.debug("XQueryPlugin: Bound node() parameter: " + paramName);
                     } catch (Exception e) {
+                        if (Thread.currentThread().isInterrupted()) {
+                            throw new InterruptedException("XQuery node parameter binding interrupted");
+                        }
                         LOGGER.warn("XQueryPlugin: Failed to bind node() parameter " + paramName + ": " + e.getMessage());
                         // Fallback to string
                         dynamicContext.setParameter(paramName, new net.sf.saxon.value.StringValue(paramValue.toString()));
@@ -690,6 +696,7 @@ public class XQueryPlugin extends AbstractPlugin {
                     java.util.List<net.sf.saxon.om.Item> saxonItems = new java.util.ArrayList<>();
                     
                     for (Object item : sequence) {
+                        checkInterrupted();
                         if (item instanceof Integer) {
                             saxonItems.add(net.sf.saxon.value.Int64Value.makeIntegerValue((Integer) item));
                         } else if (item instanceof Long) {
@@ -725,14 +732,23 @@ public class XQueryPlugin extends AbstractPlugin {
                 }
             }
             
-            return XmlUtil.createListOfXmlNodes(exp, dynamicContext);
+            return XmlUtil.createListOfXmlNodesInterruptibly(exp, dynamicContext);
             
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
         } catch (Exception e) {
             LOGGER.error("Failed to evaluate XQuery expression: {}", e.getMessage(), e);
             throw new ScraperXQueryException("Error executing XQuery expression (XQuery = [" + xqExpression + "])!", e);
         }
     }
     
+    private static void checkInterrupted() throws InterruptedException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("XQuery execution interrupted");
+        }
+    }
+
     /**
      * Execute child elements of a configuration to get their result.
      * 
