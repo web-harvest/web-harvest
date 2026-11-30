@@ -10,6 +10,8 @@ on:
       - "implementation/**"
       - "stabilization/**"
       - "quality/**"
+      - "feature/**"
+      - "fix/**"
       - "maintenance/**"
     paths:
       - "webharvest-core/**"
