@@ -801,6 +801,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 if (javascriptEnabled && waitTime > 0) {
                     long backgroundWait = remainingWaitMillis(context, waitTime);
                     if (backgroundWait > 0L) {
+                        applyRemainingTimeout(webClient, context);
                         LOGGER.debug("Waiting {}ms for JavaScript/AJAX", backgroundWait);
                         webClient.waitForBackgroundJavaScript(backgroundWait);
                     }
@@ -860,6 +861,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 if (waitTime > 0) {
                     long backgroundWait = remainingWaitMillis(context, waitTime);
                     if (backgroundWait > 0L) {
+                        applyRemainingTimeout(webClient, context);
                         LOGGER.debug("Waiting {}ms for AJAX after script execution", backgroundWait);
                         webClient.waitForBackgroundJavaScript(backgroundWait);
                     }
