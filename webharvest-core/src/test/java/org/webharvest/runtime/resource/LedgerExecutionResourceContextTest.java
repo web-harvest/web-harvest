@@ -306,6 +306,11 @@ public class LedgerExecutionResourceContextTest {
             assertTrue(fatalCloseStarted.await(2, TimeUnit.SECONDS));
             assertTrue(laterCloseCompleted.await(2, TimeUnit.SECONDS),
                 "A later resource must still be dispatched after the earlier interruption");
+            long laterCloseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (later.getState() != ExecutionResourceAccess.ResourceState.CLOSED
+                && System.nanoTime() < laterCloseDeadline) {
+                Thread.yield();
+            }
             assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
             assertEquals(laterCloses.get(), 1);
         } finally {
