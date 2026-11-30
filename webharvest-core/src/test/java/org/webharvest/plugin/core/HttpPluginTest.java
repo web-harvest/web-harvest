@@ -220,9 +220,19 @@ public class HttpPluginTest {
         try {
             plugin.execute(context);
             fail("An expired execution deadline must prevent HTTP dispatch");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("HTTP request failed"));
-            assertTrue(expected.getCause().getMessage().contains("deadline expired"));
+        } catch (RuntimeException expected) {
+            Throwable failure = expected;
+            boolean deadlineFailureFound = false;
+            while (failure != null) {
+                if (failure.getMessage() != null
+                    && failure.getMessage().contains("Execution deadline expired before HTTP request")) {
+                    deadlineFailureFound = true;
+                    break;
+                }
+                failure = failure.getCause();
+            }
+            assertTrue(deadlineFailureFound,
+                "The execution failure must retain the expired-deadline cause");
         }
         verifyNoInteractions(httpService);
     }
