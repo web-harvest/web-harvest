@@ -235,6 +235,7 @@ public final class RuntimeResourceManager implements AutoCloseable {
             }
         }
     }
+
     private void completeLateClose(String resourceId, Throwable failure) {
         synchronized (this) {
             if (failure != null) {
