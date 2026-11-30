@@ -256,7 +256,7 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
             "Root siblings after a Try containing Exit must not execute");
     }
 
-    private Harvester createHarvester(String xml) {
+    private Harvester createHarvester(String xml) throws Exception {
         return harvest.getHarvester(new BufferConfigSource(xml), new org.webharvest.HarvestLoadCallback() {
             @Override
             public void onSuccess(org.webharvest.definition.PluginConfigurationTree configTree) {
