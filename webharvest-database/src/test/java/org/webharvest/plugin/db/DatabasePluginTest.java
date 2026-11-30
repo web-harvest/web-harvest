@@ -75,6 +75,11 @@ public class DatabasePluginTest {
         assertFalse(plugin.getMetadata().isCorePlugin());
     }
 
+    @Test(expectedExceptions = PluginException.class)
+    public void testNullConfigurationIsRejectedBeforeSchemaValidation() throws Exception {
+        new DatabasePlugin().initialize(null);
+    }
+
     @Test
     public void testInlineConnectionConfigurationIsValid() throws Exception {
         new DatabasePlugin().initialize(inlineConfig("jdbc:h2:mem:db_validation_inline"));
