@@ -276,6 +276,11 @@ public class ScraperContext implements DynamicScopeContext {
         }
     }
 
+    @Override
+    public void checkExecutionThreadAccess() {
+        assertVariableAccessOwner();
+    }
+
     private void assertVariableAccessOwner() {
         Thread owner = variableAccessOwner;
         if (owner != null && owner != Thread.currentThread()) {
