@@ -1,18 +1,23 @@
 package org.webharvest.plugin.core;
 
 import com.google.common.eventbus.EventBus;
+import com.google.common.util.concurrent.Monitor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.webharvest.Harvester;
 import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.exception.ScraperExecutionExitException;
+import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.EventBasedStatusHolder;
+import org.webharvest.runtime.ScraperState;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
@@ -155,6 +160,39 @@ public class ExitPluginTest {
         
         // Verify that exit event was posted
         verify(eventBus).post(any(ScraperExecutionExitEvent.class));
+    }
+
+    @Test
+    public void testExecutePublishesExitToTheOwningExecutionOnly() throws Exception {
+        Harvester owner = mock(Harvester.class);
+        Harvester otherOwner = mock(Harvester.class);
+        ExecutionScopeContext executionScope = new ExecutionScopeContext();
+        executionScope.begin(owner);
+        EventBasedStatusHolder ownerStatus = new EventBasedStatusHolder(new Monitor(), executionScope);
+        ExecutionScopeContext otherScope = new ExecutionScopeContext();
+        otherScope.begin(otherOwner);
+        EventBasedStatusHolder otherStatus = new EventBasedStatusHolder(new Monitor(), otherScope);
+        EventBus runtimeBus = new EventBus();
+        runtimeBus.register(ownerStatus);
+        runtimeBus.register(otherStatus);
+
+        java.lang.reflect.Field eventBusField = ExitPlugin.class.getDeclaredField("eventBus");
+        eventBusField.setAccessible(true);
+        eventBusField.set(plugin, runtimeBus);
+        java.lang.reflect.Field scopeField = ExitPlugin.class.getDeclaredField("executionScope");
+        scopeField.setAccessible(true);
+        scopeField.set(plugin, executionScope);
+
+        when(configuration.getProperty("condition")).thenReturn("true");
+        when(configuration.getProperty("message")).thenReturn("owned exit");
+        plugin.initialize(configuration);
+
+        assertExitSignal("owned exit");
+
+        assertEquals(ownerStatus.getStatus(), ScraperState.EXIT,
+                "The owner-scoped status holder must receive the real ExitPlugin event");
+        assertEquals(otherStatus.getStatus(), ScraperState.RUNNING,
+                "A concurrent execution must not receive another Harvester's exit event");
     }
 
     @Test
