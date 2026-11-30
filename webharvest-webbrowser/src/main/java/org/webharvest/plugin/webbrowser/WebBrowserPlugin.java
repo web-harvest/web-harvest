@@ -732,6 +732,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
             BrowserSessionState state = getBrowserSessionState(context);
             try (ExecutionResourceAccess.Lease lease = state.acquire()) {
                 Variable result = executeAction(action, url, pageName, waitTime, javascriptEnabled, context);
+                requireDeadline(context);
                 if (state.isClosed()) {
                     throw new IllegalStateException("Browser session terminated during the operation");
                 }
