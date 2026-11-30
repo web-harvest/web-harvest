@@ -455,16 +455,18 @@ public class RuntimeRegistrationCoordinatorTest {
                 // No-op.
             }
         };
+        AtomicInteger unregisterAttempts = new AtomicInteger();
         EventBus eventBus = new EventBus() {
             @Override
             public void unregister(Object subscriber) {
-                if (subscriber == firstRuntimeSubscriber) {
+                int attempt = unregisterAttempts.incrementAndGet();
+                if (attempt == 1) {
                     throw firstRuntimeFailure;
                 }
-                if (subscriber == fatalSubscriber) {
+                if (attempt == 2) {
                     throw fatalFailure;
                 }
-                if (subscriber == laterRuntimeSubscriber) {
+                if (attempt == 3) {
                     throw laterRuntimeFailure;
                 }
                 super.unregister(subscriber);
