@@ -333,7 +333,18 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
 
     /** Records that the worker did not respond within the bounded grace period. */
     public synchronized void markExecutionUnresponsive() {
+        markExecutionUnresponsive(false);
+    }
+
+    /**
+     * Atomically publishes the unresponsive worker state and, when requested,
+     * the completed kill-escalation disposition before releasing waiters.
+     */
+    public synchronized void markExecutionUnresponsive(boolean killRequested) {
         if (executionState != ExecutionState.EXITED) {
+            if (killRequested && terminationDisposition == TerminationDisposition.KILL_IN_PROGRESS) {
+                terminationDisposition = TerminationDisposition.KILL_UNRESPONSIVE;
+            }
             executionState = ExecutionState.UNRESPONSIVE;
             executionUnresponsive.countDown();
         }
@@ -356,6 +367,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             terminationDisposition = TerminationDisposition.WORKER_EXIT_CONFIRMED;
         }
         executionCompletion.countDown();
+        executionUnresponsive.countDown();
     }
 
     @Override
@@ -387,7 +399,8 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         if (timeoutMillis < 0) {
             throw new IllegalArgumentException("Timeout cannot be negative: " + timeoutMillis);
         }
-        return executionUnresponsive.await(timeoutMillis, TimeUnit.MILLISECONDS);
+        return executionUnresponsive.await(timeoutMillis, TimeUnit.MILLISECONDS)
+            && executionState == ExecutionState.UNRESPONSIVE;
     }
 
     @Override
