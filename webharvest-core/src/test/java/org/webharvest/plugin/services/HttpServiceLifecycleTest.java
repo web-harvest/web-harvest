@@ -10,6 +10,9 @@ import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.Header;
 import org.mockito.Mockito;
 import org.testng.annotations.Test;
+import org.webharvest.runtime.resource.RuntimeResourceManager;
+
+import java.io.IOException;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -24,7 +27,7 @@ import static org.testng.Assert.*;
 public class HttpServiceLifecycleTest {
 
     @Test(groups = {"unit", "service"})
-    public void closeRejectsNewRequestsAndWaitsForEveryAdmittedRequest() throws Exception {
+    public void runtimeCloseTimesOutWithoutClosingClientDuringActiveRequest() throws Exception {
         CloseableHttpClient client = Mockito.mock(CloseableHttpClient.class);
         CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
         CountDownLatch requestStarted = new CountDownLatch(1);
@@ -44,8 +47,9 @@ public class HttpServiceLifecycleTest {
         }).when(client).close();
 
         HttpServiceImpl service = new HttpServiceImpl(client);
+        RuntimeResourceManager resources = new RuntimeResourceManager();
+        resources.register("http-client", service);
         AtomicReference<Throwable> requestFailure = new AtomicReference<>();
-        AtomicReference<Throwable> closeFailure = new AtomicReference<>();
         Thread requestThread = new Thread(() -> {
             try {
                 service.get("https://example.test/active", null);
@@ -53,47 +57,75 @@ public class HttpServiceLifecycleTest {
                 requestFailure.set(failure);
             }
         }, "http-lifecycle-request");
-        Thread closeThread = new Thread(() -> {
-            try {
-                service.close();
-            } catch (Throwable failure) {
-                closeFailure.set(failure);
-            }
-        }, "http-lifecycle-close");
 
         try {
             requestThread.start();
             assertTrue(requestStarted.await(5, TimeUnit.SECONDS),
-                "The first request must enter the shared client before close begins");
+                "The first request must enter the shared client before runtime close begins");
 
-            closeThread.start();
+            RuntimeResourceManager.CloseResult timedOut = resources.close(java.time.Duration.ZERO);
+            assertFalse(timedOut.isComplete(),
+                "Runtime retirement must report incomplete while the HTTP request is active");
+
             long closeDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (!service.isCloseRequested() && System.nanoTime() < closeDeadline) {
                 Thread.yield();
             }
-            assertTrue(service.isCloseRequested(), "Close must atomically stop new request admission");
+            assertTrue(service.isCloseRequested(), "Runtime close must atomically stop new request admission");
             assertEquals(clientClosed.getCount(), 1L,
                 "The shared client must remain open while an admitted request is active");
 
             try {
                 service.get("https://example.test/rejected", null);
-                fail("A request arriving after close admission must be rejected");
+                fail("A request arriving after runtime close admission must be rejected");
             } catch (HttpServiceException expected) {
                 assertTrue(expected.getMessage().contains("closing"));
             }
 
             releaseRequest.countDown();
             requestThread.join(TimeUnit.SECONDS.toMillis(5));
-            closeThread.join(TimeUnit.SECONDS.toMillis(5));
             assertFalse(requestThread.isAlive(), "The admitted request must finish");
-            assertFalse(closeThread.isAlive(), "Close must finish after the admitted request releases");
             assertNull(requestFailure.get(), "The admitted request should complete successfully");
-            assertNull(closeFailure.get(), "The client close should succeed");
+
+            RuntimeResourceManager.CloseResult completed = resources.close(java.time.Duration.ofSeconds(5));
+            assertTrue(completed.isComplete(), "Runtime retirement should finish after the request releases");
+            assertNull(completed.getFailure(), "HTTP client retirement should succeed");
             assertEquals(clientClosed.getCount(), 0L);
         } finally {
             releaseRequest.countDown();
             requestThread.join(TimeUnit.SECONDS.toMillis(5));
-            closeThread.join(TimeUnit.SECONDS.toMillis(5));
         }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void httpClientCloseFailureIsSurfacedAndAdmissionRemainsClosed() throws Exception {
+        CloseableHttpClient client = Mockito.mock(CloseableHttpClient.class);
+        IOException failure = new IOException("controlled HTTP client close failure");
+        doAnswer(invocation -> {
+            throw failure;
+        }).when(client).close();
+        HttpServiceImpl service = new HttpServiceImpl(client);
+
+        try {
+            service.close();
+            fail("HTTP client close failure must be surfaced");
+        } catch (IOException expected) {
+            assertSame(expected, failure);
+        }
+
+        try {
+            service.get("https://example.test/rejected", null);
+            fail("A failed close must not reopen request admission");
+        } catch (HttpServiceException expected) {
+            assertTrue(expected.getMessage().contains("closing"));
+        }
+
+        try {
+            service.close();
+            fail("The original close failure must remain observable");
+        } catch (IOException expected) {
+            assertSame(expected, failure);
+        }
+        Mockito.verify(client, Mockito.times(1)).close();
     }
 }
