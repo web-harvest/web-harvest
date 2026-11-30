@@ -739,6 +739,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
             listener.release.countDown();
             assertTrue(tracked.awaitExecutionCompletion(5000));
+            assertEquals(tracked.getExecutionState(), ExecutionState.EXITED);
+            assertEquals(tracked.getTerminationDisposition(), TerminationDisposition.WORKER_EXIT_CONFIRMED);
             assertTrue(listener.closed.await(5, TimeUnit.SECONDS),
                 "Resource cleanup follows the observed execution-exit signal");
             assertEquals(listener.closeCount.get(), 1);
