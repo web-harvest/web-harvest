@@ -295,6 +295,13 @@ public class StandaloneConnectionPoolTest {
             Future<?> abort = workers.submit(pool::abortActiveConnections);
             abort.get(500, TimeUnit.MILLISECONDS);
 
+            try {
+                pool.registerForSession(new EventBus(), "aborted-session");
+                throw new AssertionError("An aborted pool must reject session ownership registration");
+            } catch (IllegalStateException expected) {
+                // Abort closes admission for both connections and session ownership.
+            }
+
             releaseConnection.countDown();
             try {
                 creation.get(2, TimeUnit.SECONDS);
