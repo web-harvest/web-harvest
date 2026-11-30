@@ -45,6 +45,8 @@ import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -484,5 +486,73 @@ public class HttpPluginTest {
         } catch (RuntimeException e) {
             assertTrue(e.getMessage().contains("HTTP request failed"));
         }
+    }
+
+    @Test
+    public void managedRequestTimeoutIsCappedByRemainingExecutionDeadline() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        String url = "https://service.test/deadline";
+        when(configuration.getProperty("url")).thenReturn(url);
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(context.getResourceAccess()).thenReturn(resourceAccess);
+        when(context.getExecutionDeadline()).thenReturn(ExecutionDeadline.after(
+            new ExecutionOwner("runtime", "session", 1L), Duration.ofSeconds(5)));
+        when(httpService.request(anyString(), anyString(), anyString(), anyMap(),
+            any(Duration.class), any(ExecutionResourceAccess.class))).thenReturn(httpResponse);
+
+        plugin.initialize(configuration);
+        plugin.execute(context);
+
+        ArgumentCaptor<Duration> timeout = ArgumentCaptor.forClass(Duration.class);
+        verify(httpService).request(eq("GET"), eq(url), anyString(), anyMap(),
+            timeout.capture(), same(resourceAccess));
+        assertTrue(timeout.getValue().compareTo(Duration.ZERO) > 0,
+            "A live execution must pass a positive provider timeout");
+        assertTrue(timeout.getValue().compareTo(Duration.ofSeconds(5)) <= 0,
+            "The provider timeout must not exceed the remaining execution budget");
+    }
+
+    @Test
+    public void managedRequestUsesPluginTimeoutWhenExecutionDeadlineIsUnbounded() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        String url = "https://service.test/unbounded";
+        when(configuration.getProperty("url")).thenReturn(url);
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(context.getResourceAccess()).thenReturn(resourceAccess);
+        when(context.getExecutionDeadline()).thenReturn(ExecutionDeadline.unbounded(
+            new ExecutionOwner("runtime", "session", 1L)));
+        when(configuration.getProperty("timeout", "30000")).thenReturn("12000");
+        when(httpService.request(anyString(), anyString(), anyString(), anyMap(),
+            any(Duration.class), any(ExecutionResourceAccess.class))).thenReturn(httpResponse);
+
+        plugin.initialize(configuration);
+        plugin.execute(context);
+
+        verify(httpService).request(eq("GET"), eq(url), anyString(), anyMap(),
+            eq(Duration.ofMillis(12000)), same(resourceAccess));
+    }
+
+    @Test
+    public void managedRequestIsRejectedWhenExecutionDeadlineHasExpired() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(configuration.getProperty("url")).thenReturn("https://service.test/expired");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(context.getResourceAccess()).thenReturn(resourceAccess);
+        when(context.getExecutionDeadline()).thenReturn(ExecutionDeadline.after(
+            new ExecutionOwner("runtime", "session", 1L), Duration.ZERO));
+
+        plugin.initialize(configuration);
+        try {
+            plugin.execute(context);
+            fail("An expired execution deadline must prevent HTTP request admission");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("HTTP request failed"));
+            assertTrue(expected.getCause() instanceof HttpServiceException);
+        }
+
+        verify(httpService, never()).request(anyString(), anyString(), anyString(), anyMap(),
+            any(Duration.class), any(ExecutionResourceAccess.class));
+        verify(httpService, never()).get(anyString(), anyMap());
+        verify(httpService, never()).post(anyString(), anyString(), anyMap());
     }
 }
