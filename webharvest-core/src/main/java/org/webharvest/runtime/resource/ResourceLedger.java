@@ -1065,9 +1065,10 @@ public final class ResourceLedger {
             synchronized (ledger.executionResourceRetirementMonitor) {
                 ledger.executionResourceRetirementMonitor.notifyAll();
             }
-            if (failure == null) {
-                notifyCloseCompletion();
-            }
+            // Publish both successful and failed terminal outcomes. Hosts need
+            // the final CLOSE_FAILED snapshot just as much as CLOSED; a failed
+            // registration remains retained and is never retired.
+            notifyCloseCompletion();
             ledger.publishExecutionResourcesRetirementIfReady();
         }
 
