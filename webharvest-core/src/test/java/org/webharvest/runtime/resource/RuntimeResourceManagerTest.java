@@ -88,9 +88,9 @@ public class RuntimeResourceManagerTest {
 
         ExecutorService callers = Executors.newFixedThreadPool(2);
         try {
-            Future<?> first = callers.submit(manager::close);
+            Future<?> first = callers.submit(() -> manager.close());
             assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
-            Future<?> second = callers.submit(manager::close);
+            Future<?> second = callers.submit(() -> manager.close());
 
             try {
                 second.get(100, TimeUnit.MILLISECONDS);
@@ -235,9 +235,9 @@ public class RuntimeResourceManagerTest {
 
         ExecutorService callers = Executors.newFixedThreadPool(2);
         try {
-            Future<?> first = callers.submit(manager::close);
+            Future<?> first = callers.submit(() -> manager.close());
             assertTrue(firstCloseStarted.await(2, TimeUnit.SECONDS));
-            Future<?> second = callers.submit(manager::close);
+            Future<?> second = callers.submit(() -> manager.close());
 
             try {
                 second.get(100, TimeUnit.MILLISECONDS);
