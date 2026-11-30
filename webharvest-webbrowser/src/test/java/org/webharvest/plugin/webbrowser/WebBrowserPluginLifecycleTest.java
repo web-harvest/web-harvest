@@ -296,6 +296,30 @@ public class WebBrowserPluginLifecycleTest {
     }
 
     @Test
+    public void explicitPageCloseWaitsForActiveNavigationLease() throws Exception {
+        Future<Variable> load = Executors.newSingleThreadExecutor().submit(
+            () -> execute("load", "close-race", baseUrl + "/blocked", false, 0, null));
+        try {
+            assertTrue(blockedBrowserRequestStarted.await(3, TimeUnit.SECONDS),
+                "Navigation must be using the page before close is requested");
+
+            execute("close", "close-race", null, false, 0, null);
+            assertFalse(load.isDone(),
+                "Explicit close must not close a WebClient while navigation still owns its page lease");
+
+            releaseBlockedBrowserRequest.countDown();
+            Variable loaded = load.get(5, TimeUnit.SECONDS);
+            assertTrue(loaded.toString().contains("<title>before</title>"),
+                "The in-flight navigation must finish before the deferred close is applied");
+            expectRuntimeException(
+                () -> execute("get-content", "close-race", null, false, 0, null));
+        } finally {
+            releaseBlockedBrowserRequest.countDown();
+            load.cancel(true);
+        }
+    }
+
+    @Test
     public void ownerTerminationClosesClientDuringBlockedNavigation() throws Exception {
         String runtimeId = "webbrowser-blocked-runtime";
         String sessionId = "webbrowser-blocked-session";
