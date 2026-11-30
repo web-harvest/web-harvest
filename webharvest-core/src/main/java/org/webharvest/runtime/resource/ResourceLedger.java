@@ -110,6 +110,7 @@ public final class ResourceLedger {
     // Retired entries remain as tombstones so a stale generation ID can never be re-pinned.
     private final ConcurrentHashMap<RegistryGenerationId, GenerationEntry> generations =
         new ConcurrentHashMap<>();
+    private final Object executionResourceRetirementMonitor = new Object();
 
     /** Historical constructor with synchronous abort dispatch; close actions use bounded waits. */
     public ResourceLedger(String runtimeId) {
@@ -300,6 +301,62 @@ public final class ResourceLedger {
         }
     }
 
+    /**
+     * Waits until every SESSION and OPERATION registration has been successfully
+     * closed and retired. Call only after runtime admission is closed and all
+     * accepted execution cleanup coordinators have published their drain results.
+     * A quarantined lease or a failed provider close keeps runtime resources alive.
+     *
+     * @param timeout maximum wait for execution-scoped resource retirement
+     * @return true only when no SESSION or OPERATION registrations remain
+     * @throws InterruptedException if this waiter is interrupted
+     */
+    public boolean awaitExecutionResourcesRetired(Duration timeout) throws InterruptedException {
+        Objects.requireNonNull(timeout, "Timeout cannot be null");
+        if (timeout.isNegative()) {
+            throw new IllegalArgumentException("Timeout cannot be negative");
+        }
+        final long timeoutNanos;
+        try {
+            timeoutNanos = timeout.toNanos();
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("Timeout is too large", overflow);
+        }
+        final long started = System.nanoTime();
+        synchronized (executionResourceRetirementMonitor) {
+            while (hasExecutionScopedRegistrations()) {
+                long remaining = timeoutNanos - (System.nanoTime() - started);
+                if (remaining <= 0) {
+                    return false;
+                }
+                TimeUnit.NANOSECONDS.timedWait(executionResourceRetirementMonitor, remaining);
+            }
+            return true;
+        }
+    }
+
+    /**
+     * Waits without a deadline for all execution-scoped registrations to retire.
+     * Intended only for the daemon finalizer after worker and abort dispatch have
+     * terminated; unresolved leases deliberately keep runtime resources alive.
+     */
+    public void awaitExecutionResourcesRetired() throws InterruptedException {
+        synchronized (executionResourceRetirementMonitor) {
+            while (hasExecutionScopedRegistrations()) {
+                executionResourceRetirementMonitor.wait();
+            }
+        }
+    }
+
+    private boolean hasExecutionScopedRegistrations() {
+        for (RegistrationKey key : entries.keySet()) {
+            if (key.scope == Scope.SESSION || key.scope == Scope.OPERATION) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Returns the number of retained registrations, including quarantined and failed closes. */
     public int size() {
         return entries.size();
@@ -317,7 +374,10 @@ public final class ResourceLedger {
             }
             entry.registrationRetired = true;
         }
-        entries.remove(entry.key, entry);
+        synchronized (executionResourceRetirementMonitor) {
+            entries.remove(entry.key, entry);
+            executionResourceRetirementMonitor.notifyAll();
+        }
     }
 
     /** Composite ownership key; the same local resource ID may exist in different owners/generations. */

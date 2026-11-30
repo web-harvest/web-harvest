@@ -81,6 +81,37 @@ public class ResourceLedgerTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void runtimeRetirementWaitsForLateSessionResourceClose() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/late-close", ResourceLedger.Scope.SESSION, owner, null, () -> {
+                closeStarted.countDown();
+                releaseClose.await();
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        try {
+            ResourceLedger.DrainResult timedOut = registration.drainAndClose(Duration.ZERO);
+            assertEquals(timedOut.getState(), ResourceLedger.State.DRAINING);
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
+
+            assertFalse(ledger.awaitExecutionResourcesRetired(Duration.ofMillis(50)),
+                "A runtime must not retire while a session provider close is still in progress");
+
+            releaseClose.countDown();
+            assertTrue(ledger.awaitExecutionResourcesRetired(Duration.ofSeconds(2)),
+                "Late successful close must release the runtime-retirement barrier");
+            assertEquals(ledger.size(), 0);
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void testConcurrentAcquireAndCloseRequestHaveOneAtomicBoundary() throws InterruptedException {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);

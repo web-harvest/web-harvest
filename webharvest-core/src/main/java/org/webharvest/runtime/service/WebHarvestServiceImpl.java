@@ -609,8 +609,13 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         if (!terminated) {
             return false;
         }
-        // Runtime registrations and resources are retired only after workers,
-        // resource drains, and asynchronous abort callbacks have quiesced.
+        // A session drain may publish a truthful DRAINING/QUARANTINED snapshot
+        // when its local budget expires. Runtime-scoped resources must remain
+        // alive until every session/operation registration is actually retired.
+        if (!resourceLedger.awaitExecutionResourcesRetired(
+                Duration.ofNanos(remainingNanos(deadline)))) {
+            return false;
+        }
         return retireRuntimeComponents(deadline);
     }
 
@@ -687,6 +692,24 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
     }
 
+    private void awaitExecutionResourcesRetiredUninterruptibly() {
+        boolean interrupted = false;
+        try {
+            while (true) {
+                try {
+                    resourceLedger.awaitExecutionResourcesRetired();
+                    return;
+                } catch (InterruptedException interruption) {
+                    interrupted = true;
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
     private static void awaitTerminationUninterruptibly(ExecutorService executor) {
         boolean interrupted = false;
         try {
@@ -733,6 +756,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 awaitTerminationUninterruptibly(executorService);
                 resourceAbortExecutor.shutdown();
                 awaitTerminationUninterruptibly(resourceAbortExecutor);
+                awaitExecutionResourcesRetiredUninterruptibly();
                 boolean retired = retireRuntimeComponents(
                     System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
                 if (retired) {
