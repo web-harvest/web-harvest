@@ -54,7 +54,8 @@ final class FtpClientFactory {
         if (remainingNanos <= 0L) {
             throw new IllegalStateException("Execution deadline expired before FTP operation");
         }
-        long remainingMillis = Math.max(1L, (remainingNanos + 999_999L) / 1_000_000L);
+        long remainingMillis = Math.max(1L, remainingNanos / 1_000_000L
+            + (remainingNanos % 1_000_000L == 0L ? 0L : 1L));
         return (int) Math.min(configuredMillis, Math.min(Integer.MAX_VALUE, remainingMillis));
     }
 
@@ -71,6 +72,10 @@ final class FtpClientFactory {
         private final CountDownLatch firstDataSocketTracked = new CountDownLatch(1);
         private boolean disconnecting;
         private final ExecutionDeadline deadline;
+
+        ManagedFtpClient() {
+            this(null);
+        }
 
         ManagedFtpClient(ExecutionDeadline deadline) {
             this.deadline = deadline;
