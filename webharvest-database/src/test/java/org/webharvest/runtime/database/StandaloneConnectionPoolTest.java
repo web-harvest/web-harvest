@@ -17,8 +17,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.google.common.eventbus.EventBus;
 import org.testng.annotations.Test;
-import org.webharvest.runtime.resource.ExecutionResourceAccess;
-import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
 import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ScraperSession;
@@ -86,10 +84,10 @@ public class StandaloneConnectionPoolTest {
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
         ResourceLedger ledger = new ResourceLedger("runtime-jdbc");
         ExecutionOwner owner = new ExecutionOwner("runtime-jdbc", "session-jdbc", 1);
-        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
-        ExecutionResourceAccess.ResourceHandle handle = context.registerSessionResource(
-            "jdbc/named/test", pool::abortActiveConnections, pool::closeAllConnections);
-        ExecutionResourceAccess.Lease lease = handle.acquire();
+        ResourceLedger.Registration handle = ledger.registerOwned(
+            "jdbc/named/test", ResourceLedger.Scope.SESSION, owner,
+            pool::abortActiveConnections, pool::closeAndRetire);
+        ResourceLedger.Lease lease = handle.acquire(owner);
         Connection connection = pool.getConnection(
             FailingCloseDriver.class.getName(), url, "user", "password");
         ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -112,30 +110,36 @@ public class StandaloneConnectionPoolTest {
         try {
             assertTrue(queryStarted.await(2, TimeUnit.SECONDS),
                 "JDBC work must be active while its session resource lease is held");
-            context.requestTermination();
+            handle.requestClose();
+            handle.abort();
             assertTrue(physicallyClosed.get(),
                 "The abort phase must close the physical JDBC connection before lease drain");
             assertTrue(queryReturned.await(2, TimeUnit.SECONDS),
                 "Closing the physical connection must unblock the active JDBC call");
-            assertEquals(handle.getState(), ExecutionResourceAccess.ResourceState.DRAINING);
+            assertEquals(handle.getState(), ResourceLedger.State.CLOSE_REQUESTED);
             assertEquals(handle.getActiveLeaseCount(), 1);
             try {
-                handle.acquire();
+                handle.acquire(owner);
                 throw new AssertionError("Termination must reject new JDBC resource leases");
             } catch (IllegalStateException expected) {
                 // The existing lease remains valid until the operation exits.
             }
 
+            ResourceLedger.DrainResult pending = handle.drainAndClose(Duration.ZERO);
+            assertFalse(pending.isClosed(), "The active JDBC lease must keep final pool close deferred");
             allowLeaseRelease.countDown();
             query.get(2, TimeUnit.SECONDS);
-            context.markOwnerQuiescentAndDrain(Duration.ofSeconds(2));
-            assertEquals(handle.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+            handle.markOwnerQuiescent();
+            handle.drainAndClose(Duration.ofSeconds(2));
+            assertEquals(handle.getState(), ResourceLedger.State.CLOSED);
             assertEquals(ledger.size(), 0);
         } finally {
             allowLeaseRelease.countDown();
             releaseQuery.countDown();
             worker.shutdownNow();
-            context.markOwnerQuiescentAndDrain(Duration.ofSeconds(2));
+            handle.requestClose();
+            handle.markOwnerQuiescent();
+            handle.drainAndClose(Duration.ofSeconds(2));
             pool.closeAllConnections();
             FailingCloseDriver.connections.remove(url);
         }
