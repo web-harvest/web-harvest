@@ -26,6 +26,7 @@ import org.webharvest.runtime.session.SessionResourceDiagnostic;
 import org.webharvest.runtime.session.events.SessionStartedEvent;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
