@@ -38,7 +38,6 @@ import com.google.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.Config;
-import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
@@ -51,6 +50,7 @@ import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
+import org.webharvest.runtime.session.SessionResourceDiagnostic;
 import org.webharvest.ioc.RuntimeRegistrationCoordinator;
 import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 
@@ -255,10 +255,11 @@ public class WebHarvestServiceImpl implements WebHarvestService {
 
             // Reserve under admissionLock, but call arbitrary executor code outside it.
             // The wrapper resolves the reservation even for direct/CallerRuns executors.
-            FutureTask<Void> submittedTask = new FutureTask<>(() -> {
+            FutureTask<Void> workerFuture = new FutureTask<>(() -> {
                 task.run();
                 return null;
             });
+            SessionTaskFuture submittedTask = new SessionTaskFuture(workerFuture, task);
             task.attachFuture(submittedTask);
             if (session.getStatus().isTerminal() || task.isCancellationRequested()) {
                 boolean finishBeforeStart = task.rejectBeforeStart();
@@ -298,12 +299,13 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                 return;
             }
 
-            DynamicScopeContext context = new ScraperContext();
+            ScraperContext context = new ScraperContext();
             context.setConfig(session.getConfig());
             context.setEventBus(eventBus);
             context.setSession(session);
             context.setExecutionOwner(session.getExecutionOwner());
             context.setResourceAccess(task.resourceCoordinator.getAccess());
+            context.freezeExecutionBindings();
 
             if (task.options.hasTimeout()) {
                 timeoutFuture = timeoutScheduler.schedule(
@@ -759,12 +761,84 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         return scheduler;
     }
 
+    /**
+     * Public task Future completes only after both the session worker invocation
+     * and its owner-resource drain have completed. The executor runs the delegate;
+     * callers observe the full task lifecycle through this wrapper.
+     */
+    private final class SessionTaskFuture implements Runnable, Future<Void> {
+        private final FutureTask<Void> workerFuture;
+        private final SessionTask task;
+
+        private SessionTaskFuture(FutureTask<Void> workerFuture, SessionTask task) {
+            this.workerFuture = workerFuture;
+            this.task = task;
+        }
+
+        @Override
+        public void run() {
+            try {
+                workerFuture.run();
+            } finally {
+                task.markWorkerInvocationExited();
+            }
+        }
+
+        @Override
+        public boolean cancel(boolean mayInterruptIfRunning) {
+            return workerFuture.cancel(mayInterruptIfRunning);
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return workerFuture.isCancelled();
+        }
+
+        @Override
+        public boolean isDone() {
+            return task.isTaskCompleted();
+        }
+
+        @Override
+        public Void get() throws InterruptedException, ExecutionException {
+            task.taskCompletion.await();
+            return resolveResult();
+        }
+
+        @Override
+        public Void get(long timeout, TimeUnit unit)
+                throws InterruptedException, ExecutionException, TimeoutException {
+            if (!task.taskCompletion.await(timeout, unit)) {
+                throw new TimeoutException("Session task cleanup did not complete before timeout");
+            }
+            return resolveResult();
+        }
+
+        private Void resolveResult() throws InterruptedException, ExecutionException {
+            try {
+                workerFuture.get();
+            } catch (ExecutionException workerFailure) {
+                Throwable drainFailure = task.drainFailure;
+                if (drainFailure != null && drainFailure != workerFailure.getCause()) {
+                    workerFailure.getCause().addSuppressed(drainFailure);
+                }
+                throw workerFailure;
+            }
+            if (task.drainFailure != null) {
+                throw new ExecutionException(task.drainFailure);
+            }
+            return null;
+        }
+    }
+
     private final class SessionTask implements Runnable {
         private final ScraperSessionImpl session;
         private final SessionOptions options;
         private final LedgerExecutionResourceCoordinator resourceCoordinator;
         private final AtomicBoolean submissionResolved = new AtomicBoolean();
         private final CountDownLatch taskCompletion = new CountDownLatch(1);
+        private final CountDownLatch workerInvocationExited = new CountDownLatch(1);
+        private volatile Throwable drainFailure;
         private Future<?> future;
         private ScheduledFuture<?> escalationFuture;
         private Thread worker;
@@ -806,9 +880,8 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             if (skipExecution) {
                 try {
                     session.markExecutionExited();
-                    drainResources(Duration.ZERO);
                 } finally {
-                    completeTaskRun();
+                    scheduleResourceDrainAfterWorkerInvocation();
                 }
                 return;
             }
@@ -816,18 +889,56 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             try {
                 executeSession(this);
             } finally {
+                synchronized (this) {
+                    exited = true;
+                    cancelEscalation();
+                }
                 try {
-                    synchronized (this) {
-                        exited = true;
-                        cancelEscalation();
-                    }
-                    // Worker exit and resource drain are separate lifecycle facts.
+                    // Publish execution-body exit before handing cleanup to a separate
+                    // coordinator. The coordinator waits until this Runnable returns.
                     session.markExecutionExited();
-                    drainResources(RESOURCE_DRAIN_BUDGET);
                 } finally {
-                    completeTaskRun();
+                    scheduleResourceDrainAfterWorkerInvocation();
                 }
             }
+        }
+
+        private void markWorkerInvocationExited() {
+            workerInvocationExited.countDown();
+        }
+
+        /**
+         * Resource drain must not run on the session worker. The separate cleanup
+         * coordinator waits until SessionTask.run() has returned through the
+         * executor's submitted wrapper before it begins owner quiescence.
+         */
+        private void scheduleResourceDrainAfterWorkerInvocation() {
+            Thread cleanup = new Thread(() -> {
+                boolean interrupted = false;
+                while (true) {
+                    try {
+                        workerInvocationExited.await();
+                        break;
+                    } catch (InterruptedException interruption) {
+                        interrupted = true;
+                    }
+                }
+                try {
+                    drainResources(RESOURCE_DRAIN_BUDGET);
+                } catch (RuntimeException | Error failure) {
+                    drainFailure = failure;
+                } finally {
+                    if (interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                    completeTaskRun();
+                }
+            }, "webharvest-session-cleanup-" + session.getSessionId());
+            cleanup.setDaemon(true);
+            synchronized (this) {
+                cleanupThread = cleanup;
+            }
+            cleanup.start();
         }
 
         private boolean attachFuture(Future<?> submittedFuture) {
@@ -868,7 +979,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         private synchronized boolean isCurrentTaskThread() {
             Thread current = Thread.currentThread();
             return taskCompletion.getCount() > 0
-                && (worker == current || cleanupThread == current);
+                && ((worker == current && !exited) || cleanupThread == current);
         }
 
         private synchronized boolean hasWorkerStarted() {
@@ -1144,8 +1255,18 @@ public class WebHarvestServiceImpl implements WebHarvestService {
 
         private void drainResources(Duration budget) {
             try {
+                List<org.webharvest.runtime.resource.LedgerExecutionResourceContext.DrainReport> reports =
+                    resourceCoordinator.markOwnerQuiescentAndDrain(budget);
+                List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
                 for (org.webharvest.runtime.resource.LedgerExecutionResourceContext.DrainReport report
-                    : resourceCoordinator.markOwnerQuiescentAndDrain(budget)) {
+                        : reports) {
+                    diagnostics.add(new SessionResourceDiagnostic(
+                        report.getResourceId(),
+                        report.getState().name(),
+                        report.getActiveLeases(),
+                        report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
+                        failureType(report.getAbortFailure()),
+                        failureType(report.getCloseFailure())));
                     if (report.getState() != ResourceState.CLOSED) {
                         LOG.warn("Resource {} for session {} remains {} (active leases: {}, abort: {})",
                             report.getResourceId(), session.getSessionId(),
@@ -1160,18 +1281,28 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                         LOG.warn("Resource close failed for {}", report.getResourceId(), report.getCloseFailure());
                     }
                 }
+                session.recordResourceDiagnostics(diagnostics);
             } catch (InterruptedException interrupted) {
+                session.recordResourceDiagnostics(java.util.Collections.singletonList(
+                    new SessionResourceDiagnostic("<owner-drain>", "DRAIN_INTERRUPTED", -1,
+                        "UNKNOWN", null, interrupted.getClass().getName())));
                 Thread.currentThread().interrupt();
                 LOG.warn("Interrupted while draining resources for session {} (owner {})",
                     session.getSessionId(), session.getExecutionOwner(), interrupted);
             } catch (RuntimeException | Error drainFailure) {
-                // submit() wraps task failures in FutureTask; without this log, a fatal
-                // cleanup failure can be retained by an unread Future and become invisible.
-                // Keep the failure visible with its owner identity, then preserve propagation.
+                session.recordResourceDiagnostics(java.util.Collections.singletonList(
+                    new SessionResourceDiagnostic("<owner-drain>", "DRAIN_FAILED", -1,
+                        "UNKNOWN", null, drainFailure.getClass().getName())));
+                // Keep the failure visible with its owner identity and through the
+                // service-owned Future, not only in an unread executor Future.
                 LOG.error("Fatal resource drain failure for session {} (owner {})",
                     session.getSessionId(), session.getExecutionOwner(), drainFailure);
                 throw drainFailure;
             }
+        }
+
+        private String failureType(Throwable failure) {
+            return failure == null ? null : failure.getClass().getName();
         }
     }
 

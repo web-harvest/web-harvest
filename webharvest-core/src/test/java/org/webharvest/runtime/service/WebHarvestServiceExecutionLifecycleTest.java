@@ -40,11 +40,13 @@ import com.google.common.eventbus.Subscribe;
 import org.mockito.Mockito;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
+import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
+import org.webharvest.runtime.session.SessionResourceDiagnostic;
 import org.webharvest.runtime.session.SessionStatus;
 import org.webharvest.runtime.session.TerminationDisposition;
 import org.webharvest.runtime.session.events.SessionCreatedEvent;
@@ -344,6 +346,47 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
+    public void executionContextBindingsAreFrozenBeforeSessionStartedCallbacks() throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicInteger rejectedMutations = new AtomicInteger();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                ScraperContext context = (ScraperContext) event.getSession().getContext();
+                assertFrozenMutation(() -> context.setConfig(Mockito.mock(Config.class)), rejectedMutations);
+                assertFrozenMutation(() -> context.setEventBus(new EventBus()), rejectedMutations);
+                assertFrozenMutation(() -> context.setSession(Mockito.mock(ScraperSession.class)), rejectedMutations);
+                ExecutionTrackedSession tracked = (ExecutionTrackedSession) event.getSession();
+                assertFrozenMutation(() -> context.setExecutionOwner(tracked.getExecutionOwner()),
+                    rejectedMutations);
+                assertFrozenMutation(() -> context.setResourceAccess(context.getResourceAccess()),
+                    rejectedMutations);
+            }
+        });
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+
+        try {
+            service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertEquals(rejectedMutations.get(), 5,
+                "All service-managed execution bindings must reject mutation after publication");
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    private static void assertFrozenMutation(Runnable mutation, AtomicInteger rejectedMutations) {
+        try {
+            mutation.run();
+            fail("Published execution context must reject binding mutation");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("frozen"),
+                "Mutation must fail specifically because the context was published");
+            rejectedMutations.incrementAndGet();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
     public void testServiceAssignsRuntimeScopedMonotonicExecutionOwners() throws InterruptedException {
         WebHarvestServiceImpl firstRuntime = new WebHarvestServiceImpl(
             new InlineExecutorService(), new SessionRegistryImpl(), new EventBus());
@@ -372,6 +415,42 @@ public class WebHarvestServiceExecutionLifecycleTest {
         } finally {
             firstRuntime.shutdown();
             secondRuntime.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void resourceDrainRunsOnCleanupCoordinatorAfterSessionWorkerInvocationReturns()
+            throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicReference<Thread> workerThread = new AtomicReference<>();
+        AtomicReference<Thread> closeThread = new AtomicReference<>();
+        CountDownLatch resourceClosed = new CountDownLatch(1);
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                Thread worker = Thread.currentThread();
+                workerThread.set(worker);
+                event.getSession().getContext().getResourceAccess().registerSessionResource(
+                    "test/worker-exit-before-drain", null, () -> {
+                        closeThread.set(Thread.currentThread());
+                        resourceClosed.countDown();
+                    });
+            }
+        });
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+
+        try {
+            service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertTrue(resourceClosed.await(5, TimeUnit.SECONDS),
+                "Resource drain must complete after the submitted worker invocation returns");
+            assertNotNull(workerThread.get());
+            assertNotNull(closeThread.get());
+            assertTrue(workerThread.get() != closeThread.get(),
+                "Resource close must run on the separate cleanup coordinator, not the session worker");
+            assertTrue(closeThread.get().getName().startsWith("webharvest-session-cleanup-"));
+        } finally {
+            service.shutdown();
         }
     }
 
@@ -474,6 +553,11 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertNotNull(listener.resource);
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.CLOSE_FAILED);
             assertSame(listener.resource.getCloseFailure(), listener.closeFailure);
+            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            assertEquals(tracked.getResourceDiagnostics().size(), 1);
+            SessionResourceDiagnostic diagnostic = tracked.getResourceDiagnostics().get(0);
+            assertEquals(diagnostic.getState(), "CLOSE_FAILED");
+            assertEquals(diagnostic.getCloseFailureType(), listener.closeFailure.getClass().getName());
         } finally {
             service.shutdown();
         }
@@ -504,6 +588,13 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(listener.closeCount.get(), 1);
             assertTrue(listener.resource.getAbortFailure() instanceof IllegalStateException,
                 "Abort failure must remain observable even when the later close succeeds");
+            service.shutdown();
+            SessionResourceDiagnostic diagnostic =
+                tracked.getResourceDiagnostics().stream()
+                    .filter(item -> "test/abort-failure".equals(item.getResourceId()))
+                    .findFirst().orElseThrow(AssertionError::new);
+            assertEquals(diagnostic.getState(), "CLOSED");
+            assertEquals(diagnostic.getAbortFailureType(), IllegalStateException.class.getName());
         } finally {
             service.shutdown();
         }
@@ -525,7 +616,9 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertNotNull(listener.resource);
             assertNotNull(listener.lease);
 
-            long quarantineDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            // The worker exit signal precedes the asynchronous cleanup coordinator;
+            // allow its bounded five-second drain budget plus scheduling margin.
+            long quarantineDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (listener.resource.getState() != ExecutionResourceAccess.ResourceState.QUARANTINED
                 && System.nanoTime() < quarantineDeadline) {
                 Thread.yield();
@@ -533,6 +626,13 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
             assertEquals(listener.resource.getActiveLeaseCount(), 1,
                 "Interrupted drain must not close a resource while its lease is active");
+            service.shutdown();
+            SessionResourceDiagnostic diagnostic =
+                tracked.getResourceDiagnostics().stream()
+                    .filter(item -> "test/interrupted-drain".equals(item.getResourceId()))
+                    .findFirst().orElseThrow(AssertionError::new);
+            assertEquals(diagnostic.getState(), "QUARANTINED");
+            assertEquals(diagnostic.getActiveLeaseCount(), 1);
 
             listener.lease.close();
             long closeDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -560,6 +660,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
             ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
 
             assertTrue(tracked.awaitExecutionCompletion(0));
+            // Execution exit is published before asynchronous owner-resource drain.
+            service.shutdown();
             assertNotNull(listener.resource);
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
             assertEquals(listener.closeCount.get(), 1);

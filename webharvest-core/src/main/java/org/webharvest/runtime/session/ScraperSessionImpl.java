@@ -38,6 +38,9 @@ import org.webharvest.definition.Config;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.session.events.*;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.CountDownLatch;
@@ -118,6 +121,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     private final CountDownLatch executionUnresponsive = new CountDownLatch(1);
     private volatile ExecutionState executionState = ExecutionState.NOT_SUBMITTED;
     private volatile TerminationDisposition terminationDisposition = TerminationDisposition.NOT_REQUESTED;
+    private volatile List<SessionResourceDiagnostic> resourceDiagnostics = Collections.emptyList();
     private volatile Runnable cancellationHandler;
     
     /**
@@ -362,6 +366,20 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     @Override
     public TerminationDisposition getTerminationDisposition() {
         return terminationDisposition;
+    }
+
+    @Override
+    public List<SessionResourceDiagnostic> getResourceDiagnostics() {
+        return resourceDiagnostics;
+    }
+
+    /** Publishes an immutable snapshot after the service-owned resource drain attempt. */
+    public void recordResourceDiagnostics(List<SessionResourceDiagnostic> diagnostics) {
+        if (diagnostics == null) {
+            throw new IllegalArgumentException("Resource diagnostics cannot be null");
+        }
+        resourceDiagnostics = Collections.unmodifiableList(
+            new ArrayList<SessionResourceDiagnostic>(diagnostics));
     }
 
     @Override
