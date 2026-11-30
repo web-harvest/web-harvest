@@ -113,6 +113,12 @@ public class WebHarvestServiceDrainDiagnosticsTest {
                 .findFirst().orElseThrow(AssertionError::new);
             assertEquals(pending.getState(), "DRAINING",
                 "The first host snapshot must not claim a still-running provider close is complete");
+            RuntimeTerminationReport pendingReport = service.getTerminationReport();
+            RuntimeTerminationReport.SessionSnapshot pendingSession = pendingReport.getSessions().stream()
+                .filter(item -> session.getSessionId().equals(item.getSessionId()))
+                .findFirst().orElseThrow(AssertionError::new);
+            assertEquals(pendingSession.getResourceDiagnostics().get(0).getState(), "DRAINING",
+                "The unified report must preserve the pending provider-close state");
 
             releaseClose.countDown();
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
@@ -125,9 +131,60 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             }
             assertEquals(latest.getState(), "CLOSED",
                 "The host-visible session snapshot must advance after late provider completion");
+            RuntimeTerminationReport closedReport = service.getTerminationReport();
+            RuntimeTerminationReport.SessionSnapshot closedSession = closedReport.getSessions().stream()
+                .filter(item -> session.getSessionId().equals(item.getSessionId()))
+                .findFirst().orElseThrow(AssertionError::new);
+            assertEquals(closedSession.getResourceDiagnostics().get(0).getState(), "CLOSED",
+                "A fresh unified report must observe the late close completion");
             service.shutdown();
         } finally {
             releaseClose.countDown();
+            service.shutdown();
+        }
+    }
+
+    @Test
+    public void terminationReportAggregatesSessionAndRuntimeRetirementScopes() throws Exception {
+        EventBus eventBus = new EventBus();
+        ExecutorService workers = Executors.newSingleThreadExecutor();
+        WebHarvestServiceImpl service =
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+        try {
+            ScraperSession session = service.executeAsync(mock(Config.class), null, null);
+            ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
+            assertTrue(session.awaitCompletion(5000), "Business execution should complete");
+            assertTrue(tracked.awaitExecutionCompletion(5000), "Worker invocation should exit");
+            assertTrue(tracked.awaitResourceDrainCompletion(5000), "Session resource drain should finish");
+
+            service.shutdown();
+            RuntimeTerminationReport report = service.getTerminationReport();
+
+            assertTrue(report.isShutdownRequested());
+            assertEquals(report.getPendingSubmissionCount(), 0);
+            assertEquals(report.getActiveTaskCount(), 0);
+            assertEquals(report.getRegisteredSessionCount(), 1);
+            assertTrue(report.isExecutionAdmissionClosed());
+            assertEquals(report.getRetainedExecutionResourceCount(), 0);
+            assertFalse(report.isExecutionRetirementPending());
+            assertTrue(report.isExecutionResourcesRetired());
+            assertFalse(report.isExecutionRetirementFailed());
+            assertTrue(report.isRuntimeRegistrationCloseRequested());
+            assertEquals(report.getRemainingRuntimeSubscriberRegistrations(), 0);
+            assertEquals(report.getRemainingScrapingAwareRegistrations(), 0);
+            assertTrue(report.isRuntimeResourceRetirementComplete());
+            assertTrue(report.isComplete());
+            assertTrue(report.isSuccessful());
+            assertEquals(report.getSessions().size(), 1);
+
+            RuntimeTerminationReport.SessionSnapshot sessionReport = report.getSessions().get(0);
+            assertEquals(sessionReport.getSessionId(), session.getSessionId());
+            assertEquals(sessionReport.getStatus(), session.getStatus().name());
+            assertTrue(sessionReport.isExecutionTracked());
+            assertTrue(sessionReport.isWorkerExited());
+            assertTrue(sessionReport.isResourceDrainTracked());
+            assertTrue(sessionReport.isResourceDrainComplete());
+        } finally {
             service.shutdown();
         }
     }

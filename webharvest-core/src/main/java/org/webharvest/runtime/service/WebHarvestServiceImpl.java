@@ -42,6 +42,10 @@ import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ExecutionState;
+import org.webharvest.runtime.session.ExecutionTrackedSession;
+import org.webharvest.runtime.session.ResourceDrainTrackedSession;
+import org.webharvest.runtime.session.TerminationDisposition;
 import org.webharvest.runtime.resource.ExecutionResourceAccess.ResourceState;
 import org.webharvest.runtime.resource.LedgerExecutionResourceCoordinator;
 import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
@@ -73,7 +77,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * the retained worker where possible; it never treats Future cancellation
  * itself as proof of quiescence.</p>
  */
-public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResourceRetirementTracked {
+public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResourceRetirementTracked,
+        RuntimeTerminationTracked {
 
     private static final Logger LOG = LoggerFactory.getLogger(WebHarvestServiceImpl.class);
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 60;
@@ -99,6 +104,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private boolean executorShutdownInitiated;
     private final CountDownLatch executorShutdownCompleted = new CountDownLatch(1);
     private volatile boolean shutdown;
+    private volatile String runtimeRegistrationFailureType;
 
     /**
      * Creates a service using the EventBus owned by this Guice runtime.
@@ -639,7 +645,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         boolean resourcesCompleted = true;
         try {
             registrationCoordinator.close();
+            runtimeRegistrationFailureType = null;
         } catch (RuntimeException | Error registrationFailure) {
+            runtimeRegistrationFailureType = registrationFailure.getClass().getName();
             failure = appendRetirementFailure(failure, registrationFailure);
         }
         try {
@@ -800,6 +808,66 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     @Override
     public RuntimeResourceManager.CloseResult getRuntimeResourceRetirementResult() {
         return runtimeResourceManager.getCloseResult();
+    }
+
+    @Override
+    public RuntimeTerminationReport getTerminationReport() {
+        List<RuntimeTerminationReport.SessionSnapshot> sessionSnapshots = new ArrayList<>();
+        for (ScraperSession session : sessionRegistry.getAllSessions()) {
+            ExecutionTrackedSession execution = session instanceof ExecutionTrackedSession
+                ? (ExecutionTrackedSession) session : null;
+            ResourceDrainTrackedSession drain = session instanceof ResourceDrainTrackedSession
+                ? (ResourceDrainTrackedSession) session : null;
+            ExecutionState executionState = execution == null ? null : execution.getExecutionState();
+            TerminationDisposition disposition =
+                execution == null ? null : execution.getTerminationDisposition();
+            sessionSnapshots.add(new RuntimeTerminationReport.SessionSnapshot(
+                session.getSessionId(), session.getStatus().name(), execution != null,
+                execution == null ? null : execution.getExecutionOwner(),
+                executionState == null ? null : executionState.name(),
+                disposition == null ? null : disposition.name(),
+                executionState == ExecutionState.EXITED,
+                drain != null, drain != null && drain.isResourceDrainComplete(),
+                execution == null ? java.util.Collections.emptyList() : execution.getResourceDiagnostics()));
+        }
+
+        int pending;
+        synchronized (admissionLock) {
+            pending = pendingSubmissions;
+        }
+        java.util.concurrent.CompletableFuture<Boolean> retirement =
+            resourceLedger.getExecutionResourcesRetirementResult().toCompletableFuture();
+        boolean retirementDone = retirement.isDone();
+        boolean retirementFailed = false;
+        boolean executionResourcesRetired = false;
+        if (retirementDone) {
+            if (retirement.isCompletedExceptionally() || retirement.isCancelled()) {
+                retirementFailed = true;
+            } else {
+                Boolean outcome = retirement.getNow(Boolean.FALSE);
+                executionResourcesRetired = Boolean.TRUE.equals(outcome);
+                retirementFailed = !executionResourcesRetired;
+            }
+        }
+
+        RuntimeResourceManager.CloseResult runtimeClose = runtimeResourceManager.getCloseResult();
+        int activeTasks = executionTasks.size();
+        int subscriberRegistrations = registrationCoordinator.getSubscriberRegistrationCount();
+        int scrapingAwareRegistrations = registrationCoordinator.getScrapingAwareRegistrationCount();
+        boolean registrationsCloseRequested = registrationCoordinator.isCloseRequested();
+        boolean complete = shutdown && pending == 0 && activeTasks == 0
+            && resourceLedger.isExecutionAdmissionClosed() && retirementDone
+            && registrationsCloseRequested && subscriberRegistrations == 0
+            && scrapingAwareRegistrations == 0 && runtimeClose.isComplete();
+        boolean successful = complete && executionResourcesRetired && !retirementFailed
+            && runtimeRegistrationFailureType == null && runtimeClose.getFailures().isEmpty();
+
+        return new RuntimeTerminationReport(runtimeId, shutdown, pending, activeTasks,
+            sessionSnapshots.size(), resourceLedger.isExecutionAdmissionClosed(),
+            resourceLedger.getExecutionScopedRegistrationCount(), !retirementDone,
+            executionResourcesRetired, retirementFailed, registrationsCloseRequested,
+            subscriberRegistrations, scrapingAwareRegistrations, runtimeRegistrationFailureType,
+            runtimeClose.isComplete(), runtimeClose.getFailures(), sessionSnapshots, complete, successful);
     }
 
     @Override
