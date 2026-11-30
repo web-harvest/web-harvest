@@ -56,6 +56,8 @@ public final class RuntimeResourceManager implements AutoCloseable {
     private final IdentityHashMap<AutoCloseable, String> resourceIds = new IdentityHashMap<>();
     private boolean closed;
     private final CountDownLatch closeCompleted = new CountDownLatch(1);
+    private int activeCloseActions;
+    private boolean closeCoordinatorFinished;
     private Throwable closeFailure;
 
     /**
@@ -71,8 +73,10 @@ public final class RuntimeResourceManager implements AutoCloseable {
         Objects.requireNonNull(resource, "Runtime resource cannot be null");
 
         boolean closeImmediately;
+        boolean trackLateClose;
         synchronized (this) {
             closeImmediately = closed;
+            trackLateClose = closeImmediately && closeCompleted.getCount() != 0;
             if (!closeImmediately) {
                 if (resources.containsKey(resourceId)) {
                     throw new IllegalStateException("Runtime resource ID is already registered: " + resourceId);
@@ -83,11 +87,18 @@ public final class RuntimeResourceManager implements AutoCloseable {
                 }
                 resources.put(resourceId, resource);
                 resourceIds.put(resource, resourceId);
+            } else if (trackLateClose) {
+                // A registration racing retirement is rejected, but its immediate
+                // close still belongs to the in-progress retirement outcome.
+                activeCloseActions++;
             }
         }
 
         if (closeImmediately) {
             Throwable failure = closeOne(resourceId, resource);
+            if (trackLateClose) {
+                completeLateClose(failure);
+            }
             IllegalStateException rejected = new IllegalStateException(
                 "Runtime resource manager is already closed: " + resourceId);
             if (failure != null) {
