@@ -59,6 +59,7 @@ import org.unitils.inject.annotation.TestedObject;
 import org.unitils.mock.annotation.Dummy;
 import org.unitils.reflectionassert.ReflectionComparatorMode;
 import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
@@ -239,6 +240,51 @@ public class ScraperContextTest extends UnitilsTestNG {
             context.setResourceAccess(access);
             throw new AssertionError("Expected resource access without an owner to fail");
         } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("owner"));
+        }
+    }
+
+    @Test
+    public void bindsExecutionDeadlineExactlyOnceToMatchingOwner() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, java.time.Duration.ofSeconds(5));
+        context.setExecutionOwner(owner);
+
+        assertNull(context.getExecutionDeadline());
+        context.setExecutionDeadline(deadline);
+        assertSame(context.getExecutionDeadline(), deadline);
+
+        try {
+            context.setExecutionDeadline(ExecutionDeadline.unbounded(owner));
+            throw new AssertionError("Expected repeated deadline binding to fail");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("already bound"));
+        }
+        assertSame(context.getExecutionDeadline(), deadline);
+    }
+
+    @Test
+    public void rejectsExecutionDeadlineForDifferentOwnerGeneration() {
+        context.setExecutionOwner(new ExecutionOwner("runtime-a", "session-a", 1L));
+        ExecutionDeadline foreign = ExecutionDeadline.unbounded(
+            new ExecutionOwner("runtime-a", "session-a", 2L));
+
+        try {
+            context.setExecutionDeadline(foreign);
+            throw new AssertionError("Expected deadline owner mismatch to fail");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("does not match"));
+        }
+        assertNull(context.getExecutionDeadline());
+    }
+
+    @Test
+    public void rejectsExecutionDeadlineBeforeOwnerBinding() {
+        try {
+            context.setExecutionDeadline(ExecutionDeadline.unbounded(
+                new ExecutionOwner("runtime-a", "session-a", 1L)));
+            throw new AssertionError("Expected owner-less context deadline binding to fail");
+        } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("owner"));
         }
     }
