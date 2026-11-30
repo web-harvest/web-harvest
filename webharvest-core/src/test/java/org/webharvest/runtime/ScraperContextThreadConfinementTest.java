@@ -1,0 +1,109 @@
+package org.webharvest.runtime;
+
+import org.testng.annotations.Test;
+import org.webharvest.runtime.variables.NodeVariable;
+
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.fail;
+
+/**
+ * Verifies the explicit single-thread ownership contract for mutable
+ * ScraperContext variable frames.
+ */
+public class ScraperContextThreadConfinementTest {
+
+    @Test
+    public void ownerThreadCanReadWriteAndUseNestedVariableScopes() throws Exception {
+        ScraperContext context = new ScraperContext();
+        context.confineVariableAccessToCurrentThread();
+
+        context.setLocalVar("root", "root-value");
+        context.executeWithinNewContext(() -> {
+            context.setLocalVar("nested", "nested-value");
+            assertEquals(context.getVar("root").toString(), "root-value");
+            assertEquals(context.getVar("nested").toString(), "nested-value");
+            return null;
+        });
+
+        assertNotNull(context.getVar("root"));
+        org.testng.Assert.assertNull(context.getVar("nested"));
+        // Idempotent on the owner thread.
+        context.confineVariableAccessToCurrentThread();
+    }
+
+    @Test
+    public void nonOwnerThreadCannotReadOrMutateVariableFrames() throws Exception {
+        ScraperContext context = new ScraperContext();
+        context.setLocalVar("stable", new NodeVariable("owner-value"));
+        context.confineVariableAccessToCurrentThread();
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> read = executor.submit(() -> context.getVar("stable"));
+            assertConfinementFailure(read);
+
+            Future<?> write = executor.submit(() -> {
+                context.setLocalVar("leaked", "worker-value");
+                return null;
+            });
+            assertConfinementFailure(write);
+        } finally {
+            executor.shutdownNow();
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+        }
+
+        assertEquals(context.getVar("stable").toString(), "owner-value");
+        org.testng.Assert.assertNull(context.getVar("leaked"));
+    }
+
+    @Test
+    public void anotherThreadCannotTakeOwnershipAfterConfinement() throws Exception {
+        ScraperContext context = new ScraperContext();
+        context.confineVariableAccessToCurrentThread();
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> claim = executor.submit(() -> {
+                context.confineVariableAccessToCurrentThread();
+                return null;
+            });
+            assertConfinementFailure(claim);
+        } finally {
+            executor.shutdownNow();
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    public void nonOwnerCannotEnterNestedVariableScope() throws Exception {
+        ScraperContext context = new ScraperContext();
+        context.confineVariableAccessToCurrentThread();
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> nested = executor.submit(() -> context.executeWithinNewContext(() -> null));
+            assertConfinementFailure(nested);
+        } finally {
+            executor.shutdownNow();
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    private static void assertConfinementFailure(Future<?> future) throws Exception {
+        try {
+            future.get(5, TimeUnit.SECONDS);
+            fail("Access from a non-owner thread must be rejected");
+        } catch (ExecutionException expected) {
+            assertEquals(expected.getCause().getClass(), IllegalStateException.class);
+            assertEquals(expected.getCause().getMessage(),
+                "ScraperContext mutable state is confined to its execution thread");
+        }
+    }
+}
