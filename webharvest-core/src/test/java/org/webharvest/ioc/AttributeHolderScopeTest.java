@@ -33,8 +33,8 @@
 
 package org.webharvest.ioc;
 
-import static org.testng.AssertJUnit.assertSame;
 import static org.testng.AssertJUnit.assertEquals;
+import static org.testng.AssertJUnit.assertSame;
 import static org.testng.AssertJUnit.fail;
 
 import static org.mockito.Mockito.*;
