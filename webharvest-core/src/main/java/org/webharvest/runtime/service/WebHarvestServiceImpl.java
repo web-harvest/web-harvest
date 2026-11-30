@@ -354,6 +354,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
             Scraper scraper = new Scraper(eventBus);
             scraper.execute(context);
+            // The execution engine has stopped using mutable context state. Release
+            // before publishing terminal status so observers can inspect final values.
+            contextConfinement.close();
+            contextConfinement = null;
 
             if (task.isTimedOut()) {
                 throw new TimeoutException("Session execution exceeded timeout: " + task.options.getTimeout());
@@ -368,6 +372,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             LOG.info("Session {} completed successfully in {}",
                 session.getSessionId(), session.getMetrics().getDuration());
         } catch (InterruptedException interrupted) {
+            if (contextConfinement != null) {
+                contextConfinement.close();
+                contextConfinement = null;
+            }
             if (task.isTimedOut()) {
                 session.markFailed(new TimeoutException(
                     "Session execution exceeded timeout: " + task.options.getTimeout()));
@@ -376,6 +384,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             }
             Thread.currentThread().interrupt();
         } catch (Exception failure) {
+            if (contextConfinement != null) {
+                contextConfinement.close();
+                contextConfinement = null;
+            }
             if (task.isTimedOut() && !(failure instanceof TimeoutException)) {
                 session.markFailed(new TimeoutException(
                     "Session execution exceeded timeout: " + task.options.getTimeout()));
