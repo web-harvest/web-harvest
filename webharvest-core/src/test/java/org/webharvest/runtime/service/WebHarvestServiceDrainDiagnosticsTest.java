@@ -8,10 +8,14 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.CountDownLatch;
 
 import org.testng.annotations.Test;
+import org.webharvest.ioc.RuntimeRegistrationCoordinator;
+import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ResourceDrainTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistryImpl;
@@ -22,6 +26,7 @@ import com.google.common.eventbus.EventBus;
 
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
 /** Verifies partial resource-drain evidence through the embedding-host session API. */
@@ -81,9 +86,13 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             }
         });
 
+        CountDownLatch runtimeResourceClosed = new CountDownLatch(1);
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        runtimeResources.register("test/runtime-resource", runtimeResourceClosed::countDown);
         ExecutorService workers = Executors.newSingleThreadExecutor();
-        WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            workers, new SessionRegistryImpl(), eventBus,
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
@@ -102,6 +111,10 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             // A terminal resource-close failure is reported; it must not make
             // runtime shutdown wait forever or claim that the resource closed.
             service.shutdown();
+            assertFalse(runtimeResources.isClosed(),
+                "Runtime resources must remain retained while an execution resource close has failed");
+            assertEquals(runtimeResourceClosed.getCount(), 1L,
+                "A session close failure must not close a runtime-scoped dependency");
         } finally {
             service.shutdown();
         }
