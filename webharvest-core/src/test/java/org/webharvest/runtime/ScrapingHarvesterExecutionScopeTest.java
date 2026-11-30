@@ -1,0 +1,105 @@
+package org.webharvest.runtime;
+
+import org.testng.annotations.Test;
+import org.webharvest.Harvester;
+import org.webharvest.definition.Config;
+import org.webharvest.ioc.ContextFactory;
+import org.webharvest.ioc.ExecutionScopeContext;
+import org.webharvest.ioc.ScraperScope;
+
+import com.google.common.eventbus.EventBus;
+import com.google.common.eventbus.Subscribe;
+
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertSame;
+import static org.testng.Assert.fail;
+
+/** Failure-path tests for the default Harvester execution-scope boundary. */
+public class ScrapingHarvesterExecutionScopeTest {
+
+    @Test
+    public void reportsScopeCleanupFailureAfterSuccessfulExecution() {
+        EventBus eventBus = new EventBus();
+        ExecutionScopeContext executionScope = new ExecutionScopeContext();
+        IllegalStateException callbackFailure = new IllegalStateException("subscriber cleanup failed");
+        ThrowingSubscriber subscriber = new ThrowingSubscriber(callbackFailure);
+        WebScraper scraper = mock(WebScraper.class);
+
+        ScrapingHarvester harvester = createHarvester(
+                executionScope, eventBus, subscriber, scraper);
+
+        try {
+            harvester.execute(context -> { });
+            fail("Expected execution-scope cleanup failure");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution subscribers could not be retired");
+            assertSame(expected.getCause(), callbackFailure);
+        }
+    }
+
+    @Test
+    public void preservesExecutionFailureAndAttachesScopeCleanupFailure() {
+        EventBus eventBus = new EventBus();
+        ExecutionScopeContext executionScope = new ExecutionScopeContext();
+        IllegalStateException callbackFailure = new IllegalStateException("subscriber cleanup failed");
+        IllegalStateException executionFailure = new IllegalStateException("scraper failed");
+        ThrowingSubscriber subscriber = new ThrowingSubscriber(callbackFailure);
+        WebScraper scraper = mock(WebScraper.class);
+        doThrow(executionFailure).when(scraper).execute(
+                org.mockito.ArgumentMatchers.any(DynamicScopeContext.class));
+
+        ScrapingHarvester harvester = createHarvester(
+                executionScope, eventBus, subscriber, scraper);
+
+        try {
+            harvester.execute(context -> { });
+            fail("Expected the primary scraper failure");
+        } catch (IllegalStateException expected) {
+            assertSame(expected, executionFailure);
+            assertEquals(expected.getSuppressed().length, 1);
+            Throwable cleanupFailure = expected.getSuppressed()[0];
+            assertNotNull(cleanupFailure.getCause());
+            assertSame(cleanupFailure.getCause(), callbackFailure);
+        }
+    }
+
+    private static ScrapingHarvester createHarvester(
+            final ExecutionScopeContext executionScope,
+            final EventBus eventBus,
+            final ThrowingSubscriber subscriber,
+            final WebScraper scraper) {
+        ContextFactory contextFactory = config -> new ScraperContext();
+        return new ScrapingHarvester(
+                () -> {
+                    executionScope.register(eventBus, subscriber);
+                    return scraper;
+                },
+                contextFactory,
+                null,
+                new ScraperScope(),
+                mock(Config.class),
+                () -> executionScope);
+    }
+
+    private static final class ThrowingSubscriber
+            implements ExecutionScopeContext.ScopedSubscriber {
+        private final RuntimeException failure;
+
+        private ThrowingSubscriber(final RuntimeException failure) {
+            this.failure = failure;
+        }
+
+        @Override
+        public void onScopeClosed() {
+            throw failure;
+        }
+
+        @Subscribe
+        public void onEvent(final Object event) {
+            // Registration is exercised; no event delivery is needed in this test.
+        }
+    }
+}

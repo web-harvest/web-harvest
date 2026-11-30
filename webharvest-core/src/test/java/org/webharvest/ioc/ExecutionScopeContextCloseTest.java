@@ -1,0 +1,166 @@
+/*
+ Copyright (c) 2006-2026 the original author or authors.
+ All rights reserved.
+ */
+
+package org.webharvest.ioc;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.testng.annotations.Test;
+import org.webharvest.Harvester;
+
+import com.google.common.eventbus.EventBus;
+import com.google.common.eventbus.Subscribe;
+
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertSame;
+import static org.testng.Assert.fail;
+
+/** Regression tests for execution-scoped subscriber retirement. */
+public class ExecutionScopeContextCloseTest {
+
+    @Test
+    public void unregistersSubscriberWhenScopeCloseHookFails() {
+        EventBus eventBus = new EventBus();
+        ExecutionScopeContext context = new ExecutionScopeContext();
+        ThrowingScopedSubscriber subscriber = new ThrowingScopedSubscriber();
+
+        context.begin(mock(Harvester.class));
+        context.register(eventBus, subscriber);
+
+        try {
+            context.close();
+            fail("Expected the scope close hook failure to be reported");
+        } catch (IllegalStateException expected) {
+            assertNotNull(expected.getCause());
+            assertEquals(expected.getCause().getMessage(), "close hook failed");
+        }
+
+        eventBus.post("after-close");
+        assertEquals(subscriber.closeCalls.get(), 1);
+        assertEquals(subscriber.deliveries.get(), 0,
+            "A subscriber must not receive events after successful unregistration");
+
+        // Successful unregistration removes the registration even when its hook failed.
+        // Repeated close must therefore be harmless and must not invoke the hook again.
+        context.close();
+        assertEquals(subscriber.closeCalls.get(), 1);
+    }
+
+    @Test
+    public void retriesFailedUnregistrationAndPromotesFatalFailure() {
+        EventBus eventBus = mock(EventBus.class);
+        ExecutionScopeContext context = new ExecutionScopeContext();
+        RuntimeException callbackFailure = new IllegalStateException("callback failed");
+        AssertionError unregisterFailure = new AssertionError("unregister failed");
+        ThrowOnceScopedSubscriber subscriber =
+            new ThrowOnceScopedSubscriber(callbackFailure);
+
+        context.begin(mock(Harvester.class));
+        context.register(eventBus, subscriber);
+        doThrow(unregisterFailure).doNothing().when(eventBus).unregister(subscriber);
+
+        try {
+            context.close();
+            fail("Expected the fatal unregistration failure to be reported");
+        } catch (AssertionError expected) {
+            assertSame(expected, unregisterFailure);
+            assertEquals(expected.getSuppressed().length, 1);
+            assertSame(expected.getSuppressed()[0], callbackFailure);
+        }
+
+        // Failed unregister remains tracked; the next close retries it.
+        context.close();
+        context.close();
+        assertEquals(subscriber.closeCalls.get(), 2);
+        verify(eventBus, times(2)).unregister(subscriber);
+    }
+
+    @Test
+    public void doesNotSelfSuppressWhenSubscribersShareTheSameFailure() {
+        EventBus eventBus = mock(EventBus.class);
+        ExecutionScopeContext context = new ExecutionScopeContext();
+        RuntimeException sharedFailure = new IllegalStateException("shared failure");
+
+        context.begin(mock(Harvester.class));
+        context.register(eventBus, new SharedFailureSubscriber(sharedFailure));
+        context.register(eventBus, new SharedFailureSubscriber(sharedFailure));
+
+        try {
+            context.close();
+            fail("Expected the shared callback failure to be reported");
+        } catch (IllegalStateException expected) {
+            assertSame(expected.getCause(), sharedFailure);
+            assertEquals(sharedFailure.getSuppressed().length, 0);
+        }
+        verify(eventBus, times(2)).unregister(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    public void closesPlainSubscriberWithoutScopedCallback() {
+        EventBus eventBus = mock(EventBus.class);
+        ExecutionScopeContext context = new ExecutionScopeContext();
+        Object subscriber = new Object();
+
+        context.begin(mock(Harvester.class));
+        context.register(eventBus, subscriber);
+        context.close();
+
+        verify(eventBus).unregister(subscriber);
+    }
+
+    private static final class ThrowingScopedSubscriber
+            implements ExecutionScopeContext.ScopedSubscriber {
+        private final AtomicInteger closeCalls = new AtomicInteger();
+        private final AtomicInteger deliveries = new AtomicInteger();
+
+        @Override
+        public void onScopeClosed() {
+            closeCalls.incrementAndGet();
+            throw new IllegalStateException("close hook failed");
+        }
+
+        @Subscribe
+        public void onMessage(final String message) {
+            deliveries.incrementAndGet();
+        }
+    }
+
+    private static final class ThrowOnceScopedSubscriber
+            implements ExecutionScopeContext.ScopedSubscriber {
+        private final AtomicInteger closeCalls = new AtomicInteger();
+        private final RuntimeException failure;
+
+        private ThrowOnceScopedSubscriber(final RuntimeException failure) {
+            this.failure = failure;
+        }
+
+        @Override
+        public void onScopeClosed() {
+            if (closeCalls.incrementAndGet() == 1) {
+                throw failure;
+            }
+        }
+    }
+
+    private static final class SharedFailureSubscriber
+            implements ExecutionScopeContext.ScopedSubscriber {
+        private final RuntimeException failure;
+
+        private SharedFailureSubscriber(final RuntimeException failure) {
+            this.failure = failure;
+        }
+
+        @Override
+        public void onScopeClosed() {
+            throw failure;
+        }
+    }
+}

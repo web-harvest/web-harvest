@@ -127,73 +127,95 @@ public abstract class AbstractPlugin implements Plugin {
         // Bug #5 Fix: Wrap execution in try-finally to ensure cleanup always runs
         Variable result = null;
         Throwable executionError = null;
+        boolean cleanupOnlyFailure = false;
         try {
             result = doExecute(context);
-            return result;
         } catch (ScraperExecutionExitException e) {
             // A requested scraper exit is control flow, not a plugin failure.
             executionError = e;
             throw e;
         } catch (Exception e) {
             executionError = e;
-            
-            // Bug #24: Publish PluginExecutionFailedEvent
-            if (eventBus != null && session != null) {
-                try {
-                    long executionTimeMs = System.currentTimeMillis() - startTimeMs;
-                    eventBus.post(new PluginExecutionFailedEvent(
-                        session, pluginName, getClass(), executionTimeMs, e));
-                    
-                    // Record metrics
-                    session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
-                } catch (Exception eventEx) {
-                    LOGGER.warn("Failed to publish PluginExecutionFailedEvent: {}", eventEx.getMessage());
-                }
-            }
-            
             if (e instanceof InterruptedException) {
                 throw (InterruptedException) e;
             }
             throw new RuntimeException("Plugin execution failed: " + e.getMessage(), e);
+        } catch (Error e) {
+            executionError = e;
+            throw e;
         } finally {
             // A nested plugin may already have restored the interrupt flag.
             // Clear it while this lifecycle performs its own cleanup, then restore it below.
-            if (executionError instanceof InterruptedException
-                    && !(executionError instanceof ScraperExecutionExitException)) {
+            final boolean restoreInterrupt = executionError instanceof InterruptedException;
+            if (restoreInterrupt) {
                 Thread.interrupted();
             }
 
-            // Bug #24: Publish PluginExecutionCompletedEvent on success
-            if (executionError == null && eventBus != null && session != null) {
+            try {
+                // Preserve the execution outcome and retain cleanup failures
+                // as suppressed evidence. Cleanup failure after successful
+                // execution is itself a failed plugin execution.
                 try {
-                    long executionTimeMs = System.currentTimeMillis() - startTimeMs;
-                    eventBus.post(new PluginExecutionCompletedEvent(
-                        session, pluginName, getClass(), executionTimeMs, result));
-                    
-                    // Record metrics
-                    session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
-                } catch (Exception eventEx) {
-                    LOGGER.warn("Failed to publish PluginExecutionCompletedEvent: {}", eventEx.getMessage());
+                    doCleanup();
+                } catch (RuntimeException | Error cleanupEx) {
+                    if (executionError == null) {
+                        executionError = cleanupEx;
+                        cleanupOnlyFailure = true;
+                    } else if (executionError != cleanupEx) {
+                        executionError.addSuppressed(cleanupEx);
+                        LOGGER.warn("Cleanup failed for plugin {}; attached to the primary execution failure",
+                            getClass().getSimpleName(), cleanupEx);
+                    }
+                }
+
+                // Publish one terminal failure only after cleanup has completed,
+                // so observers receive the same primary throwable (including any
+                // suppressed cleanup failure) that the caller will observe.
+                if (executionError != null
+                        && !(executionError instanceof ScraperExecutionExitException)
+                        && eventBus != null && session != null) {
+                    try {
+                        long executionTimeMs = System.currentTimeMillis() - startTimeMs;
+                        eventBus.post(new PluginExecutionFailedEvent(
+                            session, pluginName, getClass(), executionTimeMs, executionError));
+                        session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
+                    } catch (RuntimeException | Error reportingFailure) {
+                        if (executionError != reportingFailure) {
+                            executionError.addSuppressed(reportingFailure);
+                        }
+                        LOGGER.warn("Failed to publish PluginExecutionFailedEvent for plugin {}",
+                            getClass().getSimpleName(), reportingFailure);
+                    }
+                }
+
+                if (cleanupOnlyFailure) {
+                    if (executionError instanceof RuntimeException) {
+                        throw (RuntimeException) executionError;
+                    }
+                    throw (Error) executionError;
+                }
+            } finally {
+                // Always restore cancellation state, even when cleanup fails.
+                if (restoreInterrupt) {
+                    Thread.currentThread().interrupt();
                 }
             }
-            
-            // Bug #5: Cleanup must be called even when doExecute() throws exception
-            // This ensures resources are released and metrics are recorded
-            try {
-                doCleanup();
-            } catch (Exception cleanupEx) {
-                LOGGER.warn("Cleanup failed for plugin {}: {}", 
-                    getClass().getSimpleName(), cleanupEx.getMessage());
-                // Don't re-throw cleanup exceptions - original exception takes precedence
-            }
+        }
 
-            // Restore only after cleanup: nested plugin cancellation must not
-            // make this plugin's cleanup run with the interrupt flag already set.
-            if (executionError instanceof InterruptedException
-                    && !(executionError instanceof ScraperExecutionExitException)) {
-                Thread.currentThread().interrupt();
+        // Completion is observable only after plugin cleanup succeeds.
+        if (eventBus != null && session != null) {
+            try {
+                long executionTimeMs = System.currentTimeMillis() - startTimeMs;
+                eventBus.post(new PluginExecutionCompletedEvent(
+                    session, pluginName, getClass(), executionTimeMs, result));
+
+                // Record metrics
+                session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
+            } catch (Exception eventEx) {
+                LOGGER.warn("Failed to publish PluginExecutionCompletedEvent: {}", eventEx.getMessage());
             }
         }
+        return result;
     }
 
     /**

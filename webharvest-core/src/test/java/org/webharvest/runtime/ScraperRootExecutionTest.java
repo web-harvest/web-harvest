@@ -2,6 +2,7 @@ package org.webharvest.runtime;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 
 import java.util.Collections;
@@ -16,6 +17,7 @@ import org.webharvest.definition.Config;
 import org.webharvest.definition.ConfigSource;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.PluginConfigurationTree;
+import org.webharvest.exception.ScraperExecutionInterruptedException;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -74,6 +76,35 @@ public class ScraperRootExecutionTest {
             "Scripting language should be applied from root configuration");
         assertTrue(context.containsVar("configResult"), "Root execution should expose configResult variable");
         assertNotNull(context.getVar("testExecuted"), "Child plugin should set variable in context");
+    }
+
+    @Test
+    public void interruptedPluginExecutionPropagatesAndRestoresWorkerInterruptFlag() {
+        final InterruptedException interruption = new InterruptedException("plugin interrupted");
+        DefaultPluginConfiguration rootConfig = new DefaultPluginConfiguration(
+            "config", "http://org.webharvest/schema/2.1/core", "config");
+        PluginConfigurationTree rootTree = new PluginConfigurationTree(rootConfig, "config", null);
+        ScraperContext context = new ScraperContext();
+        context.setConfig(new StubConfig(rootTree));
+
+        Scraper interruptedScraper = new Scraper(new EventBus(), new RootConfigurationExecutor() {
+            @Override
+            void execute(PluginConfigurationTree tree, DynamicScopeContext executionContext)
+                    throws InterruptedException {
+                throw interruption;
+            }
+        });
+
+        try {
+            interruptedScraper.execute(context);
+            org.testng.Assert.fail("Interrupted execution must not be reported as a normal return");
+        } catch (ScraperExecutionInterruptedException actual) {
+            assertSame(actual.getCause(), interruption);
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "The worker interrupt flag must be restored before propagation");
+        } finally {
+            Thread.interrupted();
+        }
     }
 
     private static final class StubConfig implements Config {

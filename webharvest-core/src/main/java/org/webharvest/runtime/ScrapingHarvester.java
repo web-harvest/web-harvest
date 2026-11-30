@@ -33,21 +33,23 @@
 
 package org.webharvest.runtime;
 
-import com.google.common.eventbus.EventBus;
-import com.google.inject.Inject;
-import com.google.inject.Provider;
+import java.util.UUID;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.Harvester;
 import org.webharvest.definition.Config;
 import org.webharvest.ioc.ContextFactory;
+import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.ioc.ScopeAttributeHolder;
 import org.webharvest.ioc.ScraperScope;
 import org.webharvest.ioc.Scraping;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 
-import java.util.UUID;
+import com.google.common.eventbus.EventBus;
+import com.google.inject.Inject;
+import com.google.inject.Provider;
 
 /**
  * Default implementation of {@link Harvester} interface aimed to perform data
@@ -57,15 +59,8 @@ import java.util.UUID;
  * instance that is obtained during invocation of
  * {@link #execute(org.webharvest.Harvester.ContextInitCallback)} method. Class
  * constructors are Guice aware and the dependencies are ment to be
- * automatically created. Unfortunately since the instance of this class is
- * produced by Guice dynamic factory the new instance will get injected its
- * dependencies but itself can not be a dependency to other container objects.
- * When instantiated with a help of Guice it provides additional behavior
- * introduced with {@link Scraping} annotated
- * {@link #execute(org.webharvest.Harvester.ContextInitCallback)} method. In
- * such situation invocation of this method automatically creates execution
- * scope so new instance of {@link WebScraper} object (and most of its
- * dependencies) lives within it.
+ * automatically created. Unfortunately since this instance is produced by a
+ * factory, it is not itself a dependency to other container objects.
  *
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT
@@ -80,28 +75,15 @@ public class ScrapingHarvester implements Harvester {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScrapingHarvester.class);
 
     private final Provider<WebScraper> scraperProvider;
-
     private final Config config;
-
     private final ContextFactory contextFactory;
-
     private final Provider<EventBus> eventBusProvider;
     private final ScraperScope scraperScope;
+    private final Provider<ExecutionScopeContext> executionScopeProvider;
 
     /**
-     * Class constructor expecting Guice
-     * {@link WebScraper} provider, {@link DynamicScopeContext} factory and
-     * {@link Config} as already loaded configuration.
-     *
-     * @param scraperProvider
-     *            the {@link WebScraper} provider.
-
-     * @param contextFactory
-     *            reference to a {@link DynamicScopeContext} factory.
-     * @param config
-     *            reference to the configuration {@link Config}.
-     * @param eventBusProvider
-     *            provider for the EventBus used for publishing plugin execution events (Bug #24)
+     * Compatibility constructor for direct callers that manage scope activation
+     * themselves. Runtime factory construction supplies the execution-scope provider.
      */
     @Inject
     public ScrapingHarvester(final Provider<WebScraper> scraperProvider,
@@ -109,11 +91,25 @@ public class ScrapingHarvester implements Harvester {
             final Provider<EventBus> eventBusProvider,
             final ScraperScope scraperScope,
             final Config config) {
+        this(scraperProvider, contextFactory, eventBusProvider, scraperScope, config, null);
+    }
+
+    /**
+     * Creates a harvester whose default-factory execution owns its scoped
+     * subscriber registrations from before WebScraper resolution until teardown.
+     */
+    public ScrapingHarvester(final Provider<WebScraper> scraperProvider,
+            final ContextFactory contextFactory,
+            final Provider<EventBus> eventBusProvider,
+            final ScraperScope scraperScope,
+            final Config config,
+            final Provider<ExecutionScopeContext> executionScopeProvider) {
         this.scraperProvider = scraperProvider;
         this.contextFactory = contextFactory;
         this.eventBusProvider = eventBusProvider;
         this.scraperScope = scraperScope;
         this.config = config;
+        this.executionScopeProvider = executionScopeProvider;
     }
 
     /**
@@ -124,9 +120,18 @@ public class ScrapingHarvester implements Harvester {
     public DynamicScopeContext execute(final ContextInitCallback callback) {
         ScopeAttributeHolder scopeHolder = new ScopeAttributeHolder();
         scraperScope.enter(scopeHolder);
-        try {
-            final WebScraper scraper = scraperProvider.get();
 
+        ExecutionScopeContext executionScope = null;
+        Throwable executionFailure = null;
+        try {
+            // The context must be active before resolving WebScraper: Guice's
+            // TypeListener registers its ScopedSubscribers during injection.
+            if (executionScopeProvider != null) {
+                executionScope = executionScopeProvider.get();
+                executionScope.begin(this);
+            }
+
+            final WebScraper scraper = scraperProvider.get();
             final DynamicScopeContext context = contextFactory.create(config);
 
             EventBus eventBus = null;
@@ -160,15 +165,66 @@ public class ScrapingHarvester implements Harvester {
                     }
                 }
                 return context;
-            } catch (RuntimeException | Error e) {
+            } catch (RuntimeException | Error failure) {
                 if (session != null) {
-                    session.markFailed(e);
+                    session.markFailed(failure);
                 }
-                throw e;
+                throw failure;
             }
+        } catch (RuntimeException | Error failure) {
+            executionFailure = failure;
+            throw failure;
         } finally {
-            scraperScope.exit();
+            Throwable cleanupFailure = null;
+            if (executionScope != null) {
+                try {
+                    executionScope.close();
+                } catch (Throwable failure) {
+                    cleanupFailure = appendFailure(cleanupFailure, failure);
+                }
+            }
+
+            try {
+                scraperScope.exit();
+            } catch (Throwable failure) {
+                cleanupFailure = appendFailure(cleanupFailure, failure);
+            }
+
+            if (cleanupFailure != null) {
+                if (executionFailure != null) {
+                    if (executionFailure != cleanupFailure) {
+                        executionFailure.addSuppressed(cleanupFailure);
+                    }
+                } else {
+                    throwCleanupFailure(cleanupFailure);
+                }
+            }
         }
     }
 
+    private static Throwable appendFailure(final Throwable first, final Throwable next) {
+        if (first == null) {
+            return next;
+        }
+        if (next instanceof Error && !(first instanceof Error)) {
+            if (next != first) {
+                next.addSuppressed(first);
+            }
+            return next;
+        }
+        if (first != next) {
+            first.addSuppressed(next);
+        }
+        return first;
+    }
+
+    private static void throwCleanupFailure(final Throwable failure) {
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
+        if (failure instanceof RuntimeException) {
+            throw (RuntimeException) failure;
+        }
+        throw new IllegalStateException("Harvester execution scope cleanup failed", failure);
+    }
 }

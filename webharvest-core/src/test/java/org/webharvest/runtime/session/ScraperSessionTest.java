@@ -86,6 +86,90 @@ public class ScraperSessionTest {
     }
 
     @Test(groups = {"unit", "session"})
+    public void markRunningRejectsContextOwnedByDifferentRuntime() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 1L);
+        ScraperSessionImpl session = new ScraperSessionImpl(
+            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+        when(mockContext.getExecutionOwner()).thenReturn(
+            new ExecutionOwner("runtime-b", "session-123", 1L));
+
+        try {
+            session.markRunning(mockContext);
+            fail("Expected a context from another runtime to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("execution owner"));
+        }
+        assertEquals(session.getStatus(), SessionStatus.PENDING);
+        assertNull(session.getContext());
+    }
+
+    @Test(groups = {"unit", "session"})
+    public void markRunningRejectsContextFromDifferentExecutionGeneration() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
+        ScraperSessionImpl session = new ScraperSessionImpl(
+            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+        when(mockContext.getExecutionOwner()).thenReturn(
+            new ExecutionOwner("runtime-a", "session-123", 1L));
+
+        try {
+            session.markRunning(mockContext);
+            fail("Expected a stale execution generation to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("execution owner"));
+        }
+        assertEquals(session.getStatus(), SessionStatus.PENDING);
+        assertNull(session.getContext());
+    }
+
+    @Test(groups = {"unit", "session"})
+    public void markRunningRejectsForeignTrackedSessionEvenWhenContextHasNoOwner() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
+        ScraperSessionImpl session = new ScraperSessionImpl(
+            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+        ScraperSessionImpl foreign = new ScraperSessionImpl(
+            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(),
+            new ExecutionOwner("runtime-b", "session-123", 2L));
+        when(mockContext.getSession()).thenReturn(foreign);
+
+        try {
+            session.markRunning(mockContext);
+            fail("Expected a tracked session owned by another runtime to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("tracked-session owner"));
+        }
+        assertEquals(session.getStatus(), SessionStatus.PENDING);
+        assertNull(session.getContext());
+    }
+
+    @Test(groups = {"unit", "session"})
+    public void markRunningAcceptsExactOwnerAndMatchingTrackedSession() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
+        ScraperSessionImpl session = new ScraperSessionImpl(
+            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+        when(mockContext.getExecutionOwner()).thenReturn(owner);
+        when(mockContext.getSession()).thenReturn(session);
+
+        session.markRunning(mockContext);
+
+        assertEquals(session.getStatus(), SessionStatus.RUNNING);
+        assertSame(session.getContext(), mockContext);
+    }
+
+    @Test(groups = {"unit", "session"})
+    public void markRunningPreservesLegacyOwnerlessContextWithMatchingTrackedSession() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
+        ScraperSessionImpl session = new ScraperSessionImpl(
+            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+        when(mockContext.getSession()).thenReturn(session);
+        // No context owner is exposed by this legacy path; the attached session is still authoritative.
+
+        session.markRunning(mockContext);
+
+        assertEquals(session.getStatus(), SessionStatus.RUNNING);
+        assertSame(session.getContext(), mockContext);
+    }
+
+    @Test(groups = {"unit", "session"})
     public void testMarkRunning_WhenNotPending_ThrowsIllegalStateException() {
         ScraperSessionImpl session = new ScraperSessionImpl("session-123", null, mockConfig);
         session.markRunning(mockContext);

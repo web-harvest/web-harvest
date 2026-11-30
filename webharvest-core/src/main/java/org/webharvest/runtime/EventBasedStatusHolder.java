@@ -33,10 +33,13 @@
 
 package org.webharvest.runtime;
 
+import org.webharvest.Harvester;
+import org.webharvest.events.HarvesterEvent;
 import org.webharvest.events.ScraperExecutionContinuedEvent;
 import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.events.ScraperExecutionPausedEvent;
 import org.webharvest.events.ScraperExecutionStoppedEvent;
+import org.webharvest.ioc.ExecutionScopeContext;
 
 import com.google.common.eventbus.Subscribe;
 import com.google.common.util.concurrent.Monitor;
@@ -58,9 +61,11 @@ import com.google.inject.Inject;
  * @since 2.1-SNAPSHOT
  * @version %I%, %G%
  */
-public class EventBasedStatusHolder implements StatusHolder {
+public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeContext.ScopedSubscriber {
 
     private final Monitor monitor;
+    private volatile Harvester executionOwner;
+    private volatile boolean executionActive = true;
     private final Monitor.Guard pauseGuard;
     private final Monitor.Guard continueGuard;
 
@@ -78,12 +83,22 @@ public class EventBasedStatusHolder implements StatusHolder {
      *            reference to {@link Monitor} which is going to be used to
      *            create {@link Monitor.Guard}s; must not be {@code null}
      */
-    @Inject
     public EventBasedStatusHolder(final Monitor monitor) {
+        this(monitor, (Harvester) null);
+    }
+
+    @Inject
+    public EventBasedStatusHolder(final Monitor monitor,
+                                  final ExecutionScopeContext executionScope) {
+        this(monitor, executionScope == null ? null : executionScope.getHarvester());
+    }
+
+    private EventBasedStatusHolder(final Monitor monitor, final Harvester executionOwner) {
         if (monitor == null) {
             throw new IllegalArgumentException("Monitor is mandatory.");
         }
         this.monitor = monitor;
+        this.executionOwner = executionOwner;
         this.pauseGuard = new Monitor.Guard(monitor) {
             @Override
             public boolean isSatisfied() {
@@ -110,9 +125,16 @@ public class EventBasedStatusHolder implements StatusHolder {
     @Subscribe
     public void pause(final ScraperExecutionPausedEvent event)
             throws InterruptedException {
+        if (!belongsToExecution(event)) {
+            return;
+        }
         try {
             monitor.enterWhen(pauseGuard);
-            status = ScraperState.PAUSED;
+            synchronized (this) {
+                if (belongsToExecution(event)) {
+                    status = ScraperState.PAUSED;
+                }
+            }
         } finally {
             monitor.leave();
         }
@@ -129,9 +151,16 @@ public class EventBasedStatusHolder implements StatusHolder {
     @Subscribe
     public void resume(final ScraperExecutionContinuedEvent event)
             throws InterruptedException {
+        if (!belongsToExecution(event)) {
+            return;
+        }
         try {
             monitor.enterWhen(continueGuard);
-            status = ScraperState.RUNNING;
+            synchronized (this) {
+                if (belongsToExecution(event)) {
+                    status = ScraperState.RUNNING;
+                }
+            }
         } finally {
             monitor.leave();
         }
@@ -146,7 +175,14 @@ public class EventBasedStatusHolder implements StatusHolder {
      */
     @Subscribe
     public void stop(final ScraperExecutionStoppedEvent event) {
-        status = ScraperState.STOPPED;
+        if (!belongsToExecution(event)) {
+            return;
+        }
+        synchronized (this) {
+            if (belongsToExecution(event)) {
+                status = ScraperState.STOPPED;
+            }
+        }
     }
 
     /**
@@ -158,7 +194,27 @@ public class EventBasedStatusHolder implements StatusHolder {
      */
     @Subscribe
     public void exit(final ScraperExecutionExitEvent event) {
-        status = ScraperState.EXIT;
+        if (!belongsToExecution(event)) {
+            return;
+        }
+        synchronized (this) {
+            if (belongsToExecution(event)) {
+                status = ScraperState.EXIT;
+            }
+        }
+    }
+
+    private boolean belongsToExecution(final HarvesterEvent event) {
+        // The one-argument constructor is retained for direct legacy use and
+        // unit tests. Guice-created scoped holders always capture an owner.
+        return executionActive && (executionOwner == null
+            || (event != null && event.getHarvester() == executionOwner));
+    }
+
+    @Override
+    public synchronized void onScopeClosed() {
+        executionActive = false;
+        executionOwner = null;
     }
 
     /**

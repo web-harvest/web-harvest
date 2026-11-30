@@ -48,6 +48,14 @@ public class ScraperExecutionExitEventTest {
     }
 
     @Test
+    public void carriesHarvesterOwnerWhenConstructedForAnExecution() {
+        org.webharvest.Harvester harvester = org.mockito.Mockito.mock(
+                org.webharvest.Harvester.class);
+        ScraperExecutionExitEvent event = new ScraperExecutionExitEvent(harvester, message);
+        assertSame("Unexpected Harvester owner.", harvester, event.getHarvester());
+    }
+
+    @Test
     public void getMessage() {
         final ScraperExecutionExitEvent event =
             new ScraperExecutionExitEvent(message);

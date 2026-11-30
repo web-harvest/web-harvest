@@ -7,6 +7,7 @@ import com.google.inject.Singleton;
 import org.webharvest.Harvester;
 import org.webharvest.definition.Config;
 import org.webharvest.ioc.ContextFactory;
+import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.ioc.HarvesterFactory;
 import org.webharvest.ioc.ScraperScope;
 
@@ -23,20 +24,37 @@ public final class DefaultHarvesterFactory implements HarvesterFactory {
     private final ContextFactory contextFactory;
     private final Provider<EventBus> eventBusProvider;
     private final ScraperScope scraperScope;
+    private final Provider<ExecutionScopeContext> executionScopeProvider;
 
     @Inject
     public DefaultHarvesterFactory(final Provider<WebScraper> scraperProvider,
                                    final ContextFactory contextFactory,
                                    final Provider<EventBus> eventBusProvider,
-                                   final ScraperScope scraperScope) {
+                                   final ScraperScope scraperScope,
+                                   final Provider<ExecutionScopeContext> executionScopeProvider) {
         this.scraperProvider = scraperProvider;
         this.contextFactory = contextFactory;
         this.eventBusProvider = eventBusProvider;
         this.scraperScope = scraperScope;
+        this.executionScopeProvider = executionScopeProvider;
+    }
+
+    /**
+     * Compatibility constructor for callers that assemble the factory directly.
+     * Container-managed factories should use the injected constructor so each
+     * Harvester receives its execution-scoped registration owner.
+     */
+    public DefaultHarvesterFactory(final Provider<WebScraper> scraperProvider,
+                                   final ContextFactory contextFactory,
+                                   final Provider<EventBus> eventBusProvider,
+                                   final ScraperScope scraperScope) {
+        this(scraperProvider, contextFactory, eventBusProvider, scraperScope, null);
     }
 
     @Override
     public Harvester create(final Config config) {
-        return new ScrapingHarvester(scraperProvider, contextFactory, eventBusProvider, scraperScope, config);
+        return new ScrapingHarvester(
+            scraperProvider, contextFactory, eventBusProvider, scraperScope,
+            config, executionScopeProvider);
     }
 }

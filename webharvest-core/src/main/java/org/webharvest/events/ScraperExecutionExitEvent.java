@@ -33,6 +33,8 @@
 
 package org.webharvest.events;
 
+import org.webharvest.Harvester;
+
 /**
  * Event informing that the execution of configuration has exited.
  *
@@ -40,7 +42,9 @@ package org.webharvest.events;
  * @since 2.1-SNAPSHOT
  * @version %I%, %G%
  */
-public final class ScraperExecutionExitEvent {
+public final class ScraperExecutionExitEvent implements HarvesterEvent {
+
+    private final Harvester harvester;
 
     private final String message;
 
@@ -52,10 +56,26 @@ public final class ScraperExecutionExitEvent {
      *            cause of execution's exit; must not be null.
      */
     public ScraperExecutionExitEvent(final String message) {
+        this(null, message);
+    }
+
+    /**
+     * Constructs an execution exit event addressed to one Harvester.
+     *
+     * @param harvester execution owner; must not be null
+     * @param message cause of execution's exit; must not be null
+     */
+    public ScraperExecutionExitEvent(final Harvester harvester, final String message) {
         if (message == null) {
             throw new IllegalArgumentException("Message must not be null.");
         }
+        this.harvester = harvester;
         this.message = message;
+    }
+
+    @Override
+    public Harvester getHarvester() {
+        return harvester;
     }
 
     /**
