@@ -72,6 +72,7 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
      * Holder instances are intentionally shared by reference.
      */
     public final class ScopeSnapshot {
+        private final AttributeHolderScope<AHT> owner = AttributeHolderScope.this;
         private final List<AHT> holders;
 
         private ScopeSnapshot(List<AHT> holders) {
@@ -93,7 +94,7 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
      * submitted to another thread. The snapshot does not capture thread locals
      * other than this scope and does not copy holder state.
      */
-    public ScopeSnapshot capture() {
+    public final ScopeSnapshot capture() {
         assertInScope();
         return new ScopeSnapshot(holder.get());
     }
@@ -103,8 +104,8 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
      * Installation is nest-safe and must be closed in LIFO order on the same
      * thread. Any scope that was already active on the worker is restored.
      */
-    public ScopeInstallation install(ScopeSnapshot snapshot) {
-        if (snapshot == null || snapshot.holders.isEmpty()) {
+    public final ScopeInstallation install(ScopeSnapshot snapshot) {
+        if (snapshot == null || snapshot.owner != this || snapshot.holders.isEmpty()) {
             throw new IllegalArgumentException("A non-empty scope snapshot is required");
         }
         Stack<AHT> previous = holder.get();
