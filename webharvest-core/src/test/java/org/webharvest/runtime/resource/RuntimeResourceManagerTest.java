@@ -1,5 +1,6 @@
 package org.webharvest.runtime.resource;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -271,6 +272,32 @@ public class RuntimeResourceManagerTest {
         } catch (java.util.concurrent.ExecutionException failure) {
             return failure.getCause();
         }
+    }
+
+    @Test
+    public void closeResultIdentifiesEveryFailedRuntimeResourceWithoutExceptionMessages() throws Exception {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        manager.register("database/pool", () -> {
+            throw new IOException("sensitive database endpoint");
+        });
+        manager.register("http/client", () -> {
+            throw new IllegalArgumentException("sensitive request detail");
+        });
+
+        RuntimeResourceManager.CloseResult result = manager.close(Duration.ofSeconds(2));
+
+        assertTrue(result.isComplete());
+        assertEquals(result.getFailures().size(), 2);
+        RuntimeResourceManager.CloseFailureDiagnostic first = result.getFailures().get(0);
+        RuntimeResourceManager.CloseFailureDiagnostic second = result.getFailures().get(1);
+        assertEquals(first.getResourceId(), "http/client");
+        assertEquals(first.getFailureType(), IllegalStateException.class.getName());
+        assertEquals(first.getCauseType(), IllegalArgumentException.class.getName());
+        assertEquals(second.getResourceId(), "database/pool");
+        assertEquals(second.getFailureType(), IllegalStateException.class.getName());
+        assertEquals(second.getCauseType(), IOException.class.getName());
+        assertTrue(result.getFailure() instanceof IllegalStateException,
+            "The aggregate Throwable remains available for detailed local diagnostics");
     }
 
     @Test

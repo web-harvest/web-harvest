@@ -30,6 +30,7 @@
 package org.webharvest.runtime.resource;
 
 import java.time.Duration;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -59,6 +60,7 @@ public final class RuntimeResourceManager implements AutoCloseable {
     private int activeCloseActions;
     private boolean closeCoordinatorFinished;
     private Throwable closeFailure;
+    private final List<CloseFailureDiagnostic> closeFailures = new ArrayList<>();
 
     /**
      * Registers one runtime-owned resource.
@@ -97,7 +99,7 @@ public final class RuntimeResourceManager implements AutoCloseable {
         if (closeImmediately) {
             Throwable failure = closeOne(resourceId, resource);
             if (trackLateClose) {
-                completeLateClose(failure);
+                completeLateClose(resourceId, failure);
             }
             IllegalStateException rejected = new IllegalStateException(
                 "Runtime resource manager is already closed: " + resourceId);
@@ -169,12 +171,12 @@ public final class RuntimeResourceManager implements AutoCloseable {
         }
 
         boolean completed = closeCompleted.await(timeoutNanos, TimeUnit.NANOSECONDS);
-        return new CloseResult(completed, getCloseFailure());
+        return new CloseResult(completed, getCloseFailure(), getCloseFailures());
     }
 
     /** Returns the current retirement outcome without waiting. */
     public CloseResult getCloseResult() {
-        return new CloseResult(closeCompleted.getCount() == 0, getCloseFailure());
+        return new CloseResult(closeCompleted.getCount() == 0, getCloseFailure(), getCloseFailures());
     }
 
     /** True only after every close action has returned and its outcome is published. */
@@ -203,6 +205,7 @@ public final class RuntimeResourceManager implements AutoCloseable {
                 Throwable closeError = closeOne(entry.getKey(), entry.getValue());
                 synchronized (this) {
                     if (closeError != null) {
+                        closeFailures.add(new CloseFailureDiagnostic(entry.getKey(), closeError));
                         closeFailure = mergeCloseFailure(closeFailure, closeError);
                     }
                     activeCloseActions--;
@@ -216,9 +219,10 @@ public final class RuntimeResourceManager implements AutoCloseable {
         }
     }
 
-    private void completeLateClose(Throwable failure) {
+    private void completeLateClose(String resourceId, Throwable failure) {
         synchronized (this) {
             if (failure != null) {
+                closeFailures.add(new CloseFailureDiagnostic(resourceId, failure));
                 closeFailure = mergeCloseFailure(closeFailure, failure);
             }
             activeCloseActions--;
@@ -238,14 +242,47 @@ public final class RuntimeResourceManager implements AutoCloseable {
         }
     }
 
+    private List<CloseFailureDiagnostic> getCloseFailures() {
+        synchronized (this) {
+            return Collections.unmodifiableList(new ArrayList<>(closeFailures));
+        }
+    }
+
+    /** Immutable identity and sanitized failure classification for one runtime resource. */
+    public static final class CloseFailureDiagnostic {
+        private final String resourceId;
+        private final String failureType;
+        private final String causeType;
+
+        private CloseFailureDiagnostic(String resourceId, Throwable failure) {
+            this.resourceId = resourceId;
+            this.failureType = failure.getClass().getName();
+            this.causeType = failure.getCause() == null ? null : failure.getCause().getClass().getName();
+        }
+
+        public String getResourceId() {
+            return resourceId;
+        }
+
+        public String getFailureType() {
+            return failureType;
+        }
+
+        public String getCauseType() {
+            return causeType;
+        }
+    }
+
     /** Immutable snapshot of runtime-resource retirement. */
     public static final class CloseResult {
         private final boolean complete;
         private final Throwable failure;
+        private final List<CloseFailureDiagnostic> failures;
 
-        private CloseResult(boolean complete, Throwable failure) {
+        private CloseResult(boolean complete, Throwable failure, List<CloseFailureDiagnostic> failures) {
             this.complete = complete;
             this.failure = failure;
+            this.failures = Collections.unmodifiableList(new ArrayList<>(failures));
         }
 
         public boolean isComplete() {
@@ -254,6 +291,14 @@ public final class RuntimeResourceManager implements AutoCloseable {
 
         public Throwable getFailure() {
             return failure;
+        }
+
+        /**
+         * Returns one sanitized failure record for every runtime resource whose
+         * close action failed, including rejected late registrations racing retirement.
+         */
+        public List<CloseFailureDiagnostic> getFailures() {
+            return failures;
         }
     }
 
