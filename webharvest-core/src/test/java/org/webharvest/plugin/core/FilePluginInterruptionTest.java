@@ -53,4 +53,59 @@ public class FilePluginInterruptionTest {
 
         assertFalse(Files.exists(output), "The interrupted file operation must not create its target");
     }
+
+    @Test
+    public void preInterruptedReadIsPropagatedInsteadOfEmptySuccess() throws Exception {
+        Path input = Files.createTempFile("file-read-interrupted-", ".txt");
+        Files.write(input, "content".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        try {
+            DefaultPluginConfiguration file = new DefaultPluginConfiguration("file", CORE_NAMESPACE, "file");
+            file.setProperty("path", input.toString());
+            file.setProperty("action", "read");
+            file.setProperty("type", "text");
+            file.setProperty("charset", "UTF-8");
+
+            FilePlugin plugin = new FilePlugin();
+            plugin.initialize(file);
+            Thread.currentThread().interrupt();
+            try {
+                plugin.execute(new ScraperContext());
+                fail("An interrupted read must not be converted to EmptyVariable success");
+            } catch (InterruptedException expected) {
+                assertTrue(Thread.currentThread().isInterrupted(),
+                        "The interrupt flag must remain set after the read is aborted");
+            } finally {
+                Thread.interrupted();
+            }
+        } finally {
+            Files.deleteIfExists(input);
+        }
+    }
+
+    @Test
+    public void preInterruptedDirectoryListingIsPropagatedInsteadOfEmptySuccess() throws Exception {
+        Path directory = Files.createTempDirectory("file-list-interrupted-");
+        try {
+            DefaultPluginConfiguration file = new DefaultPluginConfiguration("file", CORE_NAMESPACE, "file");
+            file.setProperty("path", directory.toString());
+            file.setProperty("action", "list");
+            file.setProperty("type", "text");
+
+            FilePlugin plugin = new FilePlugin();
+            plugin.initialize(file);
+            Thread.currentThread().interrupt();
+            try {
+                plugin.execute(new ScraperContext());
+                fail("An interrupted directory listing must not be converted to EmptyVariable success");
+            } catch (InterruptedException expected) {
+                assertTrue(Thread.currentThread().isInterrupted(),
+                        "The interrupt flag must remain set after the listing is aborted");
+            } finally {
+                Thread.interrupted();
+            }
+        } finally {
+            Files.deleteIfExists(directory);
+        }
+    }
 }
