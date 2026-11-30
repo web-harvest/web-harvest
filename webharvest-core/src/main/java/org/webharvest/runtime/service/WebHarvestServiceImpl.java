@@ -73,7 +73,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * the retained worker where possible; it never treats Future cancellation
  * itself as proof of quiescence.</p>
  */
-public class WebHarvestServiceImpl implements WebHarvestService {
+public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResourceRetirementTracked {
 
     private static final Logger LOG = LoggerFactory.getLogger(WebHarvestServiceImpl.class);
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 60;
@@ -292,6 +292,14 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         }
     }
 
+    /**
+     * Package-private seam for deterministic tests of interruption in the
+     * detached resource-drain coordinator. Production services leave it empty.
+     */
+    void beforeResourceDrain() {
+        // No-op in production.
+    }
+
     private void executeSession(SessionTask task) {
         ScraperSessionImpl session = task.session;
         ScheduledFuture<?> timeoutFuture = null;
@@ -430,9 +438,9 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         }
 
         if (!shutdownResourceAbortExecutor(deadline)) {
-            logIncompleteShutdown("resource abort callbacks", tasks);
-            throw new IllegalStateException("WebHarvestService has resource abort callbacks that did not terminate "
-                + "within " + SHUTDOWN_TIMEOUT_SECONDS + " seconds");
+            logIncompleteShutdown("resource abort callbacks or runtime resource retirement", tasks);
+            throw new IllegalStateException("WebHarvestService resource abort callbacks or runtime resource "
+                + "retirement did not complete within " + SHUTDOWN_TIMEOUT_SECONDS + " seconds");
         }
         finalizeTimeoutSchedulerIfQuiescent();
         LOG.info("WebHarvestService shut down after all accepted tasks and resource-drain paths completed");
@@ -504,7 +512,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             logIncompleteShutdown(!submissionsSettled ? "submission dispatch"
                 : !executorTerminated ? "executor termination" : "worker exit or resource drain", tasks);
         } else if (!abortDispatcherTerminated) {
-            logIncompleteShutdown("resource abort callbacks", tasks);
+            logIncompleteShutdown("resource abort callbacks or runtime resource retirement", tasks);
         } else {
             finalizeTimeoutSchedulerIfQuiescent();
         }
@@ -606,27 +614,37 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         resourceAbortExecutor.shutdown();
         boolean terminated = resourceAbortExecutor.awaitTermination(
             remainingNanos(deadline), TimeUnit.NANOSECONDS);
-        if (terminated) {
-            // Runtime registrations and resources are retired only after workers,
-            // resource drains, and asynchronous abort callbacks have quiesced.
-            retireRuntimeComponents();
+        if (!terminated) {
+            return false;
         }
-        return terminated;
+        // Runtime registrations and resources are retired only after workers,
+        // resource drains, and asynchronous abort callbacks have quiesced.
+        return retireRuntimeComponents(deadline);
     }
 
     /**
      * Attempts every runtime retirement action and preserves all failures.
      * A fatal Error remains primary even when a later resource close also fails.
      */
-    private void retireRuntimeComponents() {
+    private boolean retireRuntimeComponents(long deadline) throws InterruptedException {
         Throwable failure = null;
+        boolean resourcesCompleted = true;
         try {
             registrationCoordinator.close();
         } catch (RuntimeException | Error registrationFailure) {
             failure = appendRetirementFailure(failure, registrationFailure);
         }
         try {
-            runtimeResourceManager.close();
+            RuntimeResourceManager.CloseResult result = runtimeResourceManager.close(
+                Duration.ofNanos(remainingNanos(deadline)));
+            if (!result.isComplete()) {
+                LOG.warn("Runtime resource retirement exceeded the shutdown wait budget; "
+                    + "close actions remain in progress");
+                resourcesCompleted = false;
+            }
+            if (result.getFailure() != null) {
+                failure = appendRetirementFailure(failure, result.getFailure());
+            }
         } catch (RuntimeException | Error resourceFailure) {
             failure = appendRetirementFailure(failure, resourceFailure);
         }
@@ -636,6 +654,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
             failure = appendRetirementFailure(failure, schedulerFailure);
         }
         rethrowRetirementFailure(failure);
+        return resourcesCompleted;
     }
 
     private static Throwable appendRetirementFailure(final Throwable current,
@@ -722,8 +741,18 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                 awaitTerminationUninterruptibly(executorService);
                 resourceAbortExecutor.shutdown();
                 awaitTerminationUninterruptibly(resourceAbortExecutor);
-                retireRuntimeComponents();
-                LOG.info("Deferred WebHarvestService runtime finalization completed after worker-initiated shutdown");
+                boolean retired = retireRuntimeComponents(
+                    System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
+                if (retired) {
+                    LOG.info("Deferred WebHarvestService runtime finalization completed after worker-initiated shutdown");
+                } else {
+                    LOG.error("Deferred runtime finalization exceeded its bounded resource-retirement wait; "
+                        + "provider close actions remain in progress");
+                }
+            } catch (InterruptedException interruption) {
+                Thread.currentThread().interrupt();
+                LOG.error("Deferred runtime finalization was interrupted; runtime retirement outcome is incomplete",
+                    interruption);
             } catch (RuntimeException | Error failure) {
                 LOG.error("Deferred runtime finalization failed; runtime retirement outcome is incomplete", failure);
                 if (failure instanceof Error) {
@@ -733,6 +762,11 @@ public class WebHarvestServiceImpl implements WebHarvestService {
         }, "webharvest-runtime-finalizer-" + runtimeId);
         finalizer.setDaemon(true);
         finalizer.start();
+    }
+
+    @Override
+    public RuntimeResourceManager.CloseResult getRuntimeResourceRetirementResult() {
+        return runtimeResourceManager.getCloseResult();
     }
 
     @Override
@@ -922,6 +956,7 @@ public class WebHarvestServiceImpl implements WebHarvestService {
                     }
                 }
                 try {
+                    beforeResourceDrain();
                     drainResources(RESOURCE_DRAIN_BUDGET);
                 } catch (RuntimeException | Error failure) {
                     drainFailure = failure;
