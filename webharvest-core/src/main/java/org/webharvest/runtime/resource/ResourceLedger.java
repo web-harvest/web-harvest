@@ -748,50 +748,89 @@ public final class ResourceLedger {
             } else {
                 requestClose();
             }
+
             boolean performClose = false;
             synchronized (entry) {
-                if (entry.state == State.CLOSED || entry.state == State.CLOSE_FAILED
-                    || entry.state == State.DRAINING) {
+                if (entry.state == State.CLOSED || entry.state == State.CLOSE_FAILED) {
                     return snapshot(entry);
                 }
-                while ((entry.scope != Scope.GENERATION && !entry.ownerQuiescent)
-                    || !entry.activeLeases.isEmpty() || entry.abortInProgress) {
+                while (entry.state != State.DRAINING
+                    && ((entry.scope != Scope.GENERATION && !entry.ownerQuiescent)
+                        || !entry.activeLeases.isEmpty() || entry.abortInProgress)) {
                     long remaining = timeoutNanos - (System.nanoTime() - started);
                     if (remaining <= 0) {
                         entry.state = State.QUARANTINED;
                         return snapshot(entry);
                     }
                     TimeUnit.NANOSECONDS.timedWait(entry, remaining);
+                    if (entry.state == State.CLOSED || entry.state == State.CLOSE_FAILED) {
+                        return snapshot(entry);
+                    }
                 }
-                entry.state = State.DRAINING;
-                performClose = true;
+                if (entry.state != State.DRAINING) {
+                    entry.state = State.DRAINING;
+                    performClose = true;
+                }
             }
 
             if (performClose) {
-                try {
-                    if (entry.closeAction != null) {
-                        entry.closeAction.close();
+                startCloseAction();
+            }
+
+            synchronized (entry) {
+                while (entry.state == State.DRAINING) {
+                    long remaining = timeoutNanos - (System.nanoTime() - started);
+                    if (remaining <= 0) {
+                        return snapshot(entry);
                     }
-                    synchronized (entry) {
-                        entry.state = State.CLOSED;
-                        entry.notifyAll();
-                    }
-                } catch (Throwable failure) {
-                    if (failure instanceof InterruptedException) {
-                        Thread.currentThread().interrupt();
-                    }
-                    synchronized (entry) {
-                        entry.closeFailure = failure;
-                        entry.state = State.CLOSE_FAILED;
-                        entry.notifyAll();
-                    }
-                    if (failure instanceof Error) {
-                        throw (Error) failure;
-                    }
+                    TimeUnit.NANOSECONDS.timedWait(entry, remaining);
                 }
+                if (entry.state == State.CLOSE_FAILED && entry.closeFailure instanceof Error) {
+                    throw (Error) entry.closeFailure;
+                }
+                return snapshot(entry);
+            }
+        }
+
+        /**
+         * Runs provider close outside the caller's bounded drain wait. A timeout
+         * leaves the entry DRAINING; later drain calls observe the same close
+         * attempt and never dispatch a duplicate close action.
+         */
+        private void startCloseAction() {
+            if (entry.closeAction == null) {
+                completeClose(null);
+                return;
+            }
+            Thread closer = new Thread(() -> {
+                Throwable failure = null;
+                try {
+                    entry.closeAction.close();
+                } catch (Throwable closeFailure) {
+                    failure = closeFailure;
+                }
+                completeClose(failure);
+            }, "webharvest-resource-close");
+            closer.setDaemon(true);
+            try {
+                closer.start();
+            } catch (Throwable dispatchFailure) {
+                completeClose(dispatchFailure);
+            }
+        }
+
+        private void completeClose(Throwable failure) {
+            if (failure instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
             }
             synchronized (entry) {
-                return snapshot(entry);
+                if (failure == null) {
+                    entry.state = State.CLOSED;
+                } else {
+                    entry.closeFailure = failure;
+                    entry.state = State.CLOSE_FAILED;
+                }
+                entry.notifyAll();
             }
         }
 
