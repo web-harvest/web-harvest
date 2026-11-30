@@ -124,7 +124,7 @@ public final class ResourceLedger {
         this.runtimeId = runtimeId;
         this.abortExecutor = Objects.requireNonNull(abortExecutor, "Abort executor cannot be null");
         AtomicInteger closeThreadSequence = new AtomicInteger();
-        this.closeExecutor = new ThreadPoolExecutor(0, 2, 30L, TimeUnit.SECONDS,
+        this.closeExecutor = new ThreadPoolExecutor(2, 2, 30L, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(128), runnable -> {
                 Thread thread = new Thread(runnable,
                     "webharvest-resource-close-" + closeThreadSequence.incrementAndGet());
