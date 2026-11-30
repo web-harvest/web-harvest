@@ -6,6 +6,7 @@ package org.webharvest.runtime.session;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Immutable, owner-bound monotonic deadline shared by nested work in one execution.
@@ -46,10 +47,12 @@ public final class ExecutionDeadline {
         return new ExecutionDeadline(owner, true, System.nanoTime() + timeoutNanos);
     }
 
+    /** Returns the immutable owner to which this deadline belongs. */
     public ExecutionOwner getOwner() {
         return owner;
     }
 
+    /** Returns whether this execution has a finite time budget. */
     public boolean isBounded() {
         return bounded;
     }
@@ -62,10 +65,12 @@ public final class ExecutionDeadline {
         return Math.max(0L, deadlineNanos - System.nanoTime());
     }
 
-    public Duration remainingDuration() {
-        return bounded ? Duration.ofNanos(remainingNanos()) : null;
+    /** Returns the remaining duration, or an empty value for an unbounded execution. */
+    public Optional<Duration> remainingDuration() {
+        return bounded ? Optional.of(Duration.ofNanos(remainingNanos())) : Optional.empty();
     }
 
+    /** Returns true when the finite monotonic budget has elapsed. */
     public boolean isExpired() {
         return bounded && remainingNanos() == 0L;
     }
