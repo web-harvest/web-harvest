@@ -61,6 +61,7 @@ import com.google.inject.Inject;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.slf4j.Logger;
@@ -325,12 +326,21 @@ public class HttpPlugin extends AbstractPlugin {
                     throw new IllegalStateException(
                         "HTTP provider does not support execution-owned request cancellation");
                 }
+                Duration requestTimeout = Duration.ofMillis(timeoutMillis);
+                ExecutionDeadline deadline = context.getExecutionDeadline();
+                if (deadline != null) {
+                    requestTimeout = deadline.cap(requestTimeout);
+                    if (requestTimeout.isZero()) {
+                        throw new IllegalStateException(
+                            "Execution deadline expired before HTTP request");
+                    }
+                }
                 response = ((ExecutionAwareHttpService) httpService).request(
                     normalizedMethod,
                     urlWithParams,
                     body,
                     headers,
-                    Duration.ofMillis(timeoutMillis),
+                    requestTimeout,
                     context.getResourceAccess());
             } else if ("GET".equals(normalizedMethod)) {
                 response = httpService.get(urlWithParams, headers);
