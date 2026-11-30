@@ -260,7 +260,30 @@ public class FtpClientResourceTest {
         LedgerExecutionResourceCoordinator resources =
             new LedgerExecutionResourceCoordinator(ledger, owner);
         DynamicScopeContext context = mock(DynamicScopeContext.class);
-        when(context.getResourceAccess()).thenReturn(resources.getAccess());
+        ExecutionResourceAccess delegate = resources.getAccess();
+        AtomicReference<ExecutionResourceAccess.OperationResource> operationHandle = new AtomicReference<>();
+        ExecutionResourceAccess access = new ExecutionResourceAccess() {
+            @Override
+            public org.webharvest.runtime.session.ExecutionOwner getOwner() {
+                return delegate.getOwner();
+            }
+
+            @Override
+            public ResourceHandle registerSessionResource(String resourceId,
+                    AbortAction abortAction, CloseAction closeAction) {
+                return delegate.registerSessionResource(resourceId, abortAction, closeAction);
+            }
+
+            @Override
+            public OperationResource registerOperationResource(String resourceId,
+                    AbortAction abortAction, CloseAction closeAction) {
+                OperationResource registered = delegate.registerOperationResource(
+                    resourceId, abortAction, closeAction);
+                operationHandle.set(registered);
+                return registered;
+            }
+        };
+        when(context.getResourceAccess()).thenReturn(access);
 
         ExecutorService worker = Executors.newSingleThreadExecutor();
         FtpClientResource resource = null;
@@ -280,6 +303,12 @@ public class FtpClientResourceTest {
             // GRACE closes admission and requests provider abort, but it does not
             // claim owner quiescence or retire the operation while its lease is held.
             resources.requestTermination();
+            ExecutionResourceAccess.OperationResource registered = operationHandle.get();
+            assertNotNull(registered, "The FTP client must be registered with the real execution ledger");
+            assertEquals(registered.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED,
+                "The active FTP operation must remain quarantined while its worker still holds a lease");
+            assertEquals(registered.getActiveLeaseCount(), 1,
+                "The unresolved FTP transfer must retain its operation lease");
             assertTrue(dataClosed.await(3, TimeUnit.SECONDS),
                 "GRACE must close the tracked data socket and unblock the local server");
             assertFalse(client.isConnected(),
@@ -299,6 +328,9 @@ public class FtpClientResourceTest {
             resource = null;
             assertTrue(ledger.awaitExecutionResourcesRetired(java.time.Duration.ofSeconds(3)),
                 "The ledger must publish operation retirement after asynchronous provider close completes");
+            assertEquals(registered.getState(), ExecutionResourceAccess.ResourceState.CLOSED,
+                "The operation must reach CLOSED only after worker exit and lease release");
+            assertTrue(registered.isRetired(), "The exact FTP registration token must be retired");
             assertEquals(ledger.size(), 0,
                 "The operation resource may retire only after the worker has exited, its lease is released, "
                     + "and provider close completes");
