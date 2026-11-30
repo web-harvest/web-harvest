@@ -464,7 +464,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
-    public void resourceDrainRunsOnCleanupCoordinatorAfterSessionWorkerInvocationReturns()
+    public void resourceCloseRunsOnBoundedCloseWorkerAfterSessionWorkerInvocationReturns()
             throws Exception {
         EventBus eventBus = new EventBus();
         AtomicReference<Thread> workerThread = new AtomicReference<>();
@@ -493,7 +493,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertNotNull(closeThread.get());
             assertTrue(workerThread.get() != closeThread.get(),
                 "Resource close must run on the separate cleanup coordinator, not the session worker");
-            assertTrue(closeThread.get().getName().startsWith("webharvest-session-cleanup-"));
+            assertTrue(closeThread.get().getName().startsWith("webharvest-resource-close-"),
+                "Provider close must run on the bounded resource-close executor");
         } finally {
             service.shutdown();
         }
