@@ -2,6 +2,10 @@ package org.webharvest.plugin.ftp;
 
 import org.apache.commons.net.ftp.FTPClient;
 import org.testng.annotations.Test;
+import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ExecutionOwner;
+
+import java.time.Duration;
 
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
@@ -38,6 +42,34 @@ public class FtpClientFactoryTest {
         assertEquals(client.getConnectTimeout(), FtpClientFactory.CONNECT_TIMEOUT_MILLIS);
         assertEquals(client.getDefaultTimeout(), FtpClientFactory.CONTROL_TIMEOUT_MILLIS);
         assertEquals(client.getDataTimeout().toMillis(), (long) FtpClientFactory.DATA_TIMEOUT_MILLIS);
+    }
+
+    @Test
+    public void factoryCapsAllTransportTimeoutsToRemainingExecutionBudget() {
+        ExecutionOwner owner = new ExecutionOwner("ftp-test-runtime", "ftp-test-session", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, Duration.ofSeconds(2));
+
+        FTPClient client = FtpClientFactory.create(deadline);
+
+        assertTrue(client.getConnectTimeout() > 0);
+        assertTrue(client.getConnectTimeout() <= 2_000);
+        assertTrue(client.getDefaultTimeout() > 0);
+        assertTrue(client.getDefaultTimeout() <= 2_000);
+        assertTrue(client.getDataTimeout().toMillis() > 0);
+        assertTrue(client.getDataTimeout().toMillis() <= 2_000L);
+    }
+
+    @Test
+    public void factoryRejectsExpiredExecutionBeforeOpeningFtpConnection() {
+        ExecutionOwner owner = new ExecutionOwner("ftp-test-runtime", "ftp-test-session", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, Duration.ZERO);
+
+        try {
+            FtpClientFactory.create(deadline);
+            throw new AssertionError("An expired execution must not create an FTP transport");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("deadline expired"));
+        }
     }
 
 }
