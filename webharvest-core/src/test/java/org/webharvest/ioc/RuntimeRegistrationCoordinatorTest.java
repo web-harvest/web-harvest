@@ -47,6 +47,7 @@ import org.webharvest.Harvester;
 import org.webharvest.ScrapingAware;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.service.WebHarvestService;
 
 import com.google.common.eventbus.EventBus;
@@ -344,6 +345,86 @@ public class RuntimeRegistrationCoordinatorTest {
         eventBus.post("after-retry");
         assertEquals(retained.events.get(), 1,
             "A later close must retry and retire the failed registration");
+    }
+
+    @Test
+    public void retiringOneRuntimeLeavesAnotherRuntimeOnSharedEventBusAndResourcesAlive() {
+        EventBus sharedEventBus = new EventBus();
+        RuntimeRegistrationCoordinator runtimeA =
+            new RuntimeRegistrationCoordinator(sharedEventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        RuntimeRegistrationCoordinator runtimeB =
+            new RuntimeRegistrationCoordinator(sharedEventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        RuntimeResourceManager resourcesA = new RuntimeResourceManager();
+        RuntimeResourceManager resourcesB = new RuntimeResourceManager();
+        Subscriber subscriberA = new Subscriber();
+        Subscriber subscriberB = new Subscriber();
+        AtomicBoolean resourceAClosed = new AtomicBoolean(false);
+        AtomicBoolean resourceBClosed = new AtomicBoolean(false);
+
+        runtimeA.registerSubscriber(subscriberA);
+        runtimeB.registerSubscriber(subscriberB);
+        resourcesA.register("runtime-a/resource", () -> resourceAClosed.set(true));
+        resourcesB.register("runtime-b/resource", () -> resourceBClosed.set(true));
+
+        runtimeA.close();
+        resourcesA.close();
+        sharedEventBus.post("runtime-b-still-active");
+
+        assertEquals(subscriberA.events.get(), 0);
+        assertEquals(subscriberB.events.get(), 1);
+        assertTrue(resourceAClosed.get());
+        assertFalse(resourceBClosed.get());
+        assertEquals(resourcesB.getRegisteredCount(), 1);
+
+        runtimeB.close();
+        resourcesB.close();
+        assertTrue(resourceBClosed.get());
+    }
+
+    @Test
+    public void runtimeUnregisterCallbacksRunOutsideCoordinatorMonitor() {
+        AtomicReference<RuntimeRegistrationCoordinator> coordinatorRef = new AtomicReference<>();
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                Thread observer = new Thread(() ->
+                    coordinatorRef.get().getSubscriberRegistrationCount());
+                observer.setDaemon(true);
+                observer.start();
+                try {
+                    observer.join(1000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                assertFalse(observer.isAlive(),
+                    "EventBus unregistration must not run while the coordinator monitor is held");
+
+                Thread reentrantClose = new Thread(() -> coordinatorRef.get().close());
+                reentrantClose.setDaemon(true);
+                reentrantClose.start();
+                try {
+                    reentrantClose.join(1000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                assertFalse(reentrantClose.isAlive(),
+                    "Reentrant close must not wait on a lock held by unregistration");
+                super.unregister(subscriber);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        coordinatorRef.set(coordinator);
+        coordinator.registerSubscriber(new Subscriber());
+
+        coordinator.close();
+
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
     }
 
     @Test
