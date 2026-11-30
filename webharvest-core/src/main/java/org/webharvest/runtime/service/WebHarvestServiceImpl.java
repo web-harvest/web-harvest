@@ -611,15 +611,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             return false;
         }
         // A session drain may publish a truthful DRAINING/QUARANTINED snapshot
-        // when its local budget expires. Runtime-scoped resources must remain
-        // alive until every session/operation registration is actually retired.
-        if (!resourceLedger.awaitExecutionResourcesRetired(
-                Duration.ofNanos(remainingNanos(deadline)))) {
-            // The public shutdown wait remains bounded. A daemon continuation
-            // owns eventual retirement so a late lease release cannot strand
-            // runtime resources indefinitely.
+        // when its local budget expires. Do not block shutdown on an unresolved
+        // lease or failed provider close: keep runtime dependencies alive and let
+        // the daemon finalizer retire them only after the ledger becomes empty.
+        if (resourceLedger.hasExecutionResourcesAwaitingRetirement()) {
             scheduleDeferredRuntimeFinalizationIfQuiescent();
-            return false;
+            return true;
         }
         return retireRuntimeComponents(deadline);
     }

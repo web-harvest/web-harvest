@@ -91,6 +91,7 @@ public class ResourceLedgerTest {
                 closeStarted.countDown();
                 releaseClose.await();
             });
+        registration.setCloseCompletionListener(registration::close);
         registration.requestClose();
         registration.markOwnerQuiescent();
 

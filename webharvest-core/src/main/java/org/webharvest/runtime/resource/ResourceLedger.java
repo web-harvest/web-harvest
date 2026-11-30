@@ -348,6 +348,17 @@ public final class ResourceLedger {
         }
     }
 
+    /**
+     * Returns whether any SESSION or OPERATION registration is still retained.
+     * Retained registrations include quarantined leases and failed close actions;
+     * callers must not close runtime-scoped dependencies while this is true.
+     */
+    public boolean hasExecutionResourcesAwaitingRetirement() {
+        synchronized (executionResourceRetirementMonitor) {
+            return hasExecutionScopedRegistrations();
+        }
+    }
+
     private boolean hasExecutionScopedRegistrations() {
         for (RegistrationKey key : entries.keySet()) {
             if (key.scope == Scope.SESSION || key.scope == Scope.OPERATION) {
