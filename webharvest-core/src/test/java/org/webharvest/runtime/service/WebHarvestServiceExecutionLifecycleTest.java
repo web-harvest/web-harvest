@@ -501,6 +501,48 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
+    public void runtimeResourcesStayOpenUntilLateSessionResourceCloseCompletes() throws Exception {
+        EventBus eventBus = new EventBus();
+        CountDownLatch sessionCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseSessionClose = new CountDownLatch(1);
+        CountDownLatch runtimeCloseCompleted = new CountDownLatch(1);
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                event.getSession().getContext().getResourceAccess().registerSessionResource(
+                    "test/blocked-session-close", null, () -> {
+                        sessionCloseStarted.countDown();
+                        releaseSessionClose.await();
+                    });
+            }
+        });
+
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        runtimeResources.register("test/runtime-resource", runtimeCloseCompleted::countDown);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), eventBus,
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+
+        try {
+            service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertTrue(sessionCloseStarted.await(5, TimeUnit.SECONDS),
+                "Session resource close should be in progress before runtime shutdown");
+
+            service.shutdownNow();
+            assertFalse(runtimeResources.isClosed(),
+                "Runtime resources must remain open while a session close action is still running");
+            assertEquals(runtimeCloseCompleted.getCount(), 1L);
+
+            releaseSessionClose.countDown();
+            assertTrue(runtimeCloseCompleted.await(5, TimeUnit.SECONDS),
+                "Deferred runtime finalization should continue after the session resource retires");
+        } finally {
+            releaseSessionClose.countDown();
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
     public void testCancellationAbortsSessionResourcesBeforeWorkerExit() throws InterruptedException {
         EventBus eventBus = new EventBus();
         BlockingResourceListener listener = new BlockingResourceListener();
