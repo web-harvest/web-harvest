@@ -174,6 +174,13 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
      */
     @Override
     public void close() {
+        synchronized (this) {
+            // Preserve the non-blocking reentrant/concurrent close contract while
+            // an unregister callback is executing on the retirement worker.
+            if (closeInProgress) {
+                return;
+            }
+        }
         try {
             closeAsync().toCompletableFuture().join();
         } catch (CompletionException completionFailure) {
