@@ -62,6 +62,7 @@ public final class ExecutionScopeContext implements AutoCloseable {
 
     private final Map<Object, Boolean> subscribers =
         new IdentityHashMap<Object, Boolean>();
+    private boolean closeInProgress;
     private Harvester harvester;
     private boolean active;
     private boolean closed;
@@ -111,47 +112,61 @@ public final class ExecutionScopeContext implements AutoCloseable {
 
     /** Retires every subscriber before the owning Guice scope is exited. */
     @Override
-    public synchronized void close() {
-        if (closed && subscribers.isEmpty()) {
-            return;
+    public void close() {
+        List<Object> snapshot;
+        synchronized (this) {
+            // A concurrent or reentrant close observes retirement in progress and
+            // returns rather than waiting while a subscriber callback is executing.
+            if (closeInProgress || closed && subscribers.isEmpty()) {
+                return;
+            }
+            closeInProgress = true;
+            closed = true;
+            active = false;
+            snapshot = new ArrayList<Object>(subscribers.keySet());
         }
-        closed = true;
-        active = false;
+
         Throwable firstFailure = null;
-        List<Object> snapshot = new ArrayList<Object>(subscribers.keySet());
-        for (Object subscriber : snapshot) {
-            try {
-                if (subscriber instanceof ScopedSubscriber) {
-                    ((ScopedSubscriber) subscriber).onScopeClosed();
+        try {
+            for (Object subscriber : snapshot) {
+                try {
+                    if (subscriber instanceof ScopedSubscriber) {
+                        ((ScopedSubscriber) subscriber).onScopeClosed();
+                    }
+                } catch (Throwable failure) {
+                    firstFailure = combineFailures(firstFailure, failure);
                 }
-            } catch (Throwable failure) {
-                firstFailure = combineFailures(firstFailure, failure);
-            }
 
-            boolean unregistered = false;
-            try {
-                unregister(subscriber);
-                unregistered = true;
-            } catch (Throwable failure) {
-                firstFailure = combineFailures(firstFailure, failure);
-            }
+                boolean unregistered = false;
+                try {
+                    unregister(subscriber);
+                    unregistered = true;
+                } catch (Throwable failure) {
+                    firstFailure = combineFailures(firstFailure, failure);
+                }
 
-            // Keep a failed unregistration tracked so a later close() can retry.
-            // A callback failure alone must not retain an already-unregistered subscriber.
-            if (unregistered) {
-                subscribers.remove(subscriber);
-                eventBuses.remove(subscriber);
+                // Retain failed unregistrations for a later close() retry.
+                // A callback failure alone must not retain an unregistered subscriber.
+                if (unregistered) {
+                    synchronized (this) {
+                        subscribers.remove(subscriber);
+                        eventBuses.remove(subscriber);
+                    }
+                }
+            }
+        } finally {
+            synchronized (this) {
+                closeInProgress = false;
+                notifyAll();
             }
         }
+
         if (firstFailure instanceof Error) {
             throw (Error) firstFailure;
         }
-        if (firstFailure instanceof RuntimeException) {
+        if (firstFailure != null) {
             throw new IllegalStateException(
                 "Execution subscribers could not be retired", firstFailure);
-        }
-        if (firstFailure != null) {
-            throw new IllegalStateException("Execution subscribers could not be retired", firstFailure);
         }
     }
 
