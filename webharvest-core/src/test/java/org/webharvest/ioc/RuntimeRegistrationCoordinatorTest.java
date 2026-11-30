@@ -384,6 +384,73 @@ public class RuntimeRegistrationCoordinatorTest {
     }
 
     @Test
+    public void closeAttemptsEverySubscriberAndPromotesFatalFailureOverRuntimeFailures() {
+        final RuntimeException firstRuntimeFailure =
+            new RuntimeException("first runtime unregister failure");
+        final AssertionError fatalFailure = new AssertionError("fatal unregister failure");
+        final RuntimeException laterRuntimeFailure =
+            new RuntimeException("later runtime unregister failure");
+        final Object firstRuntimeSubscriber = new Object() {
+            @Subscribe
+            public void onEvent(String event) {
+                // No-op.
+            }
+        };
+        final Object fatalSubscriber = new Object() {
+            @Subscribe
+            public void onEvent(String event) {
+                // No-op.
+            }
+        };
+        final Object laterRuntimeSubscriber = new Object() {
+            @Subscribe
+            public void onEvent(String event) {
+                // No-op.
+            }
+        };
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                if (subscriber == firstRuntimeSubscriber) {
+                    throw firstRuntimeFailure;
+                }
+                if (subscriber == fatalSubscriber) {
+                    throw fatalFailure;
+                }
+                if (subscriber == laterRuntimeSubscriber) {
+                    throw laterRuntimeFailure;
+                }
+                super.unregister(subscriber);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
+        coordinator.registerSubscriber(firstRuntimeSubscriber);
+        coordinator.registerSubscriber(fatalSubscriber);
+        coordinator.registerSubscriber(laterRuntimeSubscriber);
+
+        try {
+            coordinator.close();
+            fail("A fatal unregister failure must remain the primary close outcome");
+        } catch (AssertionError actual) {
+            assertSame(actual, fatalFailure);
+            assertEquals(actual.getSuppressed().length, 2,
+                "All ordinary unregister failures must be retained on the fatal primary failure");
+            boolean firstFailureRetained = false;
+            boolean laterFailureRetained = false;
+            for (Throwable suppressed : actual.getSuppressed()) {
+                firstFailureRetained |= suppressed == firstRuntimeFailure;
+                laterFailureRetained |= suppressed == laterRuntimeFailure;
+            }
+            assertTrue(firstFailureRetained);
+            assertTrue(laterFailureRetained);
+        }
+
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 3,
+            "Every failed registration must remain tracked for a later retry");
+    }
+
+    @Test
     public void runtimeUnregisterCallbacksRunOutsideCoordinatorMonitor() {
         AtomicReference<RuntimeRegistrationCoordinator> coordinatorRef = new AtomicReference<>();
         EventBus eventBus = new EventBus() {
