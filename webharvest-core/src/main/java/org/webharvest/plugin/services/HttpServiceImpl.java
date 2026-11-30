@@ -290,18 +290,12 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
     }
 
     /**
-     * Executes an HTTP request and returns the response.
-     *
-     * <p>Bug #39 Fix: Now reads response as binary data (byte[]) to support
-     * images and other binary content without String conversion corruption.</p>
-     *
-     * @param request the HTTP request to execute
-     * @return the HTTP response
-     * @throws HttpServiceException if the request fails
-     */
-    /**
      * Atomically admits one request before it touches the shared client.
      * Runtime close first closes admission, then waits for all admitted requests.
+     *
+     * @param request request to execute after admission
+     * @return the HTTP response
+     * @throws HttpServiceException if request admission or execution fails
      */
     private HttpResponse executeAdmittedRequest(ClassicHttpRequest request) throws HttpServiceException {
         synchronized (requestLifecycleMonitor) {
@@ -329,6 +323,16 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
         }
     }
 
+    /**
+     * Executes an admitted HTTP request and returns its response.
+     *
+     * <p>Response bodies are read as binary data to avoid corrupting images,
+     * PDFs and other non-text content.</p>
+     *
+     * @param request the admitted HTTP request to execute
+     * @return the HTTP response
+     * @throws HttpServiceException if the request fails
+     */
     private HttpResponse executeRequest(ClassicHttpRequest request) throws HttpServiceException {
         try (CloseableHttpResponse response = httpClient.execute(request)) {
             int statusCode = response.getCode();
