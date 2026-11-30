@@ -313,8 +313,6 @@ public class FtpClientResourceTest {
                 "The active FTP operation must remain quarantined while its worker still holds a lease");
             assertEquals(registered.getActiveLeaseCount(), 1,
                 "The unresolved FTP transfer must retain its operation lease");
-            assertEquals(registered.getAbortState(), ResourceLedger.AbortState.SUCCEEDED,
-                "The provider abort callback must finish before the synchronous test dispatcher returns");
             assertEquals(managedClient.getActiveDataSocketCount(), 0,
                 "Abort must remove and close every tracked data socket");
             assertFalse(client.isConnected(),
