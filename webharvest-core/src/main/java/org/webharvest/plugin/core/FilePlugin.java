@@ -102,7 +102,7 @@ import java.util.regex.PatternSyntaxException;
  * <h2>Supported Operations</h2>
  * <ul>
  *   <li><strong>read:</strong> Read file content (text or binary)</li>
- *   <li><strong>write:</strong> Write content to file (creates parent directories if needed)</li>
+ *   <li><strong>write:</strong> Write content to file (parent directory must already exist)</li>
  *   <li><strong>append:</strong> Append content to existing file</li>
  *   <li><strong>list:</strong> List directory contents with optional filtering</li>
  * </ul>
@@ -286,7 +286,7 @@ import java.util.regex.PatternSyntaxException;
  * 
  * <h3>Directory Creation</h3>
  * <p>
- * When writing files, parent directories are created automatically if they don't exist.
+ * When writing files, the target's parent directory must already exist.
  * For example, {@code <file path="output/data/results.txt" action="write">} will create
  * both {@code output/} and {@code output/data/} directories.
  * </p>
@@ -1283,7 +1283,9 @@ public class FilePlugin extends AbstractPlugin {
         if (parent == null) {
             throw new IOException("Target has no parent directory: " + target);
         }
-        Files.createDirectories(parent);
+        if (!Files.isDirectory(parent)) {
+            throw new NoSuchFileException(parent.toString());
+        }
         parent = parent.toRealPath();
         absoluteTarget = parent.resolve(absoluteTarget.getFileName());
 
