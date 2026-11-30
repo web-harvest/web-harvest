@@ -14,7 +14,7 @@ import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
 import org.apache.hc.core5.http.ClassicHttpRequest;
-import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
 import org.mockito.Mockito;
 import org.testng.annotations.Test;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
@@ -34,17 +34,13 @@ public class HttpServiceLifecycleTest {
     @Test(groups = {"unit", "service"})
     public void runtimeCloseTimesOutWithoutClosingClientDuringActiveRequest() throws Exception {
         CloseableHttpClient client = Mockito.mock(CloseableHttpClient.class);
-        CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
         CountDownLatch requestStarted = new CountDownLatch(1);
         CountDownLatch releaseRequest = new CountDownLatch(1);
         CountDownLatch clientClosed = new CountDownLatch(1);
-        when(response.getCode()).thenReturn(200);
-        when(response.getEntity()).thenReturn(null);
-        when(response.getHeaders()).thenReturn(new Header[0]);
         when(client.execute(any(ClassicHttpRequest.class))).thenAnswer(invocation -> {
             requestStarted.countDown();
             releaseRequest.await();
-            return response;
+            return CloseableHttpResponse.adapt(new BasicClassicHttpResponse(200));
         });
         doAnswer(invocation -> {
             clientClosed.countDown();
@@ -105,15 +101,11 @@ public class HttpServiceLifecycleTest {
     @Test(groups = {"unit", "service"})
     public void terminatingOneExecutionDoesNotCloseAnotherExecutionsHttpRequest() throws Exception {
         CloseableHttpClient client = Mockito.mock(CloseableHttpClient.class);
-        CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
         CountDownLatch requestAStarted = new CountDownLatch(1);
         CountDownLatch requestBStarted = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         CountDownLatch releaseB = new CountDownLatch(1);
         CountDownLatch clientClosed = new CountDownLatch(1);
-        when(response.getCode()).thenReturn(200);
-        when(response.getEntity()).thenReturn(null);
-        when(response.getHeaders()).thenReturn(new Header[0]);
         when(client.execute(any(ClassicHttpRequest.class))).thenAnswer(invocation -> {
             HttpUriRequestBase request = (HttpUriRequestBase) invocation.getArgument(0);
             if (request.getUri().getPath().endsWith("/a")) {
@@ -123,7 +115,7 @@ public class HttpServiceLifecycleTest {
                 requestBStarted.countDown();
                 releaseB.await();
             }
-            return response;
+            return CloseableHttpResponse.adapt(new BasicClassicHttpResponse(200));
         });
         doAnswer(invocation -> {
             clientClosed.countDown();
