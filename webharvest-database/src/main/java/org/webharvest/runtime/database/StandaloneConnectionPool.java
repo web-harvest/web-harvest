@@ -123,6 +123,14 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      * Closes all physical connections and detaches this pool from its session
      * event bus. Safe to call more than once.
      */
+    /**
+     * Aborts current JDBC use without detaching the owner registration. This is
+     * the ledger abort phase; final retirement still runs through closeAllConnections.
+     */
+    public synchronized void abortActiveConnections() {
+        releaseAllConnections();
+    }
+
     public synchronized void closeAllConnections() {
         RuntimeException closeFailure = null;
         try {

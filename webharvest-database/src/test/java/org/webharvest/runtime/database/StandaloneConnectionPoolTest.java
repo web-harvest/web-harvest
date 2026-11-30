@@ -4,15 +4,30 @@
 package org.webharvest.runtime.database;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.google.common.eventbus.EventBus;
 import org.testng.annotations.Test;
+import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
+import org.webharvest.runtime.resource.ResourceLedger;
+import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionMetrics;
 import org.webharvest.runtime.session.events.SessionCompletedEvent;
 import org.webharvest.runtime.session.events.SessionFailedEvent;
 import org.webharvest.runtime.session.events.SessionCancelledEvent;
 
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import org.webharvest.exception.DatabaseException;
@@ -42,6 +57,88 @@ public class StandaloneConnectionPoolTest {
         assertFalse(physical.isClosed());
         physical.close();
         assertTrue(physical.isClosed());
+    }
+
+    @Test
+    public void abortClosesActiveJdbcUseBeforeLeaseDrainAndRejectsNewLeases() throws Exception {
+        String url = "jdbc:webharvest-test:active-lease-abort";
+        Connection physical = mock(Connection.class);
+        PreparedStatement statement = mock(PreparedStatement.class);
+        CountDownLatch queryStarted = new CountDownLatch(1);
+        CountDownLatch releaseQuery = new CountDownLatch(1);
+        CountDownLatch queryReturned = new CountDownLatch(1);
+        CountDownLatch allowLeaseRelease = new CountDownLatch(1);
+        AtomicBoolean physicallyClosed = new AtomicBoolean();
+        when(physical.prepareStatement("SELECT 1")).thenReturn(statement);
+        when(statement.executeQuery()).thenAnswer(invocation -> {
+            queryStarted.countDown();
+            releaseQuery.await();
+            return mock(ResultSet.class);
+        });
+        doAnswer(invocation -> {
+            physicallyClosed.set(true);
+            releaseQuery.countDown();
+            return null;
+        }).when(physical).close();
+        when(physical.isClosed()).thenAnswer(invocation -> physicallyClosed.get());
+        FailingCloseDriver.connections.put(url, physical);
+
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        ResourceLedger ledger = new ResourceLedger("runtime-jdbc");
+        ExecutionOwner owner = new ExecutionOwner("runtime-jdbc", "session-jdbc", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        ExecutionResourceAccess.ResourceHandle handle = context.registerSessionResource(
+            "jdbc/named/test", pool::abortActiveConnections, pool::closeAllConnections);
+        ExecutionResourceAccess.Lease lease = handle.acquire();
+        Connection connection = pool.getConnection(
+            FailingCloseDriver.class.getName(), url, "user", "password");
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        Future<?> query = worker.submit(() -> {
+            try {
+                connection.prepareStatement("SELECT 1").executeQuery();
+            } catch (SQLException failure) {
+                throw new RuntimeException(failure);
+            } finally {
+                queryReturned.countDown();
+                try {
+                    allowLeaseRelease.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                lease.close();
+            }
+        });
+
+        try {
+            assertTrue(queryStarted.await(2, TimeUnit.SECONDS),
+                "JDBC work must be active while its session resource lease is held");
+            context.requestTermination();
+            assertTrue(physicallyClosed.get(),
+                "The abort phase must close the physical JDBC connection before lease drain");
+            assertTrue(queryReturned.await(2, TimeUnit.SECONDS),
+                "Closing the physical connection must unblock the active JDBC call");
+            assertEquals(handle.getState(), ExecutionResourceAccess.ResourceState.DRAINING);
+            assertEquals(handle.getActiveLeaseCount(), 1);
+            try {
+                handle.acquire();
+                throw new AssertionError("Termination must reject new JDBC resource leases");
+            } catch (IllegalStateException expected) {
+                // The existing lease remains valid until the operation exits.
+            }
+
+            allowLeaseRelease.countDown();
+            query.get(2, TimeUnit.SECONDS);
+            context.markOwnerQuiescentAndDrain(Duration.ofSeconds(2));
+            assertEquals(handle.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+            assertEquals(ledger.size(), 0);
+        } finally {
+            allowLeaseRelease.countDown();
+            releaseQuery.countDown();
+            worker.shutdownNow();
+            context.markOwnerQuiescentAndDrain(Duration.ofSeconds(2));
+            pool.closeAllConnections();
+            FailingCloseDriver.connections.remove(url);
+        }
     }
 
     @Test

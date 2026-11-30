@@ -334,7 +334,7 @@ public class DatabasePlugin extends AbstractPlugin {
                     CountDownLatch closeCompleted = new CountDownLatch(1);
                     inlineCloseCompleted = closeCompleted;
                     inlineResource = resourceAccess.registerOperationResource(
-                        "jdbc/inline/" + UUID.randomUUID(), null, () -> {
+                        "jdbc/inline/" + UUID.randomUUID(), activeInlineFactory::abortActiveConnections, () -> {
                             try {
                                 activeInlineFactory.closeAllConnections();
                             } finally {
