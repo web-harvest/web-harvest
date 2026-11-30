@@ -107,7 +107,7 @@ public class ConnectionPlugin extends AbstractPlugin {
             if (resourceAccess != null) {
                 resourceHandle = resourceAccess.registerSessionResource(
                     "jdbc/named/" + id, connectionFactory::abortActiveConnections,
-                    connectionFactory::closeAllConnections);
+                    connectionFactory::closeAndRetire);
             } else if (context.getEventBus() != null && context.getSession() != null) {
                 // Compatibility for contexts created outside the managed service.
                 connectionFactory.registerForSession(

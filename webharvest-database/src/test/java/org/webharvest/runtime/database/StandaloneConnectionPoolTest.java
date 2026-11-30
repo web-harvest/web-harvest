@@ -142,6 +142,57 @@ public class StandaloneConnectionPoolTest {
     }
 
     @Test
+    public void doesNotBlockAbortBehindInProgressDriverConnectionCreation() throws Exception {
+        String url = "jdbc:webharvest-test:blocked-connection-creation";
+        Connection physical = mock(Connection.class);
+        AtomicBoolean physicallyClosed = new AtomicBoolean();
+        doAnswer(invocation -> {
+            physicallyClosed.set(true);
+            return null;
+        }).when(physical).close();
+        FailingCloseDriver.connections.put(url, physical);
+        CountDownLatch connectionStarted = new CountDownLatch(1);
+        CountDownLatch releaseConnection = new CountDownLatch(1);
+        FailingCloseDriver.connectionStarted.put(url, connectionStarted);
+        FailingCloseDriver.connectionRelease.put(url, releaseConnection);
+
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            Future<Connection> creation = workers.submit(() -> pool.getConnection(
+                FailingCloseDriver.class.getName(), url, "user", "password"));
+            assertTrue(connectionStarted.await(2, TimeUnit.SECONDS),
+                "The JDBC driver must be blocked inside connection creation");
+
+            Future<?> abort = workers.submit(pool::abortActiveConnections);
+            abort.get(500, TimeUnit.MILLISECONDS);
+
+            releaseConnection.countDown();
+            try {
+                creation.get(2, TimeUnit.SECONDS);
+                throw new AssertionError("A connection created after abort must not be admitted");
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertTrue(expected.getCause() instanceof IllegalStateException);
+            }
+            assertTrue(physicallyClosed.get(),
+                "The connection returned by a late driver call must be closed instead of registered");
+            try {
+                pool.getConnection(FailingCloseDriver.class.getName(), url, "user", "password");
+                throw new AssertionError("An aborted pool must reject new connection requests");
+            } catch (IllegalStateException expected) {
+                // Admission remains closed after the abort phase.
+            }
+        } finally {
+            releaseConnection.countDown();
+            workers.shutdownNow();
+            pool.closeAndRetire();
+            FailingCloseDriver.connections.remove(url);
+            FailingCloseDriver.connectionStarted.remove(url);
+            FailingCloseDriver.connectionRelease.remove(url);
+        }
+    }
+
+    @Test
     public void usesDistinctConnectionsForDifferentKeys() throws Exception {
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
 
@@ -417,10 +468,30 @@ public class StandaloneConnectionPoolTest {
     public static final class FailingCloseDriver implements java.sql.Driver {
         private static final java.util.Map<String, Connection> connections =
             new java.util.concurrent.ConcurrentHashMap<String, Connection>();
+        private static final java.util.Map<String, CountDownLatch> connectionStarted =
+            new java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>();
+        private static final java.util.Map<String, CountDownLatch> connectionRelease =
+            new java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>();
 
         @Override
-        public Connection connect(String url, java.util.Properties info) {
-            return acceptsURL(url) ? connections.get(url) : null;
+        public Connection connect(String url, java.util.Properties info) throws SQLException {
+            if (!acceptsURL(url)) {
+                return null;
+            }
+            CountDownLatch started = connectionStarted.get(url);
+            if (started != null) {
+                started.countDown();
+            }
+            CountDownLatch release = connectionRelease.get(url);
+            if (release != null) {
+                try {
+                    release.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new SQLException("Interrupted while creating test connection", interrupted);
+                }
+            }
+            return connections.get(url);
         }
 
         @Override

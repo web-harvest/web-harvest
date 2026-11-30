@@ -39,6 +39,7 @@ import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,10 +80,12 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
             StandaloneConnectionPool.class);
 
     private final ConnectionsRegistry registry = new ConnectionsRegistry();
+    private final Object lifecycleLock = new Object();
 
     private final DriverManager driverManager = DefaultDriverManager.INSTANCE;
     private EventBus registeredEventBus;
     private String registeredSessionId;
+    private boolean abortRequested;
 
     /**
      * Registers this pool with the execution context's session event bus so its
@@ -90,22 +93,27 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      *
      * @param eventBus the event bus owned by the current execution session
      */
-    public synchronized void registerForSession(final EventBus eventBus, final String sessionId) {
+    public void registerForSession(final EventBus eventBus, final String sessionId) {
         if (eventBus == null) {
             throw new IllegalArgumentException("EventBus cannot be null");
         }
         if (sessionId == null || sessionId.trim().isEmpty()) {
             throw new IllegalArgumentException("Session ID cannot be null or empty");
         }
-        if (registeredEventBus == eventBus && sessionId.equals(registeredSessionId)) {
-            return;
+        synchronized (lifecycleLock) {
+            if (abortRequested) {
+                throw new IllegalStateException("Connection pool is aborting or retired");
+            }
+            if (registeredEventBus == eventBus && sessionId.equals(registeredSessionId)) {
+                return;
+            }
+            if (registeredEventBus != null) {
+                throw new IllegalStateException("Connection pool is already registered for another session");
+            }
+            eventBus.register(this);
+            registeredEventBus = eventBus;
+            registeredSessionId = sessionId;
         }
-        if (registeredEventBus != null) {
-            throw new IllegalStateException("Connection pool is already registered for another session");
-        }
-        eventBus.register(this);
-        registeredEventBus = eventBus;
-        registeredSessionId = sessionId;
     }
 
     /**
@@ -120,56 +128,134 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
     }
 
     /**
-     * Closes all physical connections and detaches this pool from its session
-     * event bus. Safe to call more than once.
+     * Aborts current JDBC use without detaching the owner registration. Connection
+     * creation runs outside the lifecycle lock, so this method never waits for a
+     * driver connect call to return.
      */
-    /**
-     * Aborts current JDBC use without detaching the owner registration. This is
-     * the ledger abort phase; final retirement still runs through closeAllConnections.
-     */
-    public synchronized void abortActiveConnections() {
-        releaseAllConnections();
+    public void abortActiveConnections() {
+        List<ConnectionProxy> connections;
+        synchronized (lifecycleLock) {
+            abortRequested = true;
+            connections = detachAllConnectionsLocked();
+        }
+        closeConnections(connections);
     }
 
-    public synchronized void closeAllConnections() {
-        RuntimeException closeFailure = null;
-        try {
-            releaseAllConnections();
-        } catch (RuntimeException failure) {
-            closeFailure = failure;
-        } finally {
-            EventBus eventBus = registeredEventBus;
+    /**
+     * Closes current connections and preserves the legacy ability to reassign
+     * this pool to another EventBus session after cleanup has completed.
+     */
+    public void closeAllConnections() {
+        closeConnectionsAndDetachOwner(false, null);
+    }
+
+    /**
+     * Permanently retires a pool owned by the execution resource ledger.
+     * Admission remains closed after the physical connections are released.
+     */
+    public void closeAndRetire() {
+        closeConnectionsAndDetachOwner(true, null);
+    }
+
+    private void closeForSession(String sessionId) {
+        closeConnectionsAndDetachOwner(false, sessionId);
+    }
+
+    private void closeConnectionsAndDetachOwner(boolean retire, String expectedSessionId) {
+        List<ConnectionProxy> connections;
+        EventBus eventBus;
+        boolean alreadyAborting;
+        synchronized (lifecycleLock) {
+            if (expectedSessionId != null && !isOwningSessionLocked(expectedSessionId)) {
+                return;
+            }
+            alreadyAborting = abortRequested;
+            abortRequested = true;
+            connections = detachAllConnectionsLocked();
+            eventBus = registeredEventBus;
             registeredEventBus = null;
             registeredSessionId = null;
-            if (eventBus != null) {
+        }
+
+        Throwable failure = null;
+        try {
+            closeConnections(connections);
+        } catch (RuntimeException | Error closeFailure) {
+            failure = closeFailure;
+        }
+        if (eventBus != null) {
+            try {
                 eventBus.unregister(this);
+            } catch (RuntimeException | Error unregisterFailure) {
+                failure = combineFailures(failure, unregisterFailure);
             }
         }
-        if (closeFailure != null) {
-            throw closeFailure;
+        if (!retire && !alreadyAborting) {
+            synchronized (lifecycleLock) {
+                abortRequested = false;
+            }
         }
+        rethrowFailure(failure);
     }
 
     /**
      * {@inheritDoc}
      */
     @Override
-    public synchronized Connection getConnection(final String driver, final String url,
+    public Connection getConnection(final String driver, final String url,
             final String username, final String password) {
 
         final String connectionKey = getConnectionKey(driver, url, username);
-        ConnectionProxy connection = registry.lookup(connectionKey);
-        if (connection == null) {
-            connection = createConnectionProxy(createNewConnection(
-                    driver, url, username, password));
-            try {
-                registry.bind(connectionKey, connection);
-            } catch (AlreadyBoundException e) {
-                throw new RuntimeException(e); // serialized by this pool's monitor
+        synchronized (lifecycleLock) {
+            if (abortRequested) {
+                throw new IllegalStateException("Connection pool is aborting or retired");
+            }
+            ConnectionProxy existing = registry.lookup(connectionKey);
+            if (existing != null) {
+                return existing;
             }
         }
 
-        return connection;
+        // DriverManager may block on DNS, TCP connect or authentication. Never
+        // hold the lifecycle lock while invoking a JDBC driver.
+        Connection physical = createNewConnection(driver, url, username, password);
+        ConnectionProxy candidate = createConnectionProxy(physical);
+        ConnectionProxy existing;
+        boolean rejected;
+        synchronized (lifecycleLock) {
+            rejected = abortRequested;
+            existing = rejected ? null : registry.lookup(connectionKey);
+            if (!rejected && existing == null) {
+                try {
+                    registry.bind(connectionKey, candidate);
+                } catch (AlreadyBoundException failure) {
+                    existing = registry.lookup(connectionKey);
+                    if (existing == null) {
+                        rejected = true;
+                    }
+                }
+            }
+        }
+
+        if (rejected) {
+            IllegalStateException failure =
+                new IllegalStateException("Connection pool was aborted while JDBC connection was being created");
+            try {
+                physical.close();
+            } catch (SQLException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
+        }
+        if (existing != null) {
+            try {
+                physical.close();
+            } catch (SQLException closeFailure) {
+                throw new DatabaseException(closeFailure);
+            }
+            return existing;
+        }
+        return candidate;
     }
 
     /**
@@ -188,11 +274,9 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      * @param event {@link SessionCompletedEvent} occurred (v2.2.1: updated from ScraperExecutionEndEvent)
      */
     @Subscribe
-    public synchronized void onExecutionEnd(final SessionCompletedEvent event) {
-        if (isOwningSession(event.getSessionId())) {
-            LOG.debug("POOL: " + this);
-            closeAllConnections();
-        }
+    public void onExecutionEnd(final SessionCompletedEvent event) {
+        LOG.debug("POOL: " + this);
+        closeForSession(event.getSessionId());
     }
 
     /**
@@ -202,10 +286,8 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      * @param event {@link SessionFailedEvent} occurred (v2.2.1: updated from ScraperExecutionErrorEvent)
      */
     @Subscribe
-    public synchronized void onExecutionError(final SessionFailedEvent event) {
-        if (isOwningSession(event.getSessionId())) {
-            closeAllConnections();
-        }
+    public void onExecutionError(final SessionFailedEvent event) {
+        closeForSession(event.getSessionId());
     }
 
     /**
@@ -215,15 +297,64 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      * @param event the cancellation event
      */
     @Subscribe
-    public synchronized void onExecutionCancelled(final SessionCancelledEvent event) {
-        if (isOwningSession(event.getSessionId())) {
-            closeAllConnections();
+    public void onExecutionCancelled(final SessionCancelledEvent event) {
+        closeForSession(event.getSessionId());
+    }
+
+    private boolean isOwningSessionLocked(String sessionId) {
+        return registeredEventBus != null && registeredSessionId != null
+            && registeredSessionId.equals(sessionId);
+    }
+
+    private List<ConnectionProxy> detachAllConnectionsLocked() {
+        List<ConnectionProxy> connections = new ArrayList<>();
+        for (String key : new ArrayList<String>(registry.listBound())) {
+            ConnectionProxy connection = registry.lookup(key);
+            if (connection != null) {
+                connections.add(connection);
+            }
+            registry.unbind(key);
+        }
+        return connections;
+    }
+
+    private void closeConnections(List<ConnectionProxy> connections) {
+        LOG.info("Releasing all database connections...");
+        SQLException firstFailure = null;
+        for (ConnectionProxy connection : connections) {
+            try {
+                connection.getTargetConnection().close();
+            } catch (SQLException failure) {
+                if (firstFailure == null) {
+                    firstFailure = failure;
+                } else if (firstFailure != failure) {
+                    firstFailure.addSuppressed(failure);
+                }
+            }
+        }
+        LOG.info("Connections released.");
+        if (firstFailure != null) {
+            throw new DatabaseException(firstFailure);
         }
     }
 
-    private synchronized boolean isOwningSession(String sessionId) {
-        return registeredEventBus != null && registeredSessionId != null
-            && registeredSessionId.equals(sessionId);
+    private Throwable combineFailures(Throwable primary, Throwable next) {
+        if (primary == null) {
+            return next;
+        }
+        if (primary != next) {
+            primary.addSuppressed(next);
+        }
+        return primary;
+    }
+
+    private void rethrowFailure(Throwable failure) {
+        if (failure instanceof RuntimeException) {
+            throw (RuntimeException) failure;
+        }
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
     }
 
     private Connection createNewConnection(final String driver,
@@ -246,28 +377,6 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
             .append(url)
             .append(username)
             .toString();
-    }
-
-    private void releaseAllConnections() {
-        LOG.info("Releasing all database connections...");
-        SQLException firstFailure = null;
-        for (String key : new ArrayList<String>(registry.listBound())) {
-            try {
-                registry.lookup(key).getTargetConnection().close();
-            } catch (SQLException failure) {
-                if (firstFailure == null) {
-                    firstFailure = failure;
-                } else if (firstFailure != failure) {
-                    firstFailure.addSuppressed(failure);
-                }
-            } finally {
-                registry.unbind(key);
-            }
-        }
-        LOG.info("Connections released.");
-        if (firstFailure != null) {
-            throw new DatabaseException(firstFailure);
-        }
     }
 
     private ConnectionProxy createConnectionProxy(final Connection delegate) {
