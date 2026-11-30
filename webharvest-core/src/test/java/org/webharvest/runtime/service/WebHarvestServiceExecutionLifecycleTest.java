@@ -67,6 +67,8 @@ import java.util.Map;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -107,6 +109,49 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
         assertTrue(resources.isClosed(), "Service shutdown must retire runtime-owned resources");
         assertEquals(resources.getRegisteredCount(), 0);
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void shutdownNowBoundsRuntimeResourceWaitAndExposesEventualRetirementOutcome() throws Exception {
+        EventBus eventBus = new EventBus();
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        runtimeResources.register("blocking-runtime-resource", () -> {
+            closeStarted.countDown();
+            releaseClose.await();
+        });
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus,
+            coordinator, runtimeResources);
+        ExecutorService shutdownCaller = Executors.newSingleThreadExecutor();
+
+        try {
+            Future<?> shutdown = shutdownCaller.submit(service::shutdownNow);
+            shutdown.get(3, TimeUnit.SECONDS);
+
+            assertTrue(service.isShutdown(), "Shutdown must close admission");
+            assertTrue(closeStarted.await(2, TimeUnit.SECONDS),
+                "Runtime retirement must be dispatched independently of the bounded caller wait");
+            RuntimeResourceManager.CloseResult pending =
+                ((RuntimeResourceRetirementTracked) service).getRuntimeResourceRetirementResult();
+            assertFalse(pending.isComplete(),
+                "A blocked provider close must not be reported as completed retirement");
+            assertEquals(runtimeResources.getRegisteredCount(), 0);
+
+            releaseClose.countDown();
+            RuntimeResourceManager.CloseResult completed = runtimeResources.close(Duration.ofSeconds(2));
+            assertTrue(completed.isComplete());
+            assertTrue(((RuntimeResourceRetirementTracked) service)
+                .getRuntimeResourceRetirementResult().isComplete(),
+                "The host must be able to observe eventual runtime-resource retirement");
+        } finally {
+            releaseClose.countDown();
+            shutdownCaller.shutdownNow();
+            service.shutdownNow();
+        }
     }
 
     @Test(groups = {"unit", "service"})
