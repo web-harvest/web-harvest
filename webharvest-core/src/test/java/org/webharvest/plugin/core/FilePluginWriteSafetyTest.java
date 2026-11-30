@@ -58,6 +58,24 @@ public class FilePluginWriteSafetyTest {
     }
 
     @Test
+    public void writeDoesNotCreateMissingParentDirectories() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-missing-parent-");
+        Path missingParent = directory.resolve("missing").resolve("nested");
+        Path target = missingParent.resolve("result.bin");
+        try {
+            try {
+                FilePlugin.writeFileContent(target, new byte[] {1, 2, 3}, false);
+                fail("A missing parent directory must retain the legacy failure behavior");
+            } catch (java.nio.file.NoSuchFileException expected) {
+                assertTrue(!Files.exists(missingParent),
+                        "A failed write must not create missing parent directories");
+            }
+        } finally {
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
     public void interruptedReplacementDoesNotModifyExistingTarget() throws Exception {
         Path directory = Files.createTempDirectory("file-plugin-interrupt-");
         Path target = directory.resolve("result.bin");
