@@ -299,6 +299,10 @@ public class FtpClientResourceTest {
                 () -> client.retrieveFile("blocked.bin", new ByteArrayOutputStream()));
             assertTrue(dataAccepted.await(3, TimeUnit.SECONDS),
                 "The local server must observe the active data connection before GRACE");
+            FtpClientFactory.ManagedFtpClient managedClient =
+                (FtpClientFactory.ManagedFtpClient) client;
+            assertTrue(managedClient.getActiveDataSocketCount() > 0,
+                "The active data socket must be tracked by the managed client");
 
             // GRACE closes admission and requests provider abort, but it does not
             // claim owner quiescence or retire the operation while its lease is held.
@@ -309,10 +313,14 @@ public class FtpClientResourceTest {
                 "The active FTP operation must remain quarantined while its worker still holds a lease");
             assertEquals(registered.getActiveLeaseCount(), 1,
                 "The unresolved FTP transfer must retain its operation lease");
-            assertTrue(dataClosed.await(3, TimeUnit.SECONDS),
-                "GRACE must close the tracked data socket and unblock the local server");
+            assertEquals(registered.getAbortState(), ResourceLedger.AbortState.SUCCEEDED,
+                "The provider abort callback must finish before the synchronous test dispatcher returns");
+            assertEquals(managedClient.getActiveDataSocketCount(), 0,
+                "Abort must remove and close every tracked data socket");
             assertFalse(client.isConnected(),
                 "The control connection must be aborted together with the data connection");
+            assertTrue(dataClosed.await(3, TimeUnit.SECONDS),
+                "GRACE must close the tracked data socket and unblock the local server");
             assertEquals(ledger.size(), 1,
                 "The operation registration must remain retained until the worker releases its lease");
 

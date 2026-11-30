@@ -57,6 +57,10 @@ final class FtpClientFactory {
             return socket;
         }
 
+        int getActiveDataSocketCount() {
+            return activeDataSockets.size();
+        }
+
         void trackDataSocket(Socket socket) throws IOException {
             if (socket == null) {
                 return;
