@@ -154,3 +154,14 @@ This direction supports Guice, other IoC containers and no-IoC deployments witho
 The current Core is **not yet IoC-neutral**. The design can become IoC-neutral, but it requires a real separation of Core contracts from Guice-specific composition and annotations; moving only the Guice module is insufficient. Guava is an independent concern because EventBus and Monitor are also used directly by Core runtime APIs.
 
 No production code or dependency declarations were changed by this audit. This document records bounded source/POM evidence and does not authorize implementation.
+
+
+## Post-audit implementation delta — 2026-11-30
+
+The dependency findings above remain valid in part: Guice is still a production Core dependency, and Guava EventBus/Monitor types remain visible in the runtime. The runtime-lifecycle integration has nevertheless changed the ownership findings:
+
+- #403 changed the supported `ScraperModule` path to own a per-module `ScraperScope`, bind the session service to the injector-owned EventBus, and inject the owning injector into `ScrapingInterceptor` through a provider.
+- #403/#442 introduced runtime/execution-owned registration retirement for EventBus subscribers and `ScrapingAware` listeners, including failure aggregation and real EventBus interruption regressions.
+- The process-wide static injector lookup remains only in the deprecated no-argument compatibility constructor; the supported module binding uses the provider-bound constructor.
+
+**Current conclusion:** multi-runtime scope and registration isolation are materially improved, but Guice has not been removed or reduced to an optional adapter. A complete host-IoC-neutral Core construction path, API boundary audit and independent-container conformance remain open work.
