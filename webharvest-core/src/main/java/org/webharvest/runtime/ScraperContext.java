@@ -55,6 +55,7 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.EmptyVariable;
@@ -109,6 +110,7 @@ public class ScraperContext implements DynamicScopeContext {
     private boolean eventBusBound;
     private ScraperSession session;
     private volatile ExecutionOwner executionOwner;
+    private volatile ExecutionDeadline executionDeadline;
     private volatile ExecutionResourceAccess resourceAccess;
 
     public ScraperContext() {
@@ -380,6 +382,29 @@ public class ScraperContext implements DynamicScopeContext {
             throw new IllegalArgumentException("Execution owner does not match tracked session identity");
         }
         executionOwner = owner;
+    }
+
+    /** Returns the immutable deadline shared by nested work in this execution. */
+    @Override
+    public ExecutionDeadline getExecutionDeadline() {
+        return executionDeadline;
+    }
+
+    /** Binds one owner-matching monotonic deadline before context publication. */
+    @Override
+    public synchronized void setExecutionDeadline(ExecutionDeadline deadline) {
+        ensureExecutionBindingsMutable();
+        if (deadline == null) {
+            throw new IllegalArgumentException("Execution deadline cannot be null");
+        }
+        if (executionDeadline != null) {
+            throw new IllegalStateException("Execution deadline is already bound to this context");
+        }
+        if (executionOwner == null) {
+            throw new IllegalStateException("Execution owner must be bound before the deadline");
+        }
+        deadline.requireOwner(executionOwner);
+        executionDeadline = deadline;
     }
 
     /** Returns the host-owned resource facade bound to this execution. */
