@@ -31,22 +31,24 @@ package org.webharvest.runtime.resource;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Owns runtime-lifetime closeable resources shared by accepted executions.
  *
  * <p>The owning {@code WebHarvestService} closes this registry only after all
  * accepted workers, execution-resource drains and asynchronous abort callbacks
- * have quiesced. Resources are closed in reverse registration order. Close actions
- * must be bounded and must not wait for work owned by the runtime; shutdown
- * invokes them synchronously after execution and abort quiescence.</p>
+ * have quiesced. Resources are closed in reverse registration order. Provider
+ * close actions should be bounded and must not wait for work owned by the runtime.
+ * The synchronous {@link #close()} method waits for all actions; {@link #close(Duration)}
+ * bounds the caller's wait while a daemon coordinator continues any close actions
+ * that outlive that budget. Provider close actions are not forcibly cancellable.</p>
  */
 public final class RuntimeResourceManager implements AutoCloseable {
 
