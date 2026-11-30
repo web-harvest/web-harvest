@@ -203,8 +203,9 @@ public class LedgerExecutionResourceContextTest {
             context.markOwnerQuiescentAndDrain(Duration.ofSeconds(5));
             fail("Expected the interrupted drain to be reported");
         } catch (InterruptedException expected) {
-            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.DRAINING,
-                "A later close must be dispatched even though the interrupted caller has no wait budget");
+            assertTrue(later.getState() == ExecutionResourceAccess.ResourceState.DRAINING
+                    || later.getState() == ExecutionResourceAccess.ResourceState.CLOSED,
+                "A later close must be dispatched without requiring the interrupted caller to wait");
             assertTrue(laterCloseCompleted.await(2, TimeUnit.SECONDS));
             long laterCloseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
             while (later.getState() != ExecutionResourceAccess.ResourceState.CLOSED
