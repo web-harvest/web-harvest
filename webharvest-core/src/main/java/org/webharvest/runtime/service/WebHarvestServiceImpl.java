@@ -674,9 +674,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             Throwable registrationFailure = registrationExecutionFailure.getCause();
             runtimeRegistrationFailureType = registrationFailure.getClass().getName();
             failure = appendRetirementFailure(failure, registrationFailure);
+            LOG.error("Runtime registration retirement failed; dependent runtime resources remain retained",
+                registrationFailure);
+            rethrowRetirementFailure(failure);
+            return false;
         } catch (RuntimeException | Error registrationFailure) {
             runtimeRegistrationFailureType = registrationFailure.getClass().getName();
             failure = appendRetirementFailure(failure, registrationFailure);
+            LOG.error("Runtime registration retirement could not be confirmed; "
+                + "dependent runtime resources remain retained", registrationFailure);
+            rethrowRetirementFailure(failure);
+            return false;
         }
         try {
             RuntimeResourceManager.CloseResult result = runtimeResourceManager.close(
