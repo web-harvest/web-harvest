@@ -322,6 +322,26 @@ public class RuntimeResourceManagerTest {
     }
 
     @Test
+    public void closeBatchAttemptsRemainingResourcesBeforeRestoringProviderInterruption() {
+        RuntimeResourceManager manager = new RuntimeResourceManager();
+        AtomicBoolean laterCloseSawInterrupt = new AtomicBoolean(true);
+        manager.register("later", () -> laterCloseSawInterrupt.set(Thread.currentThread().isInterrupted()));
+        manager.register("interrupted", () -> {
+            throw new InterruptedException("controlled provider-close interruption");
+        });
+
+        try {
+            assertThrows(IllegalStateException.class, manager::close);
+            assertFalse(laterCloseSawInterrupt.get(),
+                "One provider's interruption must not prevent later close actions from being attempted");
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "The retirement boundary must restore the interruption after all close actions");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     public void attemptsEveryCloseAndRetainsAggregateFailure() {
         RuntimeResourceManager manager = new RuntimeResourceManager();
         AtomicBoolean secondClosed = new AtomicBoolean();
