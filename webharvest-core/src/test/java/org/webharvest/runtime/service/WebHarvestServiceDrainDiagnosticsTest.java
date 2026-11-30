@@ -21,6 +21,7 @@ import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ResourceDrainTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistryImpl;
+import org.webharvest.runtime.session.SessionStatus;
 import org.webharvest.runtime.session.SessionResourceDiagnostic;
 import org.webharvest.runtime.session.events.SessionStartedEvent;
 
@@ -148,8 +149,13 @@ public class WebHarvestServiceDrainDiagnosticsTest {
     public void terminationReportAggregatesSessionAndRuntimeRetirementScopes() throws Exception {
         EventBus eventBus = new EventBus();
         ExecutorService workers = Executors.newSingleThreadExecutor();
+        SessionRegistryImpl sessionRegistry = new SessionRegistryImpl();
+        ScraperSession legacySession = mock(ScraperSession.class);
+        when(legacySession.getSessionId()).thenReturn("legacy-session");
+        when(legacySession.getStatus()).thenReturn(SessionStatus.COMPLETED);
+        sessionRegistry.register(legacySession);
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+            new WebHarvestServiceImpl(workers, sessionRegistry, eventBus);
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
@@ -164,7 +170,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             assertEquals(report.getPendingSubmissionCount(), 0);
             assertEquals(report.getActiveTaskCount(), 0);
             assertTrue(report.isExecutorTerminated());
-            assertEquals(report.getRegisteredSessionCount(), 1);
+            assertEquals(report.getRegisteredSessionCount(), 2);
             assertTrue(report.isExecutionAdmissionClosed());
             assertEquals(report.getRetainedExecutionResourceCount(), 0);
             assertFalse(report.isExecutionRetirementPending());
@@ -176,9 +182,20 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             assertTrue(report.isRuntimeResourceRetirementComplete());
             assertTrue(report.isComplete());
             assertTrue(report.isSuccessful());
-            assertEquals(report.getSessions().size(), 1);
+            assertEquals(report.getSessions().size(), 2);
 
-            RuntimeTerminationReport.SessionSnapshot sessionReport = report.getSessions().get(0);
+            RuntimeTerminationReport.SessionSnapshot legacyReport = report.getSessions().stream()
+                .filter(item -> "legacy-session".equals(item.getSessionId()))
+                .findFirst().orElseThrow(AssertionError::new);
+            assertFalse(legacyReport.isExecutionTracked());
+            assertFalse(legacyReport.isWorkerExited());
+            assertFalse(legacyReport.isResourceDrainTracked());
+            assertFalse(legacyReport.isResourceDrainComplete());
+            assertTrue(legacyReport.getResourceDiagnostics().isEmpty());
+
+            RuntimeTerminationReport.SessionSnapshot sessionReport = report.getSessions().stream()
+                .filter(item -> session.getSessionId().equals(item.getSessionId()))
+                .findFirst().orElseThrow(AssertionError::new);
             assertEquals(sessionReport.getSessionId(), session.getSessionId());
             assertEquals(sessionReport.getStatus(), session.getStatus().name());
             assertTrue(sessionReport.isExecutionTracked());
