@@ -699,13 +699,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
     }
 
-    private void awaitExecutionResourcesRetiredUninterruptibly() {
+    private boolean awaitExecutionResourcesRetiredUninterruptibly() {
         boolean interrupted = false;
         try {
             while (true) {
                 try {
-                    resourceLedger.awaitExecutionResourcesRetired();
-                    return;
+                    return resourceLedger.awaitExecutionResourcesRetiredOrFailed();
                 } catch (InterruptedException interruption) {
                     interrupted = true;
                 }
@@ -763,7 +762,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 awaitTerminationUninterruptibly(executorService);
                 resourceAbortExecutor.shutdown();
                 awaitTerminationUninterruptibly(resourceAbortExecutor);
-                awaitExecutionResourcesRetiredUninterruptibly();
+                boolean executionResourcesRetired = awaitExecutionResourcesRetiredUninterruptibly();
+                if (!executionResourcesRetired) {
+                    LOG.error("Deferred runtime finalization stopped because an execution-scoped provider close "
+                        + "failed; runtime-scoped dependencies remain retained");
+                    return;
+                }
                 boolean retired = retireRuntimeComponents(
                     System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
                 if (retired) {

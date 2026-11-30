@@ -113,6 +113,28 @@ public class ResourceLedgerTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void failedExecutionResourceCloseBlocksRuntimeRetirementWithoutWaitingForever()
+            throws InterruptedException {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        IllegalStateException failure = new IllegalStateException("controlled provider close failure");
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/failed-close", ResourceLedger.Scope.SESSION, owner, null, () -> {
+                throw failure;
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        ResourceLedger.DrainResult result = registration.drainAndClose(Duration.ofSeconds(2));
+        assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
+        assertSame(result.getCloseFailure(), failure);
+        assertFalse(ledger.awaitExecutionResourcesRetiredOrFailed(),
+            "A failed provider close must block runtime retirement without stranding its finalizer");
+        assertEquals(ledger.size(), 1,
+            "Failed registrations remain retained for diagnostics and must not be reported as retired");
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void testConcurrentAcquireAndCloseRequestHaveOneAtomicBoundary() throws InterruptedException {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);

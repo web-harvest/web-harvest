@@ -359,6 +359,39 @@ public final class ResourceLedger {
         }
     }
 
+    /**
+     * Waits for execution-scoped resources to retire, but stops waiting when a
+     * provider close has failed permanently. A failed resource remains retained
+     * and must continue to block runtime-scoped resource closure.
+     *
+     * @return true when all execution-scoped registrations retired; false when
+     *         at least one provider close failed
+     */
+    public boolean awaitExecutionResourcesRetiredOrFailed() throws InterruptedException {
+        synchronized (executionResourceRetirementMonitor) {
+            while (hasExecutionScopedRegistrations()) {
+                if (hasExecutionScopedCloseFailure()) {
+                    return false;
+                }
+                executionResourceRetirementMonitor.wait();
+            }
+            return true;
+        }
+    }
+
+    private boolean hasExecutionScopedCloseFailure() {
+        for (Entry entry : entries.values()) {
+            if (entry.scope == Scope.SESSION || entry.scope == Scope.OPERATION) {
+                synchronized (entry) {
+                    if (entry.state == State.CLOSE_FAILED) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private boolean hasExecutionScopedRegistrations() {
         for (RegistrationKey key : entries.keySet()) {
             if (key.scope == Scope.SESSION || key.scope == Scope.OPERATION) {
@@ -963,6 +996,9 @@ public final class ResourceLedger {
                     entry.state = State.CLOSE_FAILED;
                 }
                 entry.notifyAll();
+            }
+            synchronized (ledger.executionResourceRetirementMonitor) {
+                ledger.executionResourceRetirementMonitor.notifyAll();
             }
             if (failure == null) {
                 notifyCloseCompletion();
