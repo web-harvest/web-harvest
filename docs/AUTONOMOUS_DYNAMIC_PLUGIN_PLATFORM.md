@@ -1912,3 +1912,34 @@ Every scenario uses latches/barriers and bounded waits; no correctness assertion
 ### Evidence and decision boundary
 
 This integration is derived from the current open issue contracts #347 and #354–#358 and the source audits already recorded in sections 7.22–7.28 and 8.1–8.6. It identifies cross-issue invariants and ordering; it does not claim these mechanisms exist in runtime code. #93 (inventory/boundary approval) and #346 (versioned SPI/descriptor approval) remain prerequisites. No runtime implementation or tests were changed or run.
+
+## 12. Implementation status delta — 2026-11-30
+
+This document remains the target architecture and conformance contract. The source-backed observations in sections 7.13 and 7.21–7.28 were made against the explicitly recorded 2026-11-23 source baseline; several runtime-lifecycle findings have since been implemented. Do not treat those historical observations as a description of current `main`.
+
+### Runtime lifecycle work merged after the audit
+
+The following bounded implementation slices are now in `main`:
+
+- **#403** — runtime-owned EventBus/service composition, per-`ScraperModule` scope ownership, owner-bound registration coordination and injector-bound `ScrapingInterceptor` provider.
+- **#442** — status-holder transitions, interrupt-preserving pause/resume behavior at the real Guava EventBus boundary, and runtime registration failure aggregation.
+- **#444–#447** — atomic unresponsive termination disposition, partial drain diagnostics, explicit per-session drain-completion waiting and bounded runtime resource retirement.
+- **#448** — built-in `ResourceLedger` integration and bounded close behavior across Core, HTTP, JDBC, FTP, mail and browser resource paths, with focused lifecycle/coverage tests.
+- **#449** — XML exit-event ownership and runtime termination contract tests.
+
+### Findings that changed
+
+- The process-static `ScraperScope` finding is resolved for the supported `ScraperModule` path: each module owns its own scope instance.
+- Runtime session-service composition now uses the EventBus bound to the owning injector; the runtime path no longer resolves the interceptor's injector through process-wide static state.
+- Guice-managed EventBus and `ScrapingAware` registrations are tracked by a runtime registration coordinator and retired with that runtime or execution owner.
+- The built-in service now owns and coordinates the resource ledger; session/operation resources have explicit owner and lease lifecycles, bounded drain/close behavior and retained failure diagnostics.
+- Worker unresponsiveness and confirmed worker exit are distinct terminal observations; the session drain-completion wait is separate from task completion and close success.
+
+### Remaining target gaps — do not infer completion
+
+- Guice remains a production Core dependency. The full host-IoC-neutral construction and public runtime SPI migration is not complete; the deprecated no-argument interceptor constructor remains a compatibility path and is not the supported module binding.
+- Autonomous extension-source management, live artifact add/update/remove/re-add, immutable registry-generation publication, classloader retirement and rollback are not implemented by the runtime-lifecycle PRs above.
+- Runtime semantic/catalog/schema parity, provider trust/authorization policy, activation isolation and independent out-of-tree provider conformance remain release gates.
+- The merged lifecycle tests are deterministic repository tests; they do not replace external-provider conformance, production network interoperability, or host-specific integration evidence.
+
+**Status:** runtime ownership and bounded resource retirement are materially implemented; the autonomous dynamic plugin platform defined by this document is still incomplete. This update is not a release approval.
