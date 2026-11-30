@@ -493,3 +493,14 @@ The next data/payload API design should be evaluated against these constraints:
 This evidence is sufficient to reject two unsafe assumptions: that the existing session event stream is already a durable event-sourcing subsystem, and that current HTTP/file/list payload handling is already suitable for large or continuous data streams.
 
 It is not sufficient to implement a replacement API. The next step is a bounded contract proposal with explicit ownership, streaming, cancellation, bounded buffering, artifact references and legacy Variable adapters, followed by characterization tests. No production code change is authorized by this audit.
+
+
+## Post-audit event-lifecycle delta — 2026-11-30
+
+The two event paths described in this audit were distinct on the inspected baseline. Subsequent runtime integration did not collapse their semantics into one universal event schema, but it did establish clearer ownership for the runtime/session path:
+
+- #403 binds the session service to the EventBus owned by its `ScraperModule` and introduces owner-tracked subscriber/listener retirement.
+- #442 verifies pause/resume interruption behavior through the actual Guava EventBus dispatch boundary and preserves the dispatch thread's interrupt signal.
+- #449 adds the XML exit-owner/runtime termination contract checks.
+
+The session EventBus remains an in-process notification mechanism, not a durable event log or a cross-application semantic contract. Payload/schema governance, durable delivery, replay and external interoperability remain separate design concerns.
