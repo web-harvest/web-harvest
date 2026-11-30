@@ -312,6 +312,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         ScraperSessionImpl session = task.session;
         ScheduledFuture<?> timeoutFuture = null;
         ScraperContext context = null;
+        ScraperContext.ThreadConfinement contextConfinement = null;
         try {
             if (task.isCancellationRequested()) {
                 return;
@@ -332,7 +333,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             context.freezeExecutionBindings();
             // Mutable variable frames are single-thread confined. Plugins that need
             // parallel work must use independent child contexts or immutable values.
-            context.confineVariableAccessToCurrentThread();
+            contextConfinement = context.confineVariableAccessToCurrentThread();
 
             if (deadline.isBounded()) {
                 timeoutFuture = timeoutScheduler.schedule(
@@ -386,11 +387,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             if (timeoutFuture != null) {
                 timeoutFuture.cancel(false);
             }
-            if (context != null) {
+            if (contextConfinement != null) {
                 // No worker code accesses the context after executeSession returns.
-                // Release confinement only now so terminal-state observers cannot
-                // race mutable variable-frame operations still in flight.
-                context.releaseVariableAccessConfinement();
+                // Release only now so terminal-state observers cannot race mutable
+                // variable-frame operations still in flight.
+                contextConfinement.close();
             }
         }
     }
