@@ -204,8 +204,11 @@ public class RuntimeResourceManagerTest {
 
             RuntimeResourceManager.CloseResult completed = manager.close(Duration.ofSeconds(2));
             assertTrue(completed.isComplete());
-            assertSame(completed.getFailure(), failure);
-            assertSame(manager.getCloseResult().getFailure(), failure);
+            Throwable aggregate = completed.getFailure();
+            assertTrue(aggregate instanceof IllegalStateException);
+            assertEquals(aggregate.getSuppressed().length, 1);
+            assertSame(aggregate.getSuppressed()[0].getCause(), failure);
+            assertSame(manager.getCloseResult().getFailure(), aggregate);
         } finally {
             releaseClose.countDown();
         }
