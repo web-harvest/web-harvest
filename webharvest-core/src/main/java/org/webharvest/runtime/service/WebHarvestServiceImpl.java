@@ -42,6 +42,10 @@ import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ExecutionState;
+import org.webharvest.runtime.session.ExecutionTrackedSession;
+import org.webharvest.runtime.session.ResourceDrainTrackedSession;
+import org.webharvest.runtime.session.TerminationDisposition;
 import org.webharvest.runtime.resource.ExecutionResourceAccess.ResourceState;
 import org.webharvest.runtime.resource.LedgerExecutionResourceCoordinator;
 import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
@@ -73,7 +77,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * the retained worker where possible; it never treats Future cancellation
  * itself as proof of quiescence.</p>
  */
-public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResourceRetirementTracked {
+public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResourceRetirementTracked,
+        RuntimeTerminationTracked {
 
     private static final Logger LOG = LoggerFactory.getLogger(WebHarvestServiceImpl.class);
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 60;
@@ -99,6 +104,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private boolean executorShutdownInitiated;
     private final CountDownLatch executorShutdownCompleted = new CountDownLatch(1);
     private volatile boolean shutdown;
+    private volatile String runtimeRegistrationFailureType;
 
     /**
      * Creates a service using the EventBus owned by this Guice runtime.
@@ -220,6 +226,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         LedgerExecutionResourceCoordinator resourceCoordinator =
             new LedgerExecutionResourceCoordinator(resourceLedger, owner);
         SessionTask task = new SessionTask(session, opts, resourceCoordinator);
+        resourceCoordinator.setDiagnosticListener(task::recordResourceDiagnostics);
         session.attachCancellationHandler(task::requestCancellation);
 
         RuntimeException admissionFailure = null;
@@ -443,7 +450,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 + "retirement did not complete within " + SHUTDOWN_TIMEOUT_SECONDS + " seconds");
         }
         finalizeTimeoutSchedulerIfQuiescent();
-        LOG.info("WebHarvestService shut down after all accepted tasks and resource-drain paths completed");
+        if (resourceLedger.hasExecutionResourcesAwaitingRetirement()) {
+            LOG.warn("WebHarvestService stopped accepting work; runtime resource retirement remains deferred "
+                + "because execution-scoped resources are still retained");
+        } else {
+            LOG.info("WebHarvestService shut down after all accepted tasks and resource-drain paths completed");
+        }
     }
 
     @Override
@@ -615,10 +627,20 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         boolean terminated = resourceAbortExecutor.awaitTermination(
             remainingNanos(deadline), TimeUnit.NANOSECONDS);
         if (!terminated) {
+            scheduleDeferredRuntimeFinalizationIfQuiescent();
             return false;
         }
-        // Runtime registrations and resources are retired only after workers,
-        // resource drains, and asynchronous abort callbacks have quiesced.
+        // A session drain may publish a truthful DRAINING/QUARANTINED snapshot
+        // when its local budget expires. Do not block shutdown on an unresolved
+        // lease or failed provider close: keep runtime dependencies alive and let
+        // the daemon finalizer retire them only after the ledger becomes empty.
+        CompletableFuture<Boolean> executionRetirement =
+            resourceLedger.closeExecutionAdmission().toCompletableFuture();
+        if (!executionRetirement.isDone()
+            || !Boolean.TRUE.equals(executionRetirement.getNow(Boolean.FALSE))) {
+            scheduleDeferredRuntimeFinalizationIfQuiescent();
+            return true;
+        }
         return retireRuntimeComponents(deadline);
     }
 
@@ -629,10 +651,48 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private boolean retireRuntimeComponents(long deadline) throws InterruptedException {
         Throwable failure = null;
         boolean resourcesCompleted = true;
+        CompletableFuture<Void> registrationRetirement =
+            registrationCoordinator.closeAsync().toCompletableFuture();
         try {
-            registrationCoordinator.close();
-        } catch (RuntimeException | Error registrationFailure) {
+            long registrationWaitNanos = remainingNanos(deadline);
+            if (registrationWaitNanos == 0) {
+                throw new TimeoutException("Runtime registration retirement exceeded the shutdown deadline");
+            }
+            registrationRetirement.get(registrationWaitNanos, TimeUnit.NANOSECONDS);
+            runtimeRegistrationFailureType = null;
+        } catch (TimeoutException registrationTimeout) {
+            LOG.warn("Runtime registration retirement exceeded the shutdown wait budget; "
+                + "runtime resources remain retained until registrations are retired");
+            registrationRetirement.whenComplete((ignored, registrationFailure) -> {
+                if (registrationFailure != null) {
+                    runtimeRegistrationFailureType = registrationFailure.getClass().getName();
+                }
+                startDeferredRuntimeRetirement();
+            });
+            return false;
+        } catch (InterruptedException interruption) {
+            registrationRetirement.whenComplete((ignored, registrationFailure) -> {
+                if (registrationFailure != null) {
+                    runtimeRegistrationFailureType = registrationFailure.getClass().getName();
+                }
+                startDeferredRuntimeRetirement();
+            });
+            throw interruption;
+        } catch (ExecutionException registrationExecutionFailure) {
+            Throwable registrationFailure = registrationExecutionFailure.getCause();
+            runtimeRegistrationFailureType = registrationFailure.getClass().getName();
             failure = appendRetirementFailure(failure, registrationFailure);
+            LOG.error("Runtime registration retirement failed; dependent runtime resources remain retained",
+                registrationFailure);
+            rethrowRetirementFailure(failure);
+            return false;
+        } catch (RuntimeException | Error registrationFailure) {
+            runtimeRegistrationFailureType = registrationFailure.getClass().getName();
+            failure = appendRetirementFailure(failure, registrationFailure);
+            LOG.error("Runtime registration retirement could not be confirmed; "
+                + "dependent runtime resources remain retained", registrationFailure);
+            rethrowRetirementFailure(failure);
+            return false;
         }
         try {
             RuntimeResourceManager.CloseResult result = runtimeResourceManager.close(
@@ -741,18 +801,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 awaitTerminationUninterruptibly(executorService);
                 resourceAbortExecutor.shutdown();
                 awaitTerminationUninterruptibly(resourceAbortExecutor);
-                boolean retired = retireRuntimeComponents(
-                    System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
-                if (retired) {
-                    LOG.info("Deferred WebHarvestService runtime finalization completed after worker-initiated shutdown");
-                } else {
-                    LOG.error("Deferred runtime finalization exceeded its bounded resource-retirement wait; "
-                        + "provider close actions remain in progress");
-                }
-            } catch (InterruptedException interruption) {
-                Thread.currentThread().interrupt();
-                LOG.error("Deferred runtime finalization was interrupted; runtime retirement outcome is incomplete",
-                    interruption);
+                resourceLedger.closeExecutionAdmission().whenComplete((executionResourcesRetired, failure) -> {
+                    if (failure != null) {
+                        LOG.error("Deferred runtime finalization could not observe execution-resource retirement; "
+                            + "runtime-scoped dependencies remain retained", failure);
+                    } else if (!Boolean.TRUE.equals(executionResourcesRetired)) {
+                        LOG.error("Deferred runtime finalization stopped because an execution-scoped provider close "
+                            + "failed; runtime-scoped dependencies remain retained");
+                    } else {
+                        startDeferredRuntimeRetirement();
+                    }
+                });
             } catch (RuntimeException | Error failure) {
                 LOG.error("Deferred runtime finalization failed; runtime retirement outcome is incomplete", failure);
                 if (failure instanceof Error) {
@@ -764,9 +823,92 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         finalizer.start();
     }
 
+    private void startDeferredRuntimeRetirement() {
+        Thread retirement = new Thread(() -> {
+            try {
+                boolean retired = retireRuntimeComponents(
+                    System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
+                if (retired) {
+                    LOG.info("Deferred WebHarvestService runtime finalization completed after worker-initiated shutdown");
+                } else {
+                    LOG.error("Deferred runtime finalization exceeded its bounded resource-retirement wait; "
+                        + "provider close actions remain in progress");
+                }
+            } catch (InterruptedException interruption) {
+                Thread.currentThread().interrupt();
+                LOG.error("Deferred runtime retirement was interrupted; runtime dependencies remain retained",
+                    interruption);
+            } catch (RuntimeException | Error failure) {
+                LOG.error("Deferred runtime retirement failed; runtime dependencies remain retained", failure);
+                if (failure instanceof Error) {
+                    throw (Error) failure;
+                }
+            }
+        }, "webharvest-runtime-retirement-" + runtimeId);
+        retirement.setDaemon(true);
+        retirement.start();
+    }
+
     @Override
     public RuntimeResourceManager.CloseResult getRuntimeResourceRetirementResult() {
         return runtimeResourceManager.getCloseResult();
+    }
+
+    @Override
+    public RuntimeTerminationReport getTerminationReport() {
+        List<RuntimeTerminationReport.SessionSnapshot> sessionSnapshots = new ArrayList<>();
+        for (ScraperSession session : sessionRegistry.getAllSessions()) {
+            ExecutionTrackedSession execution = session instanceof ExecutionTrackedSession
+                ? (ExecutionTrackedSession) session : null;
+            ResourceDrainTrackedSession drain = session instanceof ResourceDrainTrackedSession
+                ? (ResourceDrainTrackedSession) session : null;
+            ExecutionState executionState = execution == null ? null : execution.getExecutionState();
+            TerminationDisposition disposition =
+                execution == null ? null : execution.getTerminationDisposition();
+            sessionSnapshots.add(new RuntimeTerminationReport.SessionSnapshot(
+                session.getSessionId(), session.getStatus().name(), execution != null,
+                execution == null ? null : execution.getExecutionOwner(),
+                executionState == null ? null : executionState.name(),
+                disposition == null ? null : disposition.name(),
+                executionState == ExecutionState.EXITED,
+                drain != null, drain != null && drain.isResourceDrainComplete(),
+                execution == null ? java.util.Collections.emptyList() : execution.getResourceDiagnostics()));
+        }
+
+        int pending;
+        synchronized (admissionLock) {
+            pending = pendingSubmissions;
+        }
+        java.util.concurrent.CompletableFuture<Boolean> retirement =
+            resourceLedger.getExecutionResourcesRetirementResult().toCompletableFuture();
+        boolean retirementDone = retirement.isDone();
+        boolean retirementFailed = false;
+        boolean executionResourcesRetired = false;
+        if (retirementDone) {
+            Boolean outcome = retirement.getNow(Boolean.FALSE);
+            executionResourcesRetired = Boolean.TRUE.equals(outcome);
+            retirementFailed = !executionResourcesRetired;
+        }
+
+        RuntimeResourceManager.CloseResult runtimeClose = runtimeResourceManager.getCloseResult();
+        int activeTasks = executionTasks.size();
+        boolean executorTerminated = executorService.isTerminated();
+        int subscriberRegistrations = registrationCoordinator.getSubscriberRegistrationCount();
+        int scrapingAwareRegistrations = registrationCoordinator.getScrapingAwareRegistrationCount();
+        boolean registrationsCloseRequested = registrationCoordinator.isCloseRequested();
+        boolean complete = shutdown && pending == 0 && activeTasks == 0 && executorTerminated
+            && resourceLedger.isExecutionAdmissionClosed() && retirementDone
+            && registrationsCloseRequested && subscriberRegistrations == 0
+            && scrapingAwareRegistrations == 0 && runtimeClose.isComplete();
+        boolean successful = complete && executionResourcesRetired && !retirementFailed
+            && runtimeRegistrationFailureType == null && runtimeClose.getFailures().isEmpty();
+
+        return new RuntimeTerminationReport(runtimeId, shutdown, pending, activeTasks, executorTerminated,
+            sessionSnapshots.size(), resourceLedger.isExecutionAdmissionClosed(),
+            resourceLedger.getExecutionScopedRegistrationCount(), !retirementDone,
+            executionResourcesRetired, retirementFailed, registrationsCloseRequested,
+            subscriberRegistrations, scrapingAwareRegistrations, runtimeRegistrationFailureType,
+            runtimeClose.isComplete(), runtimeClose.getFailures(), sessionSnapshots, complete, successful);
     }
 
     @Override
@@ -1309,7 +1451,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                         LOG.warn("Resource close failed for {}", report.getResourceId(), report.getCloseFailure());
                     }
                 }
-                session.recordResourceDiagnostics(diagnostics);
+                recordResourceDiagnostics(reports);
             } catch (LedgerExecutionResourceContext.DrainInterruptedException interrupted) {
                 List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
                 for (LedgerExecutionResourceContext.DrainReport report : interrupted.getReports()) {
@@ -1333,14 +1475,30 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             }
         }
 
+        private void recordResourceDiagnostics(
+                List<LedgerExecutionResourceContext.DrainReport> reports) {
+            List<SessionResourceDiagnostic> diagnostics = new ArrayList<>();
+            for (LedgerExecutionResourceContext.DrainReport report : reports) {
+                diagnostics.add(toDiagnostic(report));
+            }
+            session.recordResourceDiagnostics(diagnostics);
+        }
+
         private SessionResourceDiagnostic toDiagnostic(LedgerExecutionResourceContext.DrainReport report) {
+            List<SessionResourceDiagnostic.OutstandingLeaseDiagnostic> outstandingLeases = new ArrayList<>();
+            for (ResourceLedger.OutstandingLease lease : report.getOutstandingLeases()) {
+                outstandingLeases.add(new SessionResourceDiagnostic.OutstandingLeaseDiagnostic(
+                    lease.getLeaseId(), lease.getOwner()));
+            }
             return new SessionResourceDiagnostic(
                 report.getResourceId(),
                 report.getState().name(),
                 report.getActiveLeases(),
                 report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
                 failureType(report.getAbortFailure()),
-                failureType(report.getCloseFailure()));
+                failureType(report.getCloseFailure()),
+                null,
+                outstandingLeases);
         }
 
         private String failureType(Throwable failure) {
