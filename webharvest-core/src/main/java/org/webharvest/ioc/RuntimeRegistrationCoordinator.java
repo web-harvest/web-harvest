@@ -37,6 +37,9 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
 
 import org.webharvest.ScrapingAware;
 import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
@@ -80,6 +83,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
     private final Map<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> listeners =
         new IdentityHashMap<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>();
     private boolean closeRequested;
+    private CompletableFuture<Void> closeCompletion;
 
     @Inject
     public RuntimeRegistrationCoordinator(final EventBus eventBus,
@@ -132,22 +136,70 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
     }
 
     /**
-     * Stops admission and retires all registrations owned by this runtime.
-     * Failed registrations remain tracked so a later close call can retry.
+     * Stops admission and starts retirement on a daemon thread. The returned
+     * stage completes only after every registration has either been retired
+     * or its failure has been published. A failed attempt leaves failed tokens
+     * tracked and permits a later call to retry them.
+     */
+    public CompletionStage<Void> closeAsync() {
+        synchronized (this) {
+            closeRequested = true;
+            if (closeCompletion != null) {
+                return closeCompletion;
+            }
+            final CompletableFuture<Void> completion = new CompletableFuture<Void>();
+            closeCompletion = completion;
+            Thread retirement = new Thread(() -> {
+                try {
+                    retireRegistrations();
+                    completion.complete(null);
+                } catch (RuntimeException | Error failure) {
+                    synchronized (RuntimeRegistrationCoordinator.this) {
+                        if (closeCompletion == completion) {
+                            closeCompletion = null;
+                        }
+                    }
+                    completion.completeExceptionally(failure);
+                }
+            }, "webharvest-runtime-registration-retirement");
+            retirement.setDaemon(true);
+            retirement.start();
+            return completion;
+        }
+    }
+
+    /**
+     * Synchronous compatibility API. Runtime shutdown uses {@link #closeAsync()}
+     * and applies its own shared deadline rather than blocking this caller.
      */
     @Override
     public void close() {
+        synchronized (this) {
+            // Preserve the non-blocking reentrant/concurrent close contract while
+            // an unregister callback is executing on the retirement worker.
+            if (closeInProgress) {
+                return;
+            }
+        }
+        try {
+            closeAsync().toCompletableFuture().join();
+        } catch (CompletionException completionFailure) {
+            Throwable failure = completionFailure.getCause();
+            if (failure instanceof Error) {
+                throw (Error) failure;
+            }
+            if (failure instanceof RuntimeException) {
+                throw (RuntimeException) failure;
+            }
+            throw new IllegalStateException("Runtime registration retirement failed", failure);
+        }
+    }
+
+    private void retireRegistrations() {
         List<Object> subscriberSnapshot;
         List<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>> listenerSnapshot;
         synchronized (this) {
-            // Reentrant/concurrent close must not wait while arbitrary unregistration
-            // callbacks are running. The active close owns the retirement snapshot.
-            if (closeInProgress
-                || closeRequested && subscribers.isEmpty() && listeners.isEmpty()) {
-                return;
-            }
             closeInProgress = true;
-            closeRequested = true;
             subscriberSnapshot = new ArrayList<Object>(subscribers.keySet());
             listenerSnapshot = new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
                 listeners.entrySet());
