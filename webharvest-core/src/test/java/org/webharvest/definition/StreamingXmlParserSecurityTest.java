@@ -5,6 +5,7 @@
 package org.webharvest.definition;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -114,6 +115,26 @@ public class StreamingXmlParserSecurityTest {
 
         assertEquals(xml.length(), maximumCharacters);
         assertNotNull(parser.parseToTree(new BufferConfigSource(xml.toString())));
+    }
+
+    @Test(groups = {"unit", "security", "parser"})
+    public void boundedReaderAccountsForSkippedCharacters() throws Exception {
+        StreamingXmlParser.BoundedReader reader =
+            new StreamingXmlParser.BoundedReader(new StringReader("123456"), 5);
+        assertEquals(reader.skip(5), 5L);
+        assertEquals(reader.read(), -1);
+        reader.close();
+
+        StreamingXmlParser.BoundedReader oversized =
+            new StreamingXmlParser.BoundedReader(new StringReader("123456"), 5);
+        try {
+            oversized.skip(6);
+            fail("Skipping beyond the configured input limit must fail");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("character limit"));
+        } finally {
+            oversized.close();
+        }
     }
 
     @Test(groups = {"unit", "security", "parser"})
