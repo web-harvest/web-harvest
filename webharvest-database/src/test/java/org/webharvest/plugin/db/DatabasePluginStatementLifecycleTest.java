@@ -9,22 +9,27 @@ import java.lang.reflect.Method;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.testng.annotations.Test;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.resource.LedgerExecutionResourceCoordinator;
+import org.webharvest.runtime.resource.ResourceLedger;
+import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.variables.Variable;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
@@ -114,6 +119,91 @@ public class DatabasePluginStatementLifecycleTest {
             releaseCancel.countDown();
             executor.shutdownNow();
             executor.awaitTermination(3, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    public void statementRegistrationRacingTerminationCannotOutliveNamedConnectionLease() throws Exception {
+        Connection connection = mock(Connection.class);
+        PreparedStatement statement = mock(PreparedStatement.class);
+        CountDownLatch prepareStarted = new CountDownLatch(1);
+        CountDownLatch releasePrepare = new CountDownLatch(1);
+        CountDownLatch statementClosed = new CountDownLatch(1);
+        AtomicInteger sequence = new AtomicInteger();
+        AtomicInteger statementCloseOrder = new AtomicInteger();
+        AtomicInteger connectionCloseOrder = new AtomicInteger();
+        AtomicBoolean connectionLeaseClosed = new AtomicBoolean();
+        AtomicInteger connectionCloseCount = new AtomicInteger();
+
+        when(connection.prepareStatement(anyString())).thenAnswer(invocation -> {
+            prepareStarted.countDown();
+            releasePrepare.await();
+            return statement;
+        });
+        doAnswer(invocation -> {
+            statementCloseOrder.set(sequence.incrementAndGet());
+            statementClosed.countDown();
+            return null;
+        }).when(statement).close();
+
+        ResourceLedger ledger = new ResourceLedger("jdbc-runtime");
+        ExecutionOwner owner = new ExecutionOwner("jdbc-runtime", "session-a", 1);
+        LedgerExecutionResourceCoordinator coordinator =
+            new LedgerExecutionResourceCoordinator(ledger, owner);
+        ExecutionResourceAccess.ResourceHandle connectionResource =
+            coordinator.getAccess().registerSessionResource(
+                "jdbc/named/main", null, () -> {
+                    connectionCloseOrder.set(sequence.incrementAndGet());
+                    connectionCloseCount.incrementAndGet();
+                });
+        ExecutionResourceAccess.Lease connectionLease = connectionResource.acquire();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+
+        try {
+            Future<Throwable> execution = executor.submit(() -> {
+                try {
+                    invokeExecuteSql(connection, "UPDATE sample SET value = 1", 0,
+                        coordinator.getAccess());
+                    return null;
+                } catch (Throwable failure) {
+                    return failure;
+                } finally {
+                    if (connectionLeaseClosed.compareAndSet(false, true)) {
+                        connectionLease.close();
+                    }
+                }
+            });
+
+            assertTrue(prepareStarted.await(5, TimeUnit.SECONDS),
+                "JDBC must reach prepareStatement before termination closes admission");
+            coordinator.requestTermination();
+            assertEquals(connectionCloseCount.get(), 0,
+                "The named connection must remain open while its operation lease is held");
+
+            releasePrepare.countDown();
+            Throwable failure = execution.get(5, TimeUnit.SECONDS);
+            assertNotNull(failure, "A statement registered after termination must be rejected");
+            assertTrue(failure instanceof IllegalStateException,
+                "The resource admission failure must remain observable");
+            assertTrue(statementClosed.await(5, TimeUnit.SECONDS),
+                "An unregistered statement must be closed locally when ledger admission is rejected");
+            org.mockito.Mockito.verify(statement, org.mockito.Mockito.never()).executeUpdate();
+            assertEquals(connectionCloseCount.get(), 0,
+                "Releasing the lease alone must not close a session resource before owner quiescence");
+
+            assertEquals(coordinator.markOwnerQuiescentAndDrain(Duration.ofSeconds(5)).get(0).getState(),
+                ExecutionResourceAccess.ResourceState.CLOSED);
+            assertEquals(connectionCloseCount.get(), 1);
+            assertTrue(statementCloseOrder.get() > 0);
+            assertTrue(connectionCloseOrder.get() > statementCloseOrder.get(),
+                "The named connection must close only after the rejected statement is closed");
+        } finally {
+            releasePrepare.countDown();
+            if (connectionLeaseClosed.compareAndSet(false, true)) {
+                connectionLease.close();
+            }
+            executor.shutdownNow();
+            executor.awaitTermination(5, TimeUnit.SECONDS);
         }
     }
 
