@@ -68,6 +68,45 @@ public class WebHarvestServiceDrainDiagnosticsTest {
         }
     }
 
+    @Test
+    public void hostCanQueryProviderCloseFailureInResourceReport() throws Exception {
+        EventBus eventBus = new EventBus();
+        eventBus.register(new Object() {
+            @com.google.common.eventbus.Subscribe
+            public void onSessionStarted(SessionStartedEvent event) {
+                event.getSession().getContext().getResourceAccess().registerSessionResource(
+                    "test/failed-close", null, () -> {
+                        throw new IllegalStateException("injected provider close failure");
+                    });
+            }
+        });
+
+        ExecutorService workers = Executors.newSingleThreadExecutor();
+        WebHarvestServiceImpl service =
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+        try {
+            ScraperSession session = service.executeAsync(mock(Config.class), null, null);
+            ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
+            assertTrue(session.awaitCompletion(5000), "Business execution should complete");
+            assertTrue(tracked.awaitExecutionCompletion(5000), "Worker invocation should exit");
+            assertTrue(tracked.awaitResourceDrainCompletion(5000),
+                "The resource report should publish after the failed close attempt");
+
+            SessionResourceDiagnostic diagnostic = tracked.getResourceDiagnostics().stream()
+                .filter(item -> "test/failed-close".equals(item.getResourceId()))
+                .findFirst().orElseThrow(AssertionError::new);
+            assertEquals(diagnostic.getState(), "CLOSE_FAILED");
+            assertEquals(diagnostic.getCloseFailureType(), IllegalStateException.class.getName());
+            assertEquals(diagnostic.getActiveLeaseCount(), 0);
+
+            // A terminal resource-close failure is reported; it must not make
+            // runtime shutdown wait forever or claim that the resource closed.
+            service.shutdown();
+        } finally {
+            service.shutdown();
+        }
+    }
+
     private static final class DrainBudgetListener {
         private final AtomicReference<ExecutionResourceAccess.Lease> retainedLease =
             new AtomicReference<>();
