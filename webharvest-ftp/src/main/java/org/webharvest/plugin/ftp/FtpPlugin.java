@@ -344,6 +344,7 @@ public class FtpPlugin extends AbstractPlugin {
             FTPClient ftpClient = ftpResource.getClient();
             // Connect to FTP server
             ftpClient.connect(host, port);
+            ftpResource.applyDeadlineToConnectedSocket();
             int replyCode = ftpClient.getReplyCode();
             
             if (!FTPReply.isPositiveCompletion(replyCode)) {
