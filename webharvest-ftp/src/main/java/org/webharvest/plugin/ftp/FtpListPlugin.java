@@ -271,6 +271,7 @@ public class FtpListPlugin extends AbstractPlugin {
             // Create FTP connection
             FTPClient ftpClient = ftpResource.getClient();
             ftpClient.connect(host, port);
+            ftpResource.applyDeadlineToConnectedSocket();
             
             if (!ftpClient.login(username, password)) {
                 throw new PluginException("FTP login failed");
