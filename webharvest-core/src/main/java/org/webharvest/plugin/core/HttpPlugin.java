@@ -316,21 +316,32 @@ public class HttpPlugin extends AbstractPlugin {
                 throw new IllegalArgumentException("HTTP timeout must be a positive integer in milliseconds");
             }
 
-            // Only a service-managed execution can lend the HTTP provider an
-            // owner-bound resource capability. Preserve the legacy service API
-            // for standalone/legacy contexts that do not have one.
+            // A managed execution lends the provider both its owner-bound resource
+            // capability and the single remaining execution budget. Never reset the
+            // deadline to the plugin's relative timeout.
             HttpResponse response;
             if (context.getResourceAccess() != null) {
                 if (!(httpService instanceof ExecutionAwareHttpService)) {
                     throw new IllegalStateException(
                         "HTTP provider does not support execution-owned request cancellation");
                 }
+                Duration requestTimeout = Duration.ofMillis(timeoutMillis);
+                org.webharvest.runtime.session.ExecutionDeadline deadline = context.getExecutionDeadline();
+                if (deadline != null) {
+                    if (context.getExecutionOwner() != null) {
+                        deadline.requireOwner(context.getExecutionOwner());
+                    }
+                    requestTimeout = deadline.cap(requestTimeout);
+                    if (requestTimeout.isZero() || requestTimeout.isNegative()) {
+                        throw new HttpServiceException("Execution deadline expired before HTTP request");
+                    }
+                }
                 response = ((ExecutionAwareHttpService) httpService).request(
                     normalizedMethod,
                     urlWithParams,
                     body,
                     headers,
-                    Duration.ofMillis(timeoutMillis),
+                    requestTimeout,
                     context.getResourceAccess());
             } else if ("GET".equals(normalizedMethod)) {
                 response = httpService.get(urlWithParams, headers);
