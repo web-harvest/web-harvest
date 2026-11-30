@@ -1,10 +1,9 @@
 package org.webharvest.utils;
 
-import org.testng.annotations.Test;
-
 import net.sf.saxon.Configuration;
 import net.sf.saxon.query.DynamicQueryContext;
 import net.sf.saxon.query.StaticQueryContext;
+import org.testng.annotations.Test;
 import org.w3c.dom.Document;
 import org.xml.sax.InputSource;
 // REMOVED in v2.2.x - RuntimeConfig no longer exists
