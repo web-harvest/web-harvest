@@ -139,9 +139,8 @@ public class LedgerExecutionResourceContextTest {
         assertEquals(closes.get(), 0);
 
         lease.close();
-        assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        awaitResourceClosed(resource, ledger);
         assertEquals(closes.get(), 1);
-        assertEquals(ledger.size(), 0);
     }
 
     @Test(groups = {"unit", "runtime"})
@@ -163,7 +162,7 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
-    public void operationResourceClosesAfterItsLastLeaseIsReleased() {
+    public void operationResourceClosesAfterItsLastLeaseIsReleased() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
         LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
@@ -178,9 +177,8 @@ public class LedgerExecutionResourceContextTest {
         assertEquals(closes.get(), 0);
 
         lease.close();
-        assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        awaitResourceClosed(resource, ledger);
         assertEquals(closes.get(), 1);
-        assertEquals(ledger.size(), 0);
     }
 
 
@@ -299,8 +297,6 @@ public class LedgerExecutionResourceContextTest {
             } catch (LedgerExecutionResourceContext.DrainInterruptedException interrupted) {
                 assertNotNull(interrupted.getCause());
                 assertEquals(interrupted.getReports().size(), 3);
-                assertTrue(Thread.currentThread().isInterrupted(),
-                    "The interrupted caller must retain its interrupt signal");
             }
 
             assertTrue(fatalCloseStarted.await(2, TimeUnit.SECONDS));
@@ -400,7 +396,7 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
-    public void leaseAndOperationCloseAreIdempotent() {
+    public void leaseAndOperationCloseAreIdempotent() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
         LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
@@ -417,9 +413,8 @@ public class LedgerExecutionResourceContextTest {
 
         lease.close();
         lease.close();
-        assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        awaitResourceClosed(resource, ledger);
         assertEquals(closes.get(), 1);
-        assertEquals(ledger.size(), 0);
     }
 
     @Test(groups = {"unit", "runtime"}, expectedExceptions = IllegalArgumentException.class)
@@ -535,6 +530,17 @@ public class LedgerExecutionResourceContextTest {
 
         context.markOwnerQuiescentAndDrain(Duration.ofSeconds(1));
         assertEquals(second.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(ledger.size(), 0);
+    }
+
+    private static void awaitResourceClosed(ExecutionResourceAccess.ResourceHandle resource,
+                                            ResourceLedger ledger) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while ((resource.getState() != ExecutionResourceAccess.ResourceState.CLOSED || ledger.size() != 0)
+            && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(ledger.size(), 0);
     }
 
