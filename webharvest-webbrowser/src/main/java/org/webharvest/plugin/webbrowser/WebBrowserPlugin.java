@@ -926,14 +926,16 @@ public class WebBrowserPlugin extends AbstractPlugin {
     }
 
     /**
-     * Applies the remaining owner-bound execution budget to HtmlUnit network I/O.
-     * HtmlUnit accepts millisecond timeouts, so a positive sub-millisecond budget
+     * Applies the remaining owner-bound execution budget to HtmlUnit network I/O
+     * and synchronous JavaScript execution. HtmlUnit accepts millisecond timeouts, so a positive sub-millisecond budget
      * is represented as 1 ms; the execution owner's resource abort remains the
      * authoritative deadline enforcement mechanism.
      */
-    private static void applyRemainingTimeout(WebClient webClient, DynamicScopeContext context) {
-        webClient.getOptions().setTimeout(timeoutMillis(
-            context == null ? null : context.getExecutionDeadline(), 30_000));
+    static void applyRemainingTimeout(WebClient webClient, DynamicScopeContext context) {
+        int timeout = timeoutMillis(
+            context == null ? null : context.getExecutionDeadline(), 30_000);
+        webClient.getOptions().setTimeout(timeout);
+        webClient.setJavaScriptTimeout(timeout);
     }
 
     static int timeoutMillis(ExecutionDeadline deadline, int configuredMillis) {
