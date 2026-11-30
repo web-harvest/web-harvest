@@ -303,15 +303,15 @@ public class WebBrowserPlugin extends AbstractPlugin {
          * page operations; otherwise its final page lease performs the close.
          */
         private PageLease putAndAcquire(String pageName, WebClient client) {
-            BrowserPage previous;
             BrowserPage current = new BrowserPage(client);
             WebClient closeNow = null;
+            boolean rejected;
             synchronized (this) {
-                if (aborted || closed) {
+                rejected = aborted || closed;
+                if (rejected) {
                     closeNow = client;
-                    previous = null;
                 } else {
-                    previous = pageName != null && !pageName.isEmpty()
+                    BrowserPage previous = pageName != null && !pageName.isEmpty()
                         ? namedPages.put(pageName, current) : defaultPage;
                     if (pageName == null || pageName.isEmpty()) {
                         defaultPage = current;
@@ -322,11 +322,15 @@ public class WebBrowserPlugin extends AbstractPlugin {
                     }
                 }
             }
-            closeClient(closeNow);
-            if (aborted || closed) {
-                if (closeNow != client) {
-                    closeClient(client);
+            try {
+                closeClient(closeNow);
+            } catch (RuntimeException closeFailure) {
+                if (!rejected) {
+                    releasePage(current);
                 }
+                throw closeFailure;
+            }
+            if (rejected) {
                 throw new IllegalStateException("Browser session is no longer active");
             }
             return new PageLease(this, current);
@@ -349,13 +353,13 @@ public class WebBrowserPlugin extends AbstractPlugin {
          * Removes a page from future lookup immediately, but defers WebClient.close()
          * until all operations that already acquired this exact page have returned.
          */
-        private void removePage(String pageName, BrowserPage expectedPage) {
+        private boolean removePage(String pageName, BrowserPage expectedPage) {
             WebClient closeNow = null;
             synchronized (this) {
                 BrowserPage page = pageName != null && !pageName.isEmpty()
                     ? namedPages.get(pageName) : defaultPage;
                 if (page == null || expectedPage != null && page != expectedPage) {
-                    return;
+                    return false;
                 }
                 if (pageName != null && !pageName.isEmpty()) {
                     namedPages.remove(pageName, page);
@@ -365,6 +369,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 closeNow = requestPageCloseLocked(page);
             }
             closeClient(closeNow);
+            return true;
         }
 
         private WebClient requestPageCloseLocked(BrowserPage page) {
@@ -885,9 +890,13 @@ public class WebBrowserPlugin extends AbstractPlugin {
         LOGGER.info("WebBrowser close (page: {})", pageName);
         
         BrowserSessionState state = getBrowserSessionState(context);
-        state.removePage(pageName, null);
-        LOGGER.debug("Requested browser page close in the current scraper session: {}",
-            pageName != null && !pageName.isEmpty() ? pageName : "default");
+        boolean removed = state.removePage(pageName, null);
+        if (removed) {
+            LOGGER.debug("Requested browser page close in the current scraper session: {}",
+                pageName != null && !pageName.isEmpty() ? pageName : "default");
+        } else {
+            LOGGER.warn("Page '{}' not found, nothing to close", pageName != null ? pageName : "default");
+        }
         
         return EmptyVariable.INSTANCE;
     }

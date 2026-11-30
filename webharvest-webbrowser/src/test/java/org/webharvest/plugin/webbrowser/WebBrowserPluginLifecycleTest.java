@@ -53,8 +53,8 @@ public class WebBrowserPluginLifecycleTest {
     private static HttpServer server;
     private static String baseUrl;
 
-    private final CountDownLatch blockedBrowserRequestStarted = new CountDownLatch(1);
-    private final CountDownLatch releaseBlockedBrowserRequest = new CountDownLatch(1);
+    private CountDownLatch blockedBrowserRequestStarted;
+    private CountDownLatch releaseBlockedBrowserRequest;
     private ExecutorService serverExecutor;
     private DynamicScopeContext context;
 
@@ -106,6 +106,8 @@ public class WebBrowserPluginLifecycleTest {
     @BeforeMethod
     public void setUp() {
         WebBrowserPlugin.closeAllPages();
+        blockedBrowserRequestStarted = new CountDownLatch(1);
+        releaseBlockedBrowserRequest = new CountDownLatch(1);
         context = new ScraperContext();
     }
 
@@ -297,7 +299,8 @@ public class WebBrowserPluginLifecycleTest {
 
     @Test
     public void explicitPageCloseWaitsForActiveNavigationLease() throws Exception {
-        Future<Variable> load = Executors.newSingleThreadExecutor().submit(
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        Future<Variable> load = worker.submit(
             () -> execute("load", "close-race", baseUrl + "/blocked", false, 0, null));
         try {
             assertTrue(blockedBrowserRequestStarted.await(3, TimeUnit.SECONDS),
@@ -315,7 +318,8 @@ public class WebBrowserPluginLifecycleTest {
                 () -> execute("get-content", "close-race", null, false, 0, null));
         } finally {
             releaseBlockedBrowserRequest.countDown();
-            load.cancel(true);
+            worker.shutdownNow();
+            worker.awaitTermination(3, TimeUnit.SECONDS);
         }
     }
 
