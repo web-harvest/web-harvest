@@ -60,6 +60,32 @@ public class FtpClientFactoryTest {
     }
 
     @Test
+    public void factoryPreservesConfiguredTimeoutsForUnboundedExecution() {
+        ExecutionOwner owner = new ExecutionOwner("ftp-test-runtime", "ftp-test-session", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.unbounded(owner);
+
+        FTPClient client = FtpClientFactory.create(deadline);
+
+        assertEquals(client.getConnectTimeout(), FtpClientFactory.CONNECT_TIMEOUT_MILLIS);
+        assertEquals(client.getDefaultTimeout(), FtpClientFactory.CONTROL_TIMEOUT_MILLIS);
+        assertEquals(client.getDataTimeout().toMillis(), (long) FtpClientFactory.DATA_TIMEOUT_MILLIS);
+    }
+
+    @Test
+    public void factoryPreservesShorterConfiguredConnectTimeoutWhenBudgetIsLonger() {
+        ExecutionOwner owner = new ExecutionOwner("ftp-test-runtime", "ftp-test-session", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, Duration.ofSeconds(20));
+
+        FTPClient client = FtpClientFactory.create(deadline);
+
+        assertEquals(client.getConnectTimeout(), FtpClientFactory.CONNECT_TIMEOUT_MILLIS);
+        assertTrue(client.getDefaultTimeout() > FtpClientFactory.CONNECT_TIMEOUT_MILLIS);
+        assertTrue(client.getDefaultTimeout() <= 20_000);
+        assertTrue(client.getDataTimeout().toMillis() > FtpClientFactory.CONNECT_TIMEOUT_MILLIS);
+        assertTrue(client.getDataTimeout().toMillis() <= 20_000L);
+    }
+
+    @Test
     public void factoryRejectsExpiredExecutionBeforeOpeningFtpConnection() {
         ExecutionOwner owner = new ExecutionOwner("ftp-test-runtime", "ftp-test-session", 1);
         ExecutionDeadline deadline = ExecutionDeadline.after(owner, Duration.ZERO);
