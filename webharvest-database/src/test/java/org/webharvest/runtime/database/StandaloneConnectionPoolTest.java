@@ -146,6 +146,80 @@ public class StandaloneConnectionPoolTest {
     }
 
     @Test
+    public void registerForSessionValidatesOwnershipAndAllowsExactIdempotentRegistration() {
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        try {
+            pool.registerForSession(null, "session");
+            fail("A session-owned pool requires an EventBus");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+        try {
+            pool.registerForSession(new EventBus(), " ");
+            fail("A session-owned pool requires a non-blank session ID");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+
+        EventBus ownerBus = new EventBus();
+        pool.registerForSession(ownerBus, "session");
+        pool.registerForSession(ownerBus, "session");
+        pool.closeAllConnections();
+    }
+
+    @Test
+    public void closeRetainsPhysicalAndUnregisterFailures() throws Exception {
+        String url = "jdbc:webharvest-test:close-and-unregister-failure";
+        Connection physical = mock(Connection.class);
+        SQLException physicalCloseFailure = new SQLException("physical close failed");
+        doAnswer(invocation -> {
+            throw physicalCloseFailure;
+        }).when(physical).close();
+        FailingCloseDriver.connections.put(url, physical);
+        IllegalStateException unregisterFailure = new IllegalStateException("unregister failed");
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                throw unregisterFailure;
+            }
+        };
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        try {
+            pool.getConnection(FailingCloseDriver.class.getName(), url, "user", "password");
+            pool.registerForSession(eventBus, "session");
+            try {
+                pool.closeAllConnections();
+                fail("Both physical close and EventBus unregister failures must be reported");
+            } catch (DatabaseException expected) {
+                assertSame(expected.getCause(), physicalCloseFailure);
+                assertEquals(expected.getSuppressed().length, 1);
+                assertSame(expected.getSuppressed()[0], unregisterFailure);
+            }
+        } finally {
+            FailingCloseDriver.connections.remove(url);
+        }
+    }
+
+    @Test
+    public void unregisterFailureIsReportedWhenPhysicalCloseSucceeds() {
+        IllegalStateException unregisterFailure = new IllegalStateException("unregister failed");
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                throw unregisterFailure;
+            }
+        };
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        pool.registerForSession(eventBus, "session");
+        try {
+            pool.closeAllConnections();
+            fail("An EventBus unregister failure must remain visible");
+        } catch (IllegalStateException expected) {
+            assertSame(expected, unregisterFailure);
+        }
+    }
+
+    @Test
     public void sessionCompletionRejectsConnectionCreatedAfterOwnerRetirement() throws Exception {
         String url = "jdbc:webharvest-test:late-session-connection";
         Connection physical = mock(Connection.class);
