@@ -107,7 +107,7 @@ public final class ResourceLedger {
     private final ConcurrentHashMap<RegistryGenerationId, GenerationEntry> generations =
         new ConcurrentHashMap<>();
 
-    /** Historical synchronous mode; production coordinators should inject a bounded executor. */
+    /** Historical constructor with synchronous abort dispatch; close actions use bounded waits. */
     public ResourceLedger(String runtimeId) {
         this(runtimeId, Runnable::run);
     }
@@ -751,7 +751,13 @@ public final class ResourceLedger {
 
             boolean performClose = false;
             synchronized (entry) {
-                if (entry.state == State.CLOSED || entry.state == State.CLOSE_FAILED) {
+                if (entry.state == State.CLOSED) {
+                    return snapshot(entry);
+                }
+                if (entry.state == State.CLOSE_FAILED) {
+                    if (entry.closeFailure instanceof Error) {
+                        throw (Error) entry.closeFailure;
+                    }
                     return snapshot(entry);
                 }
                 while (entry.state != State.DRAINING
