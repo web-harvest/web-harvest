@@ -256,7 +256,7 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
-    public void fatalCloseFailurePreservesInterruptionAndContinuesDraining() throws Exception {
+    public void fatalCloseFailureRemainsObservableAfterInterruptedDrain() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
         LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
@@ -264,34 +264,55 @@ public class LedgerExecutionResourceContextTest {
             context.registerSessionResource("blocked-first", null, null);
         ExecutionResourceAccess.Lease lease = blocked.acquire();
         AssertionError fatal = new AssertionError("close failed after interruption");
-        context.registerSessionResource("fatal-second", null, () -> {
+        CountDownLatch fatalCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseFatalClose = new CountDownLatch(1);
+        CountDownLatch fatalCloseCompleted = new CountDownLatch(1);
+        AtomicReference<ExecutionResourceAccess.ResourceHandle> fatalResource =
+            new AtomicReference<>();
+        fatalResource.set(context.registerSessionResource("fatal-second", null, () -> {
+            fatalCloseStarted.countDown();
+            try {
+                releaseFatalClose.await();
+            } finally {
+                fatalCloseCompleted.countDown();
+            }
             throw fatal;
-        });
+        }));
+        CountDownLatch laterCloseCompleted = new CountDownLatch(1);
         AtomicInteger laterCloses = new AtomicInteger();
         ExecutionResourceAccess.ResourceHandle later = context.registerSessionResource(
-            "ready-third", null, laterCloses::incrementAndGet);
+            "ready-third", null, () -> {
+                laterCloses.incrementAndGet();
+                laterCloseCompleted.countDown();
+            });
 
         Thread.currentThread().interrupt();
         try {
-            context.markOwnerQuiescentAndDrain(Duration.ofSeconds(5));
-            fail("Expected the fatal close failure to be rethrown");
-        } catch (AssertionError actual) {
-            assertSame(actual, fatal);
-            assertEquals(actual.getSuppressed().length, 1);
-            assertTrue(actual.getSuppressed()[0] instanceof InterruptedException,
-                "The earlier interruption must remain attached to the fatal cleanup failure");
-            assertTrue(Thread.currentThread().isInterrupted(),
-                "A fatal cleanup failure must not consume the caller's interrupt signal");
-            assertEquals(blocked.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
-            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED,
-                "A later resource must still be drained after the fatal failure");
+            try {
+                context.markOwnerQuiescentAndDrain(Duration.ofSeconds(5));
+                fail("Expected the interrupted drain to retain its partial report");
+            } catch (LedgerExecutionResourceContext.DrainInterruptedException interrupted) {
+                assertNotNull(interrupted.getCause());
+                assertEquals(interrupted.getReports().size(), 3);
+                assertTrue(Thread.currentThread().isInterrupted(),
+                    "The interrupted caller must retain its interrupt signal");
+            }
+
+            assertTrue(fatalCloseStarted.await(2, TimeUnit.SECONDS));
+            assertTrue(laterCloseCompleted.await(2, TimeUnit.SECONDS),
+                "A later resource must still be dispatched after the earlier interruption");
+            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
             assertEquals(laterCloses.get(), 1);
         } finally {
+            releaseFatalClose.countDown();
             Thread.interrupted();
             lease.close();
         }
 
+        assertTrue(fatalCloseCompleted.await(2, TimeUnit.SECONDS));
         assertEquals(blocked.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(fatalResource.get().getState(), ExecutionResourceAccess.ResourceState.CLOSE_FAILED);
+        assertSame(fatalResource.get().getCloseFailure(), fatal);
         assertEquals(ledger.size(), 1,
             "The failed registration remains retained for diagnostics");
     }
