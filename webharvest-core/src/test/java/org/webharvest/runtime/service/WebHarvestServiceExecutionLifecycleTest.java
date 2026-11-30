@@ -385,6 +385,12 @@ public class WebHarvestServiceExecutionLifecycleTest {
         assertFalse(resourceClosed.get(),
             "Runtime resources must remain available to a subscriber whose unregister failed");
         assertFalse(runtimeResources.isClosed());
+        RuntimeTerminationReport failedReport = service.getTerminationReport();
+        assertEquals(failedReport.getRuntimeRegistrationFailureType(),
+            IllegalStateException.class.getName());
+        assertFalse(failedReport.isComplete(),
+            "A retained subscriber means runtime termination is not complete");
+        assertFalse(failedReport.isSuccessful());
         eventBus.post("still-registered");
         assertEquals(deliveries.get(), 1);
 
@@ -392,6 +398,10 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
         assertTrue(resourceClosed.get());
         assertTrue(runtimeResources.isClosed());
+        RuntimeTerminationReport completedReport = service.getTerminationReport();
+        assertNull(completedReport.getRuntimeRegistrationFailureType());
+        assertTrue(completedReport.isComplete());
+        assertTrue(completedReport.isSuccessful());
         eventBus.post("after-successful-retry");
         assertEquals(deliveries.get(), 1);
     }
