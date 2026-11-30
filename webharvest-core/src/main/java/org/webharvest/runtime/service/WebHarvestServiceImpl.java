@@ -643,9 +643,37 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private boolean retireRuntimeComponents(long deadline) throws InterruptedException {
         Throwable failure = null;
         boolean resourcesCompleted = true;
+        CompletableFuture<Void> registrationRetirement =
+            registrationCoordinator.closeAsync().toCompletableFuture();
         try {
-            registrationCoordinator.close();
+            long registrationWaitNanos = remainingNanos(deadline);
+            if (registrationWaitNanos == 0) {
+                throw new TimeoutException("Runtime registration retirement exceeded the shutdown deadline");
+            }
+            registrationRetirement.get(registrationWaitNanos, TimeUnit.NANOSECONDS);
             runtimeRegistrationFailureType = null;
+        } catch (TimeoutException registrationTimeout) {
+            LOG.warn("Runtime registration retirement exceeded the shutdown wait budget; "
+                + "runtime resources remain retained until registrations are retired");
+            registrationRetirement.whenComplete((ignored, registrationFailure) -> {
+                if (registrationFailure != null) {
+                    runtimeRegistrationFailureType = registrationFailure.getClass().getName();
+                }
+                startDeferredRuntimeRetirement();
+            });
+            return false;
+        } catch (InterruptedException interruption) {
+            registrationRetirement.whenComplete((ignored, registrationFailure) -> {
+                if (registrationFailure != null) {
+                    runtimeRegistrationFailureType = registrationFailure.getClass().getName();
+                }
+                startDeferredRuntimeRetirement();
+            });
+            throw interruption;
+        } catch (ExecutionException registrationExecutionFailure) {
+            Throwable registrationFailure = registrationExecutionFailure.getCause();
+            runtimeRegistrationFailureType = registrationFailure.getClass().getName();
+            failure = appendRetirementFailure(failure, registrationFailure);
         } catch (RuntimeException | Error registrationFailure) {
             runtimeRegistrationFailureType = registrationFailure.getClass().getName();
             failure = appendRetirementFailure(failure, registrationFailure);
