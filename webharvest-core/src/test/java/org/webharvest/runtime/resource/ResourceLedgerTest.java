@@ -327,6 +327,25 @@ public class ResourceLedgerTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void fatalCloseFailureIsPropagatedAfterAsynchronousCloseCompletes() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        AssertionError fatal = new AssertionError("fatal resource close failure");
+        ResourceLedger.Registration registration = ledger.registerRuntime(
+            "fatal-close", null, () -> {
+                throw fatal;
+            });
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+
+        AssertionError observed = expectThrows(AssertionError.class,
+            () -> registration.drainAndClose(Duration.ofSeconds(2)));
+        assertSame(observed, fatal);
+        assertEquals(registration.getState(), ResourceLedger.State.CLOSE_FAILED);
+        assertSame(registration.getCloseFailure(), fatal);
+        assertEquals(ledger.size(), 1);
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void abortIsNotInvokedAfterCloseFailure() throws InterruptedException {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         AtomicInteger aborts = new AtomicInteger();
