@@ -64,6 +64,8 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
         implements Scope, Provider<AHT> {
 
     private final ThreadLocal<Stack<AHT>> holder = new ThreadLocal<Stack<AHT>>();
+    private final ThreadLocal<Stack<ScopeInstallation>> installations =
+            new ThreadLocal<Stack<ScopeInstallation>>();
 
     /**
      * Immutable, reusable description of the current nested scope path.
@@ -104,7 +106,15 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
         Stack<AHT> installed = new Stack<AHT>();
         installed.addAll(snapshot.holders);
         holder.set(installed);
-        return new ScopeInstallation(Thread.currentThread(), previous, installed);
+        ScopeInstallation installation =
+                new ScopeInstallation(Thread.currentThread(), previous, installed);
+        Stack<ScopeInstallation> active = installations.get();
+        if (active == null) {
+            active = new Stack<ScopeInstallation>();
+            installations.set(active);
+        }
+        active.push(installation);
+        return installation;
     }
 
     public final class ScopeInstallation implements AutoCloseable {
@@ -128,8 +138,17 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
             if (Thread.currentThread() != installingThread) {
                 throw new IllegalStateException("Scope installation must be closed by its installing thread");
             }
-            if (holder.get() != installed) {
+            Stack<ScopeInstallation> active = installations.get();
+            if (active == null || active.isEmpty() || active.peek() != this) {
                 throw new IllegalStateException("Scope installations must be closed in LIFO order");
+            }
+            Stack<AHT> current = holder.get();
+            if (current != installed && current != null) {
+                throw new IllegalStateException("The installed scope stack was replaced before close");
+            }
+            active.pop();
+            if (active.isEmpty()) {
+                installations.remove();
             }
             if (previous == null) {
                 holder.remove();
