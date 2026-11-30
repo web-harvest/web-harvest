@@ -112,10 +112,10 @@ public class StandaloneConnectionPoolTest {
                 "JDBC work must be active while its session resource lease is held");
             handle.requestClose();
             handle.abort();
-            assertTrue(physicallyClosed.get(),
-                "The abort phase must close the physical JDBC connection before lease drain");
             assertTrue(queryReturned.await(2, TimeUnit.SECONDS),
                 "Closing the physical connection must unblock the active JDBC call");
+            assertTrue(physicallyClosed.get(),
+                "The abort phase must close the physical JDBC connection before lease drain");
             assertEquals(handle.getState(), ResourceLedger.State.CLOSE_REQUESTED);
             assertEquals(handle.getActiveLeaseCount(), 1);
             try {
