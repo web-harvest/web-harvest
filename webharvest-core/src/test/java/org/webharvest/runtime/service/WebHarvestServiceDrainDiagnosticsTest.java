@@ -62,6 +62,13 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             assertEquals(closed.getState(), "CLOSED");
             assertEquals(quarantined.getState(), "QUARANTINED");
             assertEquals(quarantined.getActiveLeaseCount(), 1);
+            assertEquals(quarantined.getOutstandingLeases().size(), 1,
+                "The host must receive each unresolved lease, not only an aggregate count");
+            SessionResourceDiagnostic.OutstandingLeaseDiagnostic outstanding =
+                quarantined.getOutstandingLeases().get(0);
+            assertTrue(outstanding.getLeaseId() > 0);
+            assertEquals(outstanding.getOwner(), tracked.getExecutionOwner(),
+                "The report must preserve runtime/session/generation ownership identity");
             assertEquals(diagnostics.size(), 2,
                 "The host receives one point-in-time report for each registered resource");
         } finally {

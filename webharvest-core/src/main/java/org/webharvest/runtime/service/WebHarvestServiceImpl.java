@@ -1365,13 +1365,20 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
 
         private SessionResourceDiagnostic toDiagnostic(LedgerExecutionResourceContext.DrainReport report) {
+            List<SessionResourceDiagnostic.OutstandingLeaseDiagnostic> outstandingLeases = new ArrayList<>();
+            for (ResourceLedger.OutstandingLease lease : report.getOutstandingLeases()) {
+                outstandingLeases.add(new SessionResourceDiagnostic.OutstandingLeaseDiagnostic(
+                    lease.getLeaseId(), lease.getOwner()));
+            }
             return new SessionResourceDiagnostic(
                 report.getResourceId(),
                 report.getState().name(),
                 report.getActiveLeases(),
                 report.getAbortState() == null ? "UNKNOWN" : report.getAbortState().name(),
                 failureType(report.getAbortFailure()),
-                failureType(report.getCloseFailure()));
+                failureType(report.getCloseFailure()),
+                null,
+                outstandingLeases);
         }
 
         private String failureType(Throwable failure) {

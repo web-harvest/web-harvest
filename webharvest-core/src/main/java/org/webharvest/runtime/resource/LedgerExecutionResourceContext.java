@@ -242,16 +242,19 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
         private final ResourceLedger.AbortState abortState;
         private final Throwable abortFailure;
         private final Throwable closeFailure;
+        private final List<ResourceLedger.OutstandingLease> outstandingLeases;
 
         private DrainReport(String resourceId, ResourceState state, int activeLeases,
                             ResourceLedger.AbortState abortState,
-                            Throwable abortFailure, Throwable closeFailure) {
+                            Throwable abortFailure, Throwable closeFailure,
+                            List<ResourceLedger.OutstandingLease> outstandingLeases) {
             this.resourceId = resourceId;
             this.state = state;
             this.activeLeases = activeLeases;
             this.abortState = abortState;
             this.abortFailure = abortFailure;
             this.closeFailure = closeFailure;
+            this.outstandingLeases = Collections.unmodifiableList(new ArrayList<>(outstandingLeases));
         }
 
         public String getResourceId() { return resourceId; }
@@ -260,6 +263,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
         public ResourceLedger.AbortState getAbortState() { return abortState; }
         public Throwable getAbortFailure() { return abortFailure; }
         public Throwable getCloseFailure() { return closeFailure; }
+        public List<ResourceLedger.OutstandingLease> getOutstandingLeases() { return outstandingLeases; }
     }
 
     private class Handle implements ResourceHandle {
@@ -337,7 +341,7 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             }
             return new DrainReport(getResourceId(), ResourceState.valueOf(result.getState().name()),
                 result.getActiveLeases(), result.getAbortState(),
-                result.getAbortFailure(), result.getCloseFailure());
+                result.getAbortFailure(), result.getCloseFailure(), result.getOutstandingLeases());
         }
 
         private void leaseReleased() {
