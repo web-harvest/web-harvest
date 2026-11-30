@@ -284,11 +284,11 @@ import java.util.regex.PatternSyntaxException;
  * Binary files ignore the charset attribute.
  * </p>
  * 
- * <h3>Directory Creation</h3>
+ * <h3>Directory Requirements</h3>
  * <p>
  * When writing files, the target's parent directory must already exist.
- * For example, {@code <file path="output/data/results.txt" action="write">} will create
- * both {@code output/} and {@code output/data/} directories.
+ * The file processor does not create missing parent directories; a write to a
+ * path whose parent does not exist fails without creating that directory chain.
  * </p>
  * 
  * <h3>List Filter Wildcards</h3>
