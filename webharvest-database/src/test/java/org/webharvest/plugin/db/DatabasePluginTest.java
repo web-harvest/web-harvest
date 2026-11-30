@@ -75,6 +75,11 @@ public class DatabasePluginTest {
         assertFalse(plugin.getMetadata().isCorePlugin());
     }
 
+    @Test(expectedExceptions = org.webharvest.plugin.exceptions.PluginValidationException.class)
+    public void testNullConfigurationIsRejectedByPluginSpecificValidation() throws Exception {
+        new DatabasePlugin().doValidateConfiguration(null);
+    }
+
     @Test
     public void testInlineConnectionConfigurationIsValid() throws Exception {
         new DatabasePlugin().initialize(inlineConfig("jdbc:h2:mem:db_validation_inline"));

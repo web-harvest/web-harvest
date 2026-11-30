@@ -115,6 +115,94 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void lateProviderClosePublishesUpdatedDiagnosticSnapshot() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "late-diagnostic-session", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        CountDownLatch closedSnapshotPublished = new CountDownLatch(1);
+        AtomicReference<LedgerExecutionResourceContext.DrainReport> latest = new AtomicReference<>();
+
+        context.setDiagnosticListener(reports -> {
+            if (!reports.isEmpty()) {
+                LedgerExecutionResourceContext.DrainReport report = reports.get(0);
+                latest.set(report);
+                if (report.getState() == ExecutionResourceAccess.ResourceState.CLOSED) {
+                    closedSnapshotPublished.countDown();
+                }
+            }
+        });
+        ExecutionResourceAccess.ResourceHandle resource = context.registerSessionResource(
+            "late-close-diagnostic", null, () -> {
+                closeStarted.countDown();
+                releaseClose.await();
+            });
+
+        try {
+            java.util.List<LedgerExecutionResourceContext.DrainReport> initial =
+                context.markOwnerQuiescentAndDrain(Duration.ZERO);
+            assertEquals(initial.get(0).getState(), ExecutionResourceAccess.ResourceState.DRAINING);
+            assertTrue(closeStarted.await(5, TimeUnit.SECONDS));
+            assertEquals(latest.get().getState(), ExecutionResourceAccess.ResourceState.DRAINING,
+                "The host must see the provider close while it remains in progress");
+
+            releaseClose.countDown();
+            assertTrue(closedSnapshotPublished.await(5, TimeUnit.SECONDS),
+                "Late provider completion must publish a fresh CLOSED diagnostic");
+            assertEquals(latest.get().getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+            assertTrue(resource.isRetired());
+            assertEquals(ledger.size(), 0);
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void lateProviderCloseFailurePublishesFinalDiagnostic() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "late-failure-session", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        CountDownLatch closeStarted = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        CountDownLatch failureSnapshotPublished = new CountDownLatch(1);
+        AtomicReference<LedgerExecutionResourceContext.DrainReport> latest = new AtomicReference<>();
+
+        context.setDiagnosticListener(reports -> {
+            if (!reports.isEmpty()) {
+                LedgerExecutionResourceContext.DrainReport report = reports.get(0);
+                latest.set(report);
+                if (report.getState() == ExecutionResourceAccess.ResourceState.CLOSE_FAILED) {
+                    failureSnapshotPublished.countDown();
+                }
+            }
+        });
+        ExecutionResourceAccess.ResourceHandle resource = context.registerSessionResource(
+            "late-close-failure-diagnostic", null, () -> {
+                closeStarted.countDown();
+                releaseClose.await();
+                throw new IllegalStateException("injected late close failure");
+            });
+
+        try {
+            java.util.List<LedgerExecutionResourceContext.DrainReport> initial =
+                context.markOwnerQuiescentAndDrain(Duration.ZERO);
+            assertEquals(initial.get(0).getState(), ExecutionResourceAccess.ResourceState.DRAINING);
+            assertTrue(closeStarted.await(5, TimeUnit.SECONDS));
+
+            releaseClose.countDown();
+            assertTrue(failureSnapshotPublished.await(5, TimeUnit.SECONDS),
+                "A late terminal close failure must update the host diagnostic");
+            assertEquals(latest.get().getState(), ExecutionResourceAccess.ResourceState.CLOSE_FAILED);
+            assertNotNull(latest.get().getCloseFailure());
+            assertFalse(resource.isRetired(), "Failed close registrations must remain retained");
+            assertEquals(ledger.size(), 1);
+        } finally {
+            releaseClose.countDown();
+        }
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void sessionResourceRemainsQuarantinedUntilOwnerAndLeasesAreQuiescent() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
@@ -139,9 +227,8 @@ public class LedgerExecutionResourceContextTest {
         assertEquals(closes.get(), 0);
 
         lease.close();
-        assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        awaitResourceClosed(resource, ledger);
         assertEquals(closes.get(), 1);
-        assertEquals(ledger.size(), 0);
     }
 
     @Test(groups = {"unit", "runtime"})
@@ -163,7 +250,7 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
-    public void operationResourceClosesAfterItsLastLeaseIsReleased() {
+    public void operationResourceClosesAfterItsLastLeaseIsReleased() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
         LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
@@ -178,9 +265,8 @@ public class LedgerExecutionResourceContextTest {
         assertEquals(closes.get(), 0);
 
         lease.close();
-        assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        awaitResourceClosed(resource, ledger);
         assertEquals(closes.get(), 1);
-        assertEquals(ledger.size(), 0);
     }
 
 
@@ -193,16 +279,28 @@ public class LedgerExecutionResourceContextTest {
             "blocked-first", null, null);
         ExecutionResourceAccess.Lease lease = blocked.acquire();
         AtomicInteger laterCloses = new AtomicInteger();
+        CountDownLatch laterCloseCompleted = new CountDownLatch(1);
         ExecutionResourceAccess.ResourceHandle later = context.registerSessionResource(
-            "ready-second", null, laterCloses::incrementAndGet);
+            "ready-second", null, () -> {
+                laterCloses.incrementAndGet();
+                laterCloseCompleted.countDown();
+            });
 
         Thread.currentThread().interrupt();
         try {
             context.markOwnerQuiescentAndDrain(Duration.ofSeconds(5));
             fail("Expected the interrupted drain to be reported");
         } catch (InterruptedException expected) {
-            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED,
-                "A later quiescent resource must still be closed after interruption");
+            assertTrue(later.getState() == ExecutionResourceAccess.ResourceState.DRAINING
+                    || later.getState() == ExecutionResourceAccess.ResourceState.CLOSED,
+                "A later close must be dispatched without requiring the interrupted caller to wait");
+            assertTrue(laterCloseCompleted.await(2, TimeUnit.SECONDS));
+            long laterCloseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (later.getState() != ExecutionResourceAccess.ResourceState.CLOSED
+                && System.nanoTime() < laterCloseDeadline) {
+                Thread.yield();
+            }
+            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
             assertEquals(laterCloses.get(), 1);
             assertEquals(blocked.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
         } finally {
@@ -250,7 +348,7 @@ public class LedgerExecutionResourceContextTest {
     }
 
     @Test(groups = {"unit", "runtime"})
-    public void fatalCloseFailurePreservesInterruptionAndContinuesDraining() throws Exception {
+    public void fatalCloseFailureRemainsObservableAfterInterruptedDrain() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
         LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
@@ -258,36 +356,164 @@ public class LedgerExecutionResourceContextTest {
             context.registerSessionResource("blocked-first", null, null);
         ExecutionResourceAccess.Lease lease = blocked.acquire();
         AssertionError fatal = new AssertionError("close failed after interruption");
-        context.registerSessionResource("fatal-second", null, () -> {
+        CountDownLatch fatalCloseStarted = new CountDownLatch(1);
+        CountDownLatch releaseFatalClose = new CountDownLatch(1);
+        CountDownLatch fatalCloseCompleted = new CountDownLatch(1);
+        AtomicReference<ExecutionResourceAccess.ResourceHandle> fatalResource =
+            new AtomicReference<>();
+        fatalResource.set(context.registerSessionResource("fatal-second", null, () -> {
+            fatalCloseStarted.countDown();
+            try {
+                releaseFatalClose.await();
+            } finally {
+                fatalCloseCompleted.countDown();
+            }
             throw fatal;
-        });
+        }));
+        CountDownLatch laterCloseCompleted = new CountDownLatch(1);
         AtomicInteger laterCloses = new AtomicInteger();
         ExecutionResourceAccess.ResourceHandle later = context.registerSessionResource(
-            "ready-third", null, laterCloses::incrementAndGet);
+            "ready-third", null, () -> {
+                laterCloses.incrementAndGet();
+                laterCloseCompleted.countDown();
+            });
 
         Thread.currentThread().interrupt();
         try {
-            context.markOwnerQuiescentAndDrain(Duration.ofSeconds(5));
-            fail("Expected the fatal close failure to be rethrown");
-        } catch (AssertionError actual) {
-            assertSame(actual, fatal);
-            assertEquals(actual.getSuppressed().length, 1);
-            assertTrue(actual.getSuppressed()[0] instanceof InterruptedException,
-                "The earlier interruption must remain attached to the fatal cleanup failure");
-            assertTrue(Thread.currentThread().isInterrupted(),
-                "A fatal cleanup failure must not consume the caller's interrupt signal");
-            assertEquals(blocked.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
-            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED,
-                "A later resource must still be drained after the fatal failure");
+            try {
+                context.markOwnerQuiescentAndDrain(Duration.ofSeconds(5));
+                fail("Expected the interrupted drain to retain its partial report");
+            } catch (LedgerExecutionResourceContext.DrainInterruptedException interrupted) {
+                assertNotNull(interrupted.getCause());
+                assertEquals(interrupted.getReports().size(), 3);
+            }
+
+            assertTrue(fatalCloseStarted.await(2, TimeUnit.SECONDS));
+            assertTrue(laterCloseCompleted.await(2, TimeUnit.SECONDS),
+                "A later resource must still be dispatched after the earlier interruption");
+            long laterCloseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (later.getState() != ExecutionResourceAccess.ResourceState.CLOSED
+                && System.nanoTime() < laterCloseDeadline) {
+                Thread.yield();
+            }
+            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
             assertEquals(laterCloses.get(), 1);
         } finally {
+            releaseFatalClose.countDown();
             Thread.interrupted();
             lease.close();
         }
 
+        assertTrue(fatalCloseCompleted.await(2, TimeUnit.SECONDS));
+        long fatalCloseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (fatalResource.get().getState() != ExecutionResourceAccess.ResourceState.CLOSE_FAILED
+            && System.nanoTime() < fatalCloseDeadline) {
+            Thread.yield();
+        }
         assertEquals(blocked.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(fatalResource.get().getState(), ExecutionResourceAccess.ResourceState.CLOSE_FAILED);
+        assertSame(fatalResource.get().getCloseFailure(), fatal);
         assertEquals(ledger.size(), 1,
             "The failed registration remains retained for diagnostics");
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void requestTerminationContinuesAbortFanOutAfterRuntimeDispatchFailure() throws InterruptedException {
+        IllegalStateException dispatchFailure = new IllegalStateException("first dispatch failed");
+        IllegalArgumentException secondaryFailure = new IllegalArgumentException("second dispatch failed");
+        AtomicInteger dispatches = new AtomicInteger();
+        ResourceLedger ledger = new ResourceLedger("runtime-a", command -> {
+            int attempt = dispatches.getAndIncrement();
+            if (attempt == 0) {
+                throw dispatchFailure;
+            }
+            if (attempt == 1) {
+                throw secondaryFailure;
+            }
+            if (attempt == 2) {
+                throw dispatchFailure;
+            }
+            command.run();
+        });
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        AtomicInteger firstAborts = new AtomicInteger();
+        AtomicInteger secondAborts = new AtomicInteger();
+        AtomicInteger thirdAborts = new AtomicInteger();
+        AtomicInteger fourthAborts = new AtomicInteger();
+        ExecutionResourceAccess.ResourceHandle first = context.registerSessionResource(
+            "dispatch-fails-first", firstAborts::incrementAndGet, null);
+        ExecutionResourceAccess.ResourceHandle second = context.registerSessionResource(
+            "dispatch-fails-second", secondAborts::incrementAndGet, null);
+        ExecutionResourceAccess.ResourceHandle third = context.registerSessionResource(
+            "dispatch-fails-same-instance", thirdAborts::incrementAndGet, null);
+        ExecutionResourceAccess.ResourceHandle fourth = context.registerSessionResource(
+            "dispatch-succeeds", fourthAborts::incrementAndGet, null);
+
+        try {
+            context.requestTermination();
+            fail("The first dispatch failure must be rethrown after abort fan-out");
+        } catch (IllegalStateException actual) {
+            assertSame(actual, dispatchFailure);
+            assertEquals(actual.getSuppressed().length, 1);
+            assertSame(actual.getSuppressed()[0], secondaryFailure);
+        }
+
+        assertEquals(dispatches.get(), 4);
+        assertEquals(firstAborts.get(), 0);
+        assertEquals(secondAborts.get(), 0);
+        assertEquals(thirdAborts.get(), 0);
+        assertEquals(fourthAborts.get(), 1);
+        assertSame(first.getAbortFailure(), dispatchFailure);
+        assertSame(second.getAbortFailure(), secondaryFailure);
+        assertSame(third.getAbortFailure(), dispatchFailure);
+        assertNull(fourth.getAbortFailure());
+
+        context.markOwnerQuiescentAndDrain(Duration.ZERO);
+        assertEquals(first.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(second.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(third.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(fourth.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(ledger.size(), 0);
+    }
+
+    @Test(groups = {"unit", "runtime"})
+    public void fatalAbortFailureTakesPrecedenceAfterRuntimeDispatchFailure() throws InterruptedException {
+        IllegalStateException runtimeFailure = new IllegalStateException("runtime dispatch failed");
+        AssertionError fatalFailure = new AssertionError("fatal dispatch failed");
+        AtomicInteger dispatches = new AtomicInteger();
+        ResourceLedger ledger = new ResourceLedger("runtime-a", command -> {
+            int attempt = dispatches.getAndIncrement();
+            if (attempt == 0) {
+                throw runtimeFailure;
+            }
+            if (attempt == 1) {
+                throw fatalFailure;
+            }
+            command.run();
+        });
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
+        AtomicInteger laterAborts = new AtomicInteger();
+        context.registerSessionResource("runtime-failure", () -> { }, null);
+        context.registerSessionResource("fatal-failure", () -> { }, null);
+        ExecutionResourceAccess.ResourceHandle later = context.registerSessionResource(
+            "after-both-failures", laterAborts::incrementAndGet, null);
+
+        try {
+            context.requestTermination();
+            fail("Fatal failure must be rethrown after all abort attempts");
+        } catch (AssertionError actual) {
+            assertSame(actual, fatalFailure);
+            assertEquals(actual.getSuppressed().length, 1);
+            assertSame(actual.getSuppressed()[0], runtimeFailure);
+        }
+
+        assertEquals(dispatches.get(), 3);
+        assertEquals(laterAborts.get(), 1);
+        context.markOwnerQuiescentAndDrain(Duration.ZERO);
+        assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(ledger.size(), 0);
     }
 
     @Test(groups = {"unit", "runtime"})
@@ -352,13 +578,13 @@ public class LedgerExecutionResourceContextTest {
 
         assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.OPEN);
         assertEquals(closes.get(), 0);
-        context.markOwnerQuiescentAndDrain(Duration.ZERO);
+        context.markOwnerQuiescentAndDrain(Duration.ofSeconds(1));
         assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(closes.get(), 1);
     }
 
     @Test(groups = {"unit", "runtime"})
-    public void leaseAndOperationCloseAreIdempotent() {
+    public void leaseAndOperationCloseAreIdempotent() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
         LedgerExecutionResourceContext context = new LedgerExecutionResourceContext(ledger, owner);
@@ -375,9 +601,8 @@ public class LedgerExecutionResourceContextTest {
 
         lease.close();
         lease.close();
-        assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        awaitResourceClosed(resource, ledger);
         assertEquals(closes.get(), 1);
-        assertEquals(ledger.size(), 0);
     }
 
     @Test(groups = {"unit", "runtime"}, expectedExceptions = IllegalArgumentException.class)
@@ -493,6 +718,17 @@ public class LedgerExecutionResourceContextTest {
 
         context.markOwnerQuiescentAndDrain(Duration.ofSeconds(1));
         assertEquals(second.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(ledger.size(), 0);
+    }
+
+    private static void awaitResourceClosed(ExecutionResourceAccess.ResourceHandle resource,
+                                            ResourceLedger ledger) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while ((resource.getState() != ExecutionResourceAccess.ResourceState.CLOSED || ledger.size() != 0)
+            && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        assertEquals(resource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(ledger.size(), 0);
     }
 

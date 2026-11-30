@@ -53,8 +53,8 @@ public class WebBrowserPluginLifecycleTest {
     private static HttpServer server;
     private static String baseUrl;
 
-    private final CountDownLatch blockedBrowserRequestStarted = new CountDownLatch(1);
-    private final CountDownLatch releaseBlockedBrowserRequest = new CountDownLatch(1);
+    private CountDownLatch blockedBrowserRequestStarted;
+    private CountDownLatch releaseBlockedBrowserRequest;
     private ExecutorService serverExecutor;
     private DynamicScopeContext context;
 
@@ -106,6 +106,8 @@ public class WebBrowserPluginLifecycleTest {
     @BeforeMethod
     public void setUp() {
         WebBrowserPlugin.closeAllPages();
+        blockedBrowserRequestStarted = new CountDownLatch(1);
+        releaseBlockedBrowserRequest = new CountDownLatch(1);
         context = new ScraperContext();
     }
 
@@ -292,6 +294,32 @@ public class WebBrowserPluginLifecycleTest {
                 session.markFailed(new RuntimeException("Managed browser test cleanup"));
             }
             WebBrowserPlugin.closeAllPages();
+        }
+    }
+
+    @Test
+    public void explicitPageCloseWaitsForActiveNavigationLease() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        Future<Variable> load = worker.submit(
+            () -> execute("load", "close-race", baseUrl + "/blocked", false, 0, null));
+        try {
+            assertTrue(blockedBrowserRequestStarted.await(3, TimeUnit.SECONDS),
+                "Navigation must be using the page before close is requested");
+
+            execute("close", "close-race", null, false, 0, null);
+            assertFalse(load.isDone(),
+                "Explicit close must not close a WebClient while navigation still owns its page lease");
+
+            releaseBlockedBrowserRequest.countDown();
+            Variable loaded = load.get(5, TimeUnit.SECONDS);
+            assertTrue(loaded.toString().contains("<title>before</title>"),
+                "The in-flight navigation must finish before the deferred close is applied");
+            expectRuntimeException(
+                () -> execute("get-content", "close-race", null, false, 0, null));
+        } finally {
+            releaseBlockedBrowserRequest.countDown();
+            worker.shutdownNow();
+            worker.awaitTermination(3, TimeUnit.SECONDS);
         }
     }
 

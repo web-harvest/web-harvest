@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Creates FTP clients with explicit transport bounds and safe PASV handling.
@@ -46,6 +48,7 @@ final class FtpClientFactory {
 
         private final Set<Socket> activeDataSockets = ConcurrentHashMap.newKeySet();
         private final Object dataSocketLock = new Object();
+        private final CountDownLatch firstDataSocketTracked = new CountDownLatch(1);
         private boolean disconnecting;
 
         @Override
@@ -57,6 +60,14 @@ final class FtpClientFactory {
             return socket;
         }
 
+        int getActiveDataSocketCount() {
+            return activeDataSockets.size();
+        }
+
+        boolean awaitDataSocketTracked(long timeout, TimeUnit unit) throws InterruptedException {
+            return firstDataSocketTracked.await(timeout, unit);
+        }
+
         void trackDataSocket(Socket socket) throws IOException {
             if (socket == null) {
                 return;
@@ -64,6 +75,7 @@ final class FtpClientFactory {
             synchronized (dataSocketLock) {
                 if (!disconnecting) {
                     activeDataSockets.add(socket);
+                    firstDataSocketTracked.countDown();
                     return;
                 }
             }

@@ -105,8 +105,10 @@ public class ConnectionPlugin extends AbstractPlugin {
             ExecutionResourceAccess resourceAccess = context.getResourceAccess();
             ExecutionResourceAccess.ResourceHandle resourceHandle = null;
             if (resourceAccess != null) {
+                // SQL statements own OPERATION-scoped abort handles. The SESSION pool
+                // must remain physically open until every operation lease has drained.
                 resourceHandle = resourceAccess.registerSessionResource(
-                    "jdbc/named/" + id, null, connectionFactory::closeAllConnections);
+                    "jdbc/named/" + id, null, connectionFactory::closeAndRetire);
             } else if (context.getEventBus() != null && context.getSession() != null) {
                 // Compatibility for contexts created outside the managed service.
                 connectionFactory.registerForSession(

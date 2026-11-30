@@ -29,6 +29,10 @@
 
 package org.webharvest.runtime.session;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Immutable, host-visible snapshot of one session resource after owner drain.
  *
@@ -44,6 +48,7 @@ public final class SessionResourceDiagnostic {
     private final String abortFailureType;
     private final String closeFailureType;
     private final String drainFailureType;
+    private final List<OutstandingLeaseDiagnostic> outstandingLeases;
 
     public SessionResourceDiagnostic(String resourceId, String state, int activeLeaseCount,
                                       String abortState, String abortFailureType,
@@ -54,6 +59,14 @@ public final class SessionResourceDiagnostic {
     public SessionResourceDiagnostic(String resourceId, String state, int activeLeaseCount,
                                       String abortState, String abortFailureType,
                                       String closeFailureType, String drainFailureType) {
+        this(resourceId, state, activeLeaseCount, abortState, abortFailureType,
+            closeFailureType, drainFailureType, Collections.emptyList());
+    }
+
+    public SessionResourceDiagnostic(String resourceId, String state, int activeLeaseCount,
+                                      String abortState, String abortFailureType,
+                                      String closeFailureType, String drainFailureType,
+                                      List<OutstandingLeaseDiagnostic> outstandingLeases) {
         if (resourceId == null || state == null || abortState == null) {
             throw new IllegalArgumentException("Resource diagnostic identity and state are required");
         }
@@ -64,6 +77,8 @@ public final class SessionResourceDiagnostic {
         this.abortFailureType = abortFailureType;
         this.closeFailureType = closeFailureType;
         this.drainFailureType = drainFailureType;
+        this.outstandingLeases = Collections.unmodifiableList(
+            new ArrayList<>(outstandingLeases == null ? Collections.emptyList() : outstandingLeases));
     }
 
     public String getResourceId() {
@@ -92,5 +107,34 @@ public final class SessionResourceDiagnostic {
 
     public String getDrainFailureType() {
         return drainFailureType;
+    }
+
+    /**
+     * Returns the exact leases still held when the drain snapshot was captured.
+     * Owner identity is immutable and includes runtime, session and execution generation.
+     */
+    public List<OutstandingLeaseDiagnostic> getOutstandingLeases() {
+        return outstandingLeases;
+    }
+
+    public static final class OutstandingLeaseDiagnostic {
+        private final long leaseId;
+        private final ExecutionOwner owner;
+
+        public OutstandingLeaseDiagnostic(long leaseId, ExecutionOwner owner) {
+            if (leaseId < 1 || owner == null) {
+                throw new IllegalArgumentException("Lease identity and owner are required");
+            }
+            this.leaseId = leaseId;
+            this.owner = owner;
+        }
+
+        public long getLeaseId() {
+            return leaseId;
+        }
+
+        public ExecutionOwner getOwner() {
+            return owner;
+        }
     }
 }

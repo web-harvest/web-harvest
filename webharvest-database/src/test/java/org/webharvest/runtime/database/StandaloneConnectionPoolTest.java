@@ -4,15 +4,28 @@
 package org.webharvest.runtime.database;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.google.common.eventbus.EventBus;
 import org.testng.annotations.Test;
+import org.webharvest.runtime.resource.ResourceLedger;
+import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionMetrics;
 import org.webharvest.runtime.session.events.SessionCompletedEvent;
 import org.webharvest.runtime.session.events.SessionFailedEvent;
 import org.webharvest.runtime.session.events.SessionCancelledEvent;
 
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import org.webharvest.exception.DatabaseException;
@@ -42,6 +55,276 @@ public class StandaloneConnectionPoolTest {
         assertFalse(physical.isClosed());
         physical.close();
         assertTrue(physical.isClosed());
+    }
+
+    @Test
+    public void defersPhysicalJdbcCloseUntilActiveLeaseDrainsAndRejectsNewLeases() throws Exception {
+        String url = "jdbc:webharvest-test:active-lease-drain";
+        Connection physical = mock(Connection.class);
+        PreparedStatement statement = mock(PreparedStatement.class);
+        CountDownLatch queryStarted = new CountDownLatch(1);
+        CountDownLatch releaseQuery = new CountDownLatch(1);
+        CountDownLatch allowLeaseRelease = new CountDownLatch(1);
+        AtomicBoolean physicallyClosed = new AtomicBoolean();
+        when(physical.prepareStatement("SELECT 1")).thenReturn(statement);
+        when(statement.executeQuery()).thenAnswer(invocation -> {
+            queryStarted.countDown();
+            releaseQuery.await();
+            return mock(ResultSet.class);
+        });
+        doAnswer(invocation -> {
+            physicallyClosed.set(true);
+            return null;
+        }).when(physical).close();
+        when(physical.isClosed()).thenAnswer(invocation -> physicallyClosed.get());
+        FailingCloseDriver.connections.put(url, physical);
+
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        ResourceLedger ledger = new ResourceLedger("runtime-jdbc");
+        ExecutionOwner owner = new ExecutionOwner("runtime-jdbc", "session-jdbc", 1);
+        ResourceLedger.Registration handle = ledger.registerOwned(
+            "jdbc/named/test", ResourceLedger.Scope.SESSION, owner,
+            null, pool::closeAndRetire);
+        ResourceLedger.Lease lease = handle.acquire(owner);
+        Connection connection = pool.getConnection(
+            FailingCloseDriver.class.getName(), url, "user", "password");
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        Future<?> query = worker.submit(() -> {
+            try {
+                connection.prepareStatement("SELECT 1").executeQuery();
+            } catch (SQLException failure) {
+                throw new RuntimeException(failure);
+            } finally {
+                try {
+                    allowLeaseRelease.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                lease.close();
+            }
+        });
+
+        try {
+            assertTrue(queryStarted.await(2, TimeUnit.SECONDS),
+                "JDBC work must be active while its session resource lease is held");
+            handle.requestClose();
+            handle.abort();
+            assertFalse(physicallyClosed.get(),
+                "The session pool must not close while an operation lease is active");
+            assertEquals(handle.getState(), ResourceLedger.State.CLOSE_REQUESTED);
+            assertEquals(handle.getActiveLeaseCount(), 1);
+            try {
+                handle.acquire(owner);
+                throw new AssertionError("Termination must reject new JDBC resource leases");
+            } catch (IllegalStateException expected) {
+                // The existing lease remains valid until the operation exits.
+            }
+
+            ResourceLedger.DrainResult pending = handle.drainAndClose(Duration.ZERO);
+            assertFalse(pending.isClosed(), "The active JDBC lease must defer final pool close");
+            releaseQuery.countDown();
+            allowLeaseRelease.countDown();
+            query.get(2, TimeUnit.SECONDS);
+            handle.markOwnerQuiescent();
+            ResourceLedger.DrainResult closed = handle.drainAndClose(Duration.ofSeconds(2));
+            assertTrue(closed.isClosed());
+            handle.close();
+            assertEquals(handle.getState(), ResourceLedger.State.CLOSED);
+            assertEquals(ledger.size(), 0, "A successfully closed registration must be retired");
+            assertTrue(physicallyClosed.get(), "The physical pool closes after its lease drains");
+        } finally {
+            releaseQuery.countDown();
+            allowLeaseRelease.countDown();
+            worker.shutdownNow();
+            handle.requestClose();
+            handle.markOwnerQuiescent();
+            handle.drainAndClose(Duration.ofSeconds(2));
+            handle.close();
+            pool.closeAllConnections();
+            FailingCloseDriver.connections.remove(url);
+        }
+    }
+
+    @Test
+    public void registerForSessionValidatesOwnershipAndAllowsExactIdempotentRegistration() {
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        try {
+            pool.registerForSession(null, "session");
+            fail("A session-owned pool requires an EventBus");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+        try {
+            pool.registerForSession(new EventBus(), " ");
+            fail("A session-owned pool requires a non-blank session ID");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+
+        EventBus ownerBus = new EventBus();
+        pool.registerForSession(ownerBus, "session");
+        pool.registerForSession(ownerBus, "session");
+        pool.closeAllConnections();
+    }
+
+    @Test
+    public void closeRetainsPhysicalAndUnregisterFailures() throws Exception {
+        String url = "jdbc:webharvest-test:close-and-unregister-failure";
+        Connection physical = mock(Connection.class);
+        SQLException physicalCloseFailure = new SQLException("physical close failed");
+        doAnswer(invocation -> {
+            throw physicalCloseFailure;
+        }).when(physical).close();
+        FailingCloseDriver.connections.put(url, physical);
+        IllegalStateException unregisterFailure = new IllegalStateException("unregister failed");
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                throw unregisterFailure;
+            }
+        };
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        try {
+            pool.getConnection(FailingCloseDriver.class.getName(), url, "user", "password");
+            pool.registerForSession(eventBus, "session");
+            try {
+                pool.closeAllConnections();
+                fail("Both physical close and EventBus unregister failures must be reported");
+            } catch (DatabaseException expected) {
+                assertSame(expected.getCause(), physicalCloseFailure);
+                assertEquals(expected.getSuppressed().length, 1);
+                assertSame(expected.getSuppressed()[0], unregisterFailure);
+            }
+        } finally {
+            FailingCloseDriver.connections.remove(url);
+        }
+    }
+
+    @Test
+    public void unregisterFailureIsReportedWhenPhysicalCloseSucceeds() {
+        IllegalStateException unregisterFailure = new IllegalStateException("unregister failed");
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                throw unregisterFailure;
+            }
+        };
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        pool.registerForSession(eventBus, "session");
+        try {
+            pool.closeAllConnections();
+            fail("An EventBus unregister failure must remain visible");
+        } catch (IllegalStateException expected) {
+            assertSame(expected, unregisterFailure);
+        }
+    }
+
+    @Test
+    public void sessionCompletionRejectsConnectionCreatedAfterOwnerRetirement() throws Exception {
+        String url = "jdbc:webharvest-test:late-session-connection";
+        Connection physical = mock(Connection.class);
+        AtomicBoolean physicallyClosed = new AtomicBoolean();
+        doAnswer(invocation -> {
+            physicallyClosed.set(true);
+            return null;
+        }).when(physical).close();
+        FailingCloseDriver.connections.put(url, physical);
+        CountDownLatch connectionStarted = new CountDownLatch(1);
+        CountDownLatch releaseConnection = new CountDownLatch(1);
+        FailingCloseDriver.connectionStarted.put(url, connectionStarted);
+        FailingCloseDriver.connectionRelease.put(url, releaseConnection);
+
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        EventBus eventBus = new EventBus();
+        pool.registerForSession(eventBus, "late-session");
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            Future<Connection> creation = worker.submit(() -> pool.getConnection(
+                FailingCloseDriver.class.getName(), url, "user", "password"));
+            assertTrue(connectionStarted.await(2, TimeUnit.SECONDS));
+
+            ScraperSession session = mock(ScraperSession.class);
+            when(session.getSessionId()).thenReturn("late-session");
+            when(session.getMetrics()).thenReturn(mock(SessionMetrics.class));
+            eventBus.post(new SessionCompletedEvent(session));
+            releaseConnection.countDown();
+
+            try {
+                creation.get(2, TimeUnit.SECONDS);
+                throw new AssertionError("A late connection must not outlive its completed session");
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertTrue(expected.getCause() instanceof IllegalStateException);
+            }
+            assertTrue(physicallyClosed.get(),
+                "The connection created after the session event must be physically closed");
+
+            pool.registerForSession(new EventBus(), "replacement-session");
+        } finally {
+            releaseConnection.countDown();
+            worker.shutdownNow();
+            pool.closeAllConnections();
+            FailingCloseDriver.connections.remove(url);
+            FailingCloseDriver.connectionStarted.remove(url);
+            FailingCloseDriver.connectionRelease.remove(url);
+        }
+    }
+
+    @Test
+    public void doesNotBlockAbortBehindInProgressDriverConnectionCreation() throws Exception {
+        String url = "jdbc:webharvest-test:blocked-connection-creation";
+        Connection physical = mock(Connection.class);
+        AtomicBoolean physicallyClosed = new AtomicBoolean();
+        doAnswer(invocation -> {
+            physicallyClosed.set(true);
+            return null;
+        }).when(physical).close();
+        FailingCloseDriver.connections.put(url, physical);
+        CountDownLatch connectionStarted = new CountDownLatch(1);
+        CountDownLatch releaseConnection = new CountDownLatch(1);
+        FailingCloseDriver.connectionStarted.put(url, connectionStarted);
+        FailingCloseDriver.connectionRelease.put(url, releaseConnection);
+
+        StandaloneConnectionPool pool = new StandaloneConnectionPool();
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            Future<Connection> creation = workers.submit(() -> pool.getConnection(
+                FailingCloseDriver.class.getName(), url, "user", "password"));
+            assertTrue(connectionStarted.await(2, TimeUnit.SECONDS),
+                "The JDBC driver must be blocked inside connection creation");
+
+            Future<?> abort = workers.submit(pool::abortActiveConnections);
+            abort.get(500, TimeUnit.MILLISECONDS);
+
+            try {
+                pool.registerForSession(new EventBus(), "aborted-session");
+                throw new AssertionError("An aborted pool must reject session ownership registration");
+            } catch (IllegalStateException expected) {
+                // Abort closes admission for both connections and session ownership.
+            }
+
+            releaseConnection.countDown();
+            try {
+                creation.get(2, TimeUnit.SECONDS);
+                throw new AssertionError("A connection created after abort must not be admitted");
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertTrue(expected.getCause() instanceof IllegalStateException);
+            }
+            assertTrue(physicallyClosed.get(),
+                "The connection returned by a late driver call must be closed instead of registered");
+            try {
+                pool.getConnection(FailingCloseDriver.class.getName(), url, "user", "password");
+                throw new AssertionError("An aborted pool must reject new connection requests");
+            } catch (IllegalStateException expected) {
+                // Admission remains closed after the abort phase.
+            }
+        } finally {
+            releaseConnection.countDown();
+            workers.shutdownNow();
+            pool.closeAndRetire();
+            FailingCloseDriver.connections.remove(url);
+            FailingCloseDriver.connectionStarted.remove(url);
+            FailingCloseDriver.connectionRelease.remove(url);
+        }
     }
 
     @Test
@@ -320,10 +603,30 @@ public class StandaloneConnectionPoolTest {
     public static final class FailingCloseDriver implements java.sql.Driver {
         private static final java.util.Map<String, Connection> connections =
             new java.util.concurrent.ConcurrentHashMap<String, Connection>();
+        private static final java.util.Map<String, CountDownLatch> connectionStarted =
+            new java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>();
+        private static final java.util.Map<String, CountDownLatch> connectionRelease =
+            new java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>();
 
         @Override
-        public Connection connect(String url, java.util.Properties info) {
-            return acceptsURL(url) ? connections.get(url) : null;
+        public Connection connect(String url, java.util.Properties info) throws SQLException {
+            if (!acceptsURL(url)) {
+                return null;
+            }
+            CountDownLatch started = connectionStarted.get(url);
+            if (started != null) {
+                started.countDown();
+            }
+            CountDownLatch release = connectionRelease.get(url);
+            if (release != null) {
+                try {
+                    release.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new SQLException("Interrupted while creating test connection", interrupted);
+                }
+            }
+            return connections.get(url);
         }
 
         @Override

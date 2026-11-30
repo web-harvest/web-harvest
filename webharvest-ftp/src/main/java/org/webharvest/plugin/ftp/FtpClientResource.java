@@ -82,9 +82,10 @@ final class FtpClientResource implements AutoCloseable {
     }
 
     private static void disconnect(FTPClient client) throws IOException {
-        synchronized (client) {
-            client.disconnect();
-        }
+        // This is the abort path: never wait for the FTPClient monitor, which may
+        // be held by the blocking transfer being aborted. ManagedFtpClient uses
+        // its own data-socket admission lock to close data and control sockets.
+        client.disconnect();
     }
 
     static void closeClient(FTPClient client) throws IOException {

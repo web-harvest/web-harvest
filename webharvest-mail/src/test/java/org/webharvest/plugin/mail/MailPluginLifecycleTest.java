@@ -7,6 +7,7 @@ import java.io.OutputStreamWriter;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
@@ -104,6 +106,16 @@ public class MailPluginLifecycleTest {
             close.getValue().close();
             verify(lease).close();
             verify(operation).close();
+
+            serverThread.join(3000);
+            assertFalse(serverThread.isAlive(), "The first SMTP exchange must have terminated");
+            serverSocket.setSoTimeout(1000);
+            try (Socket unexpectedRetry = serverSocket.accept()) {
+                throw new AssertionError(
+                    "UNKNOWN delivery disposition must not trigger an automatic SMTP retry");
+            } catch (SocketTimeoutException expected) {
+                // No second TCP connection was attempted after the ambiguous send.
+            }
         } finally {
             worker.shutdownNow();
             serverSocket.close();

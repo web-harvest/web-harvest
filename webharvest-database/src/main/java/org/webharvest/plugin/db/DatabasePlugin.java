@@ -39,7 +39,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
@@ -306,6 +305,7 @@ public class DatabasePlugin extends AbstractPlugin {
         StandaloneConnectionPool inlineFactory = null;
         ExecutionResourceAccess.OperationResource inlineResource = null;
         ExecutionResourceAccess.Lease inlineLease = null;
+        CountDownLatch inlineCloseCompleted = null;
         Throwable primaryFailure = null;
         try {
             // Option 1: Use a named session resource and hold a lease for the full SQL operation.
@@ -330,8 +330,17 @@ public class DatabasePlugin extends AbstractPlugin {
                 inlineFactory = new StandaloneConnectionPool();
                 ExecutionResourceAccess resourceAccess = context.getResourceAccess();
                 if (resourceAccess != null) {
+                    StandaloneConnectionPool activeInlineFactory = inlineFactory;
+                    CountDownLatch closeCompleted = new CountDownLatch(1);
+                    inlineCloseCompleted = closeCompleted;
                     inlineResource = resourceAccess.registerOperationResource(
-                        "jdbc/inline/" + UUID.randomUUID(), null, inlineFactory::closeAllConnections);
+                        "jdbc/inline/" + UUID.randomUUID(), activeInlineFactory::abortActiveConnections, () -> {
+                            try {
+                                activeInlineFactory.closeAndRetire();
+                            } finally {
+                                closeCompleted.countDown();
+                            }
+                        });
                     inlineLease = inlineResource.acquire();
                 } else if (context.getEventBus() != null && context.getSession() != null) {
                     // Compatibility for contexts created outside the managed service.
@@ -379,13 +388,14 @@ public class DatabasePlugin extends AbstractPlugin {
             try {
                 if (inlineResource != null) {
                     inlineResource.close();
+                    awaitResourceClose(inlineResource, inlineCloseCompleted);
                     if (inlineResource.getState() != ExecutionResourceAccess.ResourceState.CLOSED) {
+                        Throwable closeFailure = inlineResource.getCloseFailure();
                         LOGGER.warn("Inline JDBC resource {} ended in state {}",
-                            inlineResource.getResourceId(), inlineResource.getState());
-                        if (inlineResource.getCloseFailure() != null) {
-                            LOGGER.warn("Inline JDBC resource close failed",
-                                inlineResource.getCloseFailure());
-                        }
+                            inlineResource.getResourceId(), inlineResource.getState(), closeFailure);
+                        cleanupFailure = combineFailures(cleanupFailure,
+                            new IllegalStateException("Inline JDBC resource did not retire: "
+                                + inlineResource.getState(), closeFailure));
                     }
                 } else if (inlineFactory != null
                     && context.getResourceAccess() == null
@@ -458,8 +468,6 @@ public class DatabasePlugin extends AbstractPlugin {
         ExecutionResourceAccess.OperationResource statementResource = null;
         ExecutionResourceAccess.Lease statementLease = null;
         CountDownLatch statementCloseCompleted = null;
-        AtomicReference<Throwable> statementCloseFailure = new AtomicReference<>();
-
         Throwable primaryFailure = null;
         try {
             statement = connection.prepareStatement(sql);
@@ -477,7 +485,6 @@ public class DatabasePlugin extends AbstractPlugin {
                         try {
                             activeStatement.close();
                         } catch (SQLException | RuntimeException failure) {
-                            statementCloseFailure.set(failure);
                             throw failure;
                         } finally {
                             closeCompleted.countDown();
@@ -554,11 +561,12 @@ public class DatabasePlugin extends AbstractPlugin {
                 } finally {
                     // The connection lease is released by doExecute only after this
                     // callback completes, so a delayed abort cannot race pool close.
-                    awaitStatementClose(statementCloseCompleted);
+                    awaitResourceClose(statementResource, statementCloseCompleted);
                 }
-                Throwable closeFailure = statementCloseFailure.get();
-                if (closeFailure != null) {
-                    SQLException failure = new SQLException("Failed to close managed JDBC statement", closeFailure);
+                if (statementResource.getState() != ExecutionResourceAccess.ResourceState.CLOSED) {
+                    SQLException failure = new SQLException(
+                        "Managed JDBC statement did not retire: " + statementResource.getState(),
+                        statementResource.getCloseFailure());
                     if (cleanupFailure == null) {
                         cleanupFailure = failure;
                     } else {
@@ -588,12 +596,37 @@ public class DatabasePlugin extends AbstractPlugin {
         }
     }
 
-    private void awaitStatementClose(CountDownLatch completed) {
+    /**
+     * Waits for the provider callback and the ledger's subsequent state/token
+     * publication. The provider latch is signalled before the ledger marks the
+     * registration CLOSED, so observing the latch alone is not a retirement proof.
+     */
+    private void awaitResourceClose(ExecutionResourceAccess.ResourceHandle resource,
+                                    CountDownLatch providerCloseCompleted) {
+        if (resource == null || providerCloseCompleted == null) {
+            return;
+        }
         boolean interrupted = false;
         while (true) {
-            try {
-                completed.await();
+            ExecutionResourceAccess.ResourceState state = resource.getState();
+            if (state == ExecutionResourceAccess.ResourceState.CLOSED) {
+                while (!resource.isRetired()) {
+                    Thread.yield();
+                }
                 break;
+            }
+            if (state == ExecutionResourceAccess.ResourceState.CLOSE_FAILED
+                || state == ExecutionResourceAccess.ResourceState.QUARANTINED) {
+                break;
+            }
+            try {
+                if (providerCloseCompleted.getCount() > 0) {
+                    providerCloseCompleted.await();
+                } else {
+                    // The provider callback returned; the ledger publishes CLOSED
+                    // and retires the token immediately after this callback.
+                    Thread.yield();
+                }
             } catch (InterruptedException interruption) {
                 interrupted = true;
             }

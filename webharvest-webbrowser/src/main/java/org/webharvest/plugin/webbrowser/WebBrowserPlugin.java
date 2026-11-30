@@ -62,6 +62,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -259,8 +260,8 @@ public class WebBrowserPlugin extends AbstractPlugin {
         private final EventBus eventBus;
         private final ExecutionOwner owner;
         private final ExecutionResourceAccess.ResourceHandle resourceHandle;
-        private final Map<String, WebClient> namedPages = new ConcurrentHashMap<>();
-        private WebClient defaultPage;
+        private final Map<String, BrowserPage> namedPages = new HashMap<>();
+        private BrowserPage defaultPage;
         private boolean aborted;
         private boolean closed;
 
@@ -297,65 +298,134 @@ public class WebBrowserPlugin extends AbstractPlugin {
             return resourceHandle != null ? resourceHandle.acquire() : () -> { };
         }
 
-        private synchronized WebClient get(String pageName) {
-            if (aborted || closed) {
-                return null;
+        /**
+         * Publishes a replacement page and acquires its first use atomically.
+         * The replaced client is closed immediately only when it has no active
+         * page operations; otherwise its final page lease performs the close.
+         */
+        private PageLease putAndAcquire(String pageName, WebClient client) {
+            BrowserPage current = new BrowserPage(client);
+            WebClient closeNow = null;
+            boolean rejected;
+            synchronized (this) {
+                rejected = aborted || closed;
+                if (rejected) {
+                    closeNow = client;
+                } else {
+                    BrowserPage previous = pageName != null && !pageName.isEmpty()
+                        ? namedPages.put(pageName, current) : defaultPage;
+                    if (pageName == null || pageName.isEmpty()) {
+                        defaultPage = current;
+                    }
+                    current.activeUses++;
+                    if (previous != null) {
+                        closeNow = requestPageCloseLocked(previous);
+                    }
+                }
             }
-            return pageName != null && !pageName.isEmpty() ? namedPages.get(pageName) : defaultPage;
-        }
-
-        private synchronized void put(String pageName, WebClient client) {
-            if (aborted || closed) {
-                client.close();
+            try {
+                closeClient(closeNow);
+            } catch (RuntimeException closeFailure) {
+                if (!rejected) {
+                    releasePage(current);
+                }
+                throw closeFailure;
+            }
+            if (rejected) {
                 throw new IllegalStateException("Browser session is no longer active");
             }
-            WebClient previous;
-            if (pageName != null && !pageName.isEmpty()) {
-                previous = namedPages.put(pageName, client);
-            } else {
-                previous = defaultPage;
-                defaultPage = client;
-            }
-            if (previous != null) {
-                previous.close();
-            }
+            return new PageLease(this, current);
         }
 
-        private synchronized WebClient remove(String pageName) {
+        private synchronized PageLease acquirePage(String pageName) {
             if (aborted || closed) {
                 return null;
             }
-            if (pageName != null && !pageName.isEmpty()) {
-                return namedPages.remove(pageName);
+            BrowserPage page = pageName != null && !pageName.isEmpty()
+                ? namedPages.get(pageName) : defaultPage;
+            if (page == null || page.closeRequested || page.closed) {
+                return null;
             }
-            WebClient previous = defaultPage;
-            defaultPage = null;
-            return previous;
+            page.activeUses++;
+            return new PageLease(this, page);
+        }
+
+        /**
+         * Removes a page from future lookup immediately, but defers WebClient.close()
+         * until all operations that already acquired this exact page have returned.
+         */
+        private boolean removePage(String pageName, BrowserPage expectedPage) {
+            WebClient closeNow = null;
+            synchronized (this) {
+                BrowserPage page = pageName != null && !pageName.isEmpty()
+                    ? namedPages.get(pageName) : defaultPage;
+                if (page == null || expectedPage != null && page != expectedPage) {
+                    return false;
+                }
+                if (pageName != null && !pageName.isEmpty()) {
+                    namedPages.remove(pageName, page);
+                } else {
+                    defaultPage = null;
+                }
+                closeNow = requestPageCloseLocked(page);
+            }
+            closeClient(closeNow);
+            return true;
+        }
+
+        private WebClient requestPageCloseLocked(BrowserPage page) {
+            page.closeRequested = true;
+            if (page.activeUses == 0 && !page.closed) {
+                page.closed = true;
+                return page.client;
+            }
+            return null;
+        }
+
+        private void releasePage(BrowserPage page) {
+            WebClient closeNow = null;
+            synchronized (this) {
+                if (page.activeUses <= 0) {
+                    throw new IllegalStateException("Browser page lease underflow");
+                }
+                page.activeUses--;
+                if (page.activeUses == 0 && page.closeRequested && !page.closed) {
+                    page.closed = true;
+                    closeNow = page.client;
+                }
+            }
+            closeClient(closeNow);
         }
 
         private void abort() {
+            List<WebClient> toClose;
             synchronized (this) {
                 if (aborted || closed) {
                     return;
                 }
                 aborted = true;
-                closeClients();
+                toClose = detachAllPagesLocked(true);
             }
+            closeClients(toClose);
         }
 
         private void close() {
             RuntimeException failure = null;
+            List<WebClient> toClose;
             synchronized (this) {
                 if (closed) {
                     return;
                 }
                 closed = true;
                 aborted = true;
-                try {
-                    closeClients();
-                } catch (RuntimeException closeFailure) {
-                    failure = closeFailure;
-                }
+                // Normal retirement happens after all resource leases drain. For
+                // legacy EventBus users, active page leases still defer final close.
+                toClose = detachAllPagesLocked(false);
+            }
+            try {
+                closeClients(toClose);
+            } catch (RuntimeException closeFailure) {
+                failure = closeFailure;
             }
             try {
                 if (eventBus != null && sessionId != null) {
@@ -377,26 +447,41 @@ public class WebBrowserPlugin extends AbstractPlugin {
             }
         }
 
-        private void closeClients() {
-            WebClient defaultPageToClose = defaultPage;
-            defaultPage = null;
-            Map<String, WebClient> pagesToClose = new HashMap<>(namedPages);
-            namedPages.clear();
-
-            RuntimeException failure = null;
-            if (defaultPageToClose != null) {
-                try {
-                    defaultPageToClose.close();
-                } catch (RuntimeException closeFailure) {
-                    defaultPage = defaultPageToClose;
-                    failure = closeFailure;
+        private List<WebClient> detachAllPagesLocked(boolean force) {
+            List<WebClient> toClose = new java.util.ArrayList<>();
+            if (defaultPage != null) {
+                WebClient client = force ? forceClosePageLocked(defaultPage)
+                    : requestPageCloseLocked(defaultPage);
+                if (client != null) {
+                    toClose.add(client);
+                }
+                defaultPage = null;
+            }
+            for (BrowserPage page : namedPages.values()) {
+                WebClient client = force ? forceClosePageLocked(page) : requestPageCloseLocked(page);
+                if (client != null) {
+                    toClose.add(client);
                 }
             }
-            for (Map.Entry<String, WebClient> entry : pagesToClose.entrySet()) {
+            namedPages.clear();
+            return toClose;
+        }
+
+        private WebClient forceClosePageLocked(BrowserPage page) {
+            page.closeRequested = true;
+            if (page.closed) {
+                return null;
+            }
+            page.closed = true;
+            return page.client;
+        }
+
+        private void closeClients(List<WebClient> clients) {
+            RuntimeException failure = null;
+            for (WebClient client : clients) {
                 try {
-                    entry.getValue().close();
+                    client.close();
                 } catch (RuntimeException closeFailure) {
-                    namedPages.putIfAbsent(entry.getKey(), entry.getValue());
                     if (failure == null) {
                         failure = closeFailure;
                     } else {
@@ -406,6 +491,12 @@ public class WebBrowserPlugin extends AbstractPlugin {
             }
             if (failure != null) {
                 throw failure;
+            }
+        }
+
+        private void closeClient(WebClient client) {
+            if (client != null) {
+                client.close();
             }
         }
 
@@ -426,8 +517,46 @@ public class WebBrowserPlugin extends AbstractPlugin {
         @Subscribe
         public void onSessionCancelled(SessionCancelledEvent event) {
             if (sessionId != null && sessionId.equals(event.getSessionId())) {
+                abort();
                 close();
             }
+        }
+    }
+
+    private static final class BrowserPage {
+        private final WebClient client;
+        private int activeUses;
+        private boolean closeRequested;
+        private boolean closed;
+
+        private BrowserPage(WebClient client) {
+            this.client = client;
+        }
+    }
+
+    private static final class PageLease implements AutoCloseable {
+        private final BrowserSessionState state;
+        private final BrowserPage page;
+        private boolean released;
+
+        private PageLease(BrowserSessionState state, BrowserPage page) {
+            this.state = state;
+            this.page = page;
+        }
+
+        private WebClient getClient() {
+            return page.client;
+        }
+
+        @Override
+        public void close() {
+            synchronized (this) {
+                if (released) {
+                    return;
+                }
+                released = true;
+            }
+            state.releasePage(page);
         }
     }
 
@@ -654,36 +783,34 @@ public class WebBrowserPlugin extends AbstractPlugin {
         
         BrowserSessionState state = getBrowserSessionState(context);
         WebClient webClient = createWebClient(javascriptEnabled);
-        // Publish the client into its owner state before navigation starts. The
-        // session abort callback can now close it even while getPage() is blocked.
-        state.put(pageName, webClient);
+        // Publish and lease the new page before navigation. A concurrent explicit
+        // close/replacement can remove it from lookup, but cannot close the client
+        // until this navigation releases its page lease. Session abort remains forceful.
+        PageLease pageLease = state.putAndAcquire(pageName, webClient);
         boolean loaded = false;
-        try {
-            LOGGER.debug("Loading page: {}", url);
-            HtmlPage page = webClient.getPage(url);
+        try (PageLease ignored = pageLease) {
+            try {
+                LOGGER.debug("Loading page: {}", url);
+                HtmlPage page = webClient.getPage(url);
 
-            if (javascriptEnabled && waitTime > 0) {
-                LOGGER.debug("Waiting {}ms for JavaScript/AJAX", waitTime);
-                webClient.waitForBackgroundJavaScript(waitTime);
-                Thread.sleep(waitTime);
-            }
+                if (javascriptEnabled && waitTime > 0) {
+                    LOGGER.debug("Waiting {}ms for JavaScript/AJAX", waitTime);
+                    webClient.waitForBackgroundJavaScript(waitTime);
+                    Thread.sleep(waitTime);
+                }
 
-            String content = page.asXml();
-            LOGGER.debug("Page loaded successfully, content length: {} chars", content.length());
-            loaded = true;
-            return new NodeVariable(content);
-        } catch (IOException e) {
-            throw new PluginException("Failed to load page: " + e.getMessage(), e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw e;
-        } finally {
-            if (!loaded) {
-                WebClient removed = state.remove(pageName);
-                if (removed != null) {
-                    removed.close();
-                } else {
-                    webClient.close();
+                String content = page.asXml();
+                LOGGER.debug("Page loaded successfully, content length: {} chars", content.length());
+                loaded = true;
+                return new NodeVariable(content);
+            } catch (IOException e) {
+                throw new PluginException("Failed to load page: " + e.getMessage(), e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw e;
+            } finally {
+                if (!loaded) {
+                    state.removePage(pageName, pageLease.page);
                 }
             }
         }
@@ -698,47 +825,37 @@ public class WebBrowserPlugin extends AbstractPlugin {
             throws PluginException, InterruptedException {
         LOGGER.info("WebBrowser execute-script (page: {})", pageName);
         
-        // Get WebClient
-        WebClient webClient = getBrowserSessionState(context).get(pageName);
-        if (webClient == null) {
-            throw new PluginException("Page '" + (pageName != null ? pageName : "default") + 
-                "' not found. Use 'load' action first.");
+        PageLease pageLease = getBrowserSessionState(context).acquirePage(pageName);
+        if (pageLease == null) {
+            throw new PluginException("Page '" + (pageName != null ? pageName : "default")
+                + "' not found. Use 'load' action first.");
         }
-        
-        // Get JavaScript code from body content
-        Variable bodyVariable = super.executeBody(context);
-        String javascriptCode = bodyVariable != null ? bodyVariable.toString() : "";
-        
-        if (javascriptCode.trim().isEmpty()) {
-            throw new PluginException("JavaScript code is required for execute-script action");
-        }
-        
-        try {
-            // Get current page
-            HtmlPage page = (HtmlPage) webClient.getCurrentWindow().getEnclosedPage();
-            
-            // Execute JavaScript
-            LOGGER.debug("Executing JavaScript: {}", 
-                javascriptCode.substring(0, Math.min(100, javascriptCode.length())));
-            Object result = page.executeJavaScript(javascriptCode).getJavaScriptResult();
-            
-            // Wait for any triggered AJAX
-            if (waitTime > 0) {
-                LOGGER.debug("Waiting {}ms for AJAX after script execution", waitTime);
-                webClient.waitForBackgroundJavaScript(waitTime);
-                Thread.sleep(waitTime);
+        try (PageLease ignored = pageLease) {
+            WebClient webClient = pageLease.getClient();
+            Variable bodyVariable = super.executeBody(context);
+            String javascriptCode = bodyVariable != null ? bodyVariable.toString() : "";
+            if (javascriptCode.trim().isEmpty()) {
+                throw new PluginException("JavaScript code is required for execute-script action");
             }
-            
-            String resultStr = result != null ? result.toString() : "";
-            LOGGER.debug("JavaScript execution result: {}", resultStr);
-            
-            return new NodeVariable(resultStr);
-            
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw e;
-        } catch (Exception e) {
-            throw new PluginException("Failed to execute JavaScript: " + e.getMessage(), e);
+            try {
+                HtmlPage page = (HtmlPage) webClient.getCurrentWindow().getEnclosedPage();
+                LOGGER.debug("Executing JavaScript: {}",
+                    javascriptCode.substring(0, Math.min(100, javascriptCode.length())));
+                Object result = page.executeJavaScript(javascriptCode).getJavaScriptResult();
+                if (waitTime > 0) {
+                    LOGGER.debug("Waiting {}ms for AJAX after script execution", waitTime);
+                    webClient.waitForBackgroundJavaScript(waitTime);
+                    Thread.sleep(waitTime);
+                }
+                String resultStr = result != null ? result.toString() : "";
+                LOGGER.debug("JavaScript execution result: {}", resultStr);
+                return new NodeVariable(resultStr);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw e;
+            } catch (Exception e) {
+                throw new PluginException("Failed to execute JavaScript: " + e.getMessage(), e);
+            }
         }
     }
 
@@ -750,22 +867,20 @@ public class WebBrowserPlugin extends AbstractPlugin {
     private Variable handleGetContent(String pageName, DynamicScopeContext context) throws PluginException {
         LOGGER.info("WebBrowser get-content (page: {})", pageName);
         
-        WebClient webClient = getBrowserSessionState(context).get(pageName);
-        if (webClient == null) {
-            throw new PluginException("Page '" + (pageName != null ? pageName : "default") + 
-                "' not found. Use 'load' action first.");
+        PageLease pageLease = getBrowserSessionState(context).acquirePage(pageName);
+        if (pageLease == null) {
+            throw new PluginException("Page '" + (pageName != null ? pageName : "default")
+                + "' not found. Use 'load' action first.");
         }
-        
-        try {
-            HtmlPage page = (HtmlPage) webClient.getCurrentWindow().getEnclosedPage();
-            String content = page.asXml();
-            
-            LOGGER.debug("Retrieved content, length: {} chars", content.length());
-            
-            return new NodeVariable(content);
-            
-        } catch (Exception e) {
-            throw new PluginException("Failed to get content: " + e.getMessage(), e);
+        try (PageLease ignored = pageLease) {
+            try {
+                HtmlPage page = (HtmlPage) pageLease.getClient().getCurrentWindow().getEnclosedPage();
+                String content = page.asXml();
+                LOGGER.debug("Retrieved content, length: {} chars", content.length());
+                return new NodeVariable(content);
+            } catch (Exception e) {
+                throw new PluginException("Failed to get content: " + e.getMessage(), e);
+            }
         }
     }
 
@@ -776,14 +891,12 @@ public class WebBrowserPlugin extends AbstractPlugin {
         LOGGER.info("WebBrowser close (page: {})", pageName);
         
         BrowserSessionState state = getBrowserSessionState(context);
-        WebClient webClient = state.remove(pageName);
-        if (webClient != null) {
-            webClient.close();
-            LOGGER.debug("Closed browser page in the current scraper session: {}",
-                    pageName != null && !pageName.isEmpty() ? pageName : "default");
+        boolean removed = state.removePage(pageName, null);
+        if (removed) {
+            LOGGER.debug("Requested browser page close in the current scraper session: {}",
+                pageName != null && !pageName.isEmpty() ? pageName : "default");
         } else {
-            LOGGER.warn("Page '{}' not found, nothing to close", 
-                pageName != null ? pageName : "default");
+            LOGGER.warn("Page '{}' not found, nothing to close", pageName != null ? pageName : "default");
         }
         
         return EmptyVariable.INSTANCE;
