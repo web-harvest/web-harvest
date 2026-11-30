@@ -386,6 +386,51 @@ public class ResourceLedgerTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void boundedCloseExecutorRejectsBeyondItsWorkerAndQueueCapacity() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        CountDownLatch releaseClose = new CountDownLatch(1);
+        CountDownLatch workersStarted = new CountDownLatch(2);
+        CountDownLatch acceptedClosesCompleted = new CountDownLatch(130);
+        List<ResourceLedger.Registration> accepted = new ArrayList<>();
+        ResourceLedger.Registration rejected = null;
+
+        for (int i = 0; i < 131; i++) {
+            ResourceLedger.Registration registration = ledger.registerRuntime(
+                "bounded-close-" + i, null, () -> {
+                    workersStarted.countDown();
+                    releaseClose.await();
+                    acceptedClosesCompleted.countDown();
+                });
+            registration.requestClose();
+            registration.markOwnerQuiescent();
+            ResourceLedger.DrainResult result = registration.drainAndClose(Duration.ZERO);
+            if (i < 130) {
+                accepted.add(registration);
+                assertEquals(result.getState(), ResourceLedger.State.DRAINING);
+            } else {
+                rejected = registration;
+                assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
+            }
+        }
+
+        try {
+            assertTrue(workersStarted.await(2, TimeUnit.SECONDS));
+            assertTrue(rejected.getCloseFailure() instanceof RejectedExecutionException,
+                "Saturation must be reported, not converted into unbounded thread creation");
+        } finally {
+            releaseClose.countDown();
+        }
+
+        assertTrue(acceptedClosesCompleted.await(5, TimeUnit.SECONDS));
+        for (ResourceLedger.Registration registration : accepted) {
+            assertEquals(registration.getState(), ResourceLedger.State.CLOSED);
+            registration.close();
+        }
+        assertEquals(ledger.size(), 1,
+            "The rejected close remains retained for diagnostics");
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void abortIsNotInvokedAfterCloseFailure() throws InterruptedException {
         ResourceLedger ledger = new ResourceLedger("runtime-a");
         AtomicInteger aborts = new AtomicInteger();
