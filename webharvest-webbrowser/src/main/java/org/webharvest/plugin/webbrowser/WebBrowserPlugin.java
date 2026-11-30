@@ -47,6 +47,7 @@ import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ScraperSession;
@@ -727,9 +728,11 @@ public class WebBrowserPlugin extends AbstractPlugin {
             ", Page: " + pageName + ", Wait: " + waitTime + "ms");
         
         try {
+            requireDeadline(context);
             BrowserSessionState state = getBrowserSessionState(context);
             try (ExecutionResourceAccess.Lease lease = state.acquire()) {
                 Variable result = executeAction(action, url, pageName, waitTime, javascriptEnabled, context);
+                requireDeadline(context);
                 if (state.isClosed()) {
                     throw new IllegalStateException("Browser session terminated during the operation");
                 }
@@ -791,12 +794,23 @@ public class WebBrowserPlugin extends AbstractPlugin {
         try (PageLease ignored = pageLease) {
             try {
                 LOGGER.debug("Loading page: {}", url);
+                applyRemainingTimeout(webClient, context);
                 HtmlPage page = webClient.getPage(url);
+                requireDeadline(context);
 
                 if (javascriptEnabled && waitTime > 0) {
-                    LOGGER.debug("Waiting {}ms for JavaScript/AJAX", waitTime);
-                    webClient.waitForBackgroundJavaScript(waitTime);
-                    Thread.sleep(waitTime);
+                    long backgroundWait = remainingWaitMillis(context, waitTime);
+                    if (backgroundWait > 0L) {
+                        applyRemainingTimeout(webClient, context);
+                        LOGGER.debug("Waiting {}ms for JavaScript/AJAX", backgroundWait);
+                        webClient.waitForBackgroundJavaScript(backgroundWait);
+                    }
+                    requireDeadline(context);
+                    long settleWait = remainingWaitMillis(context, waitTime);
+                    if (settleWait > 0L) {
+                        Thread.sleep(settleWait);
+                    }
+                    requireDeadline(context);
                 }
 
                 String content = page.asXml();
@@ -838,14 +852,25 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 throw new PluginException("JavaScript code is required for execute-script action");
             }
             try {
+                applyRemainingTimeout(webClient, context);
                 HtmlPage page = (HtmlPage) webClient.getCurrentWindow().getEnclosedPage();
                 LOGGER.debug("Executing JavaScript: {}",
                     javascriptCode.substring(0, Math.min(100, javascriptCode.length())));
                 Object result = page.executeJavaScript(javascriptCode).getJavaScriptResult();
+                requireDeadline(context);
                 if (waitTime > 0) {
-                    LOGGER.debug("Waiting {}ms for AJAX after script execution", waitTime);
-                    webClient.waitForBackgroundJavaScript(waitTime);
-                    Thread.sleep(waitTime);
+                    long backgroundWait = remainingWaitMillis(context, waitTime);
+                    if (backgroundWait > 0L) {
+                        applyRemainingTimeout(webClient, context);
+                        LOGGER.debug("Waiting {}ms for AJAX after script execution", backgroundWait);
+                        webClient.waitForBackgroundJavaScript(backgroundWait);
+                    }
+                    requireDeadline(context);
+                    long settleWait = remainingWaitMillis(context, waitTime);
+                    if (settleWait > 0L) {
+                        Thread.sleep(settleWait);
+                    }
+                    requireDeadline(context);
                 }
                 String resultStr = result != null ? result.toString() : "";
                 LOGGER.debug("JavaScript execution result: {}", resultStr);
@@ -900,6 +925,53 @@ public class WebBrowserPlugin extends AbstractPlugin {
         }
         
         return EmptyVariable.INSTANCE;
+    }
+
+    /**
+     * Applies the remaining owner-bound execution budget to HtmlUnit network I/O
+     * and synchronous JavaScript execution. HtmlUnit accepts millisecond timeouts, so a positive sub-millisecond budget
+     * is represented as 1 ms; the execution owner's resource abort remains the
+     * authoritative deadline enforcement mechanism.
+     */
+    static void applyRemainingTimeout(WebClient webClient, DynamicScopeContext context) {
+        int timeout = timeoutMillis(
+            context == null ? null : context.getExecutionDeadline(), 30_000);
+        webClient.getOptions().setTimeout(timeout);
+        webClient.setJavaScriptTimeout(timeout);
+    }
+
+    static int timeoutMillis(ExecutionDeadline deadline, int configuredMillis) {
+        if (deadline == null || !deadline.isBounded()) {
+            return configuredMillis;
+        }
+        long remainingNanos = deadline.remainingNanos();
+        if (remainingNanos <= 0L) {
+            throw new IllegalStateException("Execution deadline expired during browser operation");
+        }
+        long remainingMillis = Math.max(1L, remainingNanos / 1_000_000L);
+        return (int) Math.min(configuredMillis, remainingMillis);
+    }
+
+    private static long remainingWaitMillis(DynamicScopeContext context, long requestedMillis) {
+        if (requestedMillis <= 0L) {
+            return 0L;
+        }
+        ExecutionDeadline deadline = context == null ? null : context.getExecutionDeadline();
+        if (deadline == null || !deadline.isBounded()) {
+            return requestedMillis;
+        }
+        long remainingNanos = deadline.remainingNanos();
+        if (remainingNanos <= 0L) {
+            throw new IllegalStateException("Execution deadline expired during browser wait");
+        }
+        return Math.min(requestedMillis, remainingNanos / 1_000_000L);
+    }
+
+    private static void requireDeadline(DynamicScopeContext context) {
+        ExecutionDeadline deadline = context == null ? null : context.getExecutionDeadline();
+        if (deadline != null && deadline.isExpired()) {
+            throw new IllegalStateException("Execution deadline expired during browser operation");
+        }
     }
 
     /**

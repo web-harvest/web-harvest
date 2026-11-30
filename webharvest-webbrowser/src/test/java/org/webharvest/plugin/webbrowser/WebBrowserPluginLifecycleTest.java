@@ -1,6 +1,8 @@
 package org.webharvest.plugin.webbrowser;
 
 import com.sun.net.httpserver.HttpServer;
+import org.htmlunit.BrowserVersion;
+import org.htmlunit.WebClient;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -16,6 +18,7 @@ import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.variables.Variable;
@@ -114,6 +117,34 @@ public class WebBrowserPluginLifecycleTest {
     @AfterMethod(alwaysRun = true)
     public void tearDown() {
         WebBrowserPlugin.closeAllPages();
+    }
+
+    @Test
+    public void browserTimeoutIsCappedAndExpiredDeadlineFailsBeforeSessionCreation() throws Exception {
+        ExecutionOwner owner = new ExecutionOwner(
+            "webbrowser-deadline-runtime", "webbrowser-deadline-session", 1);
+        ExecutionDeadline bounded = ExecutionDeadline.after(owner, Duration.ofSeconds(2));
+        int timeout = WebBrowserPlugin.timeoutMillis(bounded, 30_000);
+        assertTrue(timeout > 0);
+        assertTrue(timeout <= 2_000);
+        DynamicScopeContext boundedContext = new ScraperContext();
+        boundedContext.setExecutionOwner(owner);
+        boundedContext.setExecutionDeadline(bounded);
+        try (WebClient webClient = new WebClient(BrowserVersion.CHROME)) {
+            WebBrowserPlugin.applyRemainingTimeout(webClient, boundedContext);
+            assertTrue(webClient.getOptions().getTimeout() > 0);
+            assertTrue(webClient.getOptions().getTimeout() <= 2_000);
+            assertTrue(webClient.getJavaScriptTimeout() > 0);
+            assertTrue(webClient.getJavaScriptTimeout() <= 2_000);
+        }
+
+        context.setExecutionOwner(owner);
+        context.setExecutionDeadline(ExecutionDeadline.after(owner, Duration.ZERO));
+        RuntimeException failure = expectRuntimeException(
+            () -> execute(context, "load", "expired", baseUrl + "/page", false, 0, null));
+        assertTrue(failure.getMessage().contains("Error in webbrowser plugin"));
+        assertNotNull(failure.getCause());
+        assertTrue(failure.getCause().getMessage().contains("deadline expired"));
     }
 
     @Test
