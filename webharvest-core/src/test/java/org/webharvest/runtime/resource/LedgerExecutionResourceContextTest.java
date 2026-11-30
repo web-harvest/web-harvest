@@ -193,16 +193,22 @@ public class LedgerExecutionResourceContextTest {
             "blocked-first", null, null);
         ExecutionResourceAccess.Lease lease = blocked.acquire();
         AtomicInteger laterCloses = new AtomicInteger();
+        CountDownLatch laterCloseCompleted = new CountDownLatch(1);
         ExecutionResourceAccess.ResourceHandle later = context.registerSessionResource(
-            "ready-second", null, laterCloses::incrementAndGet);
+            "ready-second", null, () -> {
+                laterCloses.incrementAndGet();
+                laterCloseCompleted.countDown();
+            });
 
         Thread.currentThread().interrupt();
         try {
             context.markOwnerQuiescentAndDrain(Duration.ofSeconds(5));
             fail("Expected the interrupted drain to be reported");
         } catch (InterruptedException expected) {
-            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED,
-                "A later quiescent resource must still be closed after interruption");
+            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.DRAINING,
+                "A later close must be dispatched even though the interrupted caller has no wait budget");
+            assertTrue(laterCloseCompleted.await(2, TimeUnit.SECONDS));
+            assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
             assertEquals(laterCloses.get(), 1);
             assertEquals(blocked.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
         } finally {
