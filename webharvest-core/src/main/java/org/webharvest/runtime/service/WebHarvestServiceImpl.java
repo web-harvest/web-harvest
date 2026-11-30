@@ -311,6 +311,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private void executeSession(SessionTask task) {
         ScraperSessionImpl session = task.session;
         ScheduledFuture<?> timeoutFuture = null;
+        ScraperContext context = null;
         try {
             if (task.isCancellationRequested()) {
                 return;
@@ -321,7 +322,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 ? ExecutionDeadline.after(owner, task.options.getTimeout())
                 : ExecutionDeadline.unbounded(owner);
 
-            ScraperContext context = new ScraperContext();
+            context = new ScraperContext();
             context.setConfig(session.getConfig());
             context.setEventBus(eventBus);
             context.setSession(session);
@@ -384,6 +385,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         } finally {
             if (timeoutFuture != null) {
                 timeoutFuture.cancel(false);
+            }
+            if (context != null) {
+                // No worker code accesses the context after executeSession returns.
+                // Release confinement only now so terminal-state observers cannot
+                // race mutable variable-frame operations still in flight.
+                context.releaseVariableAccessConfinement();
             }
         }
     }
