@@ -90,6 +90,7 @@ public class ScraperContext implements DynamicScopeContext {
 
     /** Null for legacy contexts; otherwise only this thread may access mutable context state. */
     private volatile Thread variableAccessOwner;
+    private ThreadConfinement activeConfinement;
 
     // map of function definitions - REMOVED in v2.2.x (FunctionDef deleted)
     // @Deprecated
@@ -260,42 +261,45 @@ public class ScraperContext implements DynamicScopeContext {
      * take ownership after it has been established. Variable objects returned by
      * this context are not deep-frozen and must not be shared for concurrent mutation.
      */
-    public void confineVariableAccessToCurrentThread() {
+    public ThreadConfinement confineVariableAccessToCurrentThread() {
         Thread current = Thread.currentThread();
-        Thread owner = variableAccessOwner;
-        if (owner == null) {
-            synchronized (this) {
-                owner = variableAccessOwner;
-                if (owner == null) {
-                    variableAccessOwner = current;
-                    return;
-                }
+        synchronized (this) {
+            if (variableAccessOwner != null) {
+                throw new IllegalStateException("ScraperContext is already confined to an execution thread");
             }
-        }
-        if (owner != current) {
-            throw new IllegalStateException("ScraperContext mutable state is confined to its execution thread");
+            variableAccessOwner = current;
+            activeConfinement = new ThreadConfinement(current);
+            return activeConfinement;
         }
     }
 
     /**
-     * Releases active execution-thread confinement after the session worker has
-     * finished using this context. Callers may then inspect the final variable
-     * state without racing the worker.
-     *
-     * @throws IllegalStateException if called by a thread other than the owner
+     * A worker-owned lease that releases confinement only after the worker has
+     * stopped using the context. The lease is returned to the runtime owner and
+     * is not exposed through the DynamicScopeContext plugin API.
      */
-    public void releaseVariableAccessConfinement() {
-        Thread current = Thread.currentThread();
-        synchronized (this) {
-            Thread owner = variableAccessOwner;
-            if (owner == null) {
-                return;
+    public final class ThreadConfinement implements AutoCloseable {
+        private final Thread owner;
+        private boolean closed;
+
+        private ThreadConfinement(Thread owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public void close() {
+            synchronized (ScraperContext.this) {
+                if (closed) {
+                    return;
+                }
+                if (Thread.currentThread() != owner || activeConfinement != this) {
+                    throw new IllegalStateException(
+                        "ScraperContext confinement lease must be closed by its owning execution thread");
+                }
+                variableAccessOwner = null;
+                activeConfinement = null;
+                closed = true;
             }
-            if (owner != current) {
-                throw new IllegalStateException(
-                    "ScraperContext confinement must be released by its execution thread");
-            }
-            variableAccessOwner = null;
         }
     }
 
