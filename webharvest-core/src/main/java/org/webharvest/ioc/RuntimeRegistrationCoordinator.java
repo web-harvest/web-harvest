@@ -76,6 +76,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
     private final EventBus eventBus;
     private final ScrapingAwareHelper scrapingAwareHelper;
     private final Map<Object, Boolean> subscribers = new IdentityHashMap<Object, Boolean>();
+    private boolean closeInProgress;
     private final Map<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> listeners =
         new IdentityHashMap<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>();
     private boolean closeRequested;
@@ -132,31 +133,54 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
 
     /**
      * Stops admission and retires all registrations owned by this runtime.
-     * Failed EventBus unregistrations remain tracked so a later close call can
-     * retry; failures are surfaced rather than silently discarded.
+     * Failed registrations remain tracked so a later close call can retry.
      */
     @Override
-    public synchronized void close() {
-        closeRequested = true;
-        Throwable firstFailure = null;
-
-        for (Object subscriber : new ArrayList<Object>(subscribers.keySet())) {
-            try {
-                eventBus.unregister(subscriber);
-                subscribers.remove(subscriber);
-            } catch (RuntimeException | Error failure) {
-                firstFailure = appendFailure(firstFailure, failure);
+    public void close() {
+        List<Object> subscriberSnapshot;
+        List<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>> listenerSnapshot;
+        synchronized (this) {
+            // Reentrant/concurrent close must not wait while arbitrary unregistration
+            // callbacks are running. The active close owns the retirement snapshot.
+            if (closeInProgress
+                || closeRequested && subscribers.isEmpty() && listeners.isEmpty()) {
+                return;
             }
+            closeInProgress = true;
+            closeRequested = true;
+            subscriberSnapshot = new ArrayList<Object>(subscribers.keySet());
+            listenerSnapshot = new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
+                listeners.entrySet());
         }
 
-        for (Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> entry
-                : new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
-                    listeners.entrySet())) {
-            try {
-                entry.getValue().close();
-                listeners.remove(entry.getKey());
-            } catch (RuntimeException | Error failure) {
-                firstFailure = appendFailure(firstFailure, failure);
+        Throwable firstFailure = null;
+        try {
+            for (Object subscriber : subscriberSnapshot) {
+                try {
+                    eventBus.unregister(subscriber);
+                    synchronized (this) {
+                        subscribers.remove(subscriber);
+                    }
+                } catch (RuntimeException | Error failure) {
+                    firstFailure = appendFailure(firstFailure, failure);
+                }
+            }
+
+            for (Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> entry
+                    : listenerSnapshot) {
+                try {
+                    entry.getValue().close();
+                    synchronized (this) {
+                        listeners.remove(entry.getKey());
+                    }
+                } catch (RuntimeException | Error failure) {
+                    firstFailure = appendFailure(firstFailure, failure);
+                }
+            }
+        } finally {
+            synchronized (this) {
+                closeInProgress = false;
+                notifyAll();
             }
         }
 
