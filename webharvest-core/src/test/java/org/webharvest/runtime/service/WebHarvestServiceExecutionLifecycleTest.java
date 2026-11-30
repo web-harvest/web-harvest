@@ -728,6 +728,15 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED,
                 "A resource must remain quarantined while its execution owner is still active");
 
+            assertTrue(tracked.awaitExecutionUnresponsive(7000),
+                "A non-cooperative worker must transition from GRACE to KILL_UNRESPONSIVE");
+            assertEquals(tracked.getExecutionState(), ExecutionState.UNRESPONSIVE);
+            assertEquals(tracked.getTerminationDisposition(), TerminationDisposition.KILL_UNRESPONSIVE);
+            assertFalse(tracked.awaitExecutionCompletion(0),
+                "KILL_UNRESPONSIVE must not be reported as worker exit");
+            assertEquals(listener.resource.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED,
+                "KILL_UNRESPONSIVE must retain resources until the worker actually exits");
+
             listener.release.countDown();
             assertTrue(tracked.awaitExecutionCompletion(5000));
             assertTrue(listener.closed.await(5, TimeUnit.SECONDS),
