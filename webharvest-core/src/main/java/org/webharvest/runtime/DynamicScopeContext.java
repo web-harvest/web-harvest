@@ -72,6 +72,14 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
 
     <R> R executeWithinNewContext(Callable<R> callable) throws InterruptedException;
 
+    /**
+     * Checks whether the current thread may access this context's mutable execution state.
+     * Legacy implementations may leave the context unrestricted.
+     */
+    default void checkExecutionThreadAccess() {
+        // Compatibility default for externally supplied context implementations.
+    }
+
     Variable replaceExistingVar(String name, Variable variable);
 
     boolean containsVar(String name);
