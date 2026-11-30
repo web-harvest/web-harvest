@@ -257,7 +257,8 @@ public class ScraperContext implements DynamicScopeContext {
      * executions use this before publishing the context to session listeners or plugins.
      * Legacy contexts remain unrestricted unless this method is explicitly invoked.
      * Repeating the call on the owner thread is harmless; another thread cannot
-     * take ownership after it has been established.
+     * take ownership after it has been established. Variable objects returned by
+     * this context are not deep-frozen and must not be shared for concurrent mutation.
      */
     public void confineVariableAccessToCurrentThread() {
         Thread current = Thread.currentThread();
@@ -273,6 +274,28 @@ public class ScraperContext implements DynamicScopeContext {
         }
         if (owner != current) {
             throw new IllegalStateException("ScraperContext mutable state is confined to its execution thread");
+        }
+    }
+
+    /**
+     * Releases active execution-thread confinement after the session worker has
+     * finished using this context. Callers may then inspect the final variable
+     * state without racing the worker.
+     *
+     * @throws IllegalStateException if called by a thread other than the owner
+     */
+    public void releaseVariableAccessConfinement() {
+        Thread current = Thread.currentThread();
+        synchronized (this) {
+            Thread owner = variableAccessOwner;
+            if (owner == null) {
+                return;
+            }
+            if (owner != current) {
+                throw new IllegalStateException(
+                    "ScraperContext confinement must be released by its execution thread");
+            }
+            variableAccessOwner = null;
         }
     }
 
