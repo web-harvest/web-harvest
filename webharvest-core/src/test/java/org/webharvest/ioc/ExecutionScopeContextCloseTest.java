@@ -5,7 +5,9 @@
 
 package org.webharvest.ioc;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.testng.annotations.Test;
 import org.webharvest.Harvester;
@@ -21,6 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 /** Regression tests for execution-scoped subscriber retirement. */
@@ -101,6 +104,52 @@ public class ExecutionScopeContextCloseTest {
             assertEquals(sharedFailure.getSuppressed().length, 0);
         }
         verify(eventBus, times(2)).unregister(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    public void invokesScopeCloseCallbacksWithoutHoldingRegistrationMonitor() {
+        EventBus eventBus = new EventBus();
+        ExecutionScopeContext context = new ExecutionScopeContext();
+        AtomicBoolean acquiredMonitor = new AtomicBoolean(false);
+        AtomicBoolean reentrantCloseReturned = new AtomicBoolean(false);
+        context.begin(mock(Harvester.class));
+        context.register(eventBus, new ExecutionScopeContext.ScopedSubscriber() {
+            @Override
+            public void onScopeClosed() {
+                Thread observer = new Thread(() -> {
+                    synchronized (context) {
+                        acquiredMonitor.set(true);
+                    }
+                    Thread reentrantClose = new Thread(context::close);
+                    reentrantClose.setDaemon(true);
+                    reentrantClose.start();
+                    try {
+                        reentrantClose.join(1000);
+                        reentrantCloseReturned.set(!reentrantClose.isAlive());
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(interrupted);
+                    }
+                });
+                observer.setDaemon(true);
+                observer.start();
+                try {
+                    observer.join(1000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                assertTrue(acquiredMonitor.get(),
+                    "Scope callback must not hold the registration monitor");
+                assertTrue(reentrantCloseReturned.get(),
+                    "Reentrant close must not wait on a lock held by the callback");
+            }
+        });
+
+        context.close();
+
+        assertTrue(acquiredMonitor.get());
+        assertTrue(reentrantCloseReturned.get());
     }
 
     @Test
