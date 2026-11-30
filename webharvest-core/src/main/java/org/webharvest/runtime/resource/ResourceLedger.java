@@ -308,7 +308,8 @@ public final class ResourceLedger {
      * A quarantined lease or a failed provider close keeps runtime resources alive.
      *
      * @param timeout maximum wait for execution-scoped resource retirement
-     * @return true only when no SESSION or OPERATION registrations remain
+     * @return true only when no SESSION or OPERATION registrations remain; false
+     *         on timeout or a terminal provider close failure
      * @throws InterruptedException if this waiter is interrupted
      */
     public boolean awaitExecutionResourcesRetired(Duration timeout) throws InterruptedException {
@@ -325,6 +326,9 @@ public final class ResourceLedger {
         final long started = System.nanoTime();
         synchronized (executionResourceRetirementMonitor) {
             while (hasExecutionScopedRegistrations()) {
+                if (hasExecutionScopedCloseFailure()) {
+                    return false;
+                }
                 long remaining = timeoutNanos - (System.nanoTime() - started);
                 if (remaining <= 0) {
                     return false;

@@ -128,6 +128,8 @@ public class ResourceLedgerTest {
         ResourceLedger.DrainResult result = registration.drainAndClose(Duration.ofSeconds(2));
         assertEquals(result.getState(), ResourceLedger.State.CLOSE_FAILED);
         assertSame(result.getCloseFailure(), failure);
+        assertFalse(ledger.awaitExecutionResourcesRetired(Duration.ofSeconds(1)),
+            "A timed runtime-retirement wait must stop promptly on terminal provider close failure");
         assertFalse(ledger.awaitExecutionResourcesRetiredOrFailed(),
             "A failed provider close must block runtime retirement without stranding its finalizer");
         assertEquals(ledger.size(), 1,
