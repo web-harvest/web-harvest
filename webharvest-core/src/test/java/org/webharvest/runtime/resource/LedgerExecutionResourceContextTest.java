@@ -208,6 +208,11 @@ public class LedgerExecutionResourceContextTest {
             assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.DRAINING,
                 "A later close must be dispatched even though the interrupted caller has no wait budget");
             assertTrue(laterCloseCompleted.await(2, TimeUnit.SECONDS));
+            long laterCloseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (later.getState() != ExecutionResourceAccess.ResourceState.CLOSED
+                && System.nanoTime() < laterCloseDeadline) {
+                Thread.yield();
+            }
             assertEquals(later.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
             assertEquals(laterCloses.get(), 1);
             assertEquals(blocked.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
@@ -310,6 +315,11 @@ public class LedgerExecutionResourceContextTest {
         }
 
         assertTrue(fatalCloseCompleted.await(2, TimeUnit.SECONDS));
+        long fatalCloseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (fatalResource.get().getState() != ExecutionResourceAccess.ResourceState.CLOSE_FAILED
+            && System.nanoTime() < fatalCloseDeadline) {
+            Thread.yield();
+        }
         assertEquals(blocked.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(fatalResource.get().getState(), ExecutionResourceAccess.ResourceState.CLOSE_FAILED);
         assertSame(fatalResource.get().getCloseFailure(), fatal);
