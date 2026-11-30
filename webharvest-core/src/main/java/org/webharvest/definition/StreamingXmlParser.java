@@ -237,7 +237,7 @@ public class StreamingXmlParser implements ConfigParser {
      * extra character read at the boundary distinguishes an exactly-at-limit
      * document from a larger document without buffering the complete input.
      */
-    private static final class BoundedReader extends FilterReader {
+    static final class BoundedReader extends FilterReader {
         private final long maximumCharacters;
         private long charactersRead;
 
@@ -268,6 +268,26 @@ public class StreamingXmlParser implements ConfigParser {
                 recordCharacters(count);
             }
             return count;
+        }
+
+        @Override
+        public long skip(final long requested) throws IOException {
+            if (requested <= 0) {
+                return 0;
+            }
+            char[] buffer = new char[(int) Math.min(8192L, requested)];
+            long skipped = 0;
+            while (skipped < requested) {
+                int count = read(buffer, 0, (int) Math.min((long) buffer.length, requested - skipped));
+                if (count < 0) {
+                    break;
+                }
+                if (count == 0) {
+                    break;
+                }
+                skipped += count;
+            }
+            return skipped;
         }
 
         private void recordCharacters(final int count) throws IOException {
