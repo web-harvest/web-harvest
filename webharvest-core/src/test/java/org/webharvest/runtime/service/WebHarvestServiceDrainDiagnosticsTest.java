@@ -5,15 +5,17 @@
 package org.webharvest.runtime.service;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.CountDownLatch;
+
+import com.google.common.eventbus.EventBus;
 
 import org.testng.annotations.Test;
+import org.webharvest.definition.Config;
 import org.webharvest.ioc.RuntimeRegistrationCoordinator;
 import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
-import org.webharvest.definition.Config;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ResourceDrainTrackedSession;
@@ -21,8 +23,6 @@ import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.SessionResourceDiagnostic;
 import org.webharvest.runtime.session.events.SessionStartedEvent;
-
-import com.google.common.eventbus.EventBus;
 
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
