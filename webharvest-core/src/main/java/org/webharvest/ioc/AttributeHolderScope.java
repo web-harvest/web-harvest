@@ -78,6 +78,11 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
             this.holders = Collections.unmodifiableList(new ArrayList<AHT>(holders));
         }
 
+        /**
+         * Returns the number of nested holders captured by this snapshot.
+         *
+         * @return the captured scope depth
+         */
         public int size() {
             return holders.size();
         }
@@ -117,6 +122,9 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
         return installation;
     }
 
+    /**
+     * A thread-bound installation handle that restores the previous worker scope.
+     */
     public final class ScopeInstallation implements AutoCloseable {
         private final Thread installingThread;
         private final Stack<AHT> previous;
