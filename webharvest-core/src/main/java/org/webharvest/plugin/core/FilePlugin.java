@@ -73,6 +73,8 @@ import java.io.File;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -1145,26 +1147,58 @@ public class FilePlugin extends AbstractPlugin {
         }
     }
 
-    private Variable handleFileRead(String path, String type, String charset, DynamicScopeContext context) {
+    private Variable handleFileRead(String path, String type, String charset, DynamicScopeContext context)
+            throws InterruptedException {
         try {
+            checkInterrupted();
             File file = new File(workingDir, path);
             if (!file.exists()) {
                 LOGGER.warn("File does not exist: " + file.getAbsolutePath());
                 return EmptyVariable.INSTANCE;
             }
-            
+
             if (type.equals("binary")) {
                 // For binary files, return empty for now
                 LOGGER.debug("Binary file read not implemented yet");
                 return EmptyVariable.INSTANCE;
-            } else {
-                // For text files, read content
-                String content = new String(java.nio.file.Files.readAllBytes(file.toPath()), charset);
-                return new NodeVariable(content);
             }
+
+            // Read in bounded chunks so cancellation is observed between filesystem reads.
+            // A single provider read may still block and is not claimed to be interruptible.
+            String content = new String(readFileInterruptibly(file.toPath()), charset);
+            return new NodeVariable(content);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
         } catch (Exception e) {
             LOGGER.error("Error reading file: " + path, e);
             return EmptyVariable.INSTANCE;
+        }
+    }
+
+    private static byte[] readFileInterruptibly(Path path) throws IOException, InterruptedException {
+        try (InputStream input = Files.newInputStream(path);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while (true) {
+                checkInterrupted();
+                count = input.read(buffer);
+                if (count < 0) {
+                    break;
+                }
+                if (count > 0) {
+                    output.write(buffer, 0, count);
+                }
+            }
+            checkInterrupted();
+            return output.toByteArray();
+        }
+    }
+
+    private static void checkInterrupted() throws InterruptedException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("File operation interrupted");
         }
     }
 
@@ -1366,60 +1400,65 @@ public class FilePlugin extends AbstractPlugin {
         return candidate;
     }
 
-    private Variable handleFileList(String path, String listFilter, boolean listFiles, boolean listDirs, boolean listRecursive, DynamicScopeContext context) {
+    private Variable handleFileList(String path, String listFilter, boolean listFiles, boolean listDirs,
+            boolean listRecursive, DynamicScopeContext context) throws InterruptedException {
         try {
+            checkInterrupted();
             File file = new File(workingDir, path);
             if (!file.exists()) {
                 LOGGER.warn("Directory does not exist: " + file.getAbsolutePath());
                 return EmptyVariable.INSTANCE;
             }
-            
+
             if (!file.isDirectory()) {
                 LOGGER.warn("Path is not a directory: " + file.getAbsolutePath());
                 return EmptyVariable.INSTANCE;
             }
-            
+
             List<String> fileList = new ArrayList<>();
             collectFiles(file, listFilter, listFiles, listDirs, listRecursive, fileList);
-            
+
             if (fileList.isEmpty()) {
                 return EmptyVariable.INSTANCE;
             }
-            
+
             StringBuilder result = new StringBuilder();
             for (String fileName : fileList) {
+                checkInterrupted();
                 result.append(fileName).append("\n");
             }
-            
+
             return new NodeVariable(result.toString());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
         } catch (Exception e) {
             LOGGER.error("Error listing files: " + path, e);
             return EmptyVariable.INSTANCE;
         }
     }
 
-    private void collectFiles(File dir, String listFilter, boolean listFiles, boolean listDirs, boolean listRecursive, List<String> fileList) {
+    private void collectFiles(File dir, String listFilter, boolean listFiles, boolean listDirs,
+            boolean listRecursive, List<String> fileList) throws InterruptedException {
+        checkInterrupted();
         File[] files = dir.listFiles();
-        if (files == null) return;
-        
+        if (files == null) {
+            return;
+        }
+
         CommandPromptFilenameFilter filenameFilter = new CommandPromptFilenameFilter(listFilter);
-        
+
         for (File file : files) {
+            checkInterrupted();
             if (file.isDirectory()) {
-                if (listDirs) {
-                    if (filenameFilter.accept(dir, file.getName())) {
-                        fileList.add(file.getName() + "/");
-                    }
+                if (listDirs && filenameFilter.accept(dir, file.getName())) {
+                    fileList.add(file.getName() + "/");
                 }
                 if (listRecursive) {
-                    collectFiles(file, listFilter, listFiles, listDirs, listRecursive, fileList);
+                    collectFiles(file, listFilter, listFiles, listDirs, true, fileList);
                 }
-            } else if (file.isFile()) {
-                if (listFiles) {
-                    if (filenameFilter.accept(dir, file.getName())) {
-                        fileList.add(file.getName());
-                    }
-                }
+            } else if (file.isFile() && listFiles && filenameFilter.accept(dir, file.getName())) {
+                fileList.add(file.getName());
             }
         }
     }
