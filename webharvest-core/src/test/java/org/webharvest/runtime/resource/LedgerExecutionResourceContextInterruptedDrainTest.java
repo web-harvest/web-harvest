@@ -33,7 +33,11 @@ public class LedgerExecutionResourceContextInterruptedDrainTest {
         ResourceHandle leased = context.registerSessionResource("leased-resource", null, null);
         Lease lease = leased.acquire();
         AtomicInteger freeResourceCloses = new AtomicInteger();
-        context.registerSessionResource("free-resource", null, freeResourceCloses::incrementAndGet);
+        CountDownLatch freeCloseCompleted = new CountDownLatch(1);
+        ResourceHandle freeResource = context.registerSessionResource("free-resource", null, () -> {
+            freeResourceCloses.incrementAndGet();
+            freeCloseCompleted.countDown();
+        });
         context.requestTermination();
 
         CountDownLatch drainStarted = new CountDownLatch(1);
@@ -65,7 +69,10 @@ public class LedgerExecutionResourceContextInterruptedDrainTest {
         assertEquals(reports.get(0).getState(), ExecutionResourceAccess.ResourceState.QUARANTINED);
         assertEquals(reports.get(0).getActiveLeases(), 1);
         assertEquals(reports.get(1).getResourceId(), "free-resource");
-        assertEquals(reports.get(1).getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+        assertEquals(reports.get(1).getState(), ExecutionResourceAccess.ResourceState.DRAINING,
+            "The interrupted caller must not wait beyond its exhausted cleanup budget");
+        assertTrue(freeCloseCompleted.await(2, TimeUnit.SECONDS));
+        assertEquals(freeResource.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
         assertEquals(freeResourceCloses.get(), 1);
         assertNotNull(interrupted.getCause());
         try {
