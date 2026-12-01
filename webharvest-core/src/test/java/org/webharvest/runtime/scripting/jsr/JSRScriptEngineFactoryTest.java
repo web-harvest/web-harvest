@@ -106,4 +106,33 @@ public class JSRScriptEngineFactoryTest {
             throw new AssertionError("JavaScript provider failed to evaluate a basic expression", e);
         }
     }
+
+    @Test
+    public void engineStateDoesNotLeakAcrossIndependentEvaluationsOnTheSameWorker() {
+        assertNoPreviousEvaluationState(ScriptingLanguage.BEANSHELL);
+        assertNoPreviousEvaluationState(ScriptingLanguage.GROOVY);
+    }
+
+    private void assertNoPreviousEvaluationState(ScriptingLanguage language) {
+        final String canary = "webharvest-session-state-canary";
+        final ScriptSource firstScript = new ScriptSource(
+                "webHarvestSessionCanary = \"" + canary + "\"; webHarvestSessionCanary", language);
+        final ScriptEngine firstEngine = factory.getEngine(firstScript);
+        final Object firstResult = firstEngine.evaluate(new org.webharvest.runtime.ScraperContext(), firstScript);
+        assertEquals(firstResult, canary, "The first evaluation must establish the canary in " + language);
+
+        // The factory cache is ThreadLocal: this second, independent context on the
+        // same test thread exercises the same underlying provider engine, as a
+        // reused session worker does across sequential sessions.
+        final ScriptSource secondScript = new ScriptSource("webHarvestSessionCanary", language);
+        final ScriptEngine secondEngine = factory.getEngine(secondScript);
+        try {
+            final Object secondResult = secondEngine.evaluate(
+                    new org.webharvest.runtime.ScraperContext(), secondScript);
+            assertTrue(!canary.equals(secondResult),
+                    "A previous evaluation's script namespace must not survive into the next " + language + " evaluation");
+        } catch (org.webharvest.exception.ScriptException undefinedInFreshNamespace) {
+            // A provider may report an unknown variable instead of returning null.
+        }
+    }
 }
