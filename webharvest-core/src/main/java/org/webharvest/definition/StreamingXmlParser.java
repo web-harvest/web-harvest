@@ -147,7 +147,7 @@ public class StreamingXmlParser implements ConfigParser {
      * @throws ParserException if parsing fails
      */
     public PluginConfigurationTree parseToTree(ConfigSource source) throws ParserException {
-        LOG.info("Parsing XML configuration from: {}", source.getLocation());
+        LOG.info("Parsing XML configuration from source type: {}", source.getClass().getName());
         
         try {
             SAXParserFactory factory = SAXParserFactory.newInstance();
