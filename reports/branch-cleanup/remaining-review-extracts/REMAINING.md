@@ -42,10 +42,10 @@ Extracts in this directory preserve the knowledge if branches are later retired.
 - Overlaps `ci/bootstrap` commits; also has package/frontend changes not tip-matched to main.
 - Decision: port as a dedicated issue/PR stack, or archive extracts and drop branch.
 
-### 5. Remote backlog (not cleaned)
-- ~52 remotes classified DELETE in audit JSON (safe candidates for a **separate, explicit remote-cleanup** pass).
-- ~97 remotes still REVIEW (large runtime/lifecycle stacks) — need dedicated equivalence audits before any remote delete.
-- `origin/HEAD` historically pointed at `2.2.x` during earlier inspections; confirm default branch on GitHub is `main`.
+### 5. Remote backlog
+- **DELETE remotes cleaned 2026-12-01:** 45 deleted (see `remote-deleted.txt`). Origin refs ~146 → ~101.
+- Remaining remotes are mostly **REVIEW** (large runtime/lifecycle stacks) — need dedicated equivalence audits before further remote deletes.
+- Confirm GitHub default branch is `main`.
 
 ### 6. Working-tree clutter
 - Untracked: `reports/branch-cleanup/`, `reports/branch-cleanup-20261128/`

@@ -396,3 +396,22 @@ See `reports/branch-cleanup/remaining-review-extracts/REMAINING.md` for the post
 - Keep the local ref; remote `origin/2.2.x` stays untouched
 - A later superseding owner decision is required before any deletion
 
+## Remote DELETE cleanup (2026-12-01)
+
+Executed after local cleanup, with the same classification rules.
+
+- **Before:** 146 `origin/*` refs
+- **Deleted:** 45 remote branches listed in `reports/branch-cleanup/remote-deleted.txt`
+- **After:** 101 `origin/*` refs
+- **Failures:** 0
+
+Protected and retained on remote:
+- `main` (KEEP)
+- `2.2.x` (ARCHIVE — owner decision)
+- `feature/core-execution-spi` (KEEP)
+- `runtime/context-identity-propagation` (KEEP)
+- `stabilization/comprehensive-cleanup-20261113` (ARCHIVE)
+- `docs/branch-cleanup-audit-20261201` (open PR #492)
+
+Remaining remote backlog: REVIEW-classified branches (not tip-proven / large stacks) plus other non-DELETE refs. No REVIEW remotes were deleted in this pass.
+
