@@ -173,6 +173,22 @@ public class HarvesterEventSinkTest {
     }
 
     @Test
+    public void explicitCommandGenerationSurvivesDelayedEventConstruction() {
+        when(mockHarvester.getExecutionGeneration()).thenReturn(2L);
+        ScraperExecutionStoppedEvent delayed =
+            new ScraperExecutionStoppedEvent(mockHarvester, 1L);
+
+        try {
+            sink.publish(delayed);
+            fail("An asynchronously constructed event must retain its request generation");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("generation"));
+        }
+
+        verify(mockRegistry, never()).lookup(mockHarvester);
+    }
+
+    @Test
     public void rejectsLegacyEventWithoutGenerationForGenerationAwareHarvester() {
         when(mockHarvester.getExecutionGeneration()).thenReturn(4L);
         HarvesterEvent legacy = new HarvesterEvent() {
