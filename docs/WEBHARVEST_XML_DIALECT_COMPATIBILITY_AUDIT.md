@@ -1,7 +1,7 @@
 # Historical XML Dialect Compatibility Audit
 
 **Status:** Bounded source/schema/test audit; no compatibility change is approved or implemented.
-**Inspected source revision:** `main` at `c8830f0fe2f1e283abea95318d2c6fd9a644d0a4`.
+**Historical audit baseline:** `main` at `c8830f0fe2f1e283abea95318d2c6fd9a644d0a4` (2026-11-28). The dialect/registry findings below describe that snapshot and must not be read as a current security assessment. The runtime XML parser's XXE/resource-limit hardening was subsequently merged in [PR #427](https://github.com/web-harvest/web-harvest/pull/427) and is present in `main`.
 **Related design:** [Plugin Registry and Generation Design](PLUGIN_REGISTRY_GENERATION_DESIGN.md), [Plugin Inventory](PLUGIN_INVENTORY.md), [Configuration Parameters and Secret Resolution](CONFIGURATION_PARAMETER_AND_SECRET_MODEL.md).
 
 ## 1. Executive findings
@@ -172,3 +172,16 @@ Because the WebHarvest SAX handler accumulates character data into configuration
 - [ ] Keep XML grammar/schema compatibility separate from external resource resolution. XSD validation must not re-enable unrestricted external schema/DTD access.
 
 This security gate is independent of historical dialect compatibility: preserving an old XML grammar must not preserve ambient file or network entity resolution.
+
+
+## 8. Subsequent runtime XML security hardening (2026-11-30)
+
+The security findings in the historical baseline above were addressed independently of the dialect-compatibility work. Merged [PR #427](https://github.com/web-harvest/web-harvest/pull/427), commit [`b902a66`](https://github.com/web-harvest/web-harvest/commit/b902a66a732312e47c2e72b019eef8d639111ba9), hardened the actual `StreamingXmlParser.parseToTree()` path:
+
+- DOCTYPE is rejected; external general/parameter entities and external DTD loading are disabled.
+- XInclude and external DTD/schema access are disabled; secure processing and a rejecting `EntityResolver2` are enabled.
+- Explicit JAXP entity, depth, XML-name and attribute limits are configured.
+- Input is streamed through a bounded reader (5,242,880 UTF-16 characters), including skip accounting.
+- `StreamingXmlParserSecurityTest` exercises the runtime parser for local-file XXE, external DTD/no-network behavior, parameter entities/entity expansion, input boundaries and excessive nesting.
+
+The merged PR records successful exact-head Java 17 Core, FTP/JaCoCo, Groovy and applicable workflow checks. This closes the XXE/resource-bounding gap for the repository's Java 17 runtime baseline. It does **not** resolve the separate dialect issues documented above: namespace normalization, historical element aliases, namespace-qualified attributes, `XMLConfig.getVersion()` and end-to-end 1.0/2.0 fixture execution still require characterization. Do not reopen or duplicate the completed security work under the dialect audit.
