@@ -415,7 +415,7 @@ public final class ResourceLedger {
             executionAdmissionClosed = true;
         }
         publishExecutionResourcesRetirementIfReady();
-        return executionResourcesRetirement;
+        return executionResourcesRetirement.minimalCompletionStage();
     }
 
     private void publishExecutionResourcesRetirementIfReady() {
