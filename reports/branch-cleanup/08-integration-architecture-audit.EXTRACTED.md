@@ -2,7 +2,7 @@
 
 **Role:** decision gate only. No `main` creation, no merge, no default-branch change, no history rewrite.
 
-**Auditor checkout:** `/Users/robertbala/src/web-harvest-git` on `2.2.x`  
+**Auditor checkout:** `local checkout (path omitted)` on `2.2.x`  
 **Campaign tip under review:** `origin/stabilization/comprehensive-cleanup-20261113` @ `a3b2977b26e42cf69b792898211aab77c82a6284`  
 **Known campaign tip (prior closeout):** `2f1ae5eb350795cdfb29dc003305f0861f617f8b` (ancestor; +1 docs commit = current tip)  
 **Default branch:** `2.2.x` @ `1ad20f84e03206a5e1be2d7a93f0098684d43004`  
