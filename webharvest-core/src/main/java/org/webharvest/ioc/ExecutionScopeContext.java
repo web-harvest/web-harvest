@@ -64,6 +64,7 @@ public final class ExecutionScopeContext implements AutoCloseable {
         new IdentityHashMap<Object, Boolean>();
     private boolean closeInProgress;
     private Harvester harvester;
+    private long executionGeneration;
     private boolean active;
     private boolean closed;
 
@@ -80,6 +81,7 @@ public final class ExecutionScopeContext implements AutoCloseable {
             throw new IllegalStateException("Execution scope context cannot be reused");
         }
         harvester = owner;
+        executionGeneration = owner.getExecutionGeneration();
         active = true;
     }
 
@@ -89,6 +91,14 @@ public final class ExecutionScopeContext implements AutoCloseable {
             throw new IllegalStateException("Execution scope is not active");
         }
         return harvester;
+    }
+
+    /** Returns the execution generation captured when this scope began. */
+    public synchronized long getExecutionGeneration() {
+        if (!active || closed) {
+            throw new IllegalStateException("Execution scope is not active");
+        }
+        return executionGeneration;
     }
 
     /**
