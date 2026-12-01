@@ -8,6 +8,7 @@ import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
 import static org.mockito.Mockito.when;
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 /** Regression tests for preserving cancellation through XPath and CSS evaluation. */
@@ -30,6 +31,8 @@ public class XPathPluginInterruptionTest {
             fail("Expected interruption to escape XPathPlugin without being wrapped");
         } catch (InterruptedException expected) {
             // Expected: cancellation remains distinguishable from an XPath failure.
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "AbstractPlugin must restore the interrupt flag after cleanup");
         } finally {
             // Do not leak the interrupt flag into the TestNG worker thread.
             Thread.interrupted();
@@ -51,6 +54,8 @@ public class XPathPluginInterruptionTest {
             fail("Expected CSS evaluation to propagate interruption");
         } catch (InterruptedException expected) {
             // Expected: CSS cancellation must reach the plugin execution boundary.
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "AbstractPlugin must restore the interrupt flag after cleanup");
         } finally {
             Thread.interrupted();
         }
