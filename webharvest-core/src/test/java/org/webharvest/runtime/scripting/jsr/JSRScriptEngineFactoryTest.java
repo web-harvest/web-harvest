@@ -113,6 +113,32 @@ public class JSRScriptEngineFactoryTest {
         assertNoPreviousEvaluationState(ScriptingLanguage.GROOVY);
     }
 
+    @Test
+    public void beanShellMethodDefinitionsDoNotLeakAcrossIndependentEvaluationsOnTheSameWorker() {
+        final String canary = "webharvest-session-method-canary";
+        final ScriptSource firstScript = new ScriptSource(
+                "webHarvestSessionMethodCanary() { return \"" + canary + "\"; }; "
+                        + "webHarvestSessionMethodCanary()",
+                ScriptingLanguage.BEANSHELL);
+        final Object firstResult = factory.getEngine(firstScript).evaluate(
+                new org.webharvest.runtime.ScraperContext(), firstScript);
+        assertEquals(firstResult, canary,
+                "The first BeanShell evaluation must define and invoke its method canary");
+
+        // Binding cleanup does not necessarily clear methods retained in BeanShell's
+        // internal NameSpace. Reuse the factory on this same worker with a fresh context.
+        final ScriptSource secondScript = new ScriptSource(
+                "webHarvestSessionMethodCanary()", ScriptingLanguage.BEANSHELL);
+        try {
+            final Object secondResult = factory.getEngine(secondScript).evaluate(
+                    new org.webharvest.runtime.ScraperContext(), secondScript);
+            assertTrue(!canary.equals(secondResult),
+                    "A method defined by a previous session must not remain visible to the next session");
+        } catch (org.webharvest.exception.ScriptException undefinedInFreshNamespace) {
+            // A provider may reject the unknown method instead of returning null.
+        }
+    }
+
     private void assertNoPreviousEvaluationState(ScriptingLanguage language) {
         final String canary = "webharvest-session-state-canary";
         final ScriptSource firstScript = new ScriptSource(
