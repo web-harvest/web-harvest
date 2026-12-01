@@ -1,8 +1,10 @@
-# Branch cleanup — final report
+# Branch cleanup — final report (historical snapshot, 2026-11-28)
+
+This report records the 2026-11-28 cleanup only. The later 2026-12-01 audit and its 45 remote deletions are documented under `reports/branch-cleanup/`; do not treat these historical counts as current repository totals.
 
 Date: 2026-11-28  
 Repo: `web-harvest/web-harvest`  
-Primary checkout: `/Users/robertbala/src/web-harvest-git` @ `2.2.x` (`1ad20f84e03206a5e1be2d7a93f0098684d43004`)
+Primary checkout: local `2.2.x` checkout (local filesystem path intentionally omitted), HEAD `1ad20f84e03206a5e1be2d7a93f0098684d43004`
 
 ## Summary metrics
 
