@@ -312,7 +312,9 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         // unit tests. Guice-created scoped holders always capture an owner.
         return executionActive && (executionOwner == null
             || (event != null && event.getHarvester() == executionOwner
-                && event.getExecutionGeneration() == executionGeneration));
+                && (event.getExecutionGeneration() < 0L
+                    ? executionGeneration == 0L
+                    : event.getExecutionGeneration() == executionGeneration)));
     }
 
     @Override
