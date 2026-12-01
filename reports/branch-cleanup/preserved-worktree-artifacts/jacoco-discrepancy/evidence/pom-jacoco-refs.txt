@@ -1,0 +1,14 @@
+pom.xml:147:                        <artifactId>jacoco-maven-plugin</artifactId>
+pom.xml:249:                        <artifactId>jacoco-maven-plugin</artifactId>
+pom.xml:368:                <artifactId>jacoco-maven-plugin</artifactId>
+pom.xml:369:                <version>0.8.13</version>
+pom.xml:442:                <artifactId>maven-surefire-plugin</artifactId>
+pom.xml:457:                <artifactId>maven-failsafe-plugin</artifactId>
+pom.xml:528:                    <artifactId>jacoco-maven-plugin</artifactId>
+pom.xml:529:                    <version>0.8.13</version>
+pom.xml:538:                    <artifactId>maven-surefire-plugin</artifactId>
+pom.xml:543:                    <artifactId>maven-failsafe-plugin</artifactId>
+webharvest-core/pom.xml:16:        <surefireArgLine></surefireArgLine>
+webharvest-core/pom.xml:22:                <artifactId>maven-surefire-plugin</artifactId>
+webharvest-core/pom.xml:25:                    <argLine>@{argLine} ${surefireArgLine} --add-opens java.xml/jdk.xml.internal=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED</argLine>
+webharvest-core/pom.xml:39:                <artifactId>maven-failsafe-plugin</artifactId>

@@ -1,0 +1,5 @@
+Apache Maven 3.9.11 (3e54c93a704957b63ee3494413a2b544fd3d825b)
+Maven home: /opt/homebrew/Cellar/maven/3.9.11/libexec
+Java version: 11.0.28, vendor: Homebrew, runtime: /opt/homebrew/Cellar/openjdk@11/11.0.28/libexec/openjdk.jdk/Contents/Home
+Default locale: pl_PL, platform encoding: UTF-8
+OS name: "mac os x", version: "15.7.1", arch: "aarch64", family: "mac"

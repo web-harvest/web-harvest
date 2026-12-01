@@ -1,0 +1,36 @@
+==== hist_camp
+sessions 18
+BUNDLE {'INSTRUCTION': ('4513', '47327'), 'BRANCH': ('939', '3758'), 'LINE': ('1120', '10615'), 'COMPLEXITY': ('1094', '5709'), 'METHOD': ('237', '4170'), 'CLASS': ('11', '461')}
+org/webharvest/plugin/core/XPathPlugin$XPathPluginConfigurationSchema validate line 502 BRANCH {'type': 'BRANCH', 'missed': '1', 'covered': '9'}
+org/webharvest/runtime/session/ScraperSessionImpl markRunning line 250 BRANCH {'type': 'BRANCH', 'missed': '1', 'covered': '3'}
+org/webharvest/runtime/session/ScraperSessionImpl markCompleted line 271 BRANCH {'type': 'BRANCH', 'missed': '0', 'covered': '2'}
+ScraperSessionImpl.java {'nr': '253', 'mi': '0', 'ci': '4', 'mb': '0', 'cb': '2'}
+ScraperSessionImpl.java {'nr': '271', 'mi': '0', 'ci': '4', 'mb': '0', 'cb': '2'}
+XPathPlugin.java {'nr': '514', 'mi': '0', 'ci': '4', 'mb': '0', 'cb': '2'}
+==== hist_integ
+sessions 2
+BUNDLE {'INSTRUCTION': ('4522', '47318'), 'BRANCH': ('941', '3756'), 'LINE': ('1122', '10613'), 'COMPLEXITY': ('1096', '5707'), 'METHOD': ('237', '4170'), 'CLASS': ('11', '461')}
+org/webharvest/plugin/core/XPathPlugin$XPathPluginConfigurationSchema validate line 502 BRANCH {'type': 'BRANCH', 'missed': '2', 'covered': '8'}
+org/webharvest/runtime/session/ScraperSessionImpl markRunning line 250 BRANCH {'type': 'BRANCH', 'missed': '2', 'covered': '2'}
+org/webharvest/runtime/session/ScraperSessionImpl markCompleted line 271 BRANCH {'type': 'BRANCH', 'missed': '0', 'covered': '2'}
+ScraperSessionImpl.java {'nr': '253', 'mi': '0', 'ci': '4', 'mb': '1', 'cb': '1'}
+ScraperSessionImpl.java {'nr': '271', 'mi': '0', 'ci': '4', 'mb': '0', 'cb': '2'}
+XPathPlugin.java {'nr': '514', 'mi': '0', 'ci': '4', 'mb': '1', 'cb': '1'}
+==== clean_66_r2
+sessions 2
+BUNDLE {'INSTRUCTION': ('4522', '47318'), 'BRANCH': ('941', '3756'), 'LINE': ('1122', '10613'), 'COMPLEXITY': ('1096', '5707'), 'METHOD': ('237', '4170'), 'CLASS': ('11', '461')}
+org/webharvest/plugin/core/XPathPlugin$XPathPluginConfigurationSchema validate line 502 BRANCH {'type': 'BRANCH', 'missed': '2', 'covered': '8'}
+org/webharvest/runtime/session/ScraperSessionImpl markRunning line 250 BRANCH {'type': 'BRANCH', 'missed': '2', 'covered': '2'}
+org/webharvest/runtime/session/ScraperSessionImpl markCompleted line 271 BRANCH {'type': 'BRANCH', 'missed': '0', 'covered': '2'}
+ScraperSessionImpl.java {'nr': '253', 'mi': '0', 'ci': '4', 'mb': '1', 'cb': '1'}
+ScraperSessionImpl.java {'nr': '271', 'mi': '0', 'ci': '4', 'mb': '0', 'cb': '2'}
+XPathPlugin.java {'nr': '514', 'mi': '0', 'ci': '4', 'mb': '1', 'cb': '1'}
+==== clean_663_r2
+sessions 2
+BUNDLE {'INSTRUCTION': ('4522', '47318'), 'BRANCH': ('941', '3756'), 'LINE': ('1122', '10613'), 'COMPLEXITY': ('1096', '5707'), 'METHOD': ('237', '4170'), 'CLASS': ('11', '461')}
+org/webharvest/plugin/core/XPathPlugin$XPathPluginConfigurationSchema validate line 502 BRANCH {'type': 'BRANCH', 'missed': '2', 'covered': '8'}
+org/webharvest/runtime/session/ScraperSessionImpl markRunning line 250 BRANCH {'type': 'BRANCH', 'missed': '1', 'covered': '3'}
+org/webharvest/runtime/session/ScraperSessionImpl markCompleted line 271 BRANCH {'type': 'BRANCH', 'missed': '1', 'covered': '1'}
+ScraperSessionImpl.java {'nr': '253', 'mi': '0', 'ci': '4', 'mb': '0', 'cb': '2'}
+ScraperSessionImpl.java {'nr': '271', 'mi': '0', 'ci': '4', 'mb': '1', 'cb': '1'}
+XPathPlugin.java {'nr': '514', 'mi': '0', 'ci': '4', 'mb': '1', 'cb': '1'}

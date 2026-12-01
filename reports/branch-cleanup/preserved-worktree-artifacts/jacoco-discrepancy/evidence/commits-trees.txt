@@ -1,0 +1,35 @@
+66caefd 66caefdd7bcabd4092154c9500a104b76bd83cf9
+  note=historical Gate C test commit (3758 claimed)
+  tree=177f631bd49ebc5e495bf654e8a432046378f081
+  main/java_tree=1892fd038bc81e874e97b463d3b96b799205d229
+  test_tree=fea2557b19608b4a0ef1b14ca789b71f0785e2b2
+  pom.xml=fda0d601ce7f3eb279b7922bc2d517029eff336b
+  webharvest-core/pom.xml=065c3e0cf6bdbb79309e8ca444b5a680aa3c25a3
+19fc357 19fc3571994557f0cc1cb5b3f450ba299764418f
+  note=docs evidence
+  tree=963830518891e495388c8166b952eac6cb769916
+  main/java_tree=1892fd038bc81e874e97b463d3b96b799205d229
+  test_tree=fea2557b19608b4a0ef1b14ca789b71f0785e2b2
+  pom.xml=fda0d601ce7f3eb279b7922bc2d517029eff336b
+  webharvest-core/pom.xml=065c3e0cf6bdbb79309e8ca444b5a680aa3c25a3
+a3b2977 a3b2977b26e42cf69b792898211aab77c82a6284
+  note=campaign tip / integration start
+  tree=bd1de0f855635b9a5ad8072c36513026b0093d3e
+  main/java_tree=1892fd038bc81e874e97b463d3b96b799205d229
+  test_tree=fea2557b19608b4a0ef1b14ca789b71f0785e2b2
+  pom.xml=fda0d601ce7f3eb279b7922bc2d517029eff336b
+  webharvest-core/pom.xml=065c3e0cf6bdbb79309e8ca444b5a680aa3c25a3
+6634308 66343080f381eb6dc90c5054740e69bf7f3f6139
+  note=merge commit verified at 3756
+  tree=bd1de0f855635b9a5ad8072c36513026b0093d3e
+  main/java_tree=1892fd038bc81e874e97b463d3b96b799205d229
+  test_tree=fea2557b19608b4a0ef1b14ca789b71f0785e2b2
+  pom.xml=fda0d601ce7f3eb279b7922bc2d517029eff336b
+  webharvest-core/pom.xml=065c3e0cf6bdbb79309e8ca444b5a680aa3c25a3
+3859aac 3859aacd4392c02795451b6fd09077a363cd9010
+  note=local tip with Option B reports
+  tree=d2276e30468b0c7e29658db70005cbc8e956d3bb
+  main/java_tree=1892fd038bc81e874e97b463d3b96b799205d229
+  test_tree=fea2557b19608b4a0ef1b14ca789b71f0785e2b2
+  pom.xml=fda0d601ce7f3eb279b7922bc2d517029eff336b
+  webharvest-core/pom.xml=065c3e0cf6bdbb79309e8ca444b5a680aa3c25a3

@@ -1,0 +1,282 @@
+===== webharvest-core/src/main/java/org/webharvest/runtime/execution/WorkPlan.java =====
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ * All rights reserved.
+ */
+package org.webharvest.runtime.execution;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/** Immutable finite plan of uniquely identified partitions. */
+public final class WorkPlan<P> {
+
+    private final String planId;
+    private final List<WorkPartition<P>> partitions;
+
+    public WorkPlan(String planId, List<WorkPartition<P>> partitions) {
+        if (planId == null || planId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Plan ID cannot be null or empty");
+        }
+        Objects.requireNonNull(partitions, "Partitions cannot be null");
+        if (partitions.isEmpty()) {
+            throw new IllegalArgumentException("A work plan must contain at least one partition");
+        }
+
+        List<WorkPartition<P>> snapshot = List.copyOf(partitions);
+        Set<String> ids = new HashSet<>();
+        for (WorkPartition<P> partition : snapshot) {
+            Objects.requireNonNull(partition, "A work partition cannot be null");
+            if (!ids.add(partition.getPartitionId())) {
+                throw new IllegalArgumentException(
+                    "Duplicate partition ID in work plan: " + partition.getPartitionId());
+            }
+        }
+        this.planId = planId;
+        this.partitions = snapshot;
+    }
+
+    public String getPlanId() {
+        return planId;
+    }
+
+    public List<WorkPartition<P>> getPartitions() {
+        return partitions;
+    }
+
+    public int getPartitionCount() {
+        return partitions.size();
+    }
+}
+===== webharvest-core/src/main/java/org/webharvest/runtime/execution/WorkPartition.java =====
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ * All rights reserved.
+ */
+package org.webharvest.runtime.execution;
+
+import java.util.Objects;
+
+/** Immutable identity and adapter-owned input for one logical unit of work. */
+public final class WorkPartition<P> {
+
+    private final String partitionId;
+    private final P payload;
+
+    public WorkPartition(String partitionId, P payload) {
+        if (partitionId == null || partitionId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Partition ID cannot be null or empty");
+        }
+        this.partitionId = partitionId;
+        this.payload = Objects.requireNonNull(payload, "Partition payload cannot be null");
+    }
+
+    public String getPartitionId() {
+        return partitionId;
+    }
+
+    /**
+     * Returns the adapter-owned payload.
+     *
+     * <p>The caller must supply an immutable payload or otherwise guarantee that
+     * it is not mutated while the plan is executing. Core does not deep-copy it.</p>
+     */
+    public P getPayload() {
+        return payload;
+    }
+}
+===== webharvest-core/src/main/java/org/webharvest/runtime/execution/WorkExecution.java =====
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ * All rights reserved.
+ */
+package org.webharvest.runtime.execution;
+
+import java.util.concurrent.CompletionStage;
+
+/** Handle for an admitted plan; cancellation request is distinct from worker exit. */
+public interface WorkExecution<R> {
+
+    /**
+     * Requests cancellation of this plan.
+     *
+     * @return true if this call initiated cancellation; false if already terminal or cancelling
+     */
+    boolean requestCancellation();
+
+    /**
+     * Returns the admitted concurrency ceiling after runtime/session limits are applied.
+     * The number of workers actively running may be lower at any moment.
+     */
+    int getEffectiveMaxConcurrentPartitions();
+
+    /**
+     * Completes only after every admitted worker has exited or queued work has
+     * been positively removed before start. It does not mean resource close succeeded.
+     */
+    CompletionStage<WorkResult<R>> completion();
+}
+===== webharvest-core/src/main/java/org/webharvest/runtime/execution/PartitionContext.java =====
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ * All rights reserved.
+ */
+package org.webharvest.runtime.execution;
+
+import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.session.ExecutionOwner;
+
+/**
+ * Worker-scoped immutable execution metadata and cancellation/resource capabilities.
+ */
+public interface PartitionContext {
+
+    /** Returns the stable plan identifier. */
+    String getPlanId();
+
+    /** Returns the stable partition identifier, distinct from the session owner. */
+    String getPartitionId();
+
+    /** Returns the canonical session owner shared by all partitions of this plan. */
+    ExecutionOwner getOwner();
+
+    /**
+     * Returns the owner-bound resource facade shared by partitions of this execution.
+     *
+     * <p>Concurrent partitions may call this facade concurrently; implementations used
+     * for partition execution must support concurrent calls. Adapters must use unique
+     * resource IDs. Use operation resources for partition-local lifetimes. Session
+     * resources are owner-scoped and may be shared across partitions; an individual
+     * partition must not treat them as partition-local or close them on its own exit.</p>
+     */
+    ExecutionResourceAccess getResourceAccess();
+
+    /** Returns whether cancellation or fail-fast termination has been requested. */
+    boolean isCancellationRequested();
+
+    /**
+     * Checks cooperative cancellation.
+     *
+     * @throws InterruptedException when cancellation has been requested or the worker interrupted
+     */
+    void throwIfCancellationRequested() throws InterruptedException;
+}
+===== webharvest-core/src/main/java/org/webharvest/runtime/execution/WorkResult.java =====
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ * All rights reserved.
+ */
+package org.webharvest.runtime.execution;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Immutable aggregate of exactly one terminal outcome per partition, in original plan order.
+ * The aggregate status does not imply a transaction spanning multiple partitions.
+ */
+public final class WorkResult<R> {
+
+    public enum Status {
+        SUCCEEDED,
+        PARTIALLY_SUCCEEDED,
+        FAILED,
+        CANCELLED
+    }
+
+    private final String planId;
+    private final Status status;
+    private final List<PartitionOutcome<R>> outcomes;
+
+    /**
+     * Creates a result whose outcomes must exactly match the plan's partition IDs and order.
+     *
+     * @param plan the immutable plan that was admitted
+     * @param outcomes exactly one terminal outcome for each plan partition, in plan order
+     */
+    public WorkResult(WorkPlan<?> plan, List<PartitionOutcome<R>> outcomes) {
+        Objects.requireNonNull(plan, "Work plan cannot be null");
+        Objects.requireNonNull(outcomes, "Partition outcomes cannot be null");
+        if (outcomes.size() != plan.getPartitionCount()) {
+            throw new IllegalArgumentException(
+                "Expected " + plan.getPartitionCount() + " partition outcomes but received " + outcomes.size());
+        }
+
+        List<PartitionOutcome<R>> snapshot = List.copyOf(outcomes);
+        boolean succeeded = false;
+        boolean unsuccessful = false;
+        boolean failed = false;
+        for (int i = 0; i < snapshot.size(); i++) {
+            PartitionOutcome<R> outcome = Objects.requireNonNull(snapshot.get(i), "Partition outcome cannot be null");
+            String expectedPartitionId = plan.getPartitions().get(i).getPartitionId();
+            if (!expectedPartitionId.equals(outcome.getPartitionId())) {
+                throw new IllegalArgumentException(
+                    "Outcome at index " + i + " must match plan partition " + expectedPartitionId
+                        + " but was " + outcome.getPartitionId());
+            }
+            if (outcome.getStatus() == PartitionOutcome.Status.SUCCEEDED) {
+                succeeded = true;
+            } else {
+                unsuccessful = true;
+                failed |= outcome.getStatus() == PartitionOutcome.Status.FAILED
+                    || outcome.getStatus() == PartitionOutcome.Status.UNKNOWN;
+            }
+        }
+        if (succeeded && unsuccessful) {
+            status = Status.PARTIALLY_SUCCEEDED;
+        } else if (succeeded) {
+            status = Status.SUCCEEDED;
+        } else if (failed) {
+            status = Status.FAILED;
+        } else {
+            status = Status.CANCELLED;
+        }
+        this.planId = plan.getPlanId();
+        this.outcomes = snapshot;
+    }
+
+    public String getPlanId() {
+        return planId;
+    }
+
+    public Status getStatus() {
+        return status;
+    }
+
+    public List<PartitionOutcome<R>> getOutcomes() {
+        return outcomes;
+    }
+}
+===== webharvest-core/src/main/java/org/webharvest/runtime/execution/WorkExecutionPolicy.java =====
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ * All rights reserved.
+ */
+package org.webharvest.runtime.execution;
+
+import java.util.Objects;
+
+/** Caller-requested execution constraints; runtime limits may only reduce concurrency. */
+public final class WorkExecutionPolicy {
+
+    private final int maxConcurrentPartitions;
+    private final WorkFailurePolicy failurePolicy;
+
+    public WorkExecutionPolicy(int maxConcurrentPartitions, WorkFailurePolicy failurePolicy) {
+        if (maxConcurrentPartitions < 1) {
+            throw new IllegalArgumentException("Maximum concurrent partitions must be positive");
+        }
+        this.maxConcurrentPartitions = maxConcurrentPartitions;
+        this.failurePolicy = Objects.requireNonNull(failurePolicy, "Failure policy cannot be null");
+    }
+
+    public int getMaxConcurrentPartitions() {
+        return maxConcurrentPartitions;
+    }
+
+    public WorkFailurePolicy getFailurePolicy() {
+        return failurePolicy;
+    }
+}

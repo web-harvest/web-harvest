@@ -1,0 +1,112 @@
+docs/agent-branch-lifecycle-reuse | AGENTS.md | identical_to_main
+origin/docs/agent-branch-lifecycle-reuse | AGENTS.md | identical_to_main
+docs/agent-branch-lifecycle-reuse | docs/AGENT_WORKFLOW.md | identical_to_main
+origin/docs/agent-branch-lifecycle-reuse | docs/AGENT_WORKFLOW.md | identical_to_main
+main_grep | Branch reuse | FOUND
+main_grep | session closeout | FOUND
+main_grep | Do not create another branch | NOT_FOUND
+main_workflows | .github/workflows/actions.lock
+.github/workflows/core-network-tests.yml
+.github/workflows/dependency-inventory.yml
+.github/workflows/docs-module-ci.yml
+.github/workflows/ftp-coverage.yml
+.github/workflows/java17-reactor-compatibility.yml
+.github/workflows/logging-dependency-audit.yml
+.github/workflows/optional-database-ci.yml
+.github/workflows/optional-webbrowser-ci.yml
+.github/workflows/optional-zip-ci.yml
+.github/workflows/osv-scanner-pr.yml
+.github/workflows/osv-scanner-scheduled.yml
+.github/ | 
+issue63_diff_len | 651 | 
+issue63_diff_head | diff --git a/.github/workflows/semantic-core-ci.yml b/.github/workflows/semantic-core-ci.yml
+index b5039d4f..044aa658 100644
+--- a/.github/workflows/semantic-core-ci.yml
++++ b/.github/workflows/semantic-core-ci.yml
+@@ -1,10 +1,12 @@
+ name: Semantic Core Contract CI
+ 
+ on:
++  # Implementation branches are validated by pull_request events to avoid
++  # duplicate three-job runs for the same SHA. Keep push validation for the
++  # recovery integration baseline, which may be updated outside a PR.
+   push:
+     branches:
+       - recovery/uncommitted-development
+-      - "implementation/**"
+     paths:
+       - "webharvest-core/**"
+       - "pom.xml" | 
+public_launch_stat | .github/ISSUE_TEMPLATE/bug_report.yml  |  60 +++++++++++++
+ .github/ISSUE_TEMPLATE/config.yml      |   8 ++
+ .github/ISSUE_TEMPLATE/enhancement.yml |  52 +++++++++++
+ .github/workflows/semantic-core-ci.yml |   6 ++
+ CONTRIBUTING.md                        |   6 +-
+ README.md                              | 153 +++++++++++++++++++++------------
+ docs/GITHUB_TAXONOMY.md                |  68 +++++++++++++++
+ docs/MONOREPO.md                       |  65 ++++++++++++++
+ docs/RELEASE_READINESS.md              |  50 +++++++++++
+ 9 files changed, 413 insertions(+), 55 deletions(-) | 
+public_launch_files | .github/ISSUE_TEMPLATE/bug_report.yml
+.github/ISSUE_TEMPLATE/config.yml
+.github/ISSUE_TEMPLATE/enhancement.yml
+.github/workflows/semantic-core-ci.yml
+CONTRIBUTING.md
+README.md
+docs/GITHUB_TAXONOMY.md
+docs/MONOREPO.md
+docs/RELEASE_READINESS.md | 
+bootstrap_files | .github/workflows/core-ci.yml
+.github/workflows/full-build.yml
+webharvest-core/pom.xml | 
+.github/workflows/core-ci.yml | in_main | NO
+.github/workflows/full-build.yml | in_main | NO
+webharvest-core/pom.xml | in_main | yes
+ts_files_n | 47 | 
+ts_novel_or_diff | .github/workflows/core-ci.yml [ABSENT_MAIN]
+.github/workflows/full-build.yml [ABSENT_MAIN]
+.github/workflows/typescript-validation.yml [ABSENT_MAIN]
+docs/FRONTEND_JEST_TRIAGE.md [ABSENT_MAIN]
+docs/IDE_FRONTEND_WORKSPACE.md [ABSENT_MAIN]
+docs/TYPESCRIPT_VALIDATION_ARCHITECTURE.md [ABSENT_MAIN]
+packages/visual-shared/metadata-client/package.json [DIFFERS]
+packages/visual-shared/metadata-client/src/PluginNormalizer.ts [ABSENT_MAIN]
+packages/visual-shared/metadata-client/src/SchemaMapper.ts [ABSENT_MAIN]
+packages/visual-shared/metadata-client/src/index.ts [DIFFERS]
+packages/visual-shared/metadata-client/src/normalizer.ts [DIFFERS]
+packages/visual-shared/metadata-client/src/types.ts [DIFFERS]
+packages/visual-shared/metadata-client/test/consumer.mjs [ABSENT_MAIN]
+packages/visual-shared/metadata-client/tsconfig.build.json [DIFFERS]
+packages/visual-shared/metadata-client/tsconfig.json [DIFFERS]
+packages/visual-shared/xml-roundtrip/README.md [DIFFERS]
+packages/visual-shared/xml-roundtrip/package.json [DIFFERS]
+packages/visual-shared/xml-roundtrip/src/XMLGenerator.ts [ABSENT_MAIN]
+packages/visual-shared/xml-roundtrip/src/XMLParser.ts [ABSENT_MAIN]
+packages/visual-shared/xml-roundtrip/src/index.ts [DIFFERS]
+packages/visual-shared/xml-roundtrip/src/legacyMappings.ts [ABSENT_MAIN]
+packages/visual-shared/xml-roundtrip/src/visualNode.ts [ABSENT_MAIN]
+packages/visual-shared/xml-roundtrip/src/xmlSanitizer.ts [ABSENT_MAIN]
+packages/visual-shared/xml-roundtrip/test/consumer.mjs [ABSENT_MAIN]
+packages/visual-shared/xml-roundtrip/tsconfig.build.json [DIFFERS]
+packages/visual-shared/xml-roundtrip/tsconfig.json [DIFFERS]
+webharvest-core/pom.xml [DIFFERS]
+webharvest-ide/frontend/jest-known-failures.json [ABSENT_MAIN]
+webharvest-ide/frontend/jest.config.js [DIFFERS]
+webharvest-ide/frontend/package.json [DIFFERS]
+webharvest-ide/frontend/scripts/assert-jest-gate.mjs [ABSENT_MAIN]
+webharvest-ide/frontend/scripts/build-packages.sh [ABSENT_MAIN]
+webharvest-ide/frontend/src/shared/metadata/PluginNormalizer.ts [DIFFERS]
+webharvest-ide/frontend/src/shared/metadata/SchemaMapper.ts [DIFFERS]
+webharvest-ide/frontend/src/types/index.ts [DIFFERS]
+webharvest-ide/frontend/src/utils/xmlSanitizer.ts [DIFFERS]
+webharvest-ide/frontend/src/visual/XMLGenerator.ts [DIFFERS]
+webharvest-ide/frontend/src/visual/XMLParser.ts [DIFFERS]
+webharvest-ide/frontend/src/visual/legacyMappings.ts [DIFFERS]
+webharvest-ide/frontend/tsconfig.json [DIFFERS] | 
+issue77_diff_empty | NO len=2509 | 
+cleanup_files | reports/stabilization/01-branch-pr-inventory.md
+reports/stabilization/07-final-closeout.md
+reports/stabilization/08-integration-architecture-audit.md | 
+reports/stabilization/01-branch-pr-inventory.md | in_main | yes
+reports/stabilization/07-final-closeout.md | in_main | yes
+reports/stabilization/08-integration-architecture-audit.md | in_main | NO
