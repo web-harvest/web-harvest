@@ -66,9 +66,9 @@ public class FilePluginInterruptionTest {
         file.setProperty("type", "text");
         file.setProperty("charset", "UTF-8");
 
-        DefaultPluginConfiguration text = new DefaultPluginConfiguration("text", CORE_NAMESPACE, "text");
-        text.setProperty("_textContent", "${interruptedCanary}");
-        file.setChildren(Collections.<PluginConfiguration>singletonList(text));
+        // Keep the template as the file's raw body text. A <text> child would
+        // evaluate it before FilePlugin's fallback template-evaluation path.
+        file.setProperty("_textContent", "${interruptedCanary}");
 
         ScraperContext context = new ScraperContext() {
             @Override
