@@ -34,6 +34,7 @@
 package org.webharvest.runtime;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,6 +81,8 @@ public class ScrapingHarvester implements Harvester {
     private final Provider<EventBus> eventBusProvider;
     private final ScraperScope scraperScope;
     private final Provider<ExecutionScopeContext> executionScopeProvider;
+    private final AtomicLong executionGeneration = new AtomicLong();
+    private long activeExecutionGeneration;
 
     /**
      * Compatibility constructor for direct callers that manage scope activation
@@ -110,6 +113,31 @@ public class ScrapingHarvester implements Harvester {
         this.scraperScope = scraperScope;
         this.config = config;
         this.executionScopeProvider = executionScopeProvider;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public synchronized long beginExecutionGeneration() {
+        if (activeExecutionGeneration != 0L) {
+            throw new IllegalStateException("This Harvester already has an active execution");
+        }
+        activeExecutionGeneration = executionGeneration.incrementAndGet();
+        return activeExecutionGeneration;
+    }
+
+    @Override
+    public long getExecutionGeneration() {
+        return executionGeneration.get();
+    }
+
+    @Override
+    public synchronized void endExecutionGeneration(final long generation) {
+        if (generation <= 0L || activeExecutionGeneration != generation) {
+            throw new IllegalStateException("Execution generation does not own this Harvester");
+        }
+        activeExecutionGeneration = 0L;
     }
 
     /**
