@@ -156,6 +156,42 @@ public class HarvesterEventSinkTest {
         verify(event).getHarvester();
     }
 
+    @Test
+    public void rejectsEventCreatedByPreviousHarvesterGeneration() {
+        when(mockHarvester.getExecutionGeneration()).thenReturn(1L, 2L);
+        ScraperExecutionStoppedEvent stale = new ScraperExecutionStoppedEvent(mockHarvester);
+
+        try {
+            sink.publish(stale);
+            fail("A stale event must not be published into the next execution generation");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("generation"));
+        }
+
+        verify(mockRegistry, never()).lookup(mockHarvester);
+        verifyNoInteractions(mockEventBus);
+    }
+
+    @Test
+    public void rejectsLegacyEventWithoutGenerationForGenerationAwareHarvester() {
+        when(mockHarvester.getExecutionGeneration()).thenReturn(4L);
+        HarvesterEvent legacy = new HarvesterEvent() {
+            @Override
+            public Harvester getHarvester() {
+                return mockHarvester;
+            }
+        };
+
+        try {
+            sink.publish(legacy);
+            fail("Generation-aware runs must reject events without a captured generation");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("generation"));
+        }
+
+        verify(mockRegistry, never()).lookup(mockHarvester);
+    }
+
     // ========== Concrete Event Types Tests ==========
 
     @Test
