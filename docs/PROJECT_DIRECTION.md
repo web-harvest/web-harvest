@@ -75,6 +75,16 @@ The target registration pipeline must validate plugin identity, descriptor/API c
 
 The intended semantic context describes workflow meaning independently of a specific editor. It should represent required capabilities, typed inputs and outputs, variables, constraints, plugin identities and compatibility requirements.
 
+### Runtime contracts and shared domain semantics
+
+Core's target responsibility is domain-neutral execution, data-operation semantics and Capability contracts. Shared cross-application domain semantics (for example, common entity, event and value meanings) should remain in independently governed, versioned semantic contracts. A Plugin is an executable provider of one or more Capabilities; Plugin, Capability and Module identities must not be conflated.
+
+A **Pack** is a stable functional domain/value area. A **Kit** composes Capabilities into a scenario or outcome. Neither is a Maven module, plugin artifact or installer bundle. Compatible Modules/artifacts may instead be grouped into technical **distribution profiles** or **extension bundles**. See [Cross-Application Semantic and Functional Architecture](CROSS_APPLICATION_SEMANTIC_ARCHITECTURE.md) for the shared definitions.
+
+### Data and stream contract boundaries
+
+See [WebHarvest Data, Stream and Semantic Contract Architecture](WEBHARVEST_DATA_AND_STREAM_CONTRACT_ARCHITECTURE.md) for the proposed distinction between semantic data contracts, Capability contracts, Plugin/provider descriptors, representation/transport contracts and execution lineage. It also defines target boundaries for media streams, AI providers, agent composition and optional MCP adapters. This reference does not claim those contracts or implementations are already present.
+
 The runtime should resolve these requirements against descriptors of installed plugins, validate that the chosen implementation satisfies the contract, and bind typed values explicitly. Resolution must not depend on display names, accidental classpath order or silent local-name guessing.
 
 ### 3.5 Runtime integration and deployment boundaries
