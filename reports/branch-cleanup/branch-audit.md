@@ -3,7 +3,9 @@
 - **Audit date:** 2026-12-01
 - **origin/main SHA:** `0b125f937716bfeb09d035346927757a9ecc8757`
 - **Local branches at audit:** 13
-- **Remote-tracking branches (origin, excl. HEAD):** 145
+- **Remote-tracking branches (origin, excl. HEAD):** 145 (pre-deletion audit snapshot)
+- **Remote branches deleted after classification:** 45 (see `remote-deleted.txt`; list independently counted)
+- **Post-cleanup branch-count note:** the operator reported 146 → 101; this uses a different counting basis than the 145-ref pre-cleanup snapshot, so the figures are not directly subtracted here.
 - **SourceForge:** not used
 - **Open PRs at audit:** 0
 
@@ -28,7 +30,7 @@
 | Branch | Class | Reason |
 |---|---|---|
 | `main` | KEEP | Canonical integration line |
-| `2.2.x` | ARCHIVE | Potential maintained release line — owner confirmation required before any deletion |
+| `2.2.x` | ARCHIVE | Retained as archival by explicit owner decision on 2026-12-01; do not delete without a later explicit decision |
 | `feature/core-execution-spi` | KEEP | Architectural SPI concept; remote-only locally; do not merge now |
 | `runtime/context-identity-propagation` | KEEP | Architectural identity propagation concept; remote-only locally; do not merge now |
 | `stabilization/comprehensive-cleanup-20261113` | ARCHIVE | Historical GO/STOP architecture audit; extract preserved under `reports/branch-cleanup/08-integration-architecture-audit.EXTRACTED.md` |
@@ -69,12 +71,12 @@ Unique tip content vs main is primarily `reports/stabilization/08-integration-ar
 
 | Branch | Class | Worktree/checkout | Evidence |
 |---|---|---|---|
-| `stabilization/comprehensive-cleanup-20261113` | ARCHIVE | worktree: /Users/robertbala/src/web-harvest-stabilization-wt | historical architecture audit; 08 extracted to reports/branch-cleanup/ |
+| `stabilization/comprehensive-cleanup-20261113` | ARCHIVE | worktree present at audit (local path omitted) | historical architecture audit; 08 extracted to reports/branch-cleanup/ |
 | `2.3.x` | DELETE | — | Fully ancestor of origin/main (ahead=0). Not protected by owner HOLD rule (only 2.2.x). No unique commits. |
 | `docs/agent-branch-lifecycle-reuse` | DELETE | CURRENT HEAD | Policy docs tip-identical to main; .cursor/commands/branch-cleanup.md on main is newer/more complete English supersession of branch Polish draft |
-| `fix/jacoco-branch-coverage-repair` | DELETE | worktree: /Users/robertbala/src/web-harvest-jacoco-repair-wt | ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0) |
-| `implementation/issue-48-visual-palette-contract` | DELETE | worktree: /Users/robertbala/src/web-harvest-stack-repair-wt | ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0) |
-| `integration/main-cutover-20261113` | DELETE | worktree: /Users/robertbala/src/web-harvest-option-b-integration-wt | ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0) |
+| `fix/jacoco-branch-coverage-repair` | DELETE | worktree present at audit (local path omitted) | ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0) |
+| `implementation/issue-48-visual-palette-contract` | DELETE | worktree present at audit (local path omitted) | ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0) |
+| `integration/main-cutover-20261113` | DELETE | worktree present at audit (local path omitted) | ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0) |
 | `maintenance/issue-77-gitleaks-remediation` | DELETE | — | Fix merged via 2f3e6708/87ec535a; test later removed intentionally by 9c94ef81 as documentation-only. No residual unique value. |
 | `master` | DELETE | — | ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0) |
 | `project/public-launch-readiness` | DELETE | — | Issue templates tip-identical; README/CONTRIBUTING/MONOREPO/RELEASE_READINESS on main are newer and richer supersessions |
