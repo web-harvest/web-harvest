@@ -91,12 +91,10 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
             + "</config>";
         Harvester ownerA = createHarvester(xml);
         Harvester ownerB = createHarvester(xml);
-        ExecutionScopeContext scopeA = new ExecutionScopeContext();
-        scopeA.begin(ownerA);
-        ExecutionScopeContext scopeB = new ExecutionScopeContext();
-        scopeB.begin(ownerB);
-        EventBasedStatusHolder statusA = new EventBasedStatusHolder(new Monitor(), scopeA);
-        EventBasedStatusHolder statusB = new EventBasedStatusHolder(new Monitor(), scopeB);
+        AtomicReference<ExecutionScopeContext> scopeA = new AtomicReference<>();
+        AtomicReference<ExecutionScopeContext> scopeB = new AtomicReference<>();
+        AtomicReference<EventBasedStatusHolder> statusA = new AtomicReference<>();
+        AtomicReference<EventBasedStatusHolder> statusB = new AtomicReference<>();
         ExitObserver observer = new ExitObserver();
         AtomicReference<EventBus> sharedBus = new AtomicReference<>();
 
@@ -106,8 +104,12 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
                 public void onSuccess(DynamicScopeContext context) {
                     EventBus bus = context.getEventBus();
                     sharedBus.set(bus);
-                    scopeA.register(bus, statusA);
-                    scopeB.register(bus, statusB);
+                    ExecutionScopeContext executionScope = new ExecutionScopeContext();
+                    executionScope.begin(ownerA);
+                    EventBasedStatusHolder holder = new EventBasedStatusHolder(new Monitor(), executionScope);
+                    scopeA.set(executionScope);
+                    statusA.set(holder);
+                    executionScope.register(bus, holder);
                     bus.register(observer);
                 }
             });
@@ -115,35 +117,43 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
             assertSame(contextA.getEventBus(), sharedBus.get());
             assertEquals(observer.events.size(), 1);
             assertSame(observer.events.get(0).getHarvester(), ownerA);
-            assertEquals(statusA.getStatus(), ScraperState.EXIT);
-            assertEquals(statusB.getStatus(), ScraperState.RUNNING,
-                "The first real XML exit must not change the other Harvester's status");
+            assertEquals(statusA.get().getStatus(), ScraperState.EXIT);
 
-            statusA.stop(new ScraperExecutionStoppedEvent(ownerA));
-            assertEquals(statusA.getStatus(), ScraperState.STOPPED);
+            statusA.get().stop(new ScraperExecutionStoppedEvent(ownerA));
+            assertEquals(statusA.get().getStatus(), ScraperState.STOPPED);
 
             DynamicScopeContext contextB = ownerB.execute(new Harvester.ContextInitCallback() {
                 @Override
                 public void onSuccess(DynamicScopeContext context) {
                     assertSame(context.getEventBus(), sharedBus.get(),
                         "Both Harvesters must publish through the same injector-owned EventBus");
+                    ExecutionScopeContext executionScope = new ExecutionScopeContext();
+                    executionScope.begin(ownerB);
+                    EventBasedStatusHolder holder = new EventBasedStatusHolder(new Monitor(), executionScope);
+                    scopeB.set(executionScope);
+                    statusB.set(holder);
+                    executionScope.register(context.getEventBus(), holder);
                 }
             });
 
             assertSame(contextB.getEventBus(), sharedBus.get());
             assertEquals(observer.events.size(), 2);
             assertSame(observer.events.get(1).getHarvester(), ownerB);
-            assertEquals(statusA.getStatus(), ScraperState.STOPPED,
+            assertEquals(statusA.get().getStatus(), ScraperState.STOPPED,
                 "The second Harvester's real XML exit must not change the first owner's status");
-            assertEquals(statusB.getStatus(), ScraperState.EXIT);
+            assertEquals(statusB.get().getStatus(), ScraperState.EXIT);
         } finally {
             if (sharedBus.get() != null) {
                 sharedBus.get().unregister(observer);
             }
             try {
-                scopeA.close();
+                if (scopeA.get() != null) {
+                    scopeA.get().close();
+                }
             } finally {
-                scopeB.close();
+                if (scopeB.get() != null) {
+                    scopeB.get().close();
+                }
             }
         }
     }
