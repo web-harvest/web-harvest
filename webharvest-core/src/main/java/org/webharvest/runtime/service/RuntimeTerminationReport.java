@@ -29,6 +29,7 @@ public final class RuntimeTerminationReport {
     private final int activeTaskCount;
     private final boolean executorTerminated;
     private final boolean timeoutSchedulerTerminated;
+    private final boolean resourceAbortExecutorTerminated;
     private final int registeredSessionCount;
     private final boolean executionAdmissionClosed;
     private final int retainedExecutionResourceCount;
@@ -47,8 +48,8 @@ public final class RuntimeTerminationReport {
 
     RuntimeTerminationReport(String runtimeId, boolean shutdownRequested,
                              int pendingSubmissionCount, int activeTaskCount, boolean executorTerminated,
-                             boolean timeoutSchedulerTerminated, int registeredSessionCount,
-                             boolean executionAdmissionClosed,
+                             boolean timeoutSchedulerTerminated, boolean resourceAbortExecutorTerminated,
+                             int registeredSessionCount, boolean executionAdmissionClosed,
                              int retainedExecutionResourceCount, boolean executionRetirementPending,
                              boolean executionResourcesRetired, boolean executionRetirementFailed,
                              boolean runtimeRegistrationCloseRequested,
@@ -64,6 +65,7 @@ public final class RuntimeTerminationReport {
         this.activeTaskCount = activeTaskCount;
         this.executorTerminated = executorTerminated;
         this.timeoutSchedulerTerminated = timeoutSchedulerTerminated;
+        this.resourceAbortExecutorTerminated = resourceAbortExecutorTerminated;
         this.registeredSessionCount = registeredSessionCount;
         this.executionAdmissionClosed = executionAdmissionClosed;
         this.retainedExecutionResourceCount = retainedExecutionResourceCount;
@@ -105,6 +107,11 @@ public final class RuntimeTerminationReport {
     /** True when the service-owned timeout and escalation scheduler has terminated. */
     public boolean isTimeoutSchedulerTerminated() {
         return timeoutSchedulerTerminated;
+    }
+
+    /** True when the service-owned resource-abort dispatcher has terminated. */
+    public boolean isResourceAbortExecutorTerminated() {
+        return resourceAbortExecutorTerminated;
     }
 
     public int getRegisteredSessionCount() {
