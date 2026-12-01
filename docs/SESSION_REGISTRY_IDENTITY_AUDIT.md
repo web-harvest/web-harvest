@@ -28,7 +28,7 @@ The built-in `WebHarvestServiceImpl` uses `unregisterIfOwner(session)` when roll
 - `testRegister_DuplicateIdRejectedWithoutReplacing`: a second object with the same ID is rejected and the original remains registered.
 - `testUnregister_StaleSessionCannotRemoveCurrentOwner`: a stale object cannot unregister the current owner; the original remains registered.
 
-These are source-confirmed test cases. The full Java 17 reactor workflow on the 2026-12-01 `main` baseline before the documentation-only PRs completed successfully, but this note does not claim a new isolated test run.
+These are source-confirmed test cases. The exact-head Java 17 full-reactor workflow for PR #470 (head `682b7706f67cfe02092f45ee61ed22418e708067`) completed successfully after #469 had been merged, so the current test source was included in a successful full-reactor run. This note does not claim a separate isolated test invocation.
 
 ## 4. Remaining boundaries
 
