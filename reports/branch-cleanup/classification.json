@@ -85,7 +85,7 @@
     ],
     "file_count": 3,
     "upstream": "origin/docs/agent-branch-lifecycle-reuse",
-    "worktree": "/Users/robertbala/src/web-harvest-git",
+    "worktree": "local worktree (path omitted)",
     "classification": "DELETE",
     "evidence": "Policy docs tip-identical to main; .cursor/commands/branch-cleanup.md on main is newer/more complete English supersession of branch Polish draft"
   },
@@ -104,7 +104,7 @@
     "files_changed_vs_main": [],
     "file_count": 0,
     "upstream": "",
-    "worktree": "/Users/robertbala/src/web-harvest-jacoco-repair-wt",
+    "worktree": "local worktree (path omitted)",
     "classification": "DELETE",
     "evidence": "ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0)"
   },
@@ -123,7 +123,7 @@
     "files_changed_vs_main": [],
     "file_count": 0,
     "upstream": "",
-    "worktree": "/Users/robertbala/src/web-harvest-stack-repair-wt",
+    "worktree": "local worktree (path omitted)",
     "classification": "DELETE",
     "evidence": "ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0)"
   },
@@ -165,7 +165,7 @@
     "files_changed_vs_main": [],
     "file_count": 0,
     "upstream": "origin/integration/main-cutover-20261113",
-    "worktree": "/Users/robertbala/src/web-harvest-option-b-integration-wt",
+    "worktree": "local worktree (path omitted)",
     "classification": "DELETE",
     "evidence": "ancestor_of_main or no unique commits (ahead=0, unique_cherry=0, equiv=0)"
   },
@@ -264,7 +264,7 @@
     ],
     "file_count": 3,
     "upstream": "origin/stabilization/comprehensive-cleanup-20261113",
-    "worktree": "/Users/robertbala/src/web-harvest-stabilization-wt",
+    "worktree": "local worktree (path omitted)",
     "classification": "ARCHIVE",
     "evidence": "historical architecture audit; 08 extracted to reports/branch-cleanup/"
   },
