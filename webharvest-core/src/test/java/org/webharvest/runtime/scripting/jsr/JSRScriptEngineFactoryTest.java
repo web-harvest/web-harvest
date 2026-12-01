@@ -36,6 +36,7 @@ package org.webharvest.runtime.scripting.jsr;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.fail;
 
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
