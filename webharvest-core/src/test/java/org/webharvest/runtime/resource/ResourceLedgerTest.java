@@ -137,6 +137,37 @@ public class ResourceLedgerTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void executionRetirementStageCannotBeCompletedOrCancelledByCaller() throws Exception {
+        ResourceLedger ledger = new ResourceLedger("runtime-retirement-stage-immutable");
+        ExecutionOwner owner = new ExecutionOwner("runtime-retirement-stage-immutable", "session-a", 1);
+        ResourceLedger.Registration registration = ledger.registerOwned(
+            "session/retained", ResourceLedger.Scope.SESSION, owner, null, null);
+
+        java.util.concurrent.CompletionStage<Boolean> exposed = ledger.closeExecutionAdmission();
+        java.util.concurrent.CompletableFuture<Boolean> completionView = exposed.toCompletableFuture();
+        java.util.concurrent.CompletableFuture<Boolean> cancellationView =
+            ledger.closeExecutionAdmission().toCompletableFuture();
+        java.util.concurrent.CompletableFuture<Boolean> internalView =
+            ledger.getExecutionResourcesRetirementResult().toCompletableFuture();
+
+        assertTrue(completionView.complete(true),
+            "The caller-owned CompletableFuture view should be independently completable");
+        assertTrue(cancellationView.cancel(true),
+            "The caller-owned CompletableFuture view should be independently cancellable");
+        assertFalse(internalView.isDone(),
+            "Mutating a returned stage must not complete or cancel the ledger's internal retirement outcome");
+
+        registration.requestClose();
+        registration.markOwnerQuiescent();
+        assertEquals(registration.drainAndClose(Duration.ofSeconds(2)).getState(),
+            ResourceLedger.State.CLOSED);
+        registration.close();
+
+        assertTrue(internalView.get(2, TimeUnit.SECONDS),
+            "The internal retirement outcome must complete only after the registration is retired");
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void executionRetirementStageCompletesAfterTheLastTokenIsRetired() throws Exception {
         ResourceLedger ledger = new ResourceLedger("runtime-retirement-stage");
         ExecutionOwner owner = new ExecutionOwner("runtime-retirement-stage", "session-a", 1);
