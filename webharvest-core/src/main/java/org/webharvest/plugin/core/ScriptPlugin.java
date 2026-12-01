@@ -744,7 +744,7 @@ public class ScriptPlugin extends AbstractPlugin {
         
         if (bodyContent != null && !(bodyContent instanceof EmptyVariable)) {
             sourceCode = bodyContent.toString();
-            LOGGER.debug("ScriptPlugin: Retrieved script content: " + sourceCode);
+            LOGGER.debug("ScriptPlugin: Retrieved script content ({} characters)", sourceCode.length());
         } else {
             LOGGER.debug("ScriptPlugin: No body content available");
             return EmptyVariable.INSTANCE;
