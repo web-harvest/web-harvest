@@ -83,6 +83,8 @@ public class ScrapingHarvester implements Harvester {
     private final Provider<ExecutionScopeContext> executionScopeProvider;
     private final AtomicLong executionGeneration = new AtomicLong();
     private long activeExecutionGeneration;
+    private Thread activeExecutionThread;
+    private boolean executionBodyEntered;
 
     /**
      * Compatibility constructor for direct callers that manage scope activation
@@ -124,6 +126,8 @@ public class ScrapingHarvester implements Harvester {
             throw new IllegalStateException("This Harvester already has an active execution");
         }
         activeExecutionGeneration = executionGeneration.incrementAndGet();
+        activeExecutionThread = Thread.currentThread();
+        executionBodyEntered = false;
         return activeExecutionGeneration;
     }
 
@@ -134,10 +138,13 @@ public class ScrapingHarvester implements Harvester {
 
     @Override
     public synchronized void endExecutionGeneration(final long generation) {
-        if (generation <= 0L || activeExecutionGeneration != generation) {
-            throw new IllegalStateException("Execution generation does not own this Harvester");
+        if (generation <= 0L || activeExecutionGeneration != generation
+                || activeExecutionThread != Thread.currentThread()) {
+            throw new IllegalStateException("Execution generation does not own this Harvester thread");
         }
         activeExecutionGeneration = 0L;
+        activeExecutionThread = null;
+        executionBodyEntered = false;
     }
 
     /**
@@ -146,6 +153,34 @@ public class ScrapingHarvester implements Harvester {
     @Override
     @Scraping
     public DynamicScopeContext execute(final ContextInitCallback callback) {
+        final long generation;
+        final boolean ownsGeneration;
+        synchronized (this) {
+            if (activeExecutionGeneration == 0L) {
+                generation = beginExecutionGeneration();
+                ownsGeneration = true;
+            } else {
+                if (activeExecutionThread != Thread.currentThread() || executionBodyEntered) {
+                    throw new IllegalStateException("This Harvester already has an active execution body");
+                }
+                generation = activeExecutionGeneration;
+                ownsGeneration = false;
+            }
+            executionBodyEntered = true;
+        }
+
+        try {
+            return executeWithinActiveGeneration(callback);
+        } finally {
+            // Guice-intercepted calls release the generation after interceptor
+            // teardown. Direct factory-created Harvesters own it here instead.
+            if (ownsGeneration) {
+                endExecutionGeneration(generation);
+            }
+        }
+    }
+
+    private DynamicScopeContext executeWithinActiveGeneration(final ContextInitCallback callback) {
         ScopeAttributeHolder scopeHolder = new ScopeAttributeHolder();
         scraperScope.enter(scopeHolder);
 
