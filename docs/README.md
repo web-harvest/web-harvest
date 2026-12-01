@@ -8,6 +8,16 @@ For current project direction and contribution guidance, start here:
 - [Plugin Author Guide](PLUGIN_AUTHOR_GUIDE.md) — target external plugin contract, discovery and compatibility expectations; explicitly marks what is not yet stable.
 - [Monorepo and Module Boundary Policy](MONOREPO.md) — current Maven modules, dependency direction and future repository extraction gates.
 - [Plugin Inventory](PLUGIN_INVENTORY.md) — preliminary source-backed registration/discovery baseline; not yet an approved Core membership list.
+- [Cross-Application Semantic and Functional Architecture](CROSS_APPLICATION_SEMANTIC_ARCHITECTURE.md) — boundaries between shared meaning, functional Packs/Kits and technical runtime delivery.
+- [Cross-Application Semantic Contract Inventory](CROSS_APPLICATION_SEMANTIC_CONTRACT_INVENTORY.md) — candidate interoperability contracts and evidence/approval boundaries.
+- [WebHarvest Data, Stream and Semantic Contract Architecture](WEBHARVEST_DATA_AND_STREAM_CONTRACT_ARCHITECTURE.md) — proposed data, capability, provider, transport and execution contract layers.
+- [WebHarvest Runtime Audit](WEBHARVEST_DATA_CONTRACT_RUNTIME_AUDIT.md) — current implementation evidence and limits.
+- [Variable, Event and Payload Call-Site Audit](WEBHARVEST_VARIABLE_EVENT_PAYLOAD_CALLSITE_AUDIT.md) — source-backed producer/consumer and lifecycle findings.
+- [Minimal Payload and Stream API Design](WEBHARVEST_MINIMAL_PAYLOAD_STREAM_API_DESIGN.md) — unapproved minimal API proposal.
+- [Resource Ownership and Runtime Integration Audit](WEBHARVEST_RESOURCE_OWNERSHIP_INTEGRATION_AUDIT.md) — resource ledger, worker exit, drain and provider ownership evidence.
+- [Guice and Guava Dependency Audit](WEBHARVEST_GUICE_GUAVA_DEPENDENCY_AUDIT.md) — bounded dependency and host-IoC-neutrality evidence.
+- [Multi-Runtime Isolation Audit](MULTI_RUNTIME_ISOLATION_AUDIT.md) — historical source findings with implementation deltas.
+- [Session Registry Identity Audit](SESSION_REGISTRY_IDENTITY_AUDIT.md) — resolved built-in stale-removal finding and remaining custom-registry boundary.
 - [Contributor Guide](../CONTRIBUTING.md) — branches, bug fixes, CI, review and evidence expectations.
 - [Workflow Security Model](SECURITY.md) — trust boundaries for executable XML, scripts, nested includes and the embedded IDE.
 - [Groovy Runtime Migration Notes](GROOVY_RUNTIME_MIGRATION.md) — production Groovy baseline and compatibility guidance.
