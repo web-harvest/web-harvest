@@ -66,7 +66,7 @@ public final class SessionFailedEvent extends SessionEvent {
         return "SessionFailedEvent{" +
                 "sessionId='" + getSessionId() + '\'' +
                 ", clientId='" + getClientId() + '\'' +
-                ", error=" + (error != null ? error.getMessage() : "unknown") +
+                ", errorType=" + (error != null ? error.getClass().getName() : "unknown") +
                 '}';
     }
 }
