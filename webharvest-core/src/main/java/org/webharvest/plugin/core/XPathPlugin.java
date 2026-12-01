@@ -704,8 +704,10 @@ public class XPathPlugin extends AbstractPlugin {
             
             // Apply CSS selector
             Elements elements = document.select(cssSelector);
+            checkInterrupted();
             
             if (elements.isEmpty()) {
+                checkInterrupted();
                 LOGGER.debug("No elements matched CSS selector: {}", cssSelector);
                 return new NodeVariable("");
             }
@@ -720,6 +722,7 @@ public class XPathPlugin extends AbstractPlugin {
                 }
             }
             
+            checkInterrupted();
             LOGGER.debug("CSS Selector matched {} elements", results.size());
             return new ListVariable(results);
             
