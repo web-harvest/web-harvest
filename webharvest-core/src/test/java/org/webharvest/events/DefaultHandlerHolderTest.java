@@ -29,14 +29,25 @@ public class DefaultHandlerHolderTest {
 
     static class TestHarvesterEvent implements HarvesterEvent {
         private final Harvester harvester;
+        private final long executionGeneration;
 
         TestHarvesterEvent(Harvester harvester) {
+            this(harvester, -1L);
+        }
+
+        TestHarvesterEvent(Harvester harvester, long executionGeneration) {
             this.harvester = harvester;
+            this.executionGeneration = executionGeneration;
         }
 
         @Override
         public Harvester getHarvester() {
             return harvester;
+        }
+
+        @Override
+        public long getExecutionGeneration() {
+            return executionGeneration;
         }
     }
 
@@ -188,6 +199,43 @@ public class DefaultHandlerHolderTest {
         holder.onHarvesterEvent(new TestHarvesterEvent(second));
         assertEquals(handler.calls.get(), 3,
             "Ending one session route must not disable another active session");
+    }
+
+    @Test
+    public void reusedHarvesterRejectsDelayedEventsFromPreviousGeneration() {
+        Harvester harvester = mock(Harvester.class);
+        when(harvester.getExecutionGeneration()).thenReturn(1L, 2L);
+        when(registry.lookup(harvester)).thenReturn(eventBus);
+        RecordingHandler handler = new RecordingHandler();
+        holder.register(handler);
+
+        holder.onBeforeScraping(harvester);
+        holder.onHarvesterEvent(new TestHarvesterEvent(harvester, 1L));
+        holder.onAfterScraping(harvester);
+
+        holder.onBeforeScraping(harvester);
+        holder.onHarvesterEvent(new TestHarvesterEvent(harvester, 1L));
+        holder.onHarvesterEvent(new TestHarvesterEvent(harvester, 2L));
+
+        assertEquals(handler.calls.get(), 2,
+            "The previous generation event must be rejected while the current generation is admitted");
+        holder.onAfterScraping(harvester);
+    }
+
+    @Test
+    public void generationAwareRouteRejectsLegacyEventsWithoutGeneration() {
+        Harvester harvester = mock(Harvester.class);
+        when(harvester.getExecutionGeneration()).thenReturn(7L);
+        when(registry.lookup(harvester)).thenReturn(eventBus);
+        RecordingHandler handler = new RecordingHandler();
+        holder.register(handler);
+
+        holder.onBeforeScraping(harvester);
+        holder.onHarvesterEvent(new TestHarvesterEvent(harvester));
+
+        assertEquals(handler.calls.get(), 0,
+            "An event without an execution token must fail closed for generation-aware Harvesters");
+        holder.onAfterScraping(harvester);
     }
 
     @Test
