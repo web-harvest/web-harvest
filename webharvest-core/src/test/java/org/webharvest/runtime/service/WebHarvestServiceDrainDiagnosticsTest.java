@@ -213,7 +213,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
     @Test
     public void terminationReportWaitsForTimeoutSchedulerCallbackToExit() throws Exception {
         EventBus eventBus = new EventBus();
-        CountDownLatch schedulerCallbackStarted = new CountDownLatch(1);
+        CountDownLatch schedulerCallbackStarted = new CountDownLatch(2);
         CountDownLatch releaseSchedulerCallback = new CountDownLatch(1);
         AtomicReference<WebHarvestServiceImpl> serviceReference = new AtomicReference<>();
         eventBus.register(new Object() {
