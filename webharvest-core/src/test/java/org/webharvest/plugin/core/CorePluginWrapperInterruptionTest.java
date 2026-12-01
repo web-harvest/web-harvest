@@ -77,6 +77,65 @@ public class CorePluginWrapperInterruptionTest {
         assertInterruptionPropagates(new DefPlugin(), parent("def", properties));
     }
 
+    @Test
+    public void testXQueryPropagatesWrappedChildInterruptionFromParameterBody() throws Exception {
+        final String wrappedPluginId = "wrapped-interrupting-wrapper-test-issue111";
+        registry.registerMapping(null, WrappedInterruptingTestPlugin.class, wrappedPluginId);
+
+        DefaultPluginConfiguration expression = new DefaultPluginConfiguration(
+            "xq-expression", NAMESPACE, "xq-expression");
+        expression.setProperty("_textContent", "<ok/>");
+
+        DefaultPluginConfiguration parameter = new DefaultPluginConfiguration(
+            "xq-param", NAMESPACE, "xq-param");
+        parameter.setProperty("name", "input");
+        parameter.setProperty("type", "string");
+        PluginConfiguration child = new DefaultPluginConfiguration(
+            "wrapped-interrupting-child", NAMESPACE, wrappedPluginId);
+        parameter.setChildren(Collections.singletonList(child));
+
+        DefaultPluginConfiguration configuration = parent("xquery", Collections.<String, String>emptyMap());
+        configuration.setChildren(java.util.Arrays.<PluginConfiguration>asList(expression, parameter));
+
+        XQueryPlugin plugin = new XQueryPlugin();
+        plugin.initialize(configuration);
+        try {
+            plugin.execute(context);
+            fail("A wrapped child interruption must not be converted to an empty XQuery parameter");
+        } catch (InterruptedException expected) {
+            assertEquals(expected.getMessage(), "wrapped child cancellation");
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "The XQuery wrapper must restore the interrupt flag after cleanup");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    public static class WrappedInterruptingTestPlugin extends AbstractPlugin {
+        @Override
+        protected void doInitialize(PluginConfiguration configuration) {
+            // No initialization required by this test plugin.
+        }
+
+        @Override
+        protected Variable doExecute(DynamicScopeContext executionContext) {
+            // Simulate a provider that wraps cancellation and clears the interrupt flag.
+            Thread.interrupted();
+            throw new IllegalStateException("provider wrapper",
+                new InterruptedException("wrapped child cancellation"));
+        }
+
+        @Override
+        protected void doValidateConfiguration(PluginConfiguration configuration) {
+            // No configuration constraints.
+        }
+
+        @Override
+        public PluginMetadata getMetadata() {
+            return null;
+        }
+    }
+
     private void assertInterruptionPropagates(final Plugin plugin,
                                               final DefaultPluginConfiguration configuration)
             throws Exception {
