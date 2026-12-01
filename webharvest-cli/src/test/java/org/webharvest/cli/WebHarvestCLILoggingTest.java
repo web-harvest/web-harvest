@@ -61,14 +61,14 @@ public class WebHarvestCLILoggingTest {
     public void invalidProxyPortDoesNotWriteRejectedValueToDebugLog() throws Exception {
         Path outputFile = workingDirectory.resolve("invalid-option-output.log");
         Path propertiesFile = workingDirectory.resolve("invalid-option-log4j.properties");
-        String outputPath = outputFile.toAbsolutePath().toString().replace("\\\\", "\\\\\\\\");
-        String properties = "log4j.rootLogger=ERROR\\n"
-                + "log4j.logger.org.webharvest.cli=DEBUG, file\\n"
-                + "log4j.additivity.org.webharvest.cli=false\\n"
-                + "log4j.appender.file=org.apache.log4j.FileAppender\\n"
-                + "log4j.appender.file.File=" + outputPath + "\\n"
-                + "log4j.appender.file.Append=false\\n"
-                + "log4j.appender.file.layout=org.apache.log4j.PatternLayout\\n"
+        String outputPath = outputFile.toAbsolutePath().toString().replace("\\", "\\\\");
+        String properties = "log4j.rootLogger=ERROR\n"
+                + "log4j.logger.org.webharvest.cli=DEBUG, file\n"
+                + "log4j.additivity.org.webharvest.cli=false\n"
+                + "log4j.appender.file=org.apache.log4j.FileAppender\n"
+                + "log4j.appender.file.File=" + outputPath + "\n"
+                + "log4j.appender.file.Append=false\n"
+                + "log4j.appender.file.layout=org.apache.log4j.PatternLayout\n"
                 + "log4j.appender.file.layout.ConversionPattern=%p %c - %m%n";
         Files.write(propertiesFile, properties.getBytes(StandardCharsets.UTF_8));
 
