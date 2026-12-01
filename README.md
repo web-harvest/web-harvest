@@ -61,9 +61,19 @@ The project direction is to:
 2. stabilize a versioned public Plugin SPI, descriptor and discovery/registration contract;
 3. prove an independently built plugin outside the WebHarvest source tree;
 4. move company-maintained optional plugins to a separate Git repository and Maven release train only after those gates pass;
-5. evolve toward semantic-context-driven capability resolution in the runtime.
+5. evolve toward semantic-context-driven capability resolution in the runtime, keeping Core runtime contracts distinct from shared cross-application domain semantics.
 
 These are roadmap targets, not claims that the independent SPI, separate extensions repository or semantic runtime are already released. See [Project Direction and Architecture Roadmap](docs/PROJECT_DIRECTION.md) and [Plugin Author Guide](docs/PLUGIN_AUTHOR_GUIDE.md).
+
+### Product concepts and distribution terminology
+
+- **Capability** is a versioned contract describing behavior, typed inputs/outputs and constraints required by a workflow.
+- **Plugin** is an executable provider that implements one or more Capabilities. Plugin identity and Capability identity are distinct.
+- **Module** is a build/package unit; it may contain multiple Plugins and provider bindings.
+- **Pack** is a stable functional domain or value area. **Kit** composes Capabilities into a scenario or outcome.
+- **Distribution profile / extension bundle** is a technical grouping of compatible Modules or artifacts for installation and delivery. It is not a Pack or Kit.
+
+Core should own domain-neutral execution and data-operation contracts, not every application's shared domain vocabulary. Cross-application semantic contracts remain independently governed and versioned. See [Cross-Application Semantic and Functional Architecture](docs/CROSS_APPLICATION_SEMANTIC_ARCHITECTURE.md).
 
 ## Documentation
 

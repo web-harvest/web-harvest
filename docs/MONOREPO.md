@@ -42,6 +42,20 @@ webharvest-core ──────────────X optional modules / I
 
 Core owns the stable execution and plugin contracts. Clients and extensions consume those contracts. There must be no reverse dependency from Core to an optional integration.
 
+### Runtime, semantic and distribution terminology
+
+Core owns domain-neutral execution, data-operation and Capability contracts. Shared cross-application domain semantics remain in independently governed, versioned contracts; Core is not the authority for every application's domain vocabulary.
+
+Keep these identities distinct:
+
+- A **Capability** is a versioned behavior contract required by a workflow.
+- A **Plugin** is an executable provider that implements one or more Capabilities.
+- A **Module** is a build/package unit that can contain multiple Plugins.
+- A **Pack** is a stable functional domain/value area; a **Kit** composes Capabilities into a scenario or outcome.
+- A **distribution profile / extension bundle** groups compatible Modules/artifacts for installation and delivery. It is not a functional Pack or scenario Kit.
+
+The cross-application definitions are maintained in [Cross-Application Semantic and Functional Architecture](CROSS_APPLICATION_SEMANTIC_ARCHITECTURE.md).
+
 ## 4. Plugin classification policy
 
 Every shipped plugin implementation must be inventoried and assigned one of these roles:
