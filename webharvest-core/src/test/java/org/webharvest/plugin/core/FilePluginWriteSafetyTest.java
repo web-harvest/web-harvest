@@ -1,8 +1,10 @@
 package org.webharvest.plugin.core;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
@@ -51,6 +53,52 @@ public class FilePluginWriteSafetyTest {
 
             assertTrue(Arrays.equals(new byte[] {1, 2, 3, 4}, Files.readAllBytes(target)),
                     "Append must retain existing bytes and add the supplied bytes");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    public void appendMayLeaveWrittenPrefixWhenOutputFailsMidWrite() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-partial-append-");
+        Path target = directory.resolve("result.bin");
+        byte[] original = new byte[] {1, 2};
+        byte[] appended = new byte[] {3, 4};
+        Files.write(target, original);
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, appended, true, path -> new OutputStream() {
+                    private final OutputStream delegate = Files.newOutputStream(path,
+                            StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+
+                    @Override
+                    public void write(int value) throws IOException {
+                        delegate.write(value);
+                        throw new IOException("injected failure after append prefix");
+                    }
+
+                    @Override
+                    public void write(byte[] bytes, int offset, int length) throws IOException {
+                        delegate.write(bytes, offset, 1);
+                        delegate.flush();
+                        throw new IOException("injected failure after append prefix");
+                    }
+
+                    @Override
+                    public void close() throws IOException {
+                        delegate.close();
+                    }
+                });
+                fail("An output failure after writing a prefix must propagate");
+            } catch (IOException expected) {
+                assertTrue(expected.getMessage().contains("injected failure"),
+                        "The original append I/O failure must remain visible");
+            }
+
+            assertTrue(Arrays.equals(new byte[] {1, 2, 3}, Files.readAllBytes(target)),
+                    "Append I/O failure may leave the prefix already written to the target");
         } finally {
             Files.deleteIfExists(target);
             Files.deleteIfExists(directory);
