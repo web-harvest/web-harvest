@@ -1,5 +1,6 @@
 package org.webharvest.plugin.services;
 
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +36,7 @@ public class HttpServiceOperationLifecycleTest {
     private String baseUrl;
     private final CountDownLatch blockedRequestStarted = new CountDownLatch(1);
     private final CountDownLatch releaseBlockedRequest = new CountDownLatch(1);
+    private final AtomicInteger committedPostEffects = new AtomicInteger();
 
     @BeforeClass(alwaysRun = true)
     public void startServer() throws Exception {
@@ -62,6 +64,17 @@ public class HttpServiceOperationLifecycleTest {
             } catch (Exception ignored) {
                 // A timed-out client may close the connection before headers arrive.
             }
+        });
+        server.createContext("/post-commit-drop-response", exchange -> {
+            try (InputStream input = exchange.getRequestBody()) {
+                byte[] buffer = new byte[256];
+                while (input.read(buffer) != -1) {
+                    // Consume the complete request before committing the simulated effect.
+                }
+            }
+            committedPostEffects.incrementAndGet();
+            // The server-side effect is committed, but no HTTP status or response is sent.
+            exchange.close();
         });
         server.createContext("/blocked", exchange -> {
             exchange.sendResponseHeaders(200, 0);
@@ -141,6 +154,23 @@ public class HttpServiceOperationLifecycleTest {
             releaseBlockedRequest.countDown();
             executor.shutdownNow();
             executor.awaitTermination(3, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    public void postMayCommitServerSideEffectBeforeResponseConnectionIsLost() throws Exception {
+        try (HttpServiceImpl service = new HttpServiceImpl()) {
+            try {
+                service.request("POST", baseUrl + "/post-commit-drop-response", "payload",
+                    Map.of(), Duration.ofSeconds(3), null);
+                fail("A server that closes without a response must not produce HTTP success");
+            } catch (HttpServiceException expected) {
+                assertTrue(expected.getCause() != null,
+                    "The client failure should retain the transport-level cause");
+            }
+
+            assertEquals(committedPostEffects.get(), 1,
+                "The server-side effect was committed even though the client received no response");
         }
     }
 
