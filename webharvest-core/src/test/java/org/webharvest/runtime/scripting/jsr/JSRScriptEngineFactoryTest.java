@@ -36,6 +36,7 @@ package org.webharvest.runtime.scripting.jsr;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.fail;
 
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -141,6 +142,34 @@ public class JSRScriptEngineFactoryTest {
                             && cause.getMessage().contains("webHarvestSessionMethodCanary"),
                     "Only the expected undefined-method failure proves that the previous "
                             + "session's method is absent");
+        }
+    }
+
+    @Test
+    public void beanShellImportsDoNotLeakAcrossIndependentEvaluationsOnTheSameWorker() {
+        final ScriptSource firstScript = new ScriptSource(
+                "import java.util.concurrent.atomic.AtomicInteger; new AtomicInteger(7).get()",
+                ScriptingLanguage.BEANSHELL);
+        final Object firstResult = factory.getEngine(firstScript).evaluate(
+                new org.webharvest.runtime.ScraperContext(), firstScript);
+        assertTrue(firstResult instanceof Number,
+                "The first BeanShell evaluation must resolve its explicitly imported class");
+        assertEquals(((Number) firstResult).intValue(), 7);
+
+        // Reuse the same cached BeanShell interpreter on this worker, but with a fresh context.
+        // A retained import would make this unqualified class name resolvable in the next evaluation.
+        final ScriptSource secondScript = new ScriptSource(
+                "new AtomicInteger(8).get()", ScriptingLanguage.BEANSHELL);
+        try {
+            factory.getEngine(secondScript).evaluate(
+                    new org.webharvest.runtime.ScraperContext(), secondScript);
+            fail("A class import from the previous evaluation must not remain visible");
+        } catch (org.webharvest.exception.ScriptException undefinedImportInFreshNamespace) {
+            final Throwable cause = undefinedImportInFreshNamespace.getCause();
+            final String message = cause != null ? cause.getMessage()
+                    : undefinedImportInFreshNamespace.getMessage();
+            assertTrue(message != null && message.contains("AtomicInteger"),
+                    "Only the expected unresolved imported class proves that the import is absent");
         }
     }
 
