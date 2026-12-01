@@ -43,6 +43,26 @@ public class ScrapingHarvesterExecutionScopeTest {
     }
 
     @Test
+    public void directFactoryExecutionOwnsAndAdvancesItsGeneration() {
+        WebScraper scraper = mock(WebScraper.class);
+        ScrapingHarvester harvester = new ScrapingHarvester(
+                () -> scraper,
+                config -> new ScraperContext(),
+                null,
+                new ScraperScope(),
+                mock(Config.class),
+                null);
+
+        harvester.execute(context -> { });
+        long first = harvester.getExecutionGeneration();
+        assertTrue(first > 0L);
+
+        harvester.execute(context -> { });
+        long second = harvester.getExecutionGeneration();
+        assertTrue(second > first);
+    }
+
+    @Test
     public void reportsScopeCleanupFailureAfterSuccessfulExecution() {
         EventBus eventBus = new EventBus();
         ExecutionScopeContext executionScope = new ExecutionScopeContext();
