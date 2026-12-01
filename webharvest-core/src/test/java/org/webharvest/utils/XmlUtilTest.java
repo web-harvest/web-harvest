@@ -2,6 +2,12 @@ package org.webharvest.utils;
 
 import net.sf.saxon.Configuration;
 import net.sf.saxon.query.DynamicQueryContext;
+import net.sf.saxon.query.XQueryExpression;
+import net.sf.saxon.om.SequenceIterator;
+import net.sf.saxon.value.StringValue;
+import java.util.Properties;
+import java.util.concurrent.atomic.AtomicInteger;
+import static org.mockito.Mockito.*;
 import net.sf.saxon.query.StaticQueryContext;
 import org.testng.annotations.Test;
 import org.w3c.dom.Document;
@@ -149,6 +155,38 @@ public class XmlUtilTest {
         assertNotNull(result);
         // The pretty printed XML might format as self-closing tag: <root/>
         assertTrue(result.contains("root") && (result.contains("<root") || result.contains("<root/>")));
+    }
+
+
+    @Test
+    public void testCreateListOfXmlNodesInterruptiblyStopsAfterInterruptionDuringIteration() throws Exception {
+        Configuration configuration = new Configuration();
+        DynamicQueryContext dynamicContext = new DynamicQueryContext(configuration);
+        XQueryExpression expression = mock(XQueryExpression.class, RETURNS_DEEP_STUBS);
+        SequenceIterator iterator = mock(SequenceIterator.class);
+        AtomicInteger nextCalls = new AtomicInteger();
+
+        when(expression.iterator(dynamicContext)).thenReturn(iterator);
+        when(expression.getExecutable().getDefaultOutputProperties()).thenReturn(new Properties());
+        when(iterator.next()).thenAnswer(invocation -> {
+            if (nextCalls.getAndIncrement() == 0) {
+                Thread.currentThread().interrupt();
+                return new StringValue("first");
+            }
+            return null;
+        });
+
+        try {
+            XmlUtil.createListOfXmlNodesInterruptibly(expression, dynamicContext);
+            fail("Expected interruption after the first result item");
+        } catch (InterruptedException expected) {
+            assertEquals(nextCalls.get(), 1,
+                    "The iterator must not be advanced again after interruption");
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "The interrupted status must remain set");
+        } finally {
+            Thread.interrupted();
+        }
     }
 
     @Test
