@@ -17,13 +17,13 @@ public class XPathPluginInterruptionTest {
     private static final String XML = "<root><item>one</item><item>two</item></root>";
 
     @Test
-    public void xpathResultCollectionPropagatesInterruption() throws Exception {
+    public void xpathEvaluationPropagatesPreexistingInterruption() throws Exception {
         PluginConfiguration configuration = Mockito.mock(PluginConfiguration.class);
         DynamicScopeContext context = Mockito.mock(DynamicScopeContext.class);
         when(configuration.getProperty("expression")).thenReturn("//item");
         when(configuration.getProperty("type")).thenReturn("xpath");
 
-        XPathPlugin plugin = new XmlBackedXPathPlugin();
+        XPathPlugin plugin = new PreInterruptedXPathPlugin();
         plugin.initialize(configuration);
 
         try {
@@ -74,7 +74,7 @@ public class XPathPluginInterruptionTest {
         }
     }
 
-    private static final class XmlBackedXPathPlugin extends XPathPlugin {
+    private static final class PreInterruptedXPathPlugin extends XPathPlugin {
         @Override
         protected Variable getXmlContent(DynamicScopeContext context) {
             Thread.currentThread().interrupt();
