@@ -38,14 +38,31 @@ import org.webharvest.Harvester;
 public final class ScraperExecutionPausedEvent implements HarvesterEvent{
 
     private final Harvester harvester;
+    private final long executionGeneration;
 
     public ScraperExecutionPausedEvent(final Harvester harvester) {
+        this(harvester, harvester != null ? harvester.getExecutionGeneration() : -1L);
+    }
+
+    /**
+     * Creates an event with the generation captured when the command was issued.
+     *
+     * @param harvester execution owner
+     * @param executionGeneration generation captured by the command initiator
+     */
+    public ScraperExecutionPausedEvent(final Harvester harvester, final long executionGeneration) {
         this.harvester = harvester;
+        this.executionGeneration = executionGeneration;
     }
 
     @Override
     public Harvester getHarvester() {
         return harvester;
+    }
+
+    @Override
+    public long getExecutionGeneration() {
+        return executionGeneration;
     }
 
 }

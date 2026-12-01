@@ -10,15 +10,108 @@ import org.webharvest.ioc.ScraperScope;
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 /** Failure-path tests for the default Harvester execution-scope boundary. */
 public class ScrapingHarvesterExecutionScopeTest {
+
+    @Test
+    public void executionGenerationsIncreaseAndRejectOverlappingRuns() {
+        ScrapingHarvester harvester = createHarvester(
+                new ExecutionScopeContext(), new EventBus(), new ThrowingSubscriber(
+                    new IllegalStateException("unused")), mock(WebScraper.class));
+
+        long first = harvester.beginExecutionGeneration();
+        assertEquals(harvester.getExecutionGeneration(), first);
+        try {
+            harvester.beginExecutionGeneration();
+            fail("Overlapping executions on one Harvester must be rejected");
+        } catch (IllegalStateException expected) {
+            // Expected: one Harvester instance has one active execution route.
+        }
+        harvester.endExecutionGeneration(first);
+
+        long second = harvester.beginExecutionGeneration();
+        assertTrue(second > first);
+        harvester.endExecutionGeneration(second);
+    }
+
+    @Test
+    public void directExecutionRejectsConcurrentUseOfTheSameHarvester() throws Exception {
+        CountDownLatch scraperEntered = new CountDownLatch(1);
+        CountDownLatch releaseScraper = new CountDownLatch(1);
+        AtomicReference<Throwable> firstFailure = new AtomicReference<>();
+        WebScraper scraper = mock(WebScraper.class);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            scraperEntered.countDown();
+            releaseScraper.await();
+            return null;
+        }).when(scraper).execute(org.mockito.ArgumentMatchers.any(DynamicScopeContext.class));
+
+        ScrapingHarvester harvester = new ScrapingHarvester(
+                () -> scraper,
+                config -> new ScraperContext(),
+                null,
+                new ScraperScope(),
+                mock(Config.class),
+                null);
+
+        Thread firstExecution = new Thread(() -> {
+            try {
+                harvester.execute(context -> { });
+            } catch (Throwable failure) {
+                firstFailure.set(failure);
+            }
+        });
+        firstExecution.start();
+        try {
+            assertTrue(scraperEntered.await(5, TimeUnit.SECONDS));
+            try {
+                harvester.execute(context -> { });
+                fail("A second thread must not execute the same Harvester concurrently");
+            } catch (IllegalStateException expected) {
+                // Expected: the first execution owns this Harvester generation.
+            }
+        } finally {
+            releaseScraper.countDown();
+        }
+        firstExecution.join(5000L);
+
+        assertFalse(firstExecution.isAlive());
+        assertNull(firstFailure.get());
+    }
+
+    @Test
+    public void directFactoryExecutionOwnsAndAdvancesItsGeneration() {
+        WebScraper scraper = mock(WebScraper.class);
+        ScrapingHarvester harvester = new ScrapingHarvester(
+                () -> scraper,
+                config -> new ScraperContext(),
+                null,
+                new ScraperScope(),
+                mock(Config.class),
+                null);
+
+        harvester.execute(context -> { });
+        long first = harvester.getExecutionGeneration();
+        assertTrue(first > 0L);
+
+        harvester.execute(context -> { });
+        long second = harvester.getExecutionGeneration();
+        assertTrue(second > first);
+    }
 
     @Test
     public void reportsScopeCleanupFailureAfterSuccessfulExecution() {

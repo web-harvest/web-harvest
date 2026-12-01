@@ -55,4 +55,17 @@ public interface HarvesterEvent {
      */
     Harvester getHarvester();
 
+    /**
+     * Returns the execution generation captured when this event was created.
+     *
+     * <p>Negative values mean that a legacy/custom event cannot identify its
+     * generation. Such events are accepted only for legacy Harvesters that
+     * report generation zero.</p>
+     *
+     * @return captured generation, or a negative value when unavailable
+     */
+    default long getExecutionGeneration() {
+        return -1L;
+    }
+
 }

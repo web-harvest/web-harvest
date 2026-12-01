@@ -47,6 +47,7 @@ public final class ScraperExecutionExitEvent implements HarvesterEvent {
     private final Harvester harvester;
 
     private final String message;
+    private final long executionGeneration;
 
     /**
      * Constructs {@link ScraperExecutionExitEvent} accepting cause of of
@@ -66,16 +67,34 @@ public final class ScraperExecutionExitEvent implements HarvesterEvent {
      * @param message cause of execution's exit; must not be null
      */
     public ScraperExecutionExitEvent(final Harvester harvester, final String message) {
+        this(harvester, harvester != null ? harvester.getExecutionGeneration() : -1L, message);
+    }
+
+    /**
+     * Constructs an exit event with the generation captured when the exit was requested.
+     *
+     * @param harvester execution owner
+     * @param executionGeneration generation captured by the command initiator
+     * @param message cause of execution's exit
+     */
+    public ScraperExecutionExitEvent(final Harvester harvester, final long executionGeneration,
+            final String message) {
         if (message == null) {
             throw new IllegalArgumentException("Message must not be null.");
         }
         this.harvester = harvester;
+        this.executionGeneration = executionGeneration;
         this.message = message;
     }
 
     @Override
     public Harvester getHarvester() {
         return harvester;
+    }
+
+    @Override
+    public long getExecutionGeneration() {
+        return executionGeneration;
     }
 
     /**

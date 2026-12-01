@@ -89,7 +89,17 @@ public final class HarvesterEventSink implements EventSink {
         if (event == null) {
             throw new IllegalArgumentException("Event is requried");
         }
-        final EventBus eventBus = registry.lookup(event.getHarvester());
+        final Harvester harvester = event.getHarvester();
+        if (harvester == null) {
+            throw new IllegalArgumentException("Event Harvester is required");
+        }
+        final long activeGeneration = harvester.getExecutionGeneration();
+        final long eventGeneration = event.getExecutionGeneration();
+        if (eventGeneration < 0L ? activeGeneration != 0L : eventGeneration != activeGeneration) {
+            throw new IllegalStateException("Event execution generation does not match the current Harvester generation");
+        }
+
+        final EventBus eventBus = registry.lookup(harvester);
         if (eventBus == null) {
             throw new IllegalStateException("Cound not find event bus");
         }

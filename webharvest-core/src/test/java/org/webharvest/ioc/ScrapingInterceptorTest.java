@@ -84,6 +84,8 @@ public class ScrapingInterceptorTest {
         verify(owningInjector).getInstance(ScrapingInterceptor.ScrapingAwareHelper.class);
         verify(owningInjector).getInstance(AttributeHolder.class);
         verify(owningInjector).getInstance(ExecutionScopeContext.class);
+        verify(harvester).beginExecutionGeneration();
+        verify(harvester).endExecutionGeneration(0L);
         verifyNoInteractions(unrelatedInjector);
     }
 
