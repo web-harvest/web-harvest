@@ -38,15 +38,34 @@ public class XPathPluginInterruptionTest {
 
     @Test
     public void cssEvaluationPropagatesInterruption() throws Exception {
-        XPathPlugin plugin = new XPathPlugin();
-        Thread.currentThread().interrupt();
+        PluginConfiguration configuration = Mockito.mock(PluginConfiguration.class);
+        DynamicScopeContext context = Mockito.mock(DynamicScopeContext.class);
+        when(configuration.getProperty("expression")).thenReturn("item");
+        when(configuration.getProperty("type")).thenReturn("css");
+
+        XPathPlugin plugin = new CssInterruptingXPathPlugin();
+        plugin.initialize(configuration);
+
         try {
-            plugin.evaluateCssSelector(XML, "item");
+            plugin.execute(context);
             fail("Expected CSS evaluation to propagate interruption");
         } catch (InterruptedException expected) {
-            // Expected: CSS cancellation must not be wrapped as a selector failure.
+            // Expected: CSS cancellation must reach the plugin execution boundary.
         } finally {
             Thread.interrupted();
+        }
+    }
+
+    private static final class CssInterruptingXPathPlugin extends XPathPlugin {
+        @Override
+        protected Variable getXmlContent(DynamicScopeContext context) {
+            return new NodeVariable(XML);
+        }
+
+        @Override
+        protected Variable evaluateCssSelector(String htmlContent, String cssSelector) {
+            Thread.currentThread().interrupt();
+            return super.evaluateCssSelector(htmlContent, cssSelector);
         }
     }
 
