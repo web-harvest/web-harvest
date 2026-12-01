@@ -136,6 +136,11 @@ public class JSRScriptEngineFactoryTest {
                     "A method defined by a previous session must not remain visible to the next session");
         } catch (org.webharvest.exception.ScriptException undefinedInFreshNamespace) {
             // A provider may reject the unknown method instead of returning null.
+            final Throwable cause = undefinedInFreshNamespace.getCause();
+            assertTrue(cause != null && cause.getMessage() != null
+                            && cause.getMessage().contains("webHarvestSessionMethodCanary"),
+                    "Only the expected undefined-method failure proves that the previous "
+                            + "session's method is absent");
         }
     }
 
