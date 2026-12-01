@@ -101,7 +101,8 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
             throw new IllegalArgumentException("Harvester is required");
         }
         final EventBus eventBus = provider.get();
-        final HarvesterRoute route = new HarvesterRoute(harvester, eventBus);
+        final HarvesterRoute route = new HarvesterRoute(
+            harvester, eventBus, harvester.getExecutionGeneration());
         if (routes.putIfAbsent(harvester, route) != null) {
             throw new IllegalStateException("Harvester already has an active or draining event route");
         }
@@ -162,6 +163,11 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         }
         final HarvesterRoute route = routes.get(event.getHarvester());
         if (route == null) {
+            return;
+        }
+        final long eventGeneration = event.getExecutionGeneration();
+        if (eventGeneration < 0L ? route.executionGeneration != 0L
+                : eventGeneration != route.executionGeneration) {
             return;
         }
         final EventBus activeBus = registry.lookup(event.getHarvester());
@@ -240,13 +246,15 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
     private final class HarvesterRoute {
         private final Harvester harvester;
         private final EventBus eventBus;
+        private final long executionGeneration;
         private RouteState state = RouteState.STARTING;
         private boolean unbound;
         private int activeDispatches;
 
-        private HarvesterRoute(Harvester harvester, EventBus eventBus) {
+        private HarvesterRoute(Harvester harvester, EventBus eventBus, long executionGeneration) {
             this.harvester = harvester;
             this.eventBus = eventBus;
+            this.executionGeneration = executionGeneration;
         }
 
         private synchronized boolean activate() {
