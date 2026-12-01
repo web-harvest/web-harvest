@@ -211,7 +211,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
     }
 
     @Test
-    public void terminationReportWaitsForTimeoutSchedulerCallbackToExit() throws Exception {
+    public void terminationReportWaitsForServiceOwnedExecutorsToExit() throws Exception {
         EventBus eventBus = new EventBus();
         CountDownLatch schedulerCallbackStarted = new CountDownLatch(2);
         CountDownLatch releaseSchedulerCallback = new CountDownLatch(1);
@@ -273,7 +273,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             assertFalse(pending.isTimeoutSchedulerTerminated(),
                 "The service-owned scheduler must remain observable while its callback is still running");
             assertFalse(pending.isComplete(),
-                "The unified report must not claim completion while a service-owned scheduler callback remains active");
+                "The unified report must not claim completion while service-owned executor callbacks remain active");
 
             releaseSchedulerCallback.countDown();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
