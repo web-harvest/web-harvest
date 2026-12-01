@@ -269,7 +269,9 @@ public class ExecutionManagerWebSocketTest {
         Session session = client.connect(wsClient, wsUri, new ClientUpgradeRequest()).get(10, TimeUnit.SECONDS);
         
         // Submit execution
-        executionManager.submit(request);
+        // Match the production WebSocket flow: do not start execution until the
+        // server has registered the connected client and can stream its output.
+        executionManager.submitWithWebSocketWait(request);
         
         // Wait for completion (max 30 seconds)
         boolean completed = capture.latch.await(30, TimeUnit.SECONDS);
