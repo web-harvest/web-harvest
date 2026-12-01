@@ -8,6 +8,8 @@ For current project direction and contribution guidance, start here:
 - [Plugin Author Guide](PLUGIN_AUTHOR_GUIDE.md) — target external plugin contract, discovery and compatibility expectations; explicitly marks what is not yet stable.
 - [Monorepo and Module Boundary Policy](MONOREPO.md) — current Maven modules, dependency direction and future repository extraction gates.
 - [Plugin Inventory](PLUGIN_INVENTORY.md) — preliminary source-backed registration/discovery baseline; not yet an approved Core membership list.
+- [Plugin Registry Generation Design](PLUGIN_REGISTRY_GENERATION_DESIGN.md) — proposed runtime-owned immutable registry generations, plugin construction and XML dispatch boundaries.
+- [Historical XML Dialect Compatibility Audit](WEBHARVEST_XML_DIALECT_COMPATIBILITY_AUDIT.md) — bounded XML grammar/namespace compatibility findings, separate from the completed parser XXE hardening.
 - [Contributor Guide](../CONTRIBUTING.md) — branches, bug fixes, CI, review and evidence expectations.
 - [Workflow Security Model](SECURITY.md) — trust boundaries for executable XML, scripts, nested includes and the embedded IDE.
 - [Groovy Runtime Migration Notes](GROOVY_RUNTIME_MIGRATION.md) — production Groovy baseline and compatibility guidance.
