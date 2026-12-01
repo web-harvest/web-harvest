@@ -566,6 +566,7 @@ public class XPathPlugin extends AbstractPlugin {
                 LOGGER.warn("No HTML content for CSS selector");
                 return EmptyVariable.INSTANCE;
             }
+            checkInterrupted();
             return evaluateCssSelector(html.toString(), expression);
         }
         
@@ -606,7 +607,7 @@ public class XPathPlugin extends AbstractPlugin {
                 xpathExpression = attEntry.getValue();
                 // v2.2.x ULTRA-LEAN: Compile XQuery directly (XQueryExpressionPool removed)
                 XQueryExpression exp = sqc.compileQuery(xpathExpression);
-                ListVariable xpathResult = XmlUtil.createListOfXmlNodes(exp, dynamicContext);
+                ListVariable xpathResult = XmlUtil.createListOfXmlNodesInterruptibly(exp, dynamicContext);
                 context.setLocalVar(varName, xpathResult);
             }
             
@@ -615,11 +616,13 @@ public class XPathPlugin extends AbstractPlugin {
                 xpathExpression = expression;
                 // v2.2.x ULTRA-LEAN: Compile XQuery directly (XQueryExpressionPool removed)
                 XQueryExpression exp = sqc.compileQuery(xpathExpression);
-                return XmlUtil.createListOfXmlNodes(exp, dynamicContext);
+                return XmlUtil.createListOfXmlNodesInterruptibly(exp, dynamicContext);
             } else {
                 return EmptyVariable.INSTANCE;
             }
             
+        } catch (InterruptedException interrupted) {
+            throw interrupted;
         } catch (XPathException e) {
             LOGGER.error("Failed to evaluate XPath expression: {}", e.getMessage(), e);
             throw new ScraperXPathException("Error parsing XPath expression (XPath = [" + expression + "])!", e);
@@ -676,13 +679,14 @@ public class XPathPlugin extends AbstractPlugin {
      * @param cssSelector CSS selector expression
      * @return Variable containing results (null for now - minimal impl)
      */
-    protected Variable evaluateCssSelector(String htmlContent, String cssSelector) {
+    protected Variable evaluateCssSelector(String htmlContent, String cssSelector) throws InterruptedException {
         // TDD GREEN Cycle 3: Real implementation with jsoup
         LOGGER.info("Bug #13: CSS Selector '{}' on HTML content", cssSelector);
         
         try {
             // Parse HTML with jsoup (use fully qualified name to avoid conflict with org.w3c.dom.Document)
             org.jsoup.nodes.Document document = Jsoup.parse(htmlContent);
+            checkInterrupted();
             
             // Apply CSS selector
             Elements elements = document.select(cssSelector);
@@ -695,6 +699,7 @@ public class XPathPlugin extends AbstractPlugin {
             // Collect text from all matched elements
             List<Variable> results = new ArrayList<>();
             for (Element element : elements) {
+                checkInterrupted();
                 String text = element.text().trim();
                 if (!text.isEmpty()) {
                     results.add(new NodeVariable(text));
@@ -704,10 +709,18 @@ public class XPathPlugin extends AbstractPlugin {
             LOGGER.debug("CSS Selector matched {} elements", results.size());
             return new ListVariable(results);
             
+        } catch (InterruptedException interrupted) {
+            throw interrupted;
         } catch (Exception e) {
             LOGGER.error("Error applying CSS selector: " + cssSelector, e);
             throw new RuntimeException("CSS Selector error: " + e.getMessage(), e);
         }
     }
     
+    private static void checkInterrupted() throws InterruptedException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("XPath execution interrupted");
+        }
+    }
+
 }
