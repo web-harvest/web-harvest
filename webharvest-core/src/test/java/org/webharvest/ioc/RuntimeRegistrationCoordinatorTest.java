@@ -545,6 +545,57 @@ public class RuntimeRegistrationCoordinatorTest {
     }
 
     @Test
+    public void closeAsyncStageCannotBeCompletedOrCancelledByCaller() throws Exception {
+        CountDownLatch unregisterStarted = new CountDownLatch(1);
+        CountDownLatch releaseUnregister = new CountDownLatch(1);
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                unregisterStarted.countDown();
+                try {
+                    if (!releaseUnregister.await(2, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting to release test unregister");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Test unregister was interrupted", interrupted);
+                }
+                super.unregister(subscriber);
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        coordinator.registerSubscriber(new Subscriber());
+
+        try {
+            java.util.concurrent.CompletionStage<Void> exposed = coordinator.closeAsync();
+            assertTrue(unregisterStarted.await(2, TimeUnit.SECONDS),
+                "Asynchronous retirement must reach the controlled unregister");
+
+            java.util.concurrent.CompletableFuture<Void> completionView = exposed.toCompletableFuture();
+            java.util.concurrent.CompletableFuture<Void> cancellationView =
+                coordinator.closeAsync().toCompletableFuture();
+            assertTrue(completionView.complete(null),
+                "The caller-owned CompletableFuture view should be independently completable");
+            assertTrue(cancellationView.cancel(true),
+                "The caller-owned CompletableFuture view should be independently cancellable");
+
+            java.util.concurrent.CompletableFuture<Void> internalView =
+                coordinator.closeAsync().toCompletableFuture();
+            assertFalse(internalView.isDone(),
+                "Mutating returned stages must not report registration retirement before unregister completes");
+            assertEquals(coordinator.getSubscriberRegistrationCount(), 1);
+
+            releaseUnregister.countDown();
+            internalView.get(2, TimeUnit.SECONDS);
+            assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
+        } finally {
+            releaseUnregister.countDown();
+        }
+    }
+
+    @Test
     public void closeIsIdempotentAndRejectsNewRegistrations() {
         com.google.common.eventbus.EventBus eventBus = new com.google.common.eventbus.EventBus();
         RuntimeRegistrationCoordinator coordinator =
