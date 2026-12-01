@@ -1,52 +1,50 @@
-# Remaining local work after branch cleanup
+# Remaining branch-cleanup decisions
 
-## Done in this campaign
-- Local DELETE branches removed (including worktree-bound after worktree removal)
-- Architectural KEEP refs present locally
-- ARCHIVE extract for `08-integration-architecture-audit.md` saved
-- No remote deletions (still out of original mandatory scope unless owner expands)
+## Completed in the 2026-12-01 campaign
 
-## Still remaining — requires owner / follow-up decisions
+- Local branches classified as DELETE were removed after worktree/dependency checks.
+- **45 remote branches were deleted**; the exact names are recorded in `remote-deleted.txt`.
+- The remote deletion list was independently counted: 45 entries.
+- `2.2.x` was retained as ARCHIVE by explicit owner decision; do not delete without a later explicit decision.
+- Architectural KEEP refs and their knowledge extracts were preserved.
 
-### 1. ARCHIVE — release line (owner decision 2026-12-01)
-- `2.2.x` — **retained as archival**. Do not permanently delete locally or on GitHub unless a later explicit owner decision supersedes this.
+## Retained architectural references
 
-### 2. KEEP — architecture (do not merge casually)
-- `feature/core-execution-spi`
-- `runtime/context-identity-propagation`
-- Concept extracts already under `reports/branch-cleanup/`.
+- `feature/core-execution-spi` — candidate execution SPI; architecture decision required before merge.
+- `runtime/context-identity-propagation` — do not introduce a parallel identity/ThreadLocal model without an explicit decision.
+- `stabilization/comprehensive-cleanup-20261113` — historical architecture report preserved as an extract; branch remains ARCHIVE pending owner acceptance of the extract.
 
-### 3. ARCHIVE — historical
-- `stabilization/comprehensive-cleanup-20261113`
-- Unique report extracted; branch may be deleted only after owner accepts the extract as sufficient.
+## Local REVIEW items
 
-### 4. REVIEW — unique local content not on main
-Extracts in this directory preserve the knowledge if branches are later retired.
+These are not deletion candidates until their unique content is either ported, explicitly rejected, or preserved and accepted:
 
-#### `ci/bootstrap`
-- Adds `.github/workflows/core-ci.yml` and `full-build.yml` (absent on main).
-- Also touches `webharvest-core/pom.xml` Surefire/Failsafe split.
-- Main already has a broader workflow set (`semantic-core-ci`, optional module CI, osv, etc.) but **not these two workflow files**.
-- Decision: port useful jobs into current CI design, or discard as superseded experiment.
+### `ci/bootstrap`
+- Adds `.github/workflows/core-ci.yml` and `full-build.yml`, absent from main at audit time.
+- Also changes the Surefire/Failsafe split in `webharvest-core/pom.xml`.
+- Decide whether useful jobs should be ported into the current CI design.
 
-#### `implementation/issue-63-ci-event-deduplication`
-- Narrows `semantic-core-ci.yml` push triggers to avoid duplicate push+PR runs on `implementation/**`.
-- Current main still triggers push on `implementation/**` (duplicate-run risk remains).
-- Decision: open a bounded PR from current main with this policy, or reject.
+### `implementation/issue-63-ci-event-deduplication`
+- Narrows `semantic-core-ci.yml` push triggers to reduce duplicate push/PR runs.
+- Compare with current workflow before deciding whether to port.
 
-#### `stabilization/ts-validation-25-26-27`
-- Unique TS/Jest stabilization, `typescript-validation.yml`, and docs:
-  - `docs/FRONTEND_JEST_TRIAGE.md`
-  - `docs/IDE_FRONTEND_WORKSPACE.md`
-  - `docs/TYPESCRIPT_VALIDATION_ARCHITECTURE.md`
-- Overlaps `ci/bootstrap` commits; also has package/frontend changes not tip-matched to main.
-- Decision: port as a dedicated issue/PR stack, or archive extracts and drop branch.
+### `stabilization/ts-validation-25-26-27`
+- Contains unique TypeScript/Jest validation workflow and frontend documentation.
+- Overlaps `ci/bootstrap`; requires a bounded equivalence/porting review.
 
-### 5. Remote backlog
-- **DELETE remotes cleaned 2026-12-01:** 45 deleted (see `remote-deleted.txt`). Origin refs ~146 → ~101.
-- Remaining remotes are mostly **REVIEW** (large runtime/lifecycle stacks) — need dedicated equivalence audits before further remote deletes.
-- Confirm GitHub default branch is `main`.
+## Remote REVIEW backlog
 
-### 6. Working-tree clutter
-- Untracked: `reports/branch-cleanup/`, `reports/branch-cleanup-20261128/`
-- Nested leftover `tmp-*` dirs (nested `.git`) — safe to remove as junk.
+The 45 confirmed deletions do not authorize further bulk cleanup. Remaining runtime/lifecycle and architecture branches must be audited by topic, including ancestry, patch equivalence, changed paths, dependencies and current main behavior. Do not delete based on age, naming or apparent overlap.
+
+Priority audit groups:
+1. Resource ledger, leases, bounded close/retirement and shutdown.
+2. Execution owner/context, session quiescence, termination disposition and worker exit.
+3. EventBus/listener ownership and runtime retirement.
+4. Plugin registry generations, XML configuration and global parameter/secret-provider design.
+5. CI, frontend validation and distribution/SBOM branches.
+
+## Evidence and scope notes
+
+- The branch audit records the pre-cleanup inventory and classification snapshot; it is not a live branch count.
+- `remote-deleted.txt` is the authoritative per-branch deletion record for this campaign.
+- Local worktree paths and temporary-directory observations are intentionally omitted from the published report.
+- This document is a decision queue, not an instruction to delete remaining REVIEW branches.
