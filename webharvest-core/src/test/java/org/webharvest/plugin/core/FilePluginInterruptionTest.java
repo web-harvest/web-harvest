@@ -55,6 +55,49 @@ public class FilePluginInterruptionTest {
     }
 
     @Test
+    public void interruptedTemplateEvaluationIsNotSwallowedAsLiteralContent() throws Exception {
+        CorePluginsRegistrar.registerCorePlugins();
+
+        Path output = Paths.get("target", "test-output",
+                "file-template-interrupted-" + UUID.randomUUID() + ".txt");
+        DefaultPluginConfiguration file = new DefaultPluginConfiguration("file", CORE_NAMESPACE, "file");
+        file.setProperty("path", output.toString());
+        file.setProperty("action", "write");
+        file.setProperty("type", "text");
+        file.setProperty("charset", "UTF-8");
+
+        // Keep the template as the file's raw body text. A <text> child would
+        // evaluate it before FilePlugin's fallback template-evaluation path.
+        file.setProperty("_textContent", "${interruptedCanary}");
+
+        ScraperContext context = new ScraperContext() {
+            @Override
+            public org.webharvest.runtime.scripting.ScriptEngineFactory getScriptEngineFactory() {
+                return script -> (executionContext, source) -> {
+                    throw new IllegalStateException("script engine aborted",
+                            new InterruptedException("controlled template interruption"));
+                };
+            }
+        };
+        context.setScriptingLanguage(org.webharvest.runtime.scripting.ScriptingLanguage.BEANSHELL);
+
+        FilePlugin plugin = new FilePlugin();
+        plugin.initialize(file);
+        try {
+            plugin.execute(context);
+            fail("An interrupted template evaluation must not fall back to writing the unevaluated template");
+        } catch (InterruptedException expected) {
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "The interrupt flag must be restored when a script engine wraps interruption");
+        } finally {
+            Thread.interrupted();
+            Files.deleteIfExists(output);
+        }
+
+        assertFalse(Files.exists(output), "No file should be published after interrupted template evaluation");
+    }
+
+    @Test
     public void preInterruptedReadIsPropagatedInsteadOfEmptySuccess() throws Exception {
         Path input = Files.createTempFile("file-read-interrupted-", ".txt");
         Files.write(input, "content".getBytes(java.nio.charset.StandardCharsets.UTF_8));
