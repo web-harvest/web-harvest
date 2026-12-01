@@ -64,6 +64,37 @@ public interface Harvester {
     DynamicScopeContext execute(ContextInitCallback callback);
 
     /**
+     * Begins one execution generation for this Harvester.
+     *
+     * <p>Implementations that support reusable execution instances should return
+     * a strictly increasing positive generation and reject overlapping runs.
+     * The compatibility default keeps legacy implementations on generation zero.</p>
+     *
+     * @return the generation assigned to this execution
+     */
+    default long beginExecutionGeneration() {
+        return getExecutionGeneration();
+    }
+
+    /**
+     * Returns the generation of the most recently started execution.
+     *
+     * @return a positive generation when supported, or zero for legacy implementations
+     */
+    default long getExecutionGeneration() {
+        return 0L;
+    }
+
+    /**
+     * Ends the specified execution generation after its event route has drained.
+     *
+     * @param generation generation returned by {@link #beginExecutionGeneration()}
+     */
+    default void endExecutionGeneration(long generation) {
+        // Compatibility default for legacy Harvester implementations.
+    }
+
+    /**
      * Context initialization callback that is invoked for all newly created
      * context objects shortly before of scraping session. This creates
      * opportunity to set attributes that are taken into account in scraping
