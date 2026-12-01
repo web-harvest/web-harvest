@@ -106,6 +106,7 @@ public class JSRScriptEngineFactoryTest {
             throw new AssertionError("JavaScript provider failed to evaluate a basic expression", e);
         }
     }
+
     @Test
     public void engineStateDoesNotLeakAcrossIndependentEvaluationsOnTheSameWorker() {
         assertNoPreviousEvaluationState(ScriptingLanguage.BEANSHELL);
@@ -130,7 +131,7 @@ public class JSRScriptEngineFactoryTest {
                     new org.webharvest.runtime.ScraperContext(), secondScript);
             assertTrue(!canary.equals(secondResult),
                     "A previous evaluation's script namespace must not survive into the next " + language + " evaluation");
-        } catch (RuntimeException undefinedInFreshNamespace) {
+        } catch (org.webharvest.exception.ScriptException undefinedInFreshNamespace) {
             // A provider may report an unknown variable instead of returning null.
         }
     }
