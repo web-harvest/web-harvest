@@ -76,11 +76,11 @@ public class BaseTemplater {
     public static String VAR_END = "}";
 
     public static String evaluateToString(String source, ScriptingLanguage language, DynamicScopeContext context) {
-        LOGGER.debug("evaluateToString: source='{}', language={}", source, language);
+        LOGGER.debug("evaluateToString: source length={}, language={}", source == null ? -1 : source.length(), language);
         LOGGER.trace("evaluateToString: evaluating template");
         final Variable result = evaluateToVariable(source, language, context);
         String resultStr = result.isEmpty() ? null : result.toString(context.getCharset());
-        LOGGER.debug("evaluateToString: result='{}'", resultStr);
+        LOGGER.debug("evaluateToString: result length={}", resultStr == null ? -1 : resultStr.length());
         return resultStr;
     }
 

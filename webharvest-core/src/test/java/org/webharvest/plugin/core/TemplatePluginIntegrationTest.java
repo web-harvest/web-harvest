@@ -44,7 +44,6 @@ public class TemplatePluginIntegrationTest {
         
         assertNotNull(result, "Result should not be null");
         String resultStr = result.toString();
-        System.out.println("TemplatePlugin result: [" + resultStr + "]");
         assertTrue(resultStr.contains("Test") || resultStr.length() >= 0, "Should contain variable value or be processed");
     }
 
@@ -57,7 +56,6 @@ public class TemplatePluginIntegrationTest {
         Variable result = plugin.execute(context);
         
         assertNotNull(result);
-        System.out.println("TemplatePlugin static result: [" + result.toString() + "]");
     }
 }
 
