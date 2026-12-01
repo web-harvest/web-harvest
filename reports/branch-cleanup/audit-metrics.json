@@ -83,7 +83,7 @@
       ],
       "file_count": 3,
       "upstream": "origin/docs/agent-branch-lifecycle-reuse",
-      "worktree": "/Users/robertbala/src/web-harvest-git"
+      "worktree": "local worktree (path omitted)"
     },
     {
       "name": "fix/jacoco-branch-coverage-repair",
@@ -100,7 +100,7 @@
       "files_changed_vs_main": [],
       "file_count": 0,
       "upstream": "",
-      "worktree": "/Users/robertbala/src/web-harvest-jacoco-repair-wt"
+      "worktree": "local worktree (path omitted)"
     },
     {
       "name": "implementation/issue-48-visual-palette-contract",
@@ -117,7 +117,7 @@
       "files_changed_vs_main": [],
       "file_count": 0,
       "upstream": "",
-      "worktree": "/Users/robertbala/src/web-harvest-stack-repair-wt"
+      "worktree": "local worktree (path omitted)"
     },
     {
       "name": "implementation/issue-63-ci-event-deduplication",
@@ -155,7 +155,7 @@
       "files_changed_vs_main": [],
       "file_count": 0,
       "upstream": "origin/integration/main-cutover-20261113",
-      "worktree": "/Users/robertbala/src/web-harvest-option-b-integration-wt"
+      "worktree": "local worktree (path omitted)"
     },
     {
       "name": "maintenance/issue-77-gitleaks-remediation",
@@ -246,7 +246,7 @@
       ],
       "file_count": 3,
       "upstream": "origin/stabilization/comprehensive-cleanup-20261113",
-      "worktree": "/Users/robertbala/src/web-harvest-stabilization-wt"
+      "worktree": "local worktree (path omitted)"
     },
     {
       "name": "stabilization/ts-validation-25-26-27",
