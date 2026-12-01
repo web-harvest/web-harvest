@@ -34,7 +34,6 @@ public class XPathPluginInterruptionTest {
         XPathPlugin plugin = new XmlBackedXPathPlugin();
         plugin.initialize(configuration);
 
-        Thread.currentThread().interrupt();
         try {
             plugin.execute(context);
             fail("Expected interruption to escape XPathPlugin without being wrapped");
@@ -49,6 +48,7 @@ public class XPathPluginInterruptionTest {
     private static final class XmlBackedXPathPlugin extends XPathPlugin {
         @Override
         protected Variable getXmlContent(DynamicScopeContext context) {
+            Thread.currentThread().interrupt();
             return new NodeVariable(XML);
         }
     }
