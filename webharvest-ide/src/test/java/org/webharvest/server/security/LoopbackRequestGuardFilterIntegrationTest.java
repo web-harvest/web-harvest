@@ -9,9 +9,15 @@ import org.eclipse.jetty.ee9.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee9.servlet.ServletHolder;
 import org.testng.annotations.Test;
 
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.testng.Assert.assertEquals;
@@ -20,6 +26,10 @@ import static org.testng.Assert.assertTrue;
 
 /** Integration tests for the production loopback/origin guard on privileged routes. */
 public class LoopbackRequestGuardFilterIntegrationTest {
+
+    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .build();
 
     @Test
     public void rejectsCrossOriginPostBeforeApiServletAndAllowsSameOriginPost() throws Exception {
@@ -79,29 +89,41 @@ public class LoopbackRequestGuardFilterIntegrationTest {
 
     private static int request(int port, String method, String origin, boolean websocketUpgrade)
             throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(
-                "http://127.0.0.1:" + port + (websocketUpgrade ? "/ws/execution" : "/api/execute"))
-                .openConnection();
-        try {
-            connection.setRequestMethod(method);
-            if (origin != null) {
-                connection.setRequestProperty("Origin", origin);
+        if (websocketUpgrade) {
+            return websocketUpgradeWithoutOrigin(port);
+        }
+
+        HttpRequest.Builder builder = HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + "/api/execute"));
+        if (origin != null) {
+            builder.header("Origin", origin);
+        }
+        if ("POST".equals(method)) {
+            builder.POST(HttpRequest.BodyPublishers.noBody());
+        } else {
+            builder.GET();
+        }
+        return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    private static int websocketUpgradeWithoutOrigin(int port) throws Exception {
+        try (Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), port)) {
+            socket.setSoTimeout(3000);
+            String request = "GET /ws/execution HTTP/1.1\\r\\n"
+                    + "Host: 127.0.0.1:" + port + "\\r\\n"
+                    + "Connection: Upgrade\\r\\n"
+                    + "Upgrade: websocket\\r\\n"
+                    + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\n"
+                    + "Sec-WebSocket-Version: 13\\r\\n\\r\\n";
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    socket.getInputStream(), StandardCharsets.US_ASCII));
+            String statusLine = reader.readLine();
+            if (statusLine == null || !statusLine.startsWith("HTTP/1.1 ")) {
+                throw new IllegalStateException("Unexpected WebSocket guard response: " + statusLine);
             }
-            if (websocketUpgrade) {
-                connection.setRequestProperty("Upgrade", "websocket");
-            }
-            if ("POST".equals(method)) {
-                connection.setDoOutput(true);
-                connection.getOutputStream().close();
-            }
-            int status = connection.getResponseCode();
-            InputStream response = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-            if (response != null) {
-                response.close();
-            }
-            return status;
-        } finally {
-            connection.disconnect();
+            return Integer.parseInt(statusLine.split(" ")[1]);
         }
     }
 }
