@@ -98,7 +98,7 @@ public class CommandLineParser {
         try {
             return parseWithCommonsCLI(args);
         } catch (Exception e) {
-            LOG.debug("Failed to parse with Commons CLI", e);
+            LOG.debug("Failed to parse with Commons CLI: {}", e.getClass().getSimpleName());
             // Last resort: try legacy
             return parseLegacyFormat(args);
         }
