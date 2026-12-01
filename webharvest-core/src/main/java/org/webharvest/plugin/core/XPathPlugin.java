@@ -566,8 +566,13 @@ public class XPathPlugin extends AbstractPlugin {
                 LOGGER.warn("No HTML content for CSS selector");
                 return EmptyVariable.INSTANCE;
             }
-            checkInterrupted();
-            return evaluateCssSelector(html.toString(), expression);
+            try {
+                Variable result = evaluateCssSelector(html.toString(), expression);
+                checkInterrupted();
+                return result;
+            } catch (XPathInterruptionException interrupted) {
+                throw interrupted.getInterruptedException();
+            }
         }
         
         // Get XML content from context - using the same logic as original XPathProcessor
@@ -679,7 +684,16 @@ public class XPathPlugin extends AbstractPlugin {
      * @param cssSelector CSS selector expression
      * @return Variable containing results (null for now - minimal impl)
      */
-    protected Variable evaluateCssSelector(String htmlContent, String cssSelector) throws InterruptedException {
+    protected Variable evaluateCssSelector(String htmlContent, String cssSelector) {
+        try {
+            return evaluateCssSelectorInterruptibly(htmlContent, cssSelector);
+        } catch (InterruptedException interrupted) {
+            throw new XPathInterruptionException(interrupted);
+        }
+    }
+
+    private Variable evaluateCssSelectorInterruptibly(String htmlContent, String cssSelector)
+            throws InterruptedException {
         // TDD GREEN Cycle 3: Real implementation with jsoup
         LOGGER.info("Bug #13: CSS Selector '{}' on HTML content", cssSelector);
         
@@ -720,6 +734,23 @@ public class XPathPlugin extends AbstractPlugin {
     private static void checkInterrupted() throws InterruptedException {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("XPath execution interrupted");
+        }
+    }
+
+    /**
+     * Carries cooperative CSS cancellation through the legacy protected helper signature.
+     * The plugin execution boundary unwraps this marker back to InterruptedException.
+     */
+    private static final class XPathInterruptionException extends RuntimeException {
+        private final InterruptedException interruptedException;
+
+        private XPathInterruptionException(InterruptedException interruptedException) {
+            super(interruptedException);
+            this.interruptedException = interruptedException;
+        }
+
+        private InterruptedException getInterruptedException() {
+            return interruptedException;
         }
     }
 
