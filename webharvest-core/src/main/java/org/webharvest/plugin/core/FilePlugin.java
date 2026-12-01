@@ -1273,6 +1273,17 @@ public class FilePlugin extends AbstractPlugin {
                         content = processedContent.toString(charset);
                         LOGGER.debug("FilePlugin.handleFileWrite: processed template content=" + content);
                     } catch (Exception e) {
+                        InterruptedException interruption = findInterruptedException(e);
+                        if (interruption != null) {
+                            Thread.currentThread().interrupt();
+                            throw interruption;
+                        }
+                        if (Thread.currentThread().isInterrupted()) {
+                            InterruptedException interrupted =
+                                    new InterruptedException("File template evaluation interrupted");
+                            interrupted.initCause(e);
+                            throw interrupted;
+                        }
                         LOGGER.debug("FilePlugin.handleFileWrite: Error processing template: " + e.getMessage());
                         LOGGER.warn("Error processing template content: " + e.getMessage());
                     }
@@ -1294,6 +1305,17 @@ public class FilePlugin extends AbstractPlugin {
             LOGGER.error("Error writing file: " + path, e);
             throw new FileException("Failed to write file: " + path, e);
         }
+    }
+
+    private static InterruptedException findInterruptedException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof InterruptedException) {
+                return (InterruptedException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     /**
