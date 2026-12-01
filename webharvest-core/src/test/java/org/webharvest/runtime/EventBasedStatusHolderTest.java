@@ -164,21 +164,24 @@ public class EventBasedStatusHolderTest {
         ExecutionScopeContext previousScope = new ExecutionScopeContext();
         previousScope.begin(owner);
         EventBasedStatusHolder previousHolder = new EventBasedStatusHolder(new Monitor(), previousScope);
+        previousHolder.onScopeClosed();
 
         when(owner.getExecutionGeneration()).thenReturn(2L);
         ExecutionScopeContext currentScope = new ExecutionScopeContext();
         currentScope.begin(owner);
         EventBasedStatusHolder currentHolder = new EventBasedStatusHolder(new Monitor(), currentScope);
+        EventBus sharedEventBus = new EventBus();
+        sharedEventBus.register(currentHolder);
 
-        currentHolder.stop(new ScraperExecutionStoppedEvent(owner, 1L));
+        sharedEventBus.post(new ScraperExecutionStoppedEvent(owner, 1L));
         assertEquals(currentHolder.getStatus(), ScraperState.RUNNING,
                 "A direct shared-bus delivery from the previous generation must be ignored");
 
-        currentHolder.stop(new ScraperExecutionStoppedEvent(owner, 2L));
+        sharedEventBus.post(new ScraperExecutionStoppedEvent(owner, 2L));
         assertEquals(currentHolder.getStatus(), ScraperState.STOPPED,
                 "The event captured for the current generation must be accepted");
 
-        previousHolder.onScopeClosed();
+        sharedEventBus.unregister(currentHolder);
         currentHolder.onScopeClosed();
     }
 
