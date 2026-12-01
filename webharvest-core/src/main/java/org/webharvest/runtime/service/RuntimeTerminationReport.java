@@ -28,6 +28,7 @@ public final class RuntimeTerminationReport {
     private final int pendingSubmissionCount;
     private final int activeTaskCount;
     private final boolean executorTerminated;
+    private final boolean timeoutSchedulerTerminated;
     private final int registeredSessionCount;
     private final boolean executionAdmissionClosed;
     private final int retainedExecutionResourceCount;
@@ -46,7 +47,8 @@ public final class RuntimeTerminationReport {
 
     RuntimeTerminationReport(String runtimeId, boolean shutdownRequested,
                              int pendingSubmissionCount, int activeTaskCount, boolean executorTerminated,
-                             int registeredSessionCount, boolean executionAdmissionClosed,
+                             boolean timeoutSchedulerTerminated, int registeredSessionCount,
+                             boolean executionAdmissionClosed,
                              int retainedExecutionResourceCount, boolean executionRetirementPending,
                              boolean executionResourcesRetired, boolean executionRetirementFailed,
                              boolean runtimeRegistrationCloseRequested,
@@ -61,6 +63,7 @@ public final class RuntimeTerminationReport {
         this.pendingSubmissionCount = pendingSubmissionCount;
         this.activeTaskCount = activeTaskCount;
         this.executorTerminated = executorTerminated;
+        this.timeoutSchedulerTerminated = timeoutSchedulerTerminated;
         this.registeredSessionCount = registeredSessionCount;
         this.executionAdmissionClosed = executionAdmissionClosed;
         this.retainedExecutionResourceCount = retainedExecutionResourceCount;
@@ -97,6 +100,11 @@ public final class RuntimeTerminationReport {
 
     public boolean isExecutorTerminated() {
         return executorTerminated;
+    }
+
+    /** True when the service-owned timeout and escalation scheduler has terminated. */
+    public boolean isTimeoutSchedulerTerminated() {
+        return timeoutSchedulerTerminated;
     }
 
     public int getRegisteredSessionCount() {
