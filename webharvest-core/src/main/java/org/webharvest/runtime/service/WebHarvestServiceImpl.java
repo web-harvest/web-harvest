@@ -1216,8 +1216,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 worker = null;
                 cleanupThread = null;
             }
-            taskCompletion.countDown();
+            // Publish completion only after the task is absent from termination-report accounting.
             executionTasks.remove(session.getSessionId(), this);
+            taskCompletion.countDown();
             finalizeTimeoutSchedulerIfQuiescent();
             scheduleDeferredRuntimeFinalizationIfQuiescent();
         }
