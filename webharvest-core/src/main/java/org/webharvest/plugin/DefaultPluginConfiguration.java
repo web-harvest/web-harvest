@@ -315,11 +315,13 @@ public class DefaultPluginConfiguration implements PluginConfiguration {
 
     @Override
     public String toString() {
+        // Configuration values may contain credentials or other sensitive data.
+        // Keep property names useful for diagnostics, but never render values.
         return "DefaultPluginConfiguration{" +
                 "pluginId='" + pluginId + '\'' +
                 ", namespace='" + namespace + '\'' +
                 ", elementName='" + elementName + '\'' +
-                ", properties=" + properties +
+                ", propertyNames=" + new java.util.TreeSet<>(properties.keySet()) +
                 ", children=" + children.size() +
                 '}';
     }

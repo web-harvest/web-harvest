@@ -221,16 +221,16 @@ public class DefaultPluginConfigurationTest {
     }
 
     @Test
-    public void testToString() {
-        config.setProperty("key1", "value1");
-        config.setProperty("key2", "value2");
+    public void testToStringShowsPropertyNamesButRedactsValues() {
+        config.setProperty("key1", "ordinary-value");
+        config.setProperty("apiKey", "sensitive-token-should-never-appear");
         
         String str = config.toString();
         assertNotNull(str);
         assertTrue(str.contains("key1"));
-        assertTrue(str.contains("key2"));
-        assertTrue(str.contains("value1"));
-        assertTrue(str.contains("value2"));
+        assertTrue(str.contains("apiKey"));
+        assertFalse(str.contains("ordinary-value"));
+        assertFalse(str.contains("sensitive-token-should-never-appear"));
     }
 
     @Test
