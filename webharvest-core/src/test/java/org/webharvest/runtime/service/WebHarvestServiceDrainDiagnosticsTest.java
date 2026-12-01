@@ -278,8 +278,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             releaseSchedulerCallback.countDown();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             RuntimeTerminationReport latest = pending;
-            while ((!latest.isTimeoutSchedulerTerminated() || !latest.isResourceAbortExecutorTerminated())
-                && System.nanoTime() < deadline) {
+            while (!latest.isComplete() && System.nanoTime() < deadline) {
                 latest = service.getTerminationReport();
                 Thread.yield();
             }
