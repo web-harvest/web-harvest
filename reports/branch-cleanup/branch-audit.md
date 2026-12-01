@@ -20,8 +20,8 @@
 ## Classification counts
 
 - **KEEP:** 3
-- **HOLD:** 1
-- **ARCHIVE:** 1
+- **HOLD:** 0
+- **ARCHIVE:** 2
 - **DELETE:** 52
 - **REVIEW:** 97
 
