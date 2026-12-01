@@ -169,7 +169,7 @@ public final class PluginExecutionFailedEvent extends SessionEvent {
                 ", pluginName='" + pluginName + '\'' +
                 ", pluginClass=" + pluginClass.getSimpleName() +
                 ", executionTimeMs=" + executionTimeMs +
-                ", error=" + (error != null ? error.getMessage() : "unknown") +
+                ", errorType=" + (error != null ? error.getClass().getName() : "unknown") +
                 ", timestamp=" + getTimestamp() +
                 '}';
     }

@@ -211,7 +211,8 @@ public class PluginExecutionFailedEventBug24Test {
         assertTrue(result.contains("PluginExecutionFailedEvent"), 
             "Should contain event class name");
         assertTrue(result.contains("http"), "Should contain plugin name");
-        assertTrue(result.contains("Test error"), "Should contain error message");
+        assertTrue(result.contains(IOException.class.getName()), "Should contain exception type");
+        assertFalse(result.contains("Test error"), "Must not expose exception message");
         assertTrue(result.contains("test-session-123"), "Should contain session ID");
     }
 }

@@ -89,6 +89,8 @@ public class SessionEventsTest {
         SessionFailedEvent event = collector.failedEvents.get(0);
         assertEquals(event.getSessionId(), "session-1");
         assertEquals(event.getError(), error);
+        assertTrue(event.toString().contains(RuntimeException.class.getName()));
+        assertFalse(event.toString().contains("Test error"), "Event string must not expose exception messages");
     }
     
     @Test(groups = {"unit", "events"})
