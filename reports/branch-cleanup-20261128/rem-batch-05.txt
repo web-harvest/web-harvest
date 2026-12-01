@@ -1,0 +1,7 @@
+test/strengthen-control-flow-contracts
+test/strengthen-http-integration-contracts
+test/strengthen-text-processing-contracts
+test/strengthen-xml-transformation-contracts
+test/xml-plugin-runtime-contract
+test/xquery-empty-sequence-runtime-contract
+test/zip-plugin-package-scanner-integration

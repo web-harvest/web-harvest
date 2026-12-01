@@ -1,0 +1,12 @@
+test/include-harvester-runtime-contract
+test/lifecycle-async-abort-dispatch-contract
+test/log-plugin-runtime-contract
+test/remove-core-unit-placeholder-assertions
+test/remove-duplicate-core-plugin-smoke
+test/strengthen-control-flow-contracts
+test/strengthen-http-integration-contracts
+test/strengthen-text-processing-contracts
+test/strengthen-xml-transformation-contracts
+test/xml-plugin-runtime-contract
+test/xquery-empty-sequence-runtime-contract
+test/zip-plugin-package-scanner-integration

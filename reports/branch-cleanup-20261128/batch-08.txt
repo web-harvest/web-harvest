@@ -1,0 +1,15 @@
+security/remove-unused-tika-core
+security/wiremock-2.35.1
+spike/groovy51-reactor-packaging
+spike/groovy6-core-compatibility
+spike/groovy6-jsr223-compatibility
+spike/groovy6-reactor-packaging
+test/core-catch-block-contracts-mainline
+test/core-example-validation-no-swallow
+test/core-plugin-assertion-contracts-mainline
+test/core-plugin-false-green-cleanup-20261118
+test/core-plugin-registrar-contract
+test/core-script-variable-contract
+test/empty-plugin-runtime-contract
+test/ftp-local-server-contracts
+test/groovy-jsr223-compatibility-baseline

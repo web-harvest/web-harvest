@@ -1,0 +1,15 @@
+docs/translate-bug-archive-narrative
+docs/workflow-security-boundary
+fix/browser-session-resource-lifecycle
+fix/commonutil-close-file-streams
+fix/core-deterministic-charsets
+fix/database-xml-contract-runtime-20261118
+fix/docs-module-license-metadata-2026-11-22
+fix/empty-plugin-executes-body
+fix/exit-plugin-stops-runtime
+fix/ftp-data-socket-abort-race
+fix/ftp-get-configured-charset
+fix/ftp-locale-safe-dispatch
+fix/ftp-operation-resource-lifecycle
+fix/html-to-xml-supplementary-unicode
+fix/http-operation-resource-lifecycle

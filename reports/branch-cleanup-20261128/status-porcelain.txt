@@ -1,0 +1,9 @@
+?? .iteration-evidence/
+?? reports/
+?? tmp-0dc84057f6a40c75/
+?? tmp-2a56e87341a3f4b5-1/
+?? tmp-2a56e87341a3f4b5/
+?? "webharvest-cli/target 2/"
+?? "webharvest-database/target 2/"
+?? "webharvest-ftp/target 2/"
+?? "webharvest-mail/target 2/"

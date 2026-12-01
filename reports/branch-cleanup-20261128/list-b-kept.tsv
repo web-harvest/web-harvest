@@ -1,0 +1,78 @@
+name	sha	category	reason
+2.2.x	1ad20f84e03206a5e1be2d7a93f0098684d43004	PROTECTED	protected/release line; protected=False
+architecture/plugin-registry-generation-design	54f337a3c9137ba3207f24ce91486f013fb010f6	CLOSED_UNMERGED	closed unmerged PR(s) ['378']; SHA differs from latest head — needs analysis
+architecture/plugin-registry-xml-configuration-design-2026-11-27	cd913d555eb459e6defe5f4b4e11532bae962dc2	ACTIVE_PR	open PR head #423
+audit/shaded-runtime-package-inventory	e37eeff372c8a03ee6b6486306f57004e6c1ce5b	CLOSED_UNMERGED	closed unmerged PR #255; needs analysis
+audit/shaded-runtime-package-inventory-current-main	3da2fbf73e2e75d87db03016a51c8cf3e06482f8	CLOSED_UNMERGED	closed unmerged PR #258; needs analysis
+build/distribution-sbom-legal-license-followup	05a1de9eb5d0c2eed1761f86a914f14c4c85b56c	CLOSED_UNMERGED	closed unmerged PR #338; needs analysis
+build/distribution-specific-cyclonedx-sbom	4f676f870cfb1eed901a5e8deea870ed66efed5c	ORPHAN	no PR association as head
+build/javadoc-enforce-doclint	92d5381b787e34e388dec7634e58392deaa4ebe8	CLOSED_UNMERGED	closed unmerged PR #310; needs analysis
+build/javadoc-enforce-doclint-main	832f674da361e4a2809bfebc77920d3c993fcdc0	CLOSED_UNMERGED	closed unmerged PR #315; needs analysis
+build/shaded-class-origin-audit	1baf11ef1d3a086bfcb080b2c51e45b76e9c521c	UNIQUE_WORK	merged PR #336 but branch SHA 1baf11ef1d3a != PR head 4f676f870cfb (post-merge or retarget)
+ci/browser-lifecycle-reactor-check	abba875f23ddae7829dbaafb4ed8254a5e183687	CLOSED_UNMERGED	closed unmerged PR #412; needs analysis
+docs/autonomous-dynamic-plugin-platform	dfabdedaf4800425330fbf93406edb13f67d4a77	ACTIVE_PR	open PR head #352
+docs/cli-headless-deployment-decision	d494cef8bbbc19eeb0f5ce9b078d0cda8219523c	ACTIVE_PR	open PR head #328
+docs/core-plugin-runtime-evidence-matrix-20261117	cf35646ff74f0f75a2c0dece804213bb7b07d0bf	ORPHAN	no PR association as head
+docs/data-platform-sink-boundary	a7385af9c3a9490becd6868c3bb0c6a8313e5557	ACTIVE_PR	open PR head #405
+docs/javadoc-database-doclint-2026-11-22	3549318e73302142b9ce793c2e26bfa9abfcd902	CLOSED_UNMERGED	closed unmerged PR #318; needs analysis
+docs/javadoc-doclint-runtime-fixes	32a8cdba1a47aa5c744220e80aa04a23483e768f	ORPHAN	no PR association as head
+docs/plugin-platform-discovery-audit	cf4925362629051ec7068a08a1c474986138b598	ACTIVE_PR	open PR head #351
+docs/refresh-release-readiness-2026-11-22	b012275f9fae3eacff48fff8e1d7c5d39aa5a53b	ACTIVE_PR	open PR head #334
+docs/refresh-remaining-guides-20261117	702445bd1c8d97460f1260438cf2534281d95dd5	ORPHAN	no PR association as head
+docs/release-readiness-2026-11-23	8850e65973a620aab602b9d01ecac9154404d2fd	ACTIVE_PR	open PR head #353
+feature/core-execution-spi	1717417d0ec0508df508907176eaaec2d95d710f	ACTIVE_PR	open PR head #384
+fix/admission-lock-lifecycle	2363ac9ec35f30799e14a007daaa6a48dbe9e1f7	ACTIVE_PR	open PR head #385
+fix/async-resource-abort-dispatch	1164495a0e3d73f321baf64e39735fa0fcf9e641	ACTIVE_PR	open PR head #388
+fix/bounded-shutdown-on-resource-ledger	998f55f12a1b5a831325227ceb6c04b552f90262	ACTIVE_PR	open PR head #386
+fix/bounded-shutdown-resource-ledger-v2	7346dc29ec895d74e6502febe31e305e00c058ae	ACTIVE_PR	open PR head #387
+fix/ftp-execution-resource-lifecycle	25cb0218d0dbae2b35d3af91f952aff51c7746ac	CLOSED_UNMERGED	closed unmerged PR #415; needs analysis
+fix/jdbc-statement-cancellation	8c648d2fec1536b84e1ded008c35699759bf7376	CLOSED_UNMERGED	closed unmerged PR #414; needs analysis
+fix/jdbc-statement-operation-cancellation	da0d8b8a4e1c4033b86da50b40ed619d6c5e292d	CLOSED_UNMERGED	closed unmerged PR #413; needs analysis
+fix/plugin-package-scanner-classpath-discovery-20261117	172b80973ca2a7bbeda5cae33d8b52c387c83dff	ORPHAN	no PR association as head
+fix/scraper-context-thread-confinement	5f9f4c21561482a09ba5c0751e0ffe82231a8757	ORPHAN	no PR association as head
+fix/scraping-interceptor-injector-ownership	549b68b766715f5eb3d8d551c5ef40ce5fae4144	CLOSED_UNMERGED	closed unmerged PR #407; needs analysis
+fix/worker-initiated-shutdown	e18c373e8a38da9af2b5cbe57425b007635f525e	ORPHAN	no PR association as head
+main	c8830f0fe2f1e283abea95318d2c6fd9a644d0a4	PROTECTED	protected/release line; protected=False
+maintenance/htmlunit-4.21-migration	bc651b97fd186aa014a5a29e2f10233e85fc4b11	CLOSED_UNMERGED	closed unmerged PR #195; needs analysis
+maintenance/runtime-lifecycle-integration	a1243694f2021cd2bb3edf31a627ccdc9c9bac5d	ACTIVE_PR	open PR head #403
+master	645baf8c61c6f3686907cfa487104ded340d90fe	ORPHAN	no PR association as head
+runtime/admission-event-ordering-main	2886e4aafcbc6b409cd63b8ed75b765dedb4d344	ACTIVE_PR	open PR head #400
+runtime/async-resource-abort-dispatch-main	262171a423c23447d99af0289a98f8b3a1469a5d	CLOSED_UNMERGED	closed unmerged PR #402; needs analysis
+runtime/context-identity-propagation	02fd25b1033f5d69fae82208554c6275cd86bc6e	ORPHAN	no PR association as head
+runtime/eventbus-injector-local-binding	519d0b1ea2574cf17285593d35325d50a2b017a8	ACTIVE_PR	open PR head #373
+runtime/eventbus-injector-local-binding-main	223a12b01e42159a47e9ddeb87ef42b8e1f88fda	ACTIVE_PR	open PR head #393
+runtime/execution-owner-context-binding	d7f19915d7fa801796addb71b54d9393d6bc0cf5	ACTIVE_PR	open PR head #379
+runtime/execution-owner-context-binding-main	a2ddefb2f82c916629b4fd77f81769c62894e7b7	ACTIVE_PR	open PR head #397
+runtime/execution-resource-context	3f2127ad92bb0eca2ec6f9bffc2811c64f072555	ACTIVE_PR	open PR head #380
+runtime/execution-resource-context-main	5edbe8f124f209ec1609ff9734cc317c1ff3d6fd	ACTIVE_PR	open PR head #398
+runtime/execution-scoped-scraper-subscriber	c9b6ac7b1c011a9d937061be03c0926b0bd2492f	ACTIVE_PR	open PR head #376
+runtime/execution-scoped-scraper-subscriber-main	ae2763f9c8328e8de09d663456f9a63a330d2adf	ACTIVE_PR	open PR head #396
+runtime/jdbc-resource-leases	f5a05b7003a3e6e9215fd200d6f3fe4b436b98a5	CLOSED_UNMERGED	closed unmerged PR #381; needs analysis
+runtime/resource-ledger-foundation	f6ffe2eaa3635e908e5fcf889233d33a62dd296e	CLOSED_UNMERGED	closed unmerged PR #369; needs analysis
+runtime/scraping-aware-listener-registration	e2d1ec3fdcfa04d78d05edab3bed4d8b224fbb8f	ACTIVE_PR	open PR head #372
+runtime/scraping-aware-listener-snapshot-main	7a4728090e3df85452bf014dfcd0a66dc69cad20	PR_BASE	base of open PR
+runtime/scraping-aware-snapshot-main-validated	ad47dbd59cf0eff9b5ae4147abf9a7625c1beaad	CLOSED_UNMERGED	closed unmerged PR #404; needs analysis
+runtime/scraping-scope-failure-safe	8f83c58f85a7ece2d60028e924499c5cc4cd286e	PR_BASE	base of open PR
+runtime/scraping-scope-failure-safe-rebased	97a59ce7ac66563988b152e07ef33861c5f06f48	ORPHAN	no PR association as head
+runtime/scraping-scope-failure-safe-rebased-final	dadbe926ce0cbdb237d3779738e85eea253d37c7	ORPHAN	no PR association as head
+runtime/service-shared-eventbus	b458b6b259090bfc57f057a3ab872ad8e5262bc5	ACTIVE_PR	open PR head #374
+runtime/service-shared-eventbus-main	c6e1cf9abe9f83ca0f033d4906ef1db5c4661231	ACTIVE_PR	open PR head #394
+runtime/session-completion-callbacks-main	548e336dc65b34a9aeb8918c4d4dcc06ab6f3f50	ACTIVE_PR	open PR head #399
+runtime/session-execution-quiescence	8d3cbf187c277b92aff610c1aa00ac8a807625d4	CLOSED_UNMERGED	closed unmerged PR(s) ['359']; SHA differs from latest head — needs analysis
+runtime/session-execution-quiescence-verify	1f1538e08290df39a73950de0fc5737967f76685	CLOSED_UNMERGED	closed unmerged PR #360; needs analysis
+runtime/session-execution-quiescence-verify2	236a442bb198b19aceb53133e56ccbdcb6badcca	CLOSED_UNMERGED	closed unmerged PR #361; needs analysis
+runtime/session-execution-quiescence-verify3	a1da66781c8741d9294d79c10cb2c12f26a26a18	CLOSED_UNMERGED	closed unmerged PR #362; needs analysis
+runtime/session-execution-quiescence-verify4	1607700bd3001947492f57a6c8f6e8488bd4e67b	CLOSED_UNMERGED	closed unmerged PR #363; needs analysis
+runtime/session-execution-quiescence-verify5	dace828c794ef4862e10bc0eb144cf9b59205bb8	CLOSED_UNMERGED	closed unmerged PR #364; needs analysis
+runtime/session-execution-quiescence-verify6	50a82c8db00e52304bc4d4f512c59dce5b2dc9fd	CLOSED_UNMERGED	closed unmerged PR #365; needs analysis
+runtime/session-termination-disposition-verify6	ee4420070d6b90964a68eab1626a2dc4379b9bdc	CLOSED_UNMERGED	closed unmerged PR #366; needs analysis
+runtime/session-termination-disposition-verify7	521f1e12da947f885411462f17bbf0a88ddac95e	CLOSED_UNMERGED	closed unmerged PR #367; needs analysis
+runtime/shared-bus-harvester-routing	c3261bf8168f4a00563b1b1e170b6051625181f5	ACTIVE_PR	open PR head #375
+runtime/shared-bus-harvester-routing-main	b94fb62cb043090715c47c1c8396aea03f3f7309	ACTIVE_PR	open PR head #395
+security/ide-local-boundary	e6dccfce60d0c5782f160ace15385c4b81478010	CLOSED_UNMERGED	closed unmerged PR #251; needs analysis
+security/jetty-12.1.13-ee9-migration	b6930cdca98e4e1f18005a8b9bce8e5470cac096	CLOSED_UNMERGED	closed unmerged PR #274; needs analysis
+security/shaded-distribution-combined-gates	788309118af09a4198f35044b0dc3ccc4a60b7e0	ACTIVE_PR	open PR head #340
+security/shaded-distribution-sbom-osv-validation	bfc60432bfb2d8ba4c320fdaa9ae490fa295a530	CLOSED_UNMERGED	closed unmerged PR #339; needs analysis
+stabilization/comprehensive-cleanup-20261113	855b8bfb9c4cd9403e5b2b0545020eedd711e4d1	PROTECTED	used by local worktree
+test/core-catch-block-contracts	99416817581091c40e2cd18510116406cc40b4d9	CLOSED_UNMERGED	closed unmerged PR #226; needs analysis
+test/core-plugin-assertion-contracts-20261118	2ee2fd9a51ccf47bdd0eba5019689fa79de2dd0d	CLOSED_UNMERGED	closed unmerged PR #205; needs analysis

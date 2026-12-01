@@ -1,0 +1,7 @@
+7b6e7007 docs: record accepted TypeScript validation limitations from review
+18d9a29e fix(typescript): address independent review blockers for clean builds and Jest ratchet
+39ca13ee ci(typescript): gate Jest on D3 load and suite count, not stale assertions
+d7279e55 fix(typescript): stabilize package ownership, Jest D3 loading, and IDE workspace
+5b2bb0b4 ci: split Core Surefire unit tests from Failsafe integration tests
+06bb182c ci: add manual full build workflow
+641fc605 ci: add Core test workflow

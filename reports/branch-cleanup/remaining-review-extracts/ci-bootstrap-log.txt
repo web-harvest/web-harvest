@@ -1,0 +1,3 @@
+5b2bb0b4 ci: split Core Surefire unit tests from Failsafe integration tests
+06bb182c ci: add manual full build workflow
+641fc605 ci: add Core test workflow

@@ -1,0 +1,7 @@
+45b4ea952de8be1e9f16064bf128dfc36ab08193	refs/heads/test/strengthen-control-flow-contracts
+2fbe85e8e76b672f9269ce4feb9f648e195a1008	refs/heads/test/strengthen-http-integration-contracts
+cc242ea2d6726924ccb9da2cf20d7a902a6c157a	refs/heads/test/strengthen-text-processing-contracts
+2d5be141f604d2a40e5bc98b0a64573acf6167b3	refs/heads/test/strengthen-xml-transformation-contracts
+0fdba47aa784ed11e3686e799623905e8f4ddfde	refs/heads/test/xml-plugin-runtime-contract
+678794a745b3a100669b32c77d1162bd7d46450c	refs/heads/test/xquery-empty-sequence-runtime-contract
+99953a17e4186415a71dae6a4cf283718d99a280	refs/heads/test/zip-plugin-package-scanner-integration

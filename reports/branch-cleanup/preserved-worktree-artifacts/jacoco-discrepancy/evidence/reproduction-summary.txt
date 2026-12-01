@@ -1,0 +1,23 @@
+command: mvn --batch-mode --no-transfer-progress -pl webharvest-core -am clean verify
+jdk: OpenJDK 11.0.28 (Homebrew)
+maven: 3.9.11
+jacoco: 0.8.13 (from pom)
+
+66caefd run1: BRANCH 3756/4697 sessions=2 EXIT=1 (gate fail)
+  XPathPlugin.java:514 mb/cb=1/1
+  ScraperSessionImpl.java:253 mb/cb=0/2
+  ScraperSessionImpl.java:271 mb/cb=1/1
+66caefd run2: BRANCH 3756/4697 sessions=2 EXIT=1
+  XPathPlugin.java:514 mb/cb=1/1
+  ScraperSessionImpl.java:253 mb/cb=1/1
+
+6634308 run1: BRANCH 3756/4697 sessions=2 EXIT=1
+  XPathPlugin.java:514 mb/cb=1/1
+  ScraperSessionImpl.java:253 mb/cb=1/1
+  ScraperSessionImpl.java:271 mb/cb=0/2
+6634308 run2: BRANCH 3756/4697 sessions=2 EXIT=1
+  XPathPlugin.java:514 mb/cb=1/1
+  ScraperSessionImpl.java:253 mb/cb=0/2
+
+historical campaign XML (stabilization-wt, no clean): BRANCH 3758/4697 sessions=18 exec=3800148 bytes
+historical integ XML (option-b-wt): BRANCH 3756/4697 sessions=2 exec=637562 bytes

@@ -1,0 +1,225 @@
+name	sha	category	scope	reason
+2.2.x	1ad20f84e03206a5e1be2d7a93f0098684d43004	PROTECTED	both	protected/release line; protected=False
+architecture/plugin-registry-generation-design	54f337a3c9137ba3207f24ce91486f013fb010f6	CLOSED_UNMERGED	remote	closed unmerged PR(s) ['378']; SHA differs from latest head — needs analysis
+architecture/plugin-registry-xml-configuration-design-2026-11-27	cd913d555eb459e6defe5f4b4e11532bae962dc2	ACTIVE_PR	remote	open PR head #423
+audit/log4j-cli-compatibility-tests	69d067fb72a51269e8b65f350941347dcdb2ef35	MERGED_SAFE	remote	merged PR #228 head SHA matches; base was main
+audit/logging-dependency-tree-ci	860d998746d23708d5200277e5663650bec1d2d8	MERGED_SAFE	remote	merged PR #229 head SHA matches; base was main
+audit/shaded-runtime-package-inventory	e37eeff372c8a03ee6b6486306f57004e6c1ce5b	CLOSED_UNMERGED	remote	closed unmerged PR #255; needs analysis
+audit/shaded-runtime-package-inventory-current-main	3da2fbf73e2e75d87db03016a51c8cf3e06482f8	CLOSED_UNMERGED	remote	closed unmerged PR #258; needs analysis
+audit/shaded-runtime-package-inventory-main2	d20d9f7b66c492a1388d9d234cfe4ee3a49cfedd	MERGED_SAFE	remote	merged PR #259 head SHA matches; base was main
+build/complete-ide-jetty-provenance-2026-11-22	85abc5a8bbac4f9070ec8c6cb9af19136c9e246b	MERGED_SAFE	remote	merged PR #326 head SHA matches; base was main
+build/distribution-sbom-legal-license-followup	05a1de9eb5d0c2eed1761f86a914f14c4c85b56c	CLOSED_UNMERGED	remote	closed unmerged PR #338; needs analysis
+build/distribution-specific-cyclonedx-sbom	4f676f870cfb1eed901a5e8deea870ed66efed5c	ORPHAN	remote	no PR association as head
+build/javadoc-doclint-main-2026-11-22	7659929e361f394a61a23216d31313e83f936786	MERGED_SAFE	remote	merged PR #317 head SHA matches; base was main
+build/javadoc-enforce-doclint	92d5381b787e34e388dec7634e58392deaa4ebe8	CLOSED_UNMERGED	remote	closed unmerged PR #310; needs analysis
+build/javadoc-enforce-doclint-main	832f674da361e4a2809bfebc77920d3c993fcdc0	CLOSED_UNMERGED	remote	closed unmerged PR #315; needs analysis
+build/modernize-javadoc-plugin-3.12.0-2026-11-21	8453e8a24b04893bc2406843ec62ca8c892ac35a	MERGED_SAFE	remote	merged PR #298 head SHA matches; base was main
+build/preserve-jetty-notice-in-shaded-jars	b9eff93aa7d4253e384dfc7e3f2f9b9422ee2a6e	MERGED_SAFE	remote	merged PR #333 head SHA matches; base was main
+build/shaded-class-origin-audit	1baf11ef1d3a086bfcb080b2c51e45b76e9c521c	UNIQUE_WORK	remote	merged PR #336 but branch SHA 1baf11ef1d3a != PR head 4f676f870cfb (post-merge or retarget)
+build/shaded-provenance-inventory-2026-11-22	77cc206f7d749264cde5b20d5da2a358bb46ce67	MERGED_SAFE	remote	merged PR #325 head SHA matches; base was main
+ci/actions-concurrency-optimization-20261118	9e9484fbe87111f1a05fcec68638e1962f035f90	MERGED_SAFE	remote	merged PR #210 head SHA matches; base was main
+ci/actions-lock-bootstrap	5e6c638bc9440187a1504832a78d213b4266f4f8	MERGED_SAFE	remote	merged PR #232 head SHA matches; base was main
+ci/avoid-duplicate-core-tests-20261118	4c000428f20182b2f1ec1d56f7f9d78c02b46087	MERGED_SAFE	remote	merged PR #217 head SHA matches; base was main
+ci/browser-lifecycle-reactor-check	abba875f23ddae7829dbaafb4ed8254a5e183687	CLOSED_UNMERGED	remote	closed unmerged PR #412; needs analysis
+ci/capture-shaded-license-resources-2026-11-22	cd1c773ed3732c9fadd017b3a0e938d8797a31b8	MERGED_SAFE	remote	merged PR #322 head SHA matches; base was main
+ci/ftp-coverage-force-maven-refresh	34cfb129a17db6b254f7a54cf19e101fc21e1a9e	MERGED_SAFE	remote	merged PR #300 head SHA matches; base was main
+ci/groovy-production-jsr223-gate	db7e683948af4bc7c6fc414631e7570b1f758d64	MERGED_SAFE	remote	merged PR #314 head SHA matches; base was main
+ci/java17-full-quality-20261118	8c452a5cd99941a08efe2db22aad11b1138cff46	MERGED_SAFE	remote	merged PR #212 head SHA matches; base was main
+ci/java17-reactor-compatibility-20261118	9aea15bad443fd2cc3e4c886f1a9631d9a3e326b	MERGED_SAFE	remote	merged PR #201 head SHA matches; base was main
+ci/javadoc-artifact-evidence-2026-11-21	c5f83a104ff6d12682154c81bfeac11af6de89fa	MERGED_SAFE	remote	merged PR #293 head SHA matches; base was main
+ci/modernize-actions-and-dependabot-20261118	b19218bfa7445550702fea702d2a2aff0fb7f153	MERGED_SAFE	remote	merged PR #216 head SHA matches; base was main
+ci/optimize-dependency-inventory-20261118	1e74a35cf80e67f09e8db094a4d4443bbae171c0	MERGED_SAFE	remote	merged PR #215 head SHA matches; base was main
+ci/optional-zip-module-workflow-20261117	ecc1533652b9325e3c6b69d21dd41789c544a882	MERGED_SAFE	remote	merged PR #188 head SHA matches; base was main
+ci/reduce-duplicate-maven-workflows-20261118	de94b6f750b1bbfffbdfafba416ab72af40b0741	MERGED_SAFE	remote	merged PR #214 head SHA matches; base was main
+ci/restore-main-push-reactor-validation	d54da86374a76fd15b7e21dd228f6f046b9688a1	MERGED_SAFE	remote	merged PR #218 head SHA matches; base was main
+ci/spotbugs-broad-diagnostic	ba63909da1bd35111b665364c96cadeca877f9df	MERGED_SAFE	remote	merged PR #231 head SHA matches; base was main
+ci/upload-static-analysis-reports	5521bdaf521d89ec719ee0651dfa91dcf63c9547	MERGED_SAFE	remote	merged PR #219 head SHA matches; base was main
+docs/agent-operating-contract	2f452160a3d7187415f61b5e4ad6ab732b5782fe	MERGED_SAFE	remote	merged PR #245 head SHA matches; base was main
+docs/archive-sourceforge-publishing-guides	af766b7aa12048a11cf37d1ad82c943674fa1a85	MERGED_SAFE	remote	merged PR #164 head SHA matches; base was main
+docs/archive-unverified-ide-guides-20261117	efb73c65182d8ee50c4f0a56b9b793ca97aab271	MERGED_SAFE	remote	merged PR #178 head SHA matches; base was main
+docs/archive-visual-editor-review-draft-20261117	1db3138aa55dac96e63a4fe2f93fd80f6e9fe873	MERGED_SAFE	remote	merged PR #182 head SHA matches; base was main
+docs/audit-database-extension-20261117	6d38edc5e535dc244e2ca7c7c56a84d1ea383cf4	MERGED_SAFE	remote	merged PR #186 head SHA matches; base was main
+docs/autonomous-dynamic-plugin-platform	dfabdedaf4800425330fbf93406edb13f67d4a77	ACTIVE_PR	remote	open PR head #352
+docs/clarify-docs-tree-and-fix-legacy-links-2026-11-21	8584dd01d9e8d7757762de2eddcef6684ee1fa82	MERGED_SAFE	remote	merged PR #295 head SHA matches; base was main
+docs/classify-developer-guide-history	425dc6b248dbf6e02cb3134076ffd97506bf1d12	MERGED_SAFE	remote	merged PR #158 head SHA matches; base was main
+docs/cli-headless-deployment-decision	d494cef8bbbc19eeb0f5ce9b078d0cda8219523c	ACTIVE_PR	remote	open PR head #328
+docs/core-plugin-runtime-evidence-matrix-20261117	cf35646ff74f0f75a2c0dece804213bb7b07d0bf	ORPHAN	remote	no PR association as head
+docs/data-platform-sink-boundary	a7385af9c3a9490becd6868c3bb0c6a8313e5557	ACTIVE_PR	remote	open PR head #405
+docs/finish-core-44-runtime-evidence-20261117	d35ab2e657d7a198499dfc0e08f29e89aff0e61a	MERGED_SAFE	remote	merged PR #184 head SHA matches; base was main
+docs/fix-root-reference-links-2026-11-21	08ac269a91b2ad97ad0cfe22d847b90a79d8d807	MERGED_SAFE	remote	merged PR #288 head SHA matches; base was main
+docs/java17-runtime-baseline-20261118	831186d1cf29019ae3179d691abd210c6f81015e	MERGED_SAFE	remote	merged PR #208 head SHA matches; base was main
+docs/javadoc-core-warning-cleanup-1	c962fd899c4fb13fcf225d628fa8765c67f045e4	MERGED_SAFE	remote	merged PR #303 head SHA matches; base was main
+docs/javadoc-core-warning-cleanup-2	5946480bd790fda146b2e28b7f36e4185fcb2ae4	MERGED_SAFE	remote	merged PR #304 head SHA matches; base was main
+docs/javadoc-database-doclint-2026-11-22	3549318e73302142b9ce793c2e26bfa9abfcd902	CLOSED_UNMERGED	remote	closed unmerged PR #318; needs analysis
+docs/javadoc-database-warning-cleanup	b7ca03026b55870922cd4f5d1842e907dec3084a	MERGED_SAFE	remote	merged PR #305 head SHA matches; base was main
+docs/javadoc-doclint-plugin-fixes	3b1a184aac06ea511a8f74f0b3463bda3592d658	MERGED_SAFE	remote	merged PR #312 head SHA matches; base was main
+docs/javadoc-doclint-runtime-fixes	32a8cdba1a47aa5c744220e80aa04a23483e768f	ORPHAN	remote	no PR association as head
+docs/javadoc-doclint-runtime-fixes-v2	41ce340c0a0c583d0b897e5fa6e15678f8b276c4	MERGED_SAFE	remote	merged PR #313 head SHA matches; base was main
+docs/javadoc-heading-sequence-core	521cb71b2151860d9f7a50c1f501c1738a4954f7	MERGED_SAFE	remote	merged PR #316 head SHA matches; base was main
+docs/plugin-platform-discovery-audit	cf4925362629051ec7068a08a1c474986138b598	ACTIVE_PR	remote	open PR head #351
+docs/product-topology-roadmap-2026-11-23	4fde3609ccbdd46edc91fc58c503418952fcee74	MERGED_SAFE	remote	merged PR #343 head SHA matches; base was main
+docs/project-direction-javadoc-2026-11-22	0e3c57d777fffbaf229c4d54c1b226156235edd2	MERGED_SAFE	remote	merged PR #319 head SHA matches; base was main
+docs/reclassify-user-guide	25faf1516447018972fc151394bb733552d7911f	MERGED_SAFE	remote	merged PR #160 head SHA matches; base was main
+docs/reconcile-core-plugin-evidence-20261117	6c6601b5cc4841c45d1eefddde3ad1dfbe406fd2	MERGED_SAFE	remote	merged PR #175 head SHA matches; base was main
+docs/reconcile-plugin-guide	6de8451abf8adb9b3b0d44bcb6820189779e0ea3	MERGED_SAFE	remote	merged PR #159 head SHA matches; base was main
+docs/reconcile-plugin-inventory-extensions-20261117	cf23be37dd3c84e6a2256be9f36faaa51b667868	MERGED_SAFE	remote	merged PR #177 head SHA matches; base was main
+docs/reconcile-plugin-metadata-guide-2026-11-21	da260eddd497b9879ca5ee249179f695b41d1ddf	MERGED_SAFE	remote	merged PR #289 head SHA matches; base was main
+docs/reconcile-root-documentation-index	33ec664bcf6cf8864302dfdae3240c9bf3442143	MERGED_SAFE	remote	merged PR #155 head SHA matches; base was main
+docs/reconcile-visual-editor-and-xpath-20261117	51e90c0dd0c116fffc3505b6b2ea69fff059f387	MERGED_SAFE	remote	merged PR #180 head SHA matches; base was main
+docs/reconcile-xml-and-metadata-guides-20261117	6eb0f11476c4f6c8f9b7080695a885161b45356d	MERGED_SAFE	remote	merged PR #179 head SHA matches; base was main
+docs/refresh-build-and-test-guide	4210a59a0a6d00776220d7e91173813729e033f4	MERGED_SAFE	remote	merged PR #157 head SHA matches; base was main
+docs/refresh-metrics-evidence-baseline-2026-11-21	f99bbea79ff018a6a803c722223c848cd1506db0	MERGED_SAFE	remote	merged PR #292 head SHA matches; base was main
+docs/refresh-release-readiness-2026-11-22	b012275f9fae3eacff48fff8e1d7c5d39aa5a53b	ACTIVE_PR	remote	open PR head #334
+docs/refresh-remaining-guides-20261117	702445bd1c8d97460f1260438cf2534281d95dd5	ORPHAN	remote	no PR association as head
+docs/refresh-xml-xpath-evidence-2026-11-21	6e3478695284fab40c3db0c66eca38add49d9890	MERGED_SAFE	remote	merged PR #290 head SHA matches; base was main
+docs/release-readiness-2026-11-23	8850e65973a620aab602b9d01ecac9154404d2fd	ACTIVE_PR	remote	open PR head #353
+docs/release-readiness-checkpoint-2026-11-22	daa3a67e0e5bb05e3e24780a33376c4fd18a5c79	MERGED_SAFE	remote	merged PR #321 head SHA matches; base was main
+docs/release-readiness-shaded-audit-2026-11-22	733104c25db2e331070b0a637abe4983b8409b0c	MERGED_SAFE	remote	merged PR #324 head SHA matches; base was main
+docs/roadmap-security-release-refresh-2026-11-21	facbb7b6b20a5769daf580cd0fefbf710bc8b898	MERGED_SAFE	remote	merged PR #286 head SHA matches; base was main
+docs/root-baseline-reconciliation-2026-11-21	f4c5a7078dc17dcdd45fba9b3379cee3523808f0	MERGED_SAFE	remote	merged PR #287 head SHA matches; base was main
+docs/runtime-api-contract-truth	2e20ff2ca2148424456f633731d81dc65c73a2a0	MERGED_SAFE	remote	merged PR #308 head SHA matches; base was main
+docs/semantic-metadata-current-status	d4b0de1a0e6e2b0a865aaf3e2817e6aa1d31e4f6	MERGED_SAFE	remote	merged PR #306 head SHA matches; base was main
+docs/stage1-package-info-accuracy	c146e78a4f1777041b210c7b588640c5dd40230f	MERGED_SAFE	remote	merged PR #262 head SHA matches; base was main
+docs/translate-bug-archive-narrative	c597e93ee9e86b8da6a38dd05f7baac7ce392469	MERGED_SAFE	remote	merged PR #163 head SHA matches; base was main
+docs/workflow-security-boundary	145cb65bdeeb2b913c82d39380a0c99bb3293ea6	MERGED_SAFE	remote	merged PR #256 head SHA matches; base was main
+feature/core-execution-spi	1717417d0ec0508df508907176eaaec2d95d710f	ACTIVE_PR	remote	open PR head #384
+fix/admission-lock-lifecycle	2363ac9ec35f30799e14a007daaa6a48dbe9e1f7	ACTIVE_PR	remote	open PR head #385
+fix/async-resource-abort-dispatch	1164495a0e3d73f321baf64e39735fa0fcf9e641	ACTIVE_PR	remote	open PR head #388
+fix/bounded-shutdown-on-resource-ledger	998f55f12a1b5a831325227ceb6c04b552f90262	ACTIVE_PR	remote	open PR head #386
+fix/bounded-shutdown-resource-ledger-v2	7346dc29ec895d74e6502febe31e305e00c058ae	ACTIVE_PR	remote	open PR head #387
+fix/browser-session-resource-lifecycle	7542a0992cecfdfd4517050d02464693ae5410f4	MERGED_SAFE	remote	merged PR #411 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/commonutil-close-file-streams	24e1764abe24fbe478c3573baa8dc0cd5b128b96	MERGED_SAFE	remote	merged PR #248 head SHA matches; base was main
+fix/core-deterministic-charsets	2943f3eb42777d54e38b2b22bc6a0799493b75d8	MERGED_SAFE	remote	merged PR #244 head SHA matches; base was main
+fix/database-xml-contract-runtime-20261118	bf85d1929d12bad653c0e4006180074680d9502d	MERGED_SAFE	remote	merged PR #191 head SHA matches; base was main
+fix/docs-module-license-metadata-2026-11-22	55ce5efac4298b73682663d15fd325c2f72d46f0	MERGED_SAFE	remote	merged PR #320 head SHA matches; base was main
+fix/empty-plugin-executes-body	5bb5f1d9a7d0f675ca75eb91d8903be9ceffc7ae	MERGED_SAFE	remote	merged PR #169 head SHA matches; base was main
+fix/exit-plugin-stops-runtime	2b107b3b51db17c0adf8d2abcaa945b22863d822	MERGED_SAFE	remote	merged PR #171 head SHA matches; base was main
+fix/ftp-data-socket-abort-race	0f94fa98b67640fac0f67f3eb9584fcc503da1e7	MERGED_SAFE	remote	merged PR #420 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/ftp-execution-resource-lifecycle	25cb0218d0dbae2b35d3af91f952aff51c7746ac	CLOSED_UNMERGED	remote	closed unmerged PR #415; needs analysis
+fix/ftp-get-configured-charset	06d739f9e378b5141e00992b511e72854e90ef66	MERGED_SAFE	remote	merged PR #241 head SHA matches; base was main
+fix/ftp-locale-safe-dispatch	a4460b206003c2ea7dca6ea705c21af2c2e799e0	MERGED_SAFE	remote	merged PR #223 head SHA matches; base was main
+fix/ftp-operation-resource-lifecycle	34f59362b83e7714613035b22310f32ff8fa529a	MERGED_SAFE	remote	merged PR #418 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/html-to-xml-supplementary-unicode	6db0ade0d6767b4e8123273e0988b386d0e17537	MERGED_SAFE	remote	merged PR #238 head SHA matches; base was main
+fix/http-operation-resource-lifecycle	c64de300c7c1ff18c46516f22816dba6cea540bc	MERGED_SAFE	remote	merged PR #410 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/ide-plugin-help-docs-links	529519b965aa85f780cb40abbb72616b76d85358	MERGED_SAFE	remote	merged PR #302 head SHA matches; base was main
+fix/ide-root-text-validation	265640ad0ff88c18664da0e0a6f0f24bb8328243	MERGED_SAFE	remote	merged PR #301 head SHA matches; base was main
+fix/ide-vite-resource-packaging	3cc072d2271e4cd3e91a1fb9b086a8343961d4ea	MERGED_SAFE	remote	merged PR #331 head SHA matches; base was main
+fix/include-runtime-new-architecture	c916b0cf9687bc873d88baf59fec81ce16fbd526	MERGED_SAFE	remote	merged PR #151 head SHA matches; base was main
+fix/issue-106-if-nan-truthiness	0b484ec1254977b5225ee422232065348988b249	MERGED_SAFE	remote	merged PR #263 head SHA matches; base was main
+fix/jdbc-statement-cancellation	8c648d2fec1536b84e1ded008c35699759bf7376	CLOSED_UNMERGED	remote	closed unmerged PR #414; needs analysis
+fix/jdbc-statement-cancellation-rebased	7c305d29ad0b591b448eb6d6ac84167a6e3f4f3a	MERGED_SAFE	remote	merged PR #416 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/jdbc-statement-operation-cancellation	da0d8b8a4e1c4033b86da50b40ed619d6c5e292d	CLOSED_UNMERGED	remote	closed unmerged PR #413; needs analysis
+fix/locked-registry-detached-snapshot	432e6d7ddaafda1b56eb6688d85af5335e4d5671	MERGED_SAFE	remote	merged PR #389 head SHA matches; base was main
+fix/plugin-class-scanner-fallback	fda7f0bef88b8ef95fe678a2ae262c0c6b2d1be9	MERGED_SAFE	remote	merged PR #311 head SHA matches; base was main
+fix/plugin-interruption-propagation	365092c474cc2fe6a5e18d9c289c8c64357f06b3	MERGED_SAFE	remote	merged PR #417 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/plugin-package-scanner-classpath-20261117	ce98336d3455d203edf4b65788db063b0c8c8849	MERGED_SAFE	remote	merged PR #190 head SHA matches; base was main
+fix/plugin-package-scanner-classpath-discovery-20261117	172b80973ca2a7bbeda5cae33d8b52c387c83dff	ORPHAN	remote	no PR association as head
+fix/runtime-registration-retirement	a199966d3751776200f16ad810d4b7ae589620fd	MERGED_SAFE	remote	merged PR #406 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/runtime-scoped-templating-factory	51097ddc6f4aa8b4a20beb5d5bd9e3f269f4f51d	MERGED_SAFE	remote	merged PR #408 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/scraper-context-thread-confinement	5f9f4c21561482a09ba5c0751e0ffe82231a8757	ORPHAN	remote	no PR association as head
+fix/scraping-interceptor-injector-ownership	549b68b766715f5eb3d8d551c5ef40ce5fae4144	CLOSED_UNMERGED	remote	closed unmerged PR #407; needs analysis
+fix/scraping-interceptor-runtime-provider	5fcf5aa33bd0394b1143ce16234979b466239b4c	MERGED_SAFE	remote	merged PR #421 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/smtp-operation-resource-lifecycle	97b6564d1d3efe581d50279ba0312fc68478debb	MERGED_SAFE	remote	merged PR #419 head SHA matches; base was maintenance/runtime-lifecycle-integration
+fix/try-catch-body-execution	7b662ca473958d079aea37e3c93cfc3854dc4354	MERGED_SAFE	remote	merged PR #165 head SHA matches; base was main
+fix/webbrowser-session-isolation	96e3f74f61e3543024d9393cf99011128511a4f7	MERGED_SAFE	remote	merged PR #236 head SHA matches; base was main
+fix/while-plugin-configuration-snapshot	5fdc86c63c76625b21901f5343fe08af1db193e7	MERGED_SAFE	remote	merged PR #243 head SHA matches; base was main
+fix/worker-initiated-shutdown	e18c373e8a38da9af2b5cbe57425b007635f525e	ORPHAN	remote	no PR association as head
+fix/xmlnode-serialization-contract	902d7e28ca41ba98e8f5909623d991a2f11399af	MERGED_SAFE	remote	merged PR #234 head SHA matches; base was main
+fix/zip-entry-context-runtime-contract-20261117	53e1c64096fdc89bf1b7c981508d486919e407cf	MERGED_SAFE	remote	merged PR #187 head SHA matches; base was main
+governance/release-gate-agent-workflow	5af9b3a1606570ad7c7fff939fe4c9504e971494	MERGED_SAFE	remote	merged PR #261 head SHA matches; base was main
+main	c8830f0fe2f1e283abea95318d2c6fd9a644d0a4	PROTECTED	remote	protected/release line; protected=False
+maintenance/dependency-inventory-ci	14ddfb5ca8b6806a1232510d5a48e5c5b6bca8e6	MERGED_SAFE	remote	merged PR #192 head SHA matches; base was main
+maintenance/docs-site-pom-cleanup	11007714953ef74571a92ef9d9a3e15f96e2aedb	MERGED_SAFE	remote	merged PR #198 head SHA matches; base was main
+maintenance/htmlunit-4.21-migration	bc651b97fd186aa014a5a29e2f10233e85fc4b11	CLOSED_UNMERGED	remote	closed unmerged PR #195; needs analysis
+maintenance/osv-dependency-scanning	4141219c76191f0de3a3fa04d902ed0fe081b0e6	MERGED_SAFE	remote	merged PR #193 head SHA matches; base was main
+maintenance/pmd-plugin-3.21.2	4072feabe1c1a5d3714f095e4851670b01ce456f	MERGED_SAFE	remote	merged PR #202 head SHA matches; base was main
+maintenance/runtime-lifecycle-integration	a1243694f2021cd2bb3edf31a627ccdc9c9bac5d	ACTIVE_PR	remote	open PR head #403
+master	645baf8c61c6f3686907cfa487104ded340d90fe	ORPHAN	both	no PR association as head
+migration/java17-compiler-release-20261118	8d2eb3b5f87add8ad22981b993646f669c18974b	MERGED_SAFE	remote	merged PR #207 head SHA matches; base was main
+migration/log4j2-slf4j2	deec5d6a09551f0f8aa111244317d380e69ee075	MERGED_SAFE	remote	merged PR #230 head SHA matches; base was main
+runtime/admission-event-ordering-main	2886e4aafcbc6b409cd63b8ed75b765dedb4d344	ACTIVE_PR	remote	open PR head #400
+runtime/async-resource-abort-dispatch-main	262171a423c23447d99af0289a98f8b3a1469a5d	CLOSED_UNMERGED	remote	closed unmerged PR #402; needs analysis
+runtime/attribute-holder-threadlocal-cleanup	203408275df76aa7094fb0600cfdae4e3ff830cb	MERGED_SAFE	remote	merged PR #371 head SHA matches; base was main
+runtime/context-identity-propagation	02fd25b1033f5d69fae82208554c6275cd86bc6e	ORPHAN	remote	no PR association as head
+runtime/eventbus-injector-local-binding	519d0b1ea2574cf17285593d35325d50a2b017a8	ACTIVE_PR	remote	open PR head #373
+runtime/eventbus-injector-local-binding-main	223a12b01e42159a47e9ddeb87ef42b8e1f88fda	ACTIVE_PR	remote	open PR head #393
+runtime/execution-owner-context-binding	d7f19915d7fa801796addb71b54d9393d6bc0cf5	ACTIVE_PR	remote	open PR head #379
+runtime/execution-owner-context-binding-main	a2ddefb2f82c916629b4fd77f81769c62894e7b7	ACTIVE_PR	remote	open PR head #397
+runtime/execution-resource-context	3f2127ad92bb0eca2ec6f9bffc2811c64f072555	ACTIVE_PR	remote	open PR head #380
+runtime/execution-resource-context-main	5edbe8f124f209ec1609ff9734cc317c1ff3d6fd	ACTIVE_PR	remote	open PR head #398
+runtime/execution-scoped-scraper-subscriber	c9b6ac7b1c011a9d937061be03c0926b0bd2492f	ACTIVE_PR	remote	open PR head #376
+runtime/execution-scoped-scraper-subscriber-main	ae2763f9c8328e8de09d663456f9a63a330d2adf	ACTIVE_PR	remote	open PR head #396
+runtime/jdbc-resource-leases	f5a05b7003a3e6e9215fd200d6f3fe4b436b98a5	CLOSED_UNMERGED	remote	closed unmerged PR #381; needs analysis
+runtime/resource-ledger-foundation	f6ffe2eaa3635e908e5fcf889233d33a62dd296e	CLOSED_UNMERGED	remote	closed unmerged PR #369; needs analysis
+runtime/resource-ledger-foundation-main	c66b7f5c5ae4bd1f6eba6580d22afcc567876f43	MERGED_SAFE	remote	merged PR #390 head SHA matches; base was main
+runtime/scraping-aware-listener-registration	e2d1ec3fdcfa04d78d05edab3bed4d8b224fbb8f	ACTIVE_PR	remote	open PR head #372
+runtime/scraping-aware-listener-snapshot-main	7a4728090e3df85452bf014dfcd0a66dc69cad20	PR_BASE	remote	base of open PR
+runtime/scraping-aware-snapshot-main-validated	ad47dbd59cf0eff9b5ae4147abf9a7625c1beaad	CLOSED_UNMERGED	remote	closed unmerged PR #404; needs analysis
+runtime/scraping-scope-failure-safe	8f83c58f85a7ece2d60028e924499c5cc4cd286e	PR_BASE	remote	base of open PR
+runtime/scraping-scope-failure-safe-main	1d4e77ecaa431d79e5e6f268eac117217bc82498	MERGED_SAFE	remote	merged PR #391 head SHA matches; base was main
+runtime/scraping-scope-failure-safe-rebased	97a59ce7ac66563988b152e07ef33861c5f06f48	ORPHAN	remote	no PR association as head
+runtime/scraping-scope-failure-safe-rebased-final	dadbe926ce0cbdb237d3779738e85eea253d37c7	ORPHAN	remote	no PR association as head
+runtime/service-shared-eventbus	b458b6b259090bfc57f057a3ab872ad8e5262bc5	ACTIVE_PR	remote	open PR head #374
+runtime/service-shared-eventbus-main	c6e1cf9abe9f83ca0f033d4906ef1db5c4661231	ACTIVE_PR	remote	open PR head #394
+runtime/session-completion-callbacks-main	548e336dc65b34a9aeb8918c4d4dcc06ab6f3f50	ACTIVE_PR	remote	open PR head #399
+runtime/session-execution-quiescence	8d3cbf187c277b92aff610c1aa00ac8a807625d4	CLOSED_UNMERGED	remote	closed unmerged PR(s) ['359']; SHA differs from latest head — needs analysis
+runtime/session-execution-quiescence-verify	1f1538e08290df39a73950de0fc5737967f76685	CLOSED_UNMERGED	remote	closed unmerged PR #360; needs analysis
+runtime/session-execution-quiescence-verify2	236a442bb198b19aceb53133e56ccbdcb6badcca	CLOSED_UNMERGED	remote	closed unmerged PR #361; needs analysis
+runtime/session-execution-quiescence-verify3	a1da66781c8741d9294d79c10cb2c12f26a26a18	CLOSED_UNMERGED	remote	closed unmerged PR #362; needs analysis
+runtime/session-execution-quiescence-verify4	1607700bd3001947492f57a6c8f6e8488bd4e67b	CLOSED_UNMERGED	remote	closed unmerged PR #363; needs analysis
+runtime/session-execution-quiescence-verify5	dace828c794ef4862e10bc0eb144cf9b59205bb8	CLOSED_UNMERGED	remote	closed unmerged PR #364; needs analysis
+runtime/session-execution-quiescence-verify6	50a82c8db00e52304bc4d4f512c59dce5b2dc9fd	CLOSED_UNMERGED	remote	closed unmerged PR #365; needs analysis
+runtime/session-termination-disposition-verify6	ee4420070d6b90964a68eab1626a2dc4379b9bdc	CLOSED_UNMERGED	remote	closed unmerged PR #366; needs analysis
+runtime/session-termination-disposition-verify7	521f1e12da947f885411462f17bbf0a88ddac95e	CLOSED_UNMERGED	remote	closed unmerged PR #367; needs analysis
+runtime/session-termination-disposition-verify8	b22a30e9467e31e0a6440996ebe048632896cb94	MERGED_SAFE	remote	merged PR #368 head SHA matches; base was main
+runtime/shared-bus-harvester-routing	c3261bf8168f4a00563b1b1e170b6051625181f5	ACTIVE_PR	remote	open PR head #375
+runtime/shared-bus-harvester-routing-main	b94fb62cb043090715c47c1c8396aea03f3f7309	ACTIVE_PR	remote	open PR head #395
+security/commons-collections-3.2.2	1c610e6d428ee98e51cc9da7171fad31bb5e9684	MERGED_SAFE	remote	merged PR #282 head SHA matches; base was main
+security/commons-email-1.6.0	d49d995dcd5ad1995d9881f0714751f99ad61d97	MERGED_SAFE	remote	merged PR #279 head SHA matches; base was main
+security/commons-net-3.13.0	f65b9d0965e78b9dd22a8115f8ba5d29fc079c90	MERGED_SAFE	remote	merged PR #278 head SHA matches; base was main
+security/docs-jackson-2.23.0	0904967ce3e64102cae69ff3614d933f25711f98	MERGED_SAFE	remote	merged PR #284 head SHA matches; base was main
+security/groovy-5.1.3-production	36911039615fa432321ded6f3b23bd53fc5f04fb	MERGED_SAFE	remote	merged PR #271 head SHA matches; base was main
+security/guava-33.8.0	d5a6d940ff4617bad787c918c2be7bf43c00be39	MERGED_SAFE	remote	merged PR #281 head SHA matches; base was main
+security/htmlunit-5.8-migration-20261118	ff2030aa09bec07f306847232d3ad0c0c31799ee	MERGED_SAFE	remote	merged PR #209 head SHA matches; base was main
+security/httpcomponents-5.6.5-5.4.4	a6dbe0d3638ea4f7bce80761e67d4ceeba28e789	MERGED_SAFE	remote	merged PR #273 head SHA matches; base was main
+security/ide-local-boundary	e6dccfce60d0c5782f160ace15385c4b81478010	CLOSED_UNMERGED	remote	closed unmerged PR #251; needs analysis
+security/ide-loopback-default	f30fc9dd89898119dda66df19398ce5690d88954	MERGED_SAFE	remote	merged PR #252 head SHA matches; base was main
+security/ide-origin-host-guard	3c5d2c7114bcb6bfe25cf7d3be6a81a8dccc70e9	MERGED_SAFE	remote	merged PR #254 head SHA matches; base was main
+security/jetty-12.1.13-ee9-migration	b6930cdca98e4e1f18005a8b9bce8e5470cac096	CLOSED_UNMERGED	remote	closed unmerged PR #274; needs analysis
+security/jetty-12.1.15-ee9	f570f56e4ee2bd7c89a49a5375dec83a98731440	MERGED_SAFE	remote	merged PR #276 head SHA matches; base was main
+security/jsoup-1.23.2-remediation	fa1324007ebd9bea6c3cf4dd2cba3db33f9c4cd2	MERGED_SAFE	remote	merged PR #272 head SHA matches; base was main
+security/org-json-20260719	5303778f95a19187444a7951f4801e459c2527cd	MERGED_SAFE	remote	merged PR #280 head SHA matches; base was main
+security/osv-cyclonedx-sbom-pr	072cee64501d40023a699864edd72a3ae5e57df8	MERGED_SAFE	remote	merged PR #277 head SHA matches; base was main
+security/remove-legacy-commons-lang	f7a1fe61596fb513df57dc47f36c49773af40169	MERGED_SAFE	remote	merged PR #283 head SHA matches; base was main
+security/remove-unused-tika-core	02d73c6a014fcedede33afb958ef6ffc74d642f9	MERGED_SAFE	remote	merged PR #200 head SHA matches; base was main
+security/shaded-distribution-combined-gates	788309118af09a4198f35044b0dc3ccc4a60b7e0	ACTIVE_PR	remote	open PR head #340
+security/shaded-distribution-sbom-osv-validation	bfc60432bfb2d8ba4c320fdaa9ae490fa295a530	CLOSED_UNMERGED	remote	closed unmerged PR #339; needs analysis
+security/wiremock-2.35.1	aa06c8575e9b21907c88b89cad48ceee4187dc41	MERGED_SAFE	remote	merged PR #285 head SHA matches; base was main
+spike/groovy51-reactor-packaging	2c88f75dcb0e1f6161fa800322d231fc141bb2c3	MERGED_SAFE	remote	merged PR #270 head SHA matches; base was main
+spike/groovy6-core-compatibility	8b7d523b219c1d418072a1b06e0428e74df62228	MERGED_SAFE	remote	merged PR #265 head SHA matches; base was main
+spike/groovy6-jsr223-compatibility	6cfa04bc22b30ee936c6dc2fc699f36d31b2bd74	MERGED_SAFE	remote	merged PR #264 head SHA matches; base was main
+spike/groovy6-reactor-packaging	4f48e3cf596dc4cacbeabcaa3f54b73dbb8f413e	MERGED_SAFE	remote	merged PR #268 head SHA matches; base was main
+stabilization/comprehensive-cleanup-20261113	855b8bfb9c4cd9403e5b2b0545020eedd711e4d1	PROTECTED	both	used by local worktree
+test/core-catch-block-contracts	99416817581091c40e2cd18510116406cc40b4d9	CLOSED_UNMERGED	remote	closed unmerged PR #226; needs analysis
+test/core-catch-block-contracts-mainline	5bfd715e8f1c63f76dccd44e5fdd46ed4338bb8a	MERGED_SAFE	remote	merged PR #227 head SHA matches; base was main
+test/core-example-validation-no-swallow	0718bcef737e7c69e30067b2dc259cd8b068a437	MERGED_SAFE	remote	merged PR #225 head SHA matches; base was main
+test/core-plugin-assertion-contracts-20261118	2ee2fd9a51ccf47bdd0eba5019689fa79de2dd0d	CLOSED_UNMERGED	remote	closed unmerged PR #205; needs analysis
+test/core-plugin-assertion-contracts-mainline	b95a70be31e7c6f4e1dd6f7c5c497b7a7534720d	MERGED_SAFE	remote	merged PR #220 head SHA matches; base was main
+test/core-plugin-false-green-cleanup-20261118	2e22284ff45320aecbaf704f876661174b4be78d	MERGED_SAFE	remote	merged PR #204 head SHA matches; base was main
+test/core-plugin-registrar-contract	853aea725978b0b949fb24ed61f58b0432399494	MERGED_SAFE	remote	merged PR #173 head SHA matches; base was main
+test/core-script-variable-contract	6d0e493044b5ae4a8554edcee466b33ee7e99323	MERGED_SAFE	remote	merged PR #224 head SHA matches; base was main
+test/empty-plugin-runtime-contract	4ec23577613e06b757e6bba68d58ed8cd348561b	MERGED_SAFE	remote	merged PR #172 head SHA matches; base was main
+test/ftp-local-server-contracts	f96520ddff6675dee0235868cca263983287b02d	MERGED_SAFE	remote	merged PR #221 head SHA matches; base was main
+test/groovy-jsr223-compatibility-baseline	9283703c4712f8bb488764fe11ea8b132ec99513	MERGED_SAFE	remote	merged PR #257 head SHA matches; base was main
+test/include-harvester-runtime-contract	1bb2276f55ff02b64c0a31c77179576c42524c40	MERGED_SAFE	remote	merged PR #174 head SHA matches; base was main
+test/lifecycle-async-abort-dispatch-contract	8cad328b99b45490140c67ced020b435bb837059	MERGED_SAFE	remote	merged PR #409 head SHA matches; base was maintenance/runtime-lifecycle-integration
+test/log-plugin-runtime-contract	23090f563484c689fba44f85c3e104bf6de34703	MERGED_SAFE	remote	merged PR #170 head SHA matches; base was main
+test/remove-core-unit-placeholder-assertions	d0f5dafa402e6582f7b5e046637607f594f1bf86	MERGED_SAFE	remote	merged PR #176 head SHA matches; base was main
+test/remove-duplicate-core-plugin-smoke	0746dd87f5d6a2ade36b4341b9b6f7566329a6eb	MERGED_SAFE	remote	merged PR #166 head SHA matches; base was main
+test/strengthen-control-flow-contracts	45b4ea952de8be1e9f16064bf128dfc36ab08193	MERGED_SAFE	remote	merged PR #154 head SHA matches; base was main
+test/strengthen-http-integration-contracts	2fbe85e8e76b672f9269ce4feb9f648e195a1008	MERGED_SAFE	remote	merged PR #162 head SHA matches; base was main
+test/strengthen-text-processing-contracts	cc242ea2d6726924ccb9da2cf20d7a902a6c157a	MERGED_SAFE	remote	merged PR #161 head SHA matches; base was main
+test/strengthen-xml-transformation-contracts	2d5be141f604d2a40e5bc98b0a64573acf6167b3	MERGED_SAFE	remote	merged PR #156 head SHA matches; base was main
+test/xml-plugin-runtime-contract	0fdba47aa784ed11e3686e799623905e8f4ddfde	MERGED_SAFE	remote	merged PR #183 head SHA matches; base was main
+test/xquery-empty-sequence-runtime-contract	678794a745b3a100669b32c77d1162bd7d46450c	MERGED_SAFE	remote	merged PR #181 head SHA matches; base was main
+test/zip-plugin-package-scanner-integration	99953a17e4186415a71dae6a4cf283718d99a280	MERGED_SAFE	remote	merged PR #249 head SHA matches; base was main

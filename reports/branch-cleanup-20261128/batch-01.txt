@@ -1,0 +1,15 @@
+ci/java17-reactor-compatibility-20261118
+ci/javadoc-artifact-evidence-2026-11-21
+ci/modernize-actions-and-dependabot-20261118
+ci/optimize-dependency-inventory-20261118
+ci/optional-zip-module-workflow-20261117
+ci/reduce-duplicate-maven-workflows-20261118
+ci/restore-main-push-reactor-validation
+ci/spotbugs-broad-diagnostic
+ci/upload-static-analysis-reports
+docs/agent-operating-contract
+docs/archive-sourceforge-publishing-guides
+docs/archive-unverified-ide-guides-20261117
+docs/archive-visual-editor-review-draft-20261117
+docs/audit-database-extension-20261117
+docs/clarify-docs-tree-and-fix-legacy-links-2026-11-21

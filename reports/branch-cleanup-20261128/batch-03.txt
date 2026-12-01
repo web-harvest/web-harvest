@@ -1,0 +1,15 @@
+docs/reconcile-plugin-inventory-extensions-20261117
+docs/reconcile-plugin-metadata-guide-2026-11-21
+docs/reconcile-root-documentation-index
+docs/reconcile-visual-editor-and-xpath-20261117
+docs/reconcile-xml-and-metadata-guides-20261117
+docs/refresh-build-and-test-guide
+docs/refresh-metrics-evidence-baseline-2026-11-21
+docs/refresh-xml-xpath-evidence-2026-11-21
+docs/release-readiness-checkpoint-2026-11-22
+docs/release-readiness-shaded-audit-2026-11-22
+docs/roadmap-security-release-refresh-2026-11-21
+docs/root-baseline-reconciliation-2026-11-21
+docs/runtime-api-contract-truth
+docs/semantic-metadata-current-status
+docs/stage1-package-info-accuracy
