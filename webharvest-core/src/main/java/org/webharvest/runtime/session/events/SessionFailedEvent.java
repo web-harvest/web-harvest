@@ -53,9 +53,14 @@ public final class SessionFailedEvent extends SessionEvent {
     }
     
     /**
-     * Returns the error that caused the session to fail.
-     * 
-     * @return the error (may be null if generic failure)
+     * Returns the original error that caused the session to fail.
+     *
+     * <p>The Throwable may contain sensitive data in its message, cause chain,
+     * suppressed exceptions or stack trace. Consumers must not log its message
+     * or the raw Throwable by default; use an approved, access-controlled
+     * diagnostic path for deep failure details.</p>
+     *
+     * @return the original error (may be null if generic failure)
      */
     public Throwable getError() {
         return error;
