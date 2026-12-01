@@ -1881,7 +1881,7 @@ No production code, tests, POMs or workflows changed in this audit.
 
 ## 63. Current-main execution and diagnostic delta — 2026-12-01
 
-The historical design evidence above is based primarily on the 2026-11-27/28 source snapshots. The following runtime changes are now integrated on the PR base (main at 7bf9a3f7792c1eafbc339e410a975283de4fb827) and must be included when turning this design into implementation work:
+The historical design evidence above is based primarily on the 2026-11-27/28 source snapshots. The following runtime changes are integrated in the current mainline and must be included when turning this design into implementation work:
 
 - **#461 — execution-context confinement:** service-managed `ScraperContext` variable-frame access is confined to the owning session worker. Cross-thread reads/writes, nested-scope mutation from another thread and deferred iterator consumption outside the owner are rejected. The confinement lease is released only after the worker has stopped using the context.
 - **#462 — execution-generation and callback-route ownership:** built-in Harvester runs do not overlap; built-in lifecycle events carry execution-generation identity; stale and unversioned events are rejected on the generation-aware route; route admission closes before unbinding and already-admitted callbacks are drained.
