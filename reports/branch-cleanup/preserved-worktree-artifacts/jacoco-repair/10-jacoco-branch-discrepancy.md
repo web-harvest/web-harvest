@@ -7,8 +7,8 @@
 Not **A** (no production/test source regression). Not **B** for Core Java / JaCoCo-relevant POM (identical across compared tips).
 
 Date: 2026-11-13  
-Worktree for this report: `/Users/robertbala/src/web-harvest-option-b-integration-wt` @ `3859aac`  
-Coordinator checkout preserved: `/Users/robertbala/src/web-harvest-git` on `2.2.x`  
+Worktree for this report: `local worktree (path omitted)` @ `3859aac`  
+Coordinator checkout preserved: `local worktree (path omitted)` on `2.2.x`  
 No push. No production/test/JaCoCo config changes.
 
 ---
@@ -134,8 +134,8 @@ Related (compensating) branch observed across clean runs, **not** part of the hi
 
 Worktrees (detached):
 
-- `/Users/robertbala/src/web-harvest-jacoco-repro-66caefd` @ `66caefd`
-- `/Users/robertbala/src/web-harvest-jacoco-repro-6634308` @ `6634308`
+- `local worktree (path omitted)` @ `66caefd`
+- `local worktree (path omitted)` @ `6634308`
 
 Command (both SHAs, twice each):
 
