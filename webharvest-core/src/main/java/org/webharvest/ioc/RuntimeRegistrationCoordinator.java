@@ -145,7 +145,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
         synchronized (this) {
             closeRequested = true;
             if (closeCompletion != null) {
-                return closeCompletion;
+                return closeCompletion.minimalCompletionStage();
             }
             final CompletableFuture<Void> completion = new CompletableFuture<Void>();
             closeCompletion = completion;
@@ -164,7 +164,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
             }, "webharvest-runtime-registration-retirement");
             retirement.setDaemon(true);
             retirement.start();
-            return completion;
+            return completion.minimalCompletionStage();
         }
     }
 
