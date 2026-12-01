@@ -1,2 +1,2 @@
--rw-r--r--@ 1 robertbala  staff   637562 Nov 13 22:51 /Users/robertbala/src/web-harvest-option-b-integration-wt/webharvest-core/target/jacoco.exec
--rw-r--r--@ 1 robertbala  staff  3800148 Nov 13 22:07 /Users/robertbala/src/web-harvest-stabilization-wt/webharvest-core/target/jacoco.exec
+-rw-r--r--@ 1 local-user staff   637562 Nov 13 22:51 local worktree (path omitted)
+-rw-r--r--@ 1 local-user staff  3800148 Nov 13 22:07 local worktree (path omitted)
