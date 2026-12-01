@@ -58,6 +58,35 @@ public class WebHarvestCLILoggingTest {
     }
 
     @Test
+    public void invalidProxyPortDoesNotWriteRejectedValueToDebugLog() throws Exception {
+        Path outputFile = workingDirectory.resolve("invalid-option-output.log");
+        Path propertiesFile = workingDirectory.resolve("invalid-option-log4j.properties");
+        String outputPath = outputFile.toAbsolutePath().toString().replace("\\", "\\\\");
+        String properties = "log4j.rootLogger=ERROR\n"
+                + "log4j.logger.org.webharvest.cli=DEBUG, file\n"
+                + "log4j.additivity.org.webharvest.cli=false\n"
+                + "log4j.appender.file=org.apache.log4j.FileAppender\n"
+                + "log4j.appender.file.File=" + outputPath + "\n"
+                + "log4j.appender.file.Append=false\n"
+                + "log4j.appender.file.layout=org.apache.log4j.PatternLayout\n"
+                + "log4j.appender.file.layout.ConversionPattern=%p %c - %m%n";
+        Files.write(propertiesFile, properties.getBytes(StandardCharsets.UTF_8));
+
+        Map<String, String> params = new HashMap<String, String>();
+        params.put("logpropsfile", propertiesFile.toAbsolutePath().toString());
+        invokeLoggingMethod("parseLoggingSettings", new Class<?>[]{Map.class}, params);
+
+        String canary = "cli-proxy-port-secret-canary-7f29";
+        new CommandLineParser().parse(new String[]{"--proxyport", canary});
+
+        String output = new String(Files.readAllBytes(outputFile), StandardCharsets.UTF_8);
+        assertTrue(output.contains("Failed to parse with Commons CLI"),
+                "The parser failure should retain a useful diagnostic");
+        assertFalse(output.contains(canary),
+                "Rejected command-line values must not be written to diagnostic logs");
+    }
+
+    @Test
     public void preservesConfiguredRootLevelWhenNoLoggingOptionIsProvided() throws Exception {
         Configurator.setRootLevel(Level.WARN);
 
