@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.google.common.eventbus.EventBus;
@@ -205,6 +207,90 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             assertTrue(sessionReport.isResourceDrainComplete());
         } finally {
             service.shutdown();
+        }
+    }
+
+    @Test
+    public void terminationReportWaitsForServiceOwnedExecutorsToExit() throws Exception {
+        EventBus eventBus = new EventBus();
+        CountDownLatch schedulerCallbackStarted = new CountDownLatch(2);
+        CountDownLatch releaseSchedulerCallback = new CountDownLatch(1);
+        AtomicReference<WebHarvestServiceImpl> serviceReference = new AtomicReference<>();
+        eventBus.register(new Object() {
+            @com.google.common.eventbus.Subscribe
+            public void onSessionStarted(SessionStartedEvent event) {
+                try {
+                    java.lang.reflect.Field field =
+                        WebHarvestServiceImpl.class.getDeclaredField("timeoutScheduler");
+                    field.setAccessible(true);
+                    ScheduledExecutorService scheduler =
+                        (ScheduledExecutorService) field.get(serviceReference.get());
+                    java.lang.reflect.Field abortField =
+                        WebHarvestServiceImpl.class.getDeclaredField("resourceAbortExecutor");
+                    abortField.setAccessible(true);
+                    ExecutorService abortExecutor = (ExecutorService) abortField.get(serviceReference.get());
+                    Runnable blockedCallback = () -> {
+                        schedulerCallbackStarted.countDown();
+                        boolean interrupted = false;
+                        while (true) {
+                            try {
+                                releaseSchedulerCallback.await();
+                                break;
+                            } catch (InterruptedException ignored) {
+                                interrupted = true;
+                            }
+                        }
+                        if (interrupted) {
+                            Thread.currentThread().interrupt();
+                        }
+                    };
+                    scheduler.execute(blockedCallback);
+                    abortExecutor.execute(blockedCallback);
+                } catch (ReflectiveOperationException failure) {
+                    throw new IllegalStateException("Unable to hold the service timeout scheduler", failure);
+                }
+            }
+        });
+
+        ExecutorService workers = Executors.newSingleThreadExecutor();
+        WebHarvestServiceImpl service =
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+        serviceReference.set(service);
+        try {
+            ScraperSession session = service.executeAsync(mock(Config.class), null, null);
+            ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
+            assertTrue(schedulerCallbackStarted.await(5, TimeUnit.SECONDS),
+                "The controlled scheduler callback should start");
+            assertTrue(session.awaitCompletion(5000), "Business execution should complete");
+            assertTrue(tracked.awaitExecutionCompletion(5000), "Worker invocation should exit");
+            assertTrue(tracked.awaitResourceDrainCompletion(5000), "Session resource drain should finish");
+
+            service.shutdownNow();
+            RuntimeTerminationReport pending = service.getTerminationReport();
+            assertTrue(pending.isExecutorTerminated());
+            assertFalse(pending.isResourceAbortExecutorTerminated(),
+                "The service-owned abort dispatcher must remain observable while its callback is still active");
+            assertFalse(pending.isTimeoutSchedulerTerminated(),
+                "The service-owned scheduler must remain observable while its callback is still running");
+            assertFalse(pending.isComplete(),
+                "The unified report must not claim completion while service-owned executor callbacks remain active");
+
+            releaseSchedulerCallback.countDown();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            RuntimeTerminationReport latest = pending;
+            while (!latest.isComplete() && System.nanoTime() < deadline) {
+                latest = service.getTerminationReport();
+                Thread.yield();
+            }
+            assertTrue(latest.isTimeoutSchedulerTerminated(),
+                "The scheduler should eventually terminate after its active callback exits");
+            assertTrue(latest.isResourceAbortExecutorTerminated(),
+                "The abort dispatcher should eventually terminate after its active callback exits");
+            assertTrue(latest.isComplete(),
+                "A fresh report should become complete after every required executor has terminated");
+        } finally {
+            releaseSchedulerCallback.countDown();
+            service.shutdownNow();
         }
     }
 
