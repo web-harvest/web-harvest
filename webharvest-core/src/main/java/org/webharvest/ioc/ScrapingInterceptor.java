@@ -107,17 +107,22 @@ public final class ScrapingInterceptor implements MethodInterceptor {
         if (!(subject instanceof Harvester)) {
             throw new IllegalStateException("Not an instance of Harvester");
         }
-        Injector injector = injectorProvider.get();
-        if (injector == null) {
-            throw new IllegalStateException("Owning Guice injector is not available");
+        final Harvester harvester = (Harvester) subject;
+        final long executionGeneration = harvester.beginExecutionGeneration();
+        try {
+            Injector injector = injectorProvider.get();
+            if (injector == null) {
+                throw new IllegalStateException("Owning Guice injector is not available");
+            }
+            return invoke(injector, harvester, new Callback() {
+                @Override
+                public Object execute() throws Throwable {
+                    return invocation.proceed();
+                }
+            });
+        } finally {
+            harvester.endExecutionGeneration(executionGeneration);
         }
-        return invoke(injector, (Harvester) subject, new Callback() {
-
-                    @Override
-                    public Object execute() throws Throwable {
-                        return invocation.proceed();
-                    }
-                });
     }
 
     /**
