@@ -136,7 +136,7 @@ public final class JSRScriptEngineAdapter implements ScriptEngine {
         
         for (KeyValuePair<Variable> pair : context) {
             final Variable value = pair.getValue();
-            LOGGER.trace("copyVariables: Copying variable '{}' = {}", pair.getKey(), value);
+            LOGGER.trace("copyVariables: Copying variable '{}'", pair.getKey());
 
             // v2.2.x FIX: ALL Variable types have getWrappedObject() method!
             // Use it directly instead of instanceof check.
