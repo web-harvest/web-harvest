@@ -120,6 +120,37 @@ public class WebBrowserPluginLifecycleTest {
     }
 
     @Test
+    public void interruptedExecuteScriptBodyPropagatesThroughBrowserPlugin() throws Exception {
+        execute("load", "interrupted-script", baseUrl + "/page", false, 0, null);
+
+        Map<String, String> properties = new HashMap<>();
+        properties.put("action", "execute-script");
+        properties.put("page", "interrupted-script");
+        properties.put("javascript-enabled", "false");
+        properties.put("wait", "0");
+        DefaultPluginConfiguration browser =
+                new DefaultPluginConfiguration("web-browser", NAMESPACE, "web-browser", properties);
+        DefaultPluginConfiguration sleep =
+                new DefaultPluginConfiguration("sleep", NAMESPACE, "sleep");
+        sleep.setProperty("milliseconds", "5000");
+        browser.setChildren(Collections.<org.webharvest.plugin.PluginConfiguration>singletonList(sleep));
+
+        WebBrowserPlugin plugin = new WebBrowserPlugin();
+        plugin.initialize(browser);
+
+        Thread.currentThread().interrupt();
+        try {
+            plugin.execute(context);
+            fail("An interrupted nested execute-script body must not become a successful browser action");
+        } catch (InterruptedException expected) {
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "WebBrowserPlugin must preserve the interrupt flag when its action body is interrupted");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     public void browserTimeoutIsCappedAndExpiredDeadlineFailsBeforeSessionCreation() throws Exception {
         ExecutionOwner owner = new ExecutionOwner(
             "webbrowser-deadline-runtime", "webbrowser-deadline-session", 1);
