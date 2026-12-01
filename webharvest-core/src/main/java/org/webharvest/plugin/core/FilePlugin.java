@@ -1307,6 +1307,12 @@ public class FilePlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Finds an interruption wrapped by a script-engine or templating exception.
+     *
+     * @param failure failure raised while evaluating template content
+     * @return the nested interruption, or {@code null} when the failure is unrelated
+     */
     private static InterruptedException findInterruptedException(Throwable failure) {
         Throwable current = failure;
         while (current != null) {
