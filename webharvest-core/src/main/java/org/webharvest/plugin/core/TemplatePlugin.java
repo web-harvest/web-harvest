@@ -697,17 +697,17 @@ public class TemplatePlugin extends AbstractPlugin {
             try {
                 // Execute body content to get template text
                 Variable bodyContent = super.executeBody(context);
-                LOGGER.info("TemplatePlugin.doExecute: Body content result: {}", bodyContent);
+                LOGGER.debug("TemplatePlugin.doExecute: Body content evaluated");
                 
                 String templateContent = "";
                 if (bodyContent != null && !(bodyContent instanceof EmptyVariable)) {
                     templateContent = bodyContent.toString();
-                    LOGGER.info("TemplatePlugin.doExecute: Using body content: [{}]", templateContent);
+                    LOGGER.debug("TemplatePlugin.doExecute: Using evaluated body content");
                 } else {
                     // Try to get raw text from child elements as XML
                     LOGGER.info("TemplatePlugin.doExecute: Body content empty, trying XML conversion");
                     templateContent = getChildElementsAsRawText();
-                    LOGGER.info("TemplatePlugin.doExecute: XML conversion result: [{}]", templateContent);
+                    LOGGER.debug("TemplatePlugin.doExecute: XML text content loaded");
                 }
             
             if (templateContent == null || templateContent.isEmpty()) {
@@ -715,7 +715,7 @@ public class TemplatePlugin extends AbstractPlugin {
                 return EmptyVariable.INSTANCE;
             }
             
-            LOGGER.info("TemplatePlugin.doExecute: Final template content: [{}]", templateContent);
+            LOGGER.debug("TemplatePlugin.doExecute: Template content prepared ({} characters)", templateContent.length());
             
             // Convert language string to ScriptingLanguage enum
             ScriptingLanguage scriptingLanguage = convertToScriptingLanguage(language);
@@ -726,10 +726,10 @@ public class TemplatePlugin extends AbstractPlugin {
             Variable result;
             try {
                 result = BaseTemplater.evaluateToVariable(templateContent, scriptingLanguage, context);
-                LOGGER.info("TemplatePlugin.doExecute: BaseTemplater result: {}", result);
+                LOGGER.debug("TemplatePlugin.doExecute: BaseTemplater evaluation completed");
                 LOGGER.info("TemplatePlugin.doExecute: BaseTemplater result class: {}", result != null ? result.getClass().getName() : "null");
             } catch (Exception e) {
-                LOGGER.warn("TemplatePlugin.doExecute: BaseTemplater failed, returning template as-is: {}", e.getMessage());
+                LOGGER.warn("TemplatePlugin.doExecute: BaseTemplater failed ({}); returning template as-is", e.getClass().getName());
                 // If BaseTemplater fails (e.g., in tests), return the template content as-is
                 result = new NodeVariable(templateContent);
             }
@@ -740,14 +740,14 @@ public class TemplatePlugin extends AbstractPlugin {
                 LOGGER.info("TemplatePlugin.doExecute: Set variable '{}' in context", templateId);
             }
             
-            LOGGER.info("TemplatePlugin.doExecute: Returning result: {}", result);
+            LOGGER.debug("TemplatePlugin.doExecute: Returning result of type {}", result == null ? "null" : result.getClass().getName());
             return result;
             
         } catch (InterruptedException e) {
             throw e;
         } catch (Exception e) {
             IncludeExecutionException.rethrowIfIncludeFailure(e);
-            LOGGER.error("Template plugin - error during execution", e);
+            LOGGER.error("Template plugin - error during execution ({})", e.getClass().getName());
             return EmptyVariable.INSTANCE;
         }
     }
@@ -775,13 +775,13 @@ public class TemplatePlugin extends AbstractPlugin {
             // StreamingXmlParser populates this with CDATA and text content
             String textContent = getConfiguration().getProperty("_textContent");
             if (textContent != null && !textContent.trim().isEmpty()) {
-                LOGGER.debug("Returning _textContent: {}", textContent);
+                LOGGER.debug("Returning _textContent ({} characters)", textContent.length());
                 return textContent;
             }
             LOGGER.debug("No _textContent available in configuration");
             return "";
         } catch (Exception e) {
-            LOGGER.warn("Could not get child elements as raw text: " + e.getMessage());
+            LOGGER.warn("Could not get child elements as raw text ({})", e.getClass().getName());
             return "";
         }
     }
