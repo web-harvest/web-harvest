@@ -41,8 +41,18 @@ public final class ScraperExecutionContinuedEvent implements HarvesterEvent {
     private final long executionGeneration;
 
     public ScraperExecutionContinuedEvent(final Harvester harvester) {
+        this(harvester, harvester != null ? harvester.getExecutionGeneration() : -1L);
+    }
+
+    /**
+     * Creates an event with the generation captured when the command was issued.
+     *
+     * @param harvester execution owner
+     * @param executionGeneration generation captured by the command initiator
+     */
+    public ScraperExecutionContinuedEvent(final Harvester harvester, final long executionGeneration) {
         this.harvester = harvester;
-        this.executionGeneration = harvester != null ? harvester.getExecutionGeneration() : -1L;
+        this.executionGeneration = executionGeneration;
     }
 
     @Override
