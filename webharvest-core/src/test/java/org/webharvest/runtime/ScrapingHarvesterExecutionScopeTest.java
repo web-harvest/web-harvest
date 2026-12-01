@@ -21,6 +21,27 @@ import static org.testng.Assert.fail;
 public class ScrapingHarvesterExecutionScopeTest {
 
     @Test
+    public void executionGenerationsIncreaseAndRejectOverlappingRuns() {
+        ScrapingHarvester harvester = createHarvester(
+                new ExecutionScopeContext(), new EventBus(), new ThrowingSubscriber(
+                    new IllegalStateException("unused")), mock(WebScraper.class));
+
+        long first = harvester.beginExecutionGeneration();
+        assertEquals(harvester.getExecutionGeneration(), first);
+        try {
+            harvester.beginExecutionGeneration();
+            fail("Overlapping executions on one Harvester must be rejected");
+        } catch (IllegalStateException expected) {
+            // Expected: one Harvester instance has one active execution route.
+        }
+        harvester.endExecutionGeneration(first);
+
+        long second = harvester.beginExecutionGeneration();
+        assertTrue(second > first);
+        harvester.endExecutionGeneration(second);
+    }
+
+    @Test
     public void reportsScopeCleanupFailureAfterSuccessfulExecution() {
         EventBus eventBus = new EventBus();
         ExecutionScopeContext executionScope = new ExecutionScopeContext();
