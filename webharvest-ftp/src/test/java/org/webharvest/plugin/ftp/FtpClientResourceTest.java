@@ -1,6 +1,7 @@
 package org.webharvest.plugin.ftp;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStreamReader;
@@ -14,6 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.commons.net.ftp.FTPClient;
@@ -357,6 +359,123 @@ public class FtpClientResourceTest {
     }
 
     @Test
+    public void graceTerminationAbortsBlockedStoreAfterPayloadWithoutCompletionReply() throws Exception {
+        ServerSocket controlServer = new ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
+        ServerSocket dataServer = new ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
+        CountDownLatch payloadReceived = new CountDownLatch(1);
+        CountDownLatch allowCompletionReply = new CountDownLatch(1);
+        AtomicInteger receivedBytes = new AtomicInteger();
+        AtomicReference<Throwable> serverFailure = new AtomicReference<>();
+        Thread serverThread = new Thread(() -> serveBlockedStore(
+            controlServer, dataServer, payloadReceived, allowCompletionReply, receivedBytes, serverFailure),
+            "ftp-put-grace-test-server");
+        serverThread.start();
+
+        ExecutionOwner owner = new ExecutionOwner("ftp-put-grace-runtime", "ftp-put-grace-session", 1);
+        ResourceLedger ledger = new ResourceLedger(owner.getRuntimeId());
+        LedgerExecutionResourceCoordinator resources =
+            new LedgerExecutionResourceCoordinator(ledger, owner);
+        DynamicScopeContext context = mock(DynamicScopeContext.class);
+        ExecutionResourceAccess delegate = resources.getAccess();
+        AtomicReference<ExecutionResourceAccess.OperationResource> operationHandle = new AtomicReference<>();
+        ExecutionResourceAccess access = new ExecutionResourceAccess() {
+            @Override
+            public org.webharvest.runtime.session.ExecutionOwner getOwner() {
+                return delegate.getOwner();
+            }
+
+            @Override
+            public ResourceHandle registerSessionResource(String resourceId,
+                    AbortAction abortAction, CloseAction closeAction) {
+                return delegate.registerSessionResource(resourceId, abortAction, closeAction);
+            }
+
+            @Override
+            public OperationResource registerOperationResource(String resourceId,
+                    AbortAction abortAction, CloseAction closeAction) {
+                OperationResource registered = delegate.registerOperationResource(
+                    resourceId, abortAction, closeAction);
+                operationHandle.set(registered);
+                return registered;
+            }
+        };
+        when(context.getResourceAccess()).thenReturn(access);
+
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        FtpClientResource resource = null;
+        boolean terminationRequested = false;
+        try {
+            resource = FtpClientResource.open(context);
+            FTPClient client = resource.getClient();
+            client.connect("127.0.0.1", controlServer.getLocalPort());
+            assertTrue(client.login("user", "secret"));
+            client.enterLocalPassiveMode();
+            assertTrue(client.setFileType(FTPClient.BINARY_FILE_TYPE));
+
+            byte[] payload = new byte[128 * 1024];
+            Future<Boolean> transfer = worker.submit(
+                () -> client.storeFile("uncertain.bin", new ByteArrayInputStream(payload)));
+
+            assertTrue(payloadReceived.await(3, TimeUnit.SECONDS),
+                "The local server must receive the complete FTP PUT payload before cancellation");
+            assertEquals(receivedBytes.get(), payload.length,
+                "The test must establish that all upload bytes reached the server");
+            assertFalse(transfer.isDone(),
+                "The FTP PUT must remain pending until the server confirms transfer completion");
+
+            // The server deliberately withholds the final 226 reply. The data
+            // bytes have arrived, but the client cannot know whether the remote
+            // side committed the file when owner termination aborts the control socket.
+            resources.requestTermination();
+            terminationRequested = true;
+            allowCompletionReply.countDown();
+
+            ExecutionResourceAccess.OperationResource registered = operationHandle.get();
+            assertNotNull(registered, "The FTP PUT must be registered with the real execution ledger");
+            assertEquals(registered.getState(), ExecutionResourceAccess.ResourceState.QUARANTINED,
+                "The active FTP PUT must remain quarantined while its worker holds a lease");
+            assertEquals(registered.getActiveLeaseCount(), 1,
+                "The unresolved FTP PUT must retain its operation lease");
+            assertFalse(client.isConnected(),
+                "Owner abort must close the FTP control connection while completion is unconfirmed");
+
+            try {
+                boolean result = transfer.get(3, TimeUnit.SECONDS);
+                assertFalse(result, "An upload without a server completion reply must not report success");
+            } catch (ExecutionException expected) {
+                // A closed control connection is also a valid failure result;
+                // neither outcome confirms the remote file disposition.
+            }
+
+            resource.close();
+            resource = null;
+            assertTrue(ledger.awaitExecutionResourcesRetired(java.time.Duration.ofSeconds(3)),
+                "The operation must retire after the blocked FTP PUT worker exits");
+            assertEquals(registered.getState(), ExecutionResourceAccess.ResourceState.CLOSED);
+            assertTrue(registered.isRetired());
+            assertEquals(ledger.size(), 0);
+        } finally {
+            allowCompletionReply.countDown();
+            if (!terminationRequested) {
+                resources.requestTermination();
+            }
+            if (resource != null) {
+                resource.close();
+            }
+            worker.shutdownNow();
+            controlServer.close();
+            dataServer.close();
+            serverThread.join(3000);
+        }
+        if (serverThread.isAlive()) {
+            throw new AssertionError("The controlled FTP server must terminate after the client abort");
+        }
+        if (serverFailure.get() != null && !(serverFailure.get() instanceof java.net.SocketException)) {
+            throw new AssertionError("FTP PUT test server failed", serverFailure.get());
+        }
+    }
+
+    @Test
     public void dataSocketReturnedDuringAbortIsClosedInsteadOfEscapingTracking() throws Exception {
         FtpClientFactory.ManagedFtpClient client = new FtpClientFactory.ManagedFtpClient();
         CountDownLatch firstCloseStarted = new CountDownLatch(1);
@@ -402,6 +521,61 @@ public class FtpClientResourceTest {
         } finally {
             releaseFirstClose.countDown();
             disconnector.shutdownNow();
+        }
+    }
+
+    private static void serveBlockedStore(ServerSocket controlServer, ServerSocket dataServer,
+                                          CountDownLatch payloadReceived, CountDownLatch allowCompletionReply,
+                                          AtomicInteger receivedBytes, AtomicReference<Throwable> serverFailure) {
+        try (Socket control = controlServer.accept();
+             BufferedReader reader = new BufferedReader(new InputStreamReader(
+                 control.getInputStream(), StandardCharsets.US_ASCII));
+             BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
+                 control.getOutputStream(), StandardCharsets.US_ASCII))) {
+            reply(writer, "220 test FTP ready");
+            String command;
+            while ((command = reader.readLine()) != null) {
+                String verb = command.split(" ", 2)[0];
+                if ("USER".equals(verb)) {
+                    reply(writer, "331 password required");
+                } else if ("PASS".equals(verb)) {
+                    reply(writer, "230 logged in");
+                } else if ("TYPE".equals(verb)) {
+                    reply(writer, "200 binary type set");
+                } else if ("EPSV".equals(verb)) {
+                    reply(writer, "229 Entering Extended Passive Mode (|||"
+                        + dataServer.getLocalPort() + "|)");
+                } else if ("PASV".equals(verb)) {
+                    int port = dataServer.getLocalPort();
+                    reply(writer, "227 Entering Passive Mode (127,0,0,1,"
+                        + (port / 256) + "," + (port % 256) + ")");
+                } else if ("STOR".equals(verb)) {
+                    reply(writer, "150 opening data connection");
+                    try (Socket data = dataServer.accept()) {
+                        byte[] buffer = new byte[8192];
+                        int read;
+                        while ((read = data.getInputStream().read(buffer)) != -1) {
+                            receivedBytes.addAndGet(read);
+                        }
+                    }
+                    payloadReceived.countDown();
+                    if (!allowCompletionReply.await(5, TimeUnit.SECONDS)) {
+                        throw new java.io.IOException("Timed out waiting to release the FTP completion reply");
+                    }
+                    // In the regression, owner abort closes the control socket
+                    // before this reply can establish a confirmed remote outcome.
+                    reply(writer, "226 transfer complete");
+                } else if ("QUIT".equals(verb)) {
+                    reply(writer, "221 goodbye");
+                    return;
+                } else {
+                    reply(writer, "200 command accepted");
+                }
+            }
+        } catch (Throwable failure) {
+            if (allowCompletionReply.getCount() != 0 && !controlServer.isClosed()) {
+                serverFailure.compareAndSet(null, failure);
+            }
         }
     }
 
