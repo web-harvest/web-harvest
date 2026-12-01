@@ -38,14 +38,21 @@ import org.webharvest.Harvester;
 public final class ScraperExecutionContinuedEvent implements HarvesterEvent {
 
     private final Harvester harvester;
+    private final long executionGeneration;
 
     public ScraperExecutionContinuedEvent(final Harvester harvester) {
         this.harvester = harvester;
+        this.executionGeneration = harvester != null ? harvester.getExecutionGeneration() : -1L;
     }
 
     @Override
     public Harvester getHarvester() {
         return harvester;
+    }
+
+    @Override
+    public long getExecutionGeneration() {
+        return executionGeneration;
     }
 
 }
