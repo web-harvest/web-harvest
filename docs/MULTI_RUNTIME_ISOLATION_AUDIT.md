@@ -101,3 +101,8 @@ Test-source blobs:
 This audit is a historical source snapshot at `1729bdf4620a66686d02605083e27e27d1ab3944`. Its finding that `ScraperModule` shares a process-static `ScraperScope` has since been resolved in the supported module path: each `ScraperModule` now owns a distinct scope instance. The runtime session service is bound to the injector-owned EventBus, and `ScrapingInterceptor` receives the owning injector through a provider. Runtime EventBus and `ScrapingAware` registrations are now owner-tracked and retired by the runtime registration coordinator (#403, #442).
 
 The broader host-IoC-neutral migration is **not** complete: Guice remains a production Core dependency, and a deprecated no-argument interceptor constructor still exists for compatibility. The audit's remaining concerns about classloader isolation, dynamic registry generations, host-effect authorization and third-party conformance remain separate gates.
+
+
+## Current-main execution-lifecycle delta — 2026-12-01
+
+PR #461 and #462 are now integrated. #461 adds worker confinement for service-managed session variable-frame access and rejects cross-thread/deferred use outside the owning worker. #462 makes built-in Harvester generations non-overlapping, versions built-in lifecycle events, closes callback admission before unbinding and drains callbacks already admitted. These changes do not complete host-IoC neutrality: Guice remains a production Core dependency, and the deprecated no-argument compatibility path/static compatibility seams require separate treatment. Nor do they prove arbitrary async context propagation or isolation for every custom/legacy runtime construction path.
