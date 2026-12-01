@@ -9,6 +9,7 @@ For current project direction and contribution guidance, start here:
 - [Monorepo and Module Boundary Policy](MONOREPO.md) — current Maven modules, dependency direction and future repository extraction gates.
 - [Plugin Inventory](PLUGIN_INVENTORY.md) — preliminary source-backed registration/discovery baseline; not yet an approved Core membership list.
 - [Plugin Registry Generation Design](PLUGIN_REGISTRY_GENERATION_DESIGN.md) — proposed runtime-owned immutable registry generations, plugin construction and XML dispatch boundaries.
+- [Configuration Parameters and Secret Resolution](CONFIGURATION_PARAMETER_AND_SECRET_MODEL.md) — proposed separation of runtime variables, plugin-instance configuration, global parameter contexts and secret providers.
 - [Historical XML Dialect Compatibility Audit](WEBHARVEST_XML_DIALECT_COMPATIBILITY_AUDIT.md) — bounded XML grammar/namespace compatibility findings, separate from the completed parser XXE hardening.
 - [Contributor Guide](../CONTRIBUTING.md) — branches, bug fixes, CI, review and evidence expectations.
 - [Workflow Security Model](SECURITY.md) — trust boundaries for executable XML, scripts, nested includes and the embedded IDE.
