@@ -67,6 +67,7 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
 
     private final Monitor monitor;
     private volatile Harvester executionOwner;
+    private final long executionGeneration;
     private volatile boolean executionActive = true;
 
     private static final long CALLBACK_QUIESCENCE_TIMEOUT_NANOS =
@@ -93,21 +94,25 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
      *            create {@link Monitor.Guard}s; must not be {@code null}
      */
     public EventBasedStatusHolder(final Monitor monitor) {
-        this(monitor, (Harvester) null);
+        this(monitor, null, -1L);
     }
 
     @Inject
     public EventBasedStatusHolder(final Monitor monitor,
                                   final ExecutionScopeContext executionScope) {
-        this(monitor, executionScope == null ? null : executionScope.getHarvester());
+        this(monitor,
+            executionScope == null ? null : executionScope.getHarvester(),
+            executionScope == null ? -1L : executionScope.getExecutionGeneration());
     }
 
-    private EventBasedStatusHolder(final Monitor monitor, final Harvester executionOwner) {
+    private EventBasedStatusHolder(final Monitor monitor, final Harvester executionOwner,
+                                   final long executionGeneration) {
         if (monitor == null) {
             throw new IllegalArgumentException("Monitor is mandatory.");
         }
         this.monitor = monitor;
         this.executionOwner = executionOwner;
+        this.executionGeneration = executionGeneration;
         this.pauseGuard = new Monitor.Guard(monitor) {
             @Override
             public boolean isSatisfied() {
@@ -306,7 +311,8 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         // The one-argument constructor is retained for direct legacy use and
         // unit tests. Guice-created scoped holders always capture an owner.
         return executionActive && (executionOwner == null
-            || (event != null && event.getHarvester() == executionOwner));
+            || (event != null && event.getHarvester() == executionOwner
+                && event.getExecutionGeneration() == executionGeneration));
     }
 
     @Override
