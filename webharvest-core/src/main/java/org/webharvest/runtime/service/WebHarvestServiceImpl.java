@@ -311,6 +311,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private void executeSession(SessionTask task) {
         ScraperSessionImpl session = task.session;
         ScheduledFuture<?> timeoutFuture = null;
+        ScraperContext context = null;
+        ScraperContext.ThreadConfinement contextConfinement = null;
         try {
             if (task.isCancellationRequested()) {
                 return;
@@ -321,7 +323,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 ? ExecutionDeadline.after(owner, task.options.getTimeout())
                 : ExecutionDeadline.unbounded(owner);
 
-            ScraperContext context = new ScraperContext();
+            context = new ScraperContext();
             context.setConfig(session.getConfig());
             context.setEventBus(eventBus);
             context.setSession(session);
@@ -329,6 +331,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             context.setExecutionDeadline(deadline);
             context.setResourceAccess(task.resourceCoordinator.getAccess());
             context.freezeExecutionBindings();
+            // Mutable variable frames are single-thread confined. Plugins that need
+            // parallel work must use independent child contexts or immutable values.
+            contextConfinement = context.confineVariableAccessToCurrentThread();
 
             if (deadline.isBounded()) {
                 timeoutFuture = timeoutScheduler.schedule(
@@ -349,6 +354,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
             Scraper scraper = new Scraper(eventBus);
             scraper.execute(context);
+            // The execution engine has stopped using mutable context state. Release
+            // before publishing terminal status so observers can inspect final values.
+            contextConfinement.close();
+            contextConfinement = null;
 
             if (task.isTimedOut()) {
                 throw new TimeoutException("Session execution exceeded timeout: " + task.options.getTimeout());
@@ -363,6 +372,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             LOG.info("Session {} completed successfully in {}",
                 session.getSessionId(), session.getMetrics().getDuration());
         } catch (InterruptedException interrupted) {
+            if (contextConfinement != null) {
+                contextConfinement.close();
+                contextConfinement = null;
+            }
             if (task.isTimedOut()) {
                 session.markFailed(new TimeoutException(
                     "Session execution exceeded timeout: " + task.options.getTimeout()));
@@ -371,6 +384,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             }
             Thread.currentThread().interrupt();
         } catch (Exception failure) {
+            if (contextConfinement != null) {
+                contextConfinement.close();
+                contextConfinement = null;
+            }
             if (task.isTimedOut() && !(failure instanceof TimeoutException)) {
                 session.markFailed(new TimeoutException(
                     "Session execution exceeded timeout: " + task.options.getTimeout()));
@@ -381,6 +398,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         } finally {
             if (timeoutFuture != null) {
                 timeoutFuture.cancel(false);
+            }
+            if (contextConfinement != null) {
+                // No worker code accesses the context after executeSession returns.
+                // Release only now so terminal-state observers cannot race mutable
+                // variable-frame operations still in flight.
+                contextConfinement.close();
             }
         }
     }
