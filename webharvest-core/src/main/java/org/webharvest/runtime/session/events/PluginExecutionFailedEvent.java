@@ -57,10 +57,14 @@ import org.webharvest.runtime.session.ScraperSession;
  * eventBus.register(new Object() {
  *     @Subscribe
  *     public void onPluginFailed(PluginExecutionFailedEvent event) {
- *         logger.error("Plugin {} failed after {}ms: {}", 
- *             event.getPluginName(), 
+ *         Throwable error = event.getError();
+ *         logger.error("Plugin {} failed after {}ms (error type: {})",
+ *             event.getPluginName(),
  *             event.getExecutionTimeMs(),
- *             event.getError().getMessage());
+ *             error != null ? error.getClass().getName() : "unknown");
+ *
+ *         // Do not log error.getMessage() or the raw Throwable by default:
+ *         // plugin exceptions may contain credentials, tokens, URLs or payload data.
  *             
  *         // Send alert for critical plugins
  *         if ("http".equals(event.getPluginName())) {
