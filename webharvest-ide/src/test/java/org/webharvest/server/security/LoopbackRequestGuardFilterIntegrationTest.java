@@ -109,12 +109,12 @@ public class LoopbackRequestGuardFilterIntegrationTest {
     private static int websocketUpgradeWithoutOrigin(int port) throws Exception {
         try (Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), port)) {
             socket.setSoTimeout(3000);
-            String request = "GET /ws/execution HTTP/1.1\\r\\n"
-                    + "Host: 127.0.0.1:" + port + "\\r\\n"
-                    + "Connection: Upgrade\\r\\n"
-                    + "Upgrade: websocket\\r\\n"
-                    + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\n"
-                    + "Sec-WebSocket-Version: 13\\r\\n\\r\\n";
+            String request = "GET /ws/execution HTTP/1.1\r\n"
+                    + "Host: 127.0.0.1:" + port + "\r\n"
+                    + "Connection: Upgrade\r\n"
+                    + "Upgrade: websocket\r\n"
+                    + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                    + "Sec-WebSocket-Version: 13\r\n\r\n";
             socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
             socket.getOutputStream().flush();
             BufferedReader reader = new BufferedReader(new InputStreamReader(
