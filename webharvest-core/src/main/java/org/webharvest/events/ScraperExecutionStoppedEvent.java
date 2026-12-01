@@ -47,6 +47,7 @@ import org.webharvest.Harvester;
 public final class ScraperExecutionStoppedEvent implements HarvesterEvent {
 
     private final Harvester harvester;
+    private final long executionGeneration;
 
     /**
      * Constructs {@link ScraperExecutionStoppedEvent} accepting reference to
@@ -60,6 +61,7 @@ public final class ScraperExecutionStoppedEvent implements HarvesterEvent {
             throw new IllegalArgumentException("Harvester is mandatory.");
         }
         this.harvester = harvester;
+        this.executionGeneration = harvester != null ? harvester.getExecutionGeneration() : -1L;
     }
 
     /**
@@ -68,6 +70,11 @@ public final class ScraperExecutionStoppedEvent implements HarvesterEvent {
     @Override
     public Harvester getHarvester() {
         return harvester;
+    }
+
+    @Override
+    public long getExecutionGeneration() {
+        return executionGeneration;
     }
 
 }
