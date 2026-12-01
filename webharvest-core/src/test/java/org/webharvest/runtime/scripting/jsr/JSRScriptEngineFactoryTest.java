@@ -116,7 +116,7 @@ public class JSRScriptEngineFactoryTest {
     private void assertNoPreviousEvaluationState(ScriptingLanguage language) {
         final String canary = "webharvest-session-state-canary";
         final ScriptSource firstScript = new ScriptSource(
-                "webHarvestSessionCanary = '" + canary + "'; webHarvestSessionCanary", language);
+                "webHarvestSessionCanary = \"" + canary + "\"; webHarvestSessionCanary", language);
         final ScriptEngine firstEngine = factory.getEngine(firstScript);
         final Object firstResult = firstEngine.evaluate(new org.webharvest.runtime.ScraperContext(), firstScript);
         assertEquals(firstResult, canary, "The first evaluation must establish the canary in " + language);
