@@ -39,6 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
@@ -154,6 +155,31 @@ public class EventBasedStatusHolderTest {
         assertEquals(scoped.getStatus(), ScraperState.RUNNING);
         scoped.stop(new ScraperExecutionStoppedEvent(owner));
         assertEquals(scoped.getStatus(), ScraperState.STOPPED);
+    }
+
+    @Test
+    public void rejectsEventsFromPreviousGenerationOfSameHarvester() {
+        Harvester owner = mock(Harvester.class);
+        when(owner.getExecutionGeneration()).thenReturn(1L);
+        ExecutionScopeContext previousScope = new ExecutionScopeContext();
+        previousScope.begin(owner);
+        EventBasedStatusHolder previousHolder = new EventBasedStatusHolder(new Monitor(), previousScope);
+
+        when(owner.getExecutionGeneration()).thenReturn(2L);
+        ExecutionScopeContext currentScope = new ExecutionScopeContext();
+        currentScope.begin(owner);
+        EventBasedStatusHolder currentHolder = new EventBasedStatusHolder(new Monitor(), currentScope);
+
+        currentHolder.stop(new ScraperExecutionStoppedEvent(owner, 1L));
+        assertEquals(currentHolder.getStatus(), ScraperState.RUNNING,
+                "A direct shared-bus delivery from the previous generation must be ignored");
+
+        currentHolder.stop(new ScraperExecutionStoppedEvent(owner, 2L));
+        assertEquals(currentHolder.getStatus(), ScraperState.STOPPED,
+                "The event captured for the current generation must be accepted");
+
+        previousHolder.onScopeClosed();
+        currentHolder.onScopeClosed();
     }
 
     @Test
