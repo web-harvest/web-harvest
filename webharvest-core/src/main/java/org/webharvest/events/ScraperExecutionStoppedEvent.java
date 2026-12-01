@@ -57,11 +57,21 @@ public final class ScraperExecutionStoppedEvent implements HarvesterEvent {
      *            {@link Harvester} which execution has been stopped
      */
     public ScraperExecutionStoppedEvent(final Harvester harvester) {
+        this(harvester, harvester != null ? harvester.getExecutionGeneration() : -1L);
+    }
+
+    /**
+     * Constructs a stop event with the generation captured when the stop was requested.
+     *
+     * @param harvester execution owner
+     * @param executionGeneration generation captured by the command initiator
+     */
+    public ScraperExecutionStoppedEvent(final Harvester harvester, final long executionGeneration) {
         if (harvester == null) {
             throw new IllegalArgumentException("Harvester is mandatory.");
         }
         this.harvester = harvester;
-        this.executionGeneration = harvester != null ? harvester.getExecutionGeneration() : -1L;
+        this.executionGeneration = executionGeneration;
     }
 
     /**
