@@ -83,7 +83,10 @@ import org.webharvest.runtime.DynamicScopeContext;
  *     System.out.println("Success: " + result);
  * } else if (session.getStatus() == SessionStatus.FAILED) {
  *     Throwable error = session.getError();
- *     System.err.println("Failed: " + error.getMessage());
+ *     System.err.println("Session failed (error type: "
+ *         + (error != null ? error.getClass().getName() : "unknown") + ")");
+ *     // Do not log the raw message or Throwable by default: causes may
+ *     // contain credentials, URLs, configuration values or payload data.
  * }
  * }</pre>
  * 
@@ -167,11 +170,15 @@ public interface ScraperSession {
     DynamicScopeContext getContext();
     
     /**
-     * Returns the error that caused this session to fail.
-     * 
-     * <p>Only populated if status is {@link SessionStatus#FAILED}.</p>
-     * 
-     * @return the error, or null if session didn't fail
+     * Returns the original error that caused this session to fail.
+     *
+     * <p>Only populated if status is {@link SessionStatus#FAILED}. The Throwable
+     * may contain sensitive data in its message, cause chain, suppressed
+     * exceptions or stack trace. Consumers must not log its message or the raw
+     * Throwable by default; use the host's approved, access-controlled
+     * diagnostic path for deep failure details.</p>
+     *
+     * @return the original error, or null if session didn't fail
      */
     Throwable getError();
     
