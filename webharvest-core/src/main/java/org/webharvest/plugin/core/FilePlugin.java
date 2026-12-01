@@ -398,6 +398,11 @@ import java.util.regex.PatternSyntaxException;
     category = "Storage"
 )
 public class FilePlugin extends AbstractPlugin {
+    @FunctionalInterface
+    interface AppendOutputFactory {
+        OutputStream open(Path target) throws IOException;
+    }
+
     
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.FilePlugin");
     
@@ -1333,6 +1338,11 @@ public class FilePlugin extends AbstractPlugin {
      */
     static void writeFileContent(Path target, byte[] content, boolean append)
             throws IOException, InterruptedException {
+        writeFileContent(target, content, append, FilePlugin::openAppendOutputStream);
+    }
+
+    static void writeFileContent(Path target, byte[] content, boolean append,
+            AppendOutputFactory appendOutputFactory) throws IOException, InterruptedException {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("Interrupted before file write");
         }
@@ -1352,8 +1362,10 @@ public class FilePlugin extends AbstractPlugin {
         absoluteTarget = parent.resolve(absoluteTarget.getFileName());
 
         if (append) {
-            try (OutputStream output = Files.newOutputStream(absoluteTarget,
-                    StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+            if (appendOutputFactory == null) {
+                throw new IllegalArgumentException("Append output factory cannot be null");
+            }
+            try (OutputStream output = appendOutputFactory.open(absoluteTarget)) {
                 output.write(content);
             }
             return;
@@ -1408,6 +1420,11 @@ public class FilePlugin extends AbstractPlugin {
                 }
             }
         }
+    }
+
+    private static OutputStream openAppendOutputStream(Path target) throws IOException {
+        return Files.newOutputStream(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                StandardOpenOption.APPEND);
     }
 
     private static Path resolveSymbolicLinkTarget(Path target) throws IOException {
