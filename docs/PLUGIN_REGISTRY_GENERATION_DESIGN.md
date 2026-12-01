@@ -1877,3 +1877,16 @@ The boundary must be based on compile-time dependency direction and actual publi
 6. Inspect published artifact coordinates and downstream dependency impact before moving or deprecating any existing public type.
 
 No production code, tests, POMs or workflows changed in this audit.
+
+
+## 63. Current-main execution and diagnostic delta — 2026-12-01
+
+The historical design evidence above is based primarily on the 2026-11-27/28 source snapshots. The following runtime changes are now integrated on the PR base (main at 7bf9a3f7792c1eafbc339e410a975283de4fb827) and must be included when turning this design into implementation work:
+
+- **#461 — execution-context confinement:** service-managed `ScraperContext` variable-frame access is confined to the owning session worker. Cross-thread reads/writes, nested-scope mutation from another thread and deferred iterator consumption outside the owner are rejected. The confinement lease is released only after the worker has stopped using the context.
+- **#462 — execution-generation and callback-route ownership:** built-in Harvester runs do not overlap; built-in lifecycle events carry execution-generation identity; stale and unversioned events are rejected on the generation-aware route; route admission closes before unbinding and already-admitted callbacks are drained.
+- **#467 — configuration-source diagnostics:** the XML parser logs the concrete `ConfigSource` type rather than its raw location/URL. This closes the direct INFO-log URL disclosure, but parser exception wrappers still preserve provider/JDK messages and causes; caller-side diagnostic handling remains part of the safe-diagnostics work tracked in #424.
+
+These are bounded guarantees for the supported built-in service-managed paths. They do not establish automatic context propagation across arbitrary executor hops, complete isolation for every custom/legacy Harvester, or a finished plugin-provider generation lifecycle. In particular, execution-generation identity and registry-generation identity remain separate and must be connected by an explicit, tested pin/retirement contract rather than inferred from matching counters.
+
+No new public SPI, registry implementation, XML compatibility behavior or runtime change is approved by this reconciliation.
