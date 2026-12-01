@@ -72,7 +72,11 @@
  *     
  *     @Subscribe
  *     public void onSessionFailed(SessionFailedEvent event) {
- *         System.err.println("Session failed: " + event.getError().getMessage());
+ *         Throwable error = event.getError();
+ *         System.err.println("Session failed (error type: "
+ *             + (error != null ? error.getClass().getName() : "unknown") + ")");
+ *         // Do not print the raw exception message or stack trace by default:
+ *         // provider/plugin failures may contain credentials or payload data.
  *     }
  * });
  * 
