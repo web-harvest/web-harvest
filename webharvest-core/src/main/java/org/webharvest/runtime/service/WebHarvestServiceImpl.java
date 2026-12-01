@@ -926,18 +926,19 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         RuntimeResourceManager.CloseResult runtimeClose = runtimeResourceManager.getCloseResult();
         int activeTasks = executionTasks.size();
         boolean executorTerminated = executorService.isTerminated();
+        boolean timeoutSchedulerTerminated = timeoutScheduler.isTerminated();
         int subscriberRegistrations = registrationCoordinator.getSubscriberRegistrationCount();
         int scrapingAwareRegistrations = registrationCoordinator.getScrapingAwareRegistrationCount();
         boolean registrationsCloseRequested = registrationCoordinator.isCloseRequested();
         boolean complete = shutdown && pending == 0 && activeTasks == 0 && executorTerminated
-            && resourceLedger.isExecutionAdmissionClosed() && retirementDone
+            && timeoutSchedulerTerminated && resourceLedger.isExecutionAdmissionClosed() && retirementDone
             && registrationsCloseRequested && subscriberRegistrations == 0
             && scrapingAwareRegistrations == 0 && runtimeClose.isComplete();
         boolean successful = complete && executionResourcesRetired && !retirementFailed
             && runtimeRegistrationFailureType == null && runtimeClose.getFailures().isEmpty();
 
         return new RuntimeTerminationReport(runtimeId, shutdown, pending, activeTasks, executorTerminated,
-            sessionSnapshots.size(), resourceLedger.isExecutionAdmissionClosed(),
+            timeoutSchedulerTerminated, sessionSnapshots.size(), resourceLedger.isExecutionAdmissionClosed(),
             resourceLedger.getExecutionScopedRegistrationCount(), !retirementDone,
             executionResourcesRetired, retirementFailed, registrationsCloseRequested,
             subscriberRegistrations, scrapingAwareRegistrations, runtimeRegistrationFailureType,
