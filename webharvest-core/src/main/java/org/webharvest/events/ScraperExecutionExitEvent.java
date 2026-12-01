@@ -47,6 +47,7 @@ public final class ScraperExecutionExitEvent implements HarvesterEvent {
     private final Harvester harvester;
 
     private final String message;
+    private final long executionGeneration;
 
     /**
      * Constructs {@link ScraperExecutionExitEvent} accepting cause of of
@@ -70,12 +71,18 @@ public final class ScraperExecutionExitEvent implements HarvesterEvent {
             throw new IllegalArgumentException("Message must not be null.");
         }
         this.harvester = harvester;
+        this.executionGeneration = harvester != null ? harvester.getExecutionGeneration() : -1L;
         this.message = message;
     }
 
     @Override
     public Harvester getHarvester() {
         return harvester;
+    }
+
+    @Override
+    public long getExecutionGeneration() {
+        return executionGeneration;
     }
 
     /**
