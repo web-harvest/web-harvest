@@ -41,22 +41,64 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Variables Interface.
+ * Base abstraction for values exposed by WebHarvest runtime expressions and plugins.
+ *
+ * <p>Concrete variables define how their wrapped value is represented as text, bytes,
+ * a list, or an iterator, and whether that value is empty. The conversion methods
+ * below provide the common contract used by runtime consumers.</p>
  */
 public abstract class Variable {
 
+    /**
+     * Converts this variable to bytes using the concrete implementation's default character encoding.
+     *
+     * @return the byte representation of this variable
+     */
     abstract public byte[] toBinary();
 
+    /**
+     * Converts this variable to bytes using the requested character encoding where applicable.
+     *
+     * @param charset character encoding name, or {@code null} to use the implementation default
+     * @return the byte representation of this variable
+     */
     abstract public byte[] toBinary(String charset);
 
+    /**
+     * Converts this variable to its textual representation.
+     *
+     * @return the textual representation of this variable
+     */
+    @Override
     abstract public String toString();
 
+    /**
+     * Converts this variable to text, using the requested character encoding for binary-backed values.
+     *
+     * @param charset character encoding name, or {@code null} to use the implementation default
+     * @return the textual representation of this variable
+     */
     abstract public String toString(String charset);
 
+    /**
+     * Exposes this variable as a list of variables according to the concrete implementation's conversion rules.
+     *
+     * @return the list representation of this variable
+     */
     abstract public List<Variable> toList();
 
+    /**
+     * Determines whether this variable represents an empty value.
+     *
+     * @return {@code true} when the concrete implementation considers the value empty
+     */
     abstract public boolean isEmpty();
 
+    /**
+     * Returns the object represented by this variable without converting it to text or bytes.
+     *
+     * @return the wrapped value; may be {@code null} when the implementation represents no value
+     */
     abstract public Object getWrappedObject();
 
     /**
@@ -149,5 +191,10 @@ public abstract class Variable {
         }
     }
 
+    /**
+     * Exposes this variable as an iterator over its variable elements.
+     *
+     * @return an iterator over the elements represented by this variable
+     */
     public abstract Iterator toIterator();
 }
