@@ -111,6 +111,13 @@ public class BodyProcessorPlugin extends AbstractPlugin {
     
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.BodyProcessorPlugin");
 
+    /**
+     * Executes the configured body in the current dynamic scope.
+     *
+     * @param context dynamic scope containing the body, variables and execution bindings
+     * @return result produced by the child processors
+     * @throws InterruptedException if execution is interrupted while a child processor runs
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         // Execute body content using new architecture
@@ -118,6 +125,11 @@ public class BodyProcessorPlugin extends AbstractPlugin {
         return super.executeBody(context);
     }
 
+    /**
+     * Returns the fixed metadata and configuration schema for this internal processor.
+     *
+     * @return metadata identifying the body-processor element and its empty attribute schema
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new PluginMetadata() {
@@ -187,7 +199,12 @@ public class BodyProcessorPlugin extends AbstractPlugin {
              * @return the schema describing this plugin's supported configuration
              */
             @Override
-            public PluginConfigurationSchema getConfigurationSchema() {
+            /**
+     * Returns the configuration schema supplied by this plugin's metadata.
+     *
+     * @return schema with no attributes or required child elements and with body content allowed
+     */
+    public PluginConfigurationSchema getConfigurationSchema() {
                 return new PluginConfigurationSchema() {
                     @Override
                     public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
@@ -244,6 +261,12 @@ public class BodyProcessorPlugin extends AbstractPlugin {
         return getMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates the supplied configuration before completing initialization.
+     *
+     * @param configuration plugin configuration to initialize
+     * @throws PluginException if plugin initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -251,6 +274,14 @@ public class BodyProcessorPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Performs the body processor's plugin-specific configuration validation.
+     *
+     * <p>This processor has no additional configuration constraints; the base
+     * lifecycle performs the non-null check before invoking this method.</p>
+     *
+     * @param configuration configuration to validate
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
         // No specific validation needed for body processor
