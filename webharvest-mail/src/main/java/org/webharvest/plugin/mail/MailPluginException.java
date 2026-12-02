@@ -50,27 +50,60 @@ public class MailPluginException extends PluginException {
      * accepted the message. It must not be interpreted as a safe retry signal.</p>
      */
     public enum DeliveryDisposition {
+        /** The SMTP send operation had not started when the failure occurred. */
         NOT_STARTED,
+        /** The SMTP send operation had started, but remote acceptance was not yet confirmed. */
         IN_PROGRESS,
+        /** The SMTP client returned successfully from the send operation. */
         CONFIRMED,
+        /** The SMTP client reported that the send operation failed. */
         FAILED,
+        /** Remote acceptance could not be established; this is not a safe retry signal. */
         UNKNOWN
     }
 
+    /**
+     * Best-known disposition of the external SMTP side effect; null for exceptions
+     * created through legacy constructors that do not carry delivery-phase information.
+     */
     private final DeliveryDisposition deliveryDisposition;
 
+    /**
+     * Creates a mail plugin exception with a detail message and no delivery disposition.
+     *
+     * @param message description of the mail operation failure
+     */
     public MailPluginException(String message) {
         this(message, null, null);
     }
 
+    /**
+     * Creates a mail plugin exception that wraps the original failure without a disposition.
+     *
+     * @param cause underlying cause of the mail operation failure
+     */
     public MailPluginException(Throwable cause) {
         this(cause == null ? null : cause.getMessage(), null, cause);
     }
 
+    /**
+     * Creates a mail plugin exception with a detail message and original cause.
+     * The delivery disposition is not set by this legacy constructor.
+     *
+     * @param message description of the mail operation failure
+     * @param cause underlying cause of the mail operation failure
+     */
     public MailPluginException(String message, Throwable cause) {
         this(message, null, cause);
     }
 
+    /**
+     * Creates a mail plugin exception with an explicit SMTP delivery disposition.
+     *
+     * @param message description of the mail operation failure
+     * @param deliveryDisposition best-known state of the external SMTP side effect
+     * @param cause underlying cause of the mail operation failure
+     */
     public MailPluginException(String message, DeliveryDisposition deliveryDisposition, Throwable cause) {
         super(message, cause);
         this.deliveryDisposition = deliveryDisposition;
@@ -79,6 +112,8 @@ public class MailPluginException extends PluginException {
     /**
      * Returns the recorded SMTP effect disposition, or null for legacy
      * exceptions created without delivery-phase information.
+     *
+     * @return the recorded disposition, or {@code null} when no disposition was supplied
      */
     public DeliveryDisposition getDeliveryDisposition() {
         return deliveryDisposition;

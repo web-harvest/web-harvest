@@ -69,81 +69,81 @@ import org.webharvest.runtime.variables.Variable;
  * <h2>Usage Examples</h2>
  * 
  * <h3>Example 1: Simple text email with friendly sender name (Bug #4)</h3>
- * <pre>{@code
- * <mail smtp-host="smtp.gmail.com"
+ * <pre>
+ * &lt;mail smtp-host="smtp.gmail.com"
  *       smtp-port="587"
  *       username="user@gmail.com"
  *       password="app-password"
  *       from="scraper@example.com"
  *       from-name="WebHarvest Scraper"
  *       to="admin@example.com"
- *       subject="Scraping completed">
+ *       subject="Scraping completed"&gt;
  *     
  *     Scraping job completed successfully.
  *     Products extracted: 150
  *     Time: ${_date}
- * </mail>
- * <!-- Recipient sees: "WebHarvest Scraper <scraper@example.com>" -->
- * }</pre>
+ * &lt;/mail&gt;
+ * &lt;!-- Recipient sees: "WebHarvest Scraper &lt;scraper@example.com&gt;" --&gt;
+ * </pre>
  * 
  * <h3>Example 2: HTML email with scraping results</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="products">
- *   <xpath expression="//product">
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="products"&gt;
+ *   &lt;xpath expression="//product"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/products"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <mail smtp-host="smtp.gmail.com"
+ * &lt;mail smtp-host="smtp.gmail.com"
  *       smtp-port="587"
  *       username="user@gmail.com"
  *       password="app-password"
  *       from="scraper@example.com"
  *       to="admin@example.com"
  *       subject="Daily Product Report"
- *       type="html">
+ *       type="html"&gt;
  *     
- *     <template>
- *       <![CDATA[
- *       <html>
- *         <body>
- *           <h2>Daily Scraping Report</h2>
- *           <p><strong>Products found:</strong> ${productCount}</p>
- *           <p><strong>Timestamp:</strong> ${_date}</p>
- *         </body>
- *       </html>
- *       ]]>
- *     </template>
- * </mail>
- * </config>
- * }</pre>
+ *     &lt;template&gt;
+ *       &lt;![CDATA[
+ *       &lt;html&gt;
+ *         &lt;body&gt;
+ *           &lt;h2&gt;Daily Scraping Report&lt;/h2&gt;
+ *           &lt;p&gt;&lt;strong&gt;Products found:&lt;/strong&gt; ${productCount}&lt;/p&gt;
+ *           &lt;p&gt;&lt;strong&gt;Timestamp:&lt;/strong&gt; ${_date}&lt;/p&gt;
+ *         &lt;/body&gt;
+ *       &lt;/html&gt;
+ *       ]]&gt;
+ *     &lt;/template&gt;
+ * &lt;/mail&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <h3>Example 3: Error notification email</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <try>
- *   <http url="https://api.example.com/data"/>
- * </try>
- * <catch>
- *   <mail smtp-host="smtp.example.com"
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;try&gt;
+ *   &lt;http url="https://api.example.com/data"/&gt;
+ * &lt;/try&gt;
+ * &lt;catch&gt;
+ *   &lt;mail smtp-host="smtp.example.com"
  *         from="scraper@example.com"
  *         to="admin@example.com"
- *         subject="[ERROR] Scraping Failed">
+ *         subject="[ERROR] Scraping Failed"&gt;
  *       
  *       Scraping job failed with error:
  *       ${_error}
  *       
  *       Time: ${_date}
- *   </mail>
- *   <exit/>
- * </catch>
- * </config>
- * }</pre>
+ *   &lt;/mail&gt;
+ *   &lt;exit/&gt;
+ * &lt;/catch&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <h2>Parameters</h2>
  * <ul>
@@ -318,20 +318,44 @@ public class MailPlugin extends AbstractPlugin {
         }
     };
 
+    /**
+     * Returns the metadata that identifies the SMTP mail plugin.
+     *
+     * @return metadata descriptor for the {@code mail} element
+     */
     @Override
     public PluginMetadata getMetadata() {
         return METADATA;
     }
 
+    /**
+     * Returns the schema for SMTP mail configuration.
+     * The schema requires smtp-host, from, to and subject; accepts optional
+     * smtp-port, type and from-name attributes; and permits a message body.
+     *
+     * @return the mail plugin configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
 
+    /**
+     * Validates the mail configuration during plugin initialization.
+     *
+     * @param configuration configuration supplied for this plugin instance
+     * @throws PluginException if the configuration is null or a required attribute is missing
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         doValidateConfiguration(configuration);
     }
 
+    /**
+     * Checks the SMTP mail configuration against its declared schema.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the configuration is null or a required attribute is missing
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -340,6 +364,16 @@ public class MailPlugin extends AbstractPlugin {
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Builds and sends a plain-text or HTML email through the configured SMTP server.
+     * A successful send returns the provider's message identifier; a failed send
+     * is wrapped with the best-known external delivery disposition.
+     *
+     * @param context execution context providing the message body, charset and deadline
+     * @return a node variable containing the successful SMTP message identifier
+     * @throws InterruptedException if execution is interrupted
+     * @throws RuntimeException if email setup or SMTP delivery fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
@@ -461,6 +495,15 @@ public class MailPlugin extends AbstractPlugin {
         return bodyContent.toString(context.getCharset());
     }
 
+    /**
+     * Converts a runtime variable into a byte-backed attachment data source.
+     *
+     * @param variable variable to serialize; {@code null} produces no data source
+     * @param charset character encoding used to serialize the variable
+     * @param mimeType MIME type assigned to the resulting data source
+     * @return a data source containing the serialized variable, or {@code null} when the input is null
+     * @throws IOException if the variable cannot be converted to bytes using the requested charset
+     */
     public static DataSource createDataSourceOfVariable(Variable variable, String charset, String mimeType) throws IOException {
         if (variable != null) {
             byte[] bytes = variable.toBinary(charset);
