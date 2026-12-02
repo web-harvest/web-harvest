@@ -159,10 +159,6 @@ public class ElementInfo {
     }
 
     /**
-     * @param onlyRequiredAtts only required attributes
-     * @return Template with allowed attributes.
-     */
-    /**
      * Builds an XML element template containing either all declared attributes or only required ones.
      *
      * @param onlyRequiredAtts {@code true} to include only required attributes; {@code false} to include all declared attributes
