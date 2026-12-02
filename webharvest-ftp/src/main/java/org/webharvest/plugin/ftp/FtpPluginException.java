@@ -43,14 +43,30 @@ import org.webharvest.plugin.exceptions.PluginException;
  */
 public class FtpPluginException extends PluginException {
 
+    /**
+     * Creates an FTP plugin exception with a detail message.
+     *
+     * @param message description of the FTP operation failure
+     */
     public FtpPluginException(String message) {
         super(message);
     }
 
+    /**
+     * Creates an FTP plugin exception that wraps the original failure.
+     *
+     * @param cause underlying cause of the FTP operation failure
+     */
     public FtpPluginException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates an FTP plugin exception with a detail message and original cause.
+     *
+     * @param message description of the FTP operation failure
+     * @param cause underlying cause of the FTP operation failure
+     */
     public FtpPluginException(String message, Throwable cause) {
         super(message, cause);
     }

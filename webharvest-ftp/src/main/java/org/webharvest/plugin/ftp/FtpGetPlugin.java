@@ -61,20 +61,20 @@ import org.slf4j.LoggerFactory;
  * </p>
  * 
  * <h2>Usage</h2>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <ftp host="ftp.example.com" username="user" password="pass">
- *     <def var="fileContent">
- *         <ftp-get path="/data/products.xml"/>
- *     </def>
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;ftp host="ftp.example.com" username="user" password="pass"&gt;
+ *     &lt;def var="fileContent"&gt;
+ *         &lt;ftp-get path="/data/products.xml"/&gt;
+ *     &lt;/def&gt;
  *     
- *     <file path="products.xml" action="write">
+ *     &lt;file path="products.xml" action="write"&gt;
  *         ${fileContent}
- *     </file>
- * </ftp>
- * </config>
- * }</pre>
+ *     &lt;/file&gt;
+ * &lt;/ftp&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <p>See {@link FtpPlugin} for complete FTP examples.</p>
  * 
@@ -220,20 +220,44 @@ public class FtpGetPlugin extends AbstractPlugin {
         }
     };
 
+    /**
+     * Returns the metadata that identifies this FTP download plugin.
+     *
+     * @return metadata descriptor for the {@code ftp-get} element
+     */
     @Override
     public PluginMetadata getMetadata() {
         return METADATA;
     }
 
+    /**
+     * Returns the schema describing the FTP download element's configuration.
+     * The element requires host, user and password, accepts an optional port
+     * and remote path, and may obtain the path from its body when omitted.
+     *
+     * @return the FTP download configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
 
+    /**
+     * Validates the plugin configuration during initialization.
+     *
+     * @param configuration configuration supplied for this plugin instance
+     * @throws PluginException if the configuration is null or lacks a required attribute
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         doValidateConfiguration(configuration);
     }
 
+    /**
+     * Checks the FTP download configuration against its declared schema.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the configuration is null or a required attribute is missing
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -242,6 +266,15 @@ public class FtpGetPlugin extends AbstractPlugin {
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Downloads the configured remote file and decodes its contents as text.
+     * The execution charset is used when available; UTF-8 is the fallback.
+     *
+     * @param context execution context providing the FTP resource and charset
+     * @return downloaded file contents as a node variable
+     * @throws InterruptedException if evaluating the body for a missing remote path is interrupted
+     * @throws RuntimeException if FTP connection, authentication or file download fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();

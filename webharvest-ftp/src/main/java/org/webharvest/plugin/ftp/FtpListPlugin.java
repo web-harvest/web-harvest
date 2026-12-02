@@ -60,21 +60,21 @@ import org.slf4j.LoggerFactory;
  * </p>
  * 
  * <h2>Usage</h2>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <ftp host="ftp.example.com" username="user" password="pass">
- *     <def var="fileList">
- *         <ftp-list path="/data/"/>
- *     </def>
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;ftp host="ftp.example.com" username="user" password="pass"&gt;
+ *     &lt;def var="fileList"&gt;
+ *         &lt;ftp-list path="/data/"/&gt;
+ *     &lt;/def&gt;
  *     
- *     <loop item="filename">
+ *     &lt;loop item="filename"&gt;
  *         ${fileList}
- *         <ftp-get path="/data/${filename}"/>
- *     </loop>
- * </ftp>
- * </config>
- * }</pre>
+ *         &lt;ftp-get path="/data/${filename}"/&gt;
+ *     &lt;/loop&gt;
+ * &lt;/ftp&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <p>See {@link FtpPlugin} for complete FTP examples.</p>
  * 
@@ -220,20 +220,44 @@ public class FtpListPlugin extends AbstractPlugin {
         }
     };
 
+    /**
+     * Returns the metadata that identifies this FTP directory-listing plugin.
+     *
+     * @return metadata descriptor for the {@code ftp-list} element
+     */
     @Override
     public PluginMetadata getMetadata() {
         return METADATA;
     }
 
+    /**
+     * Returns the schema describing the FTP directory-listing element.
+     * The element requires host, user and password, accepts an optional port
+     * and path, and may obtain the path from its body when omitted.
+     *
+     * @return the FTP directory-listing configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
 
+    /**
+     * Validates the plugin configuration during initialization.
+     *
+     * @param configuration configuration supplied for this plugin instance
+     * @throws PluginException if the configuration is null or lacks a required attribute
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         doValidateConfiguration(configuration);
     }
 
+    /**
+     * Checks the FTP directory-listing configuration against its declared schema.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the configuration is null or a required attribute is missing
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -242,6 +266,15 @@ public class FtpListPlugin extends AbstractPlugin {
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Lists the entries in the configured remote directory as an XML fragment.
+     * The path attribute defaults to {@code /}; a non-empty body overrides it.
+     *
+     * @param context execution context providing the FTP resource
+     * @return XML containing each entry's name, size and file type
+     * @throws InterruptedException if evaluating the body for a missing directory path is interrupted
+     * @throws RuntimeException if FTP connection, authentication or directory listing fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
