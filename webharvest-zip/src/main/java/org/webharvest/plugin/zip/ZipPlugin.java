@@ -106,6 +106,7 @@ public class ZipPlugin extends AbstractPlugin {
      * @param context execution context used for the archive's scoped output stream
      * @return the archive bytes wrapped in a node variable
      * @throws InterruptedException if execution of a child entry is interrupted
+     * @throws RuntimeException if a child entry fails or the archive cannot be closed
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
