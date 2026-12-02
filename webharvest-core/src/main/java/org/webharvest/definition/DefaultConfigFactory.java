@@ -27,6 +27,12 @@ public final class DefaultConfigFactory implements ConfigFactory {
         this.configParserProvider = configParserProvider;
     }
 
+    /**
+     * Creates a lazily loaded XML configuration for the supplied source.
+     *
+     * @param source configuration resource to parse on demand
+     * @return configuration backed by the supplied source and a provider-created parser
+     */
     @Override
     public Config create(final ConfigSource source) {
         ConfigParser parser = configParserProvider.get();
