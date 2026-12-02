@@ -37,8 +37,10 @@ import java.util.stream.Collectors;
 public class ExecutionInfoServlet extends HttpServlet {
     
     private static final Logger LOG = LoggerFactory.getLogger(ExecutionInfoServlet.class);
+    /** JSON serializer used for execution information responses. */
     private final Gson gson = new Gson();
     
+    /** {@inheritDoc} */
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {

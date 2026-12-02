@@ -28,14 +28,14 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * REST API Servlet for Visual Semantic Model
+ * Provides REST access to the cached Visual Semantic Model and its advertised action schema.
  * 
  * Provides access to the Visual Semantic Model for AI agents (Cursor AI, etc.)
  * 
  * Endpoints:
  * - GET /api/visual/model - Get current Visual Semantic Model (JSON for LLM)
  * - GET /api/visual/model/actions - Get schema of available actions
- * - POST /api/visual/model/actions - Execute action from agent (addNode, updateNode, etc.)
+ * - POST /api/visual/model/actions - Reject HTTP action requests and direct clients to WebSocket
  * 
  * The model is cached in memory and updated via WebSocket from the frontend.
  * 
@@ -58,6 +58,7 @@ public class VisualSemanticModelServlet extends HttpServlet {
     private static volatile JsonObject cachedModel = null;
     private static volatile long lastUpdateTime = 0;
     
+    /** {@inheritDoc} */
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
@@ -85,6 +86,7 @@ public class VisualSemanticModelServlet extends HttpServlet {
         handleGetModel(req, resp);
     }
     
+    /** {@inheritDoc} */
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
@@ -260,7 +262,12 @@ public class VisualSemanticModelServlet extends HttpServlet {
     }
     
     /**
-     * Metoda do aktualizacji cache (wywoływana przez WebSocket handler)
+     * Replaces the cached visual model and records the update time.
+     *
+     * <p>The supplied object reference is retained rather than copied. Passing {@code null}
+     * clears the cached model while still updating the timestamp.</p>
+     *
+     * @param model model snapshot to cache, or {@code null} to clear the cache
      */
     public static void updateModelCache(JsonObject model) {
         cachedModel = model;
@@ -269,14 +276,18 @@ public class VisualSemanticModelServlet extends HttpServlet {
     }
     
     /**
-     * Pobierz cached model (dla WebSocket handler)
+     * Returns the currently cached visual model without making a defensive copy.
+     *
+     * @return cached model reference, or {@code null} when no model is available
      */
     public static JsonObject getCachedModel() {
         return cachedModel;
     }
     
     /**
-     * Pobierz czas ostatniej aktualizacji
+     * Returns the time at which the cached model was most recently updated.
+     *
+     * @return update time in epoch milliseconds, or zero before the first update
      */
     public static long getLastUpdateTime() {
         return lastUpdateTime;

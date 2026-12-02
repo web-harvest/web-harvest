@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.util.UUID;
 
 /**
- * REST API for scraper execution
+ * Provides REST endpoints for submitting and controlling scraper executions.
  * 
  * Endpoints:
  * POST /api/execute - Start new execution
@@ -23,19 +23,28 @@ import java.util.UUID;
  * POST /api/execute/{id}/resume - Resume execution
  * POST /api/execute/{id}/stop - Stop execution
  * GET /api/execute/{id}/status - Get execution status
+ *
+ * <p>Status tracking is not implemented yet; the status endpoint currently returns
+ * {@code UNKNOWN}.</p>
  */
 public class ExecutionServlet extends HttpServlet {
     
     private static final Logger LOG = LoggerFactory.getLogger(ExecutionServlet.class);
+    /** JSON serializer used for execution REST responses. */
     private final Gson gson = new Gson();
+    /** Process-wide manager that owns submitted IDE executions. */
     private final ExecutionManager executionManager;
     
+    /**
+     * Creates the execution servlet using the process-wide execution manager.
+     */
     public ExecutionServlet() {
         LOG.info("Initializing ExecutionServlet...");
         this.executionManager = ExecutionManager.getInstance();
         LOG.info("ExecutionServlet initialized successfully");
     }
     
+    /** {@inheritDoc} */
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
@@ -71,6 +80,7 @@ public class ExecutionServlet extends HttpServlet {
         }
     }
     
+    /** {@inheritDoc} */
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
