@@ -47,60 +47,125 @@ public class ExecutionJob {
     private final Map<String, String> results = new ConcurrentHashMap<>();
     private volatile String lastMessage = "";
     
+    /**
+     * Creates an execution job for a submitted configuration.
+     *
+     * @param id unique execution identifier
+     * @param configName display name of the configuration
+     * @param configXml XML configuration to execute
+     */
     public ExecutionJob(String id, String configName, String configXml) {
         this.id = id;
         this.configName = configName;
         this.configXml = configXml;
     }
     
+    /**
+     * Returns the unique identifier assigned to this execution.
+     *
+     * @return execution identifier
+     */
     public String getId() {
         return id;
     }
     
+    /**
+     * Returns the display name of the submitted configuration.
+     *
+     * @return configuration name
+     */
     public String getConfigName() {
         return configName;
     }
     
+    /**
+     * Returns the XML configuration submitted for this execution.
+     *
+     * @return configuration XML
+     */
     public String getConfigXml() {
         return configXml;
     }
     
+    /**
+     * Returns the current execution status label.
+     *
+     * @return current status, such as {@code PENDING}, {@code RUNNING}, {@code PAUSED},
+     *         {@code STOPPED} or a terminal result
+     */
     public String getStatus() {
         return status;
     }
     
+    /**
+     * Updates the status label for this execution.
+     *
+     * @param status new execution status
+     */
     public void setStatus(String status) {
         this.status = status;
     }
     
+    /**
+     * Returns the most recently recorded execution progress value.
+     *
+     * @return recorded progress value
+     */
     public int getProgress() {
         return progress;
     }
     
+    /**
+     * Records the current execution progress value.
+     *
+     * @param progress progress value supplied by the execution worker
+     */
     public void setProgress(int progress) {
         this.progress = progress;
     }
     
     // v2.2: Session management
     
+    /**
+     * Returns the scraper session associated with this job, if one has been created.
+     *
+     * @return associated session, or {@code null} when the job has no session
+     */
     public ScraperSession getSession() {
         return session;
     }
     
+    /**
+     * Associates the scraper session created for this execution with the job.
+     *
+     * @param session session to associate; may be {@code null} to clear the reference
+     */
     public void setSession(ScraperSession session) {
         this.session = session;
     }
     
+    /**
+     * Returns the resource-usage tracker associated with this job, if configured.
+     *
+     * @return token tracker, or {@code null} when tracking is not configured
+     */
     public TokenTracker getTokenTracker() {
         return tokenTracker;
     }
     
+    /**
+     * Associates a resource-usage tracker with this job.
+     *
+     * @param tokenTracker tracker to associate; may be {@code null} to clear the reference
+     */
     public void setTokenTracker(TokenTracker tokenTracker) {
         this.tokenTracker = tokenTracker;
     }
     
     /**
      * Returns session metadata as formatted string for logging.
+     *
+     * @return formatted session metadata, or {@code No session} when no session is attached
      */
     public String getSessionInfo() {
         if (session == null) {
@@ -117,6 +182,8 @@ public class ExecutionJob {
     
     /**
      * Returns token usage as formatted string for logging.
+     *
+     * @return formatted token usage, or {@code Tokens: not tracked} when no tracker is attached
      */
     public String getTokenUsageInfo() {
         if (tokenTracker == null) {
@@ -133,20 +200,41 @@ public class ExecutionJob {
     
     // v2.2: Log storage (Apple HIG - each tab keeps its own logs)
     
+    /**
+     * Appends a timestamped log entry to this job's log history.
+     *
+     * @param level severity label for the entry
+     * @param message log message text
+     */
     public void addLog(String level, String message) {
         logs.add(new LogEntry(level, message));
     }
     
+    /**
+     * Returns a snapshot of all log entries recorded for this job.
+     *
+     * @return a new list containing the current log entries
+     */
     public List<LogEntry> getAllLogs() {
         return new ArrayList<>(logs);
     }
     
+    /**
+     * Returns the number of log entries currently stored for this job.
+     *
+     * @return number of stored log entries
+     */
     public int getLogCount() {
         return logs.size();
     }
     
     // v2.2: Results storage
     
+    /**
+     * Replaces the result map with the supplied values; a null argument clears it.
+     *
+     * @param results result values to copy into this job
+     */
     public void setResults(Map<String, String> results) {
         this.results.clear();
         if (results != null) {
@@ -154,14 +242,29 @@ public class ExecutionJob {
         }
     }
     
+    /**
+     * Returns a copy of the result values currently stored for this job.
+     *
+     * @return independent map containing the current results
+     */
     public Map<String, String> getResults() {
         return new ConcurrentHashMap<>(results);
     }
     
+    /**
+     * Stores the latest status or execution message for this job.
+     *
+     * @param message latest message text
+     */
     public void setLastMessage(String message) {
         this.lastMessage = message;
     }
     
+    /**
+     * Returns the latest status or execution message stored for this job.
+     *
+     * @return latest message text
+     */
     public String getLastMessage() {
         return lastMessage;
     }
