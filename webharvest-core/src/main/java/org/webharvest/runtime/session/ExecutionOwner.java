@@ -76,6 +76,11 @@ public final class ExecutionOwner {
      *
      * @return the non-blank runtime identifier
      */
+    /**
+     * Returns the identifier of the runtime that owns this execution.
+     *
+     * @return runtime identifier
+     */
     public String getRuntimeId() {
         return runtimeId;
     }
@@ -84,6 +89,11 @@ public final class ExecutionOwner {
      * Returns the session identifier.
      *
      * @return the non-blank session identifier
+     */
+    /**
+     * Returns the session identifier within the owning runtime.
+     *
+     * @return session identifier
      */
     public String getSessionId() {
         return sessionId;
@@ -94,10 +104,21 @@ public final class ExecutionOwner {
      *
      * @return the generation associated with this execution owner
      */
+    /**
+     * Returns the positive generation assigned to this execution.
+     *
+     * @return execution generation
+     */
     public long getExecutionGeneration() {
         return executionGeneration;
     }
 
+    /**
+     * Compares this owner with another execution owner by runtime, session and generation.
+     *
+     * @param other object to compare
+     * @return {@code true} when the other object has the same execution identity
+     */
     @Override
     public boolean equals(Object other) {
         if (this == other) {
@@ -112,11 +133,21 @@ public final class ExecutionOwner {
             && sessionId.equals(that.sessionId);
     }
 
+    /**
+     * Computes a hash code from the runtime, session and generation identity.
+     *
+     * @return hash code for this execution owner
+     */
     @Override
     public int hashCode() {
         return Objects.hash(runtimeId, sessionId, executionGeneration);
     }
 
+    /**
+     * Returns a diagnostic representation containing this execution identity.
+     *
+     * @return diagnostic representation of this owner
+     */
     @Override
     public String toString() {
         return "ExecutionOwner{runtimeId='" + runtimeId + "', sessionId='"
