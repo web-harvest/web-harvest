@@ -186,15 +186,7 @@ public class DatabasePlugin extends AbstractPlugin {
         }
 
         @Override
-        /**
-     * Returns the schema for SQL database operations.
-     * The schema accepts either a named connection or inline driver and URL
-     * attributes, plus optional username, password, SQL and queryTimeout;
-     * the SQL may also be supplied as the element body.
-     *
-     * @return the database operation configuration schema
-     */
-    public PluginConfigurationSchema getConfigurationSchema() {
+        public PluginConfigurationSchema getConfigurationSchema() {
             return new PluginConfigurationSchema() {
                 @Override
                 public AttributeDefinition[] getAttributeDefinitions() {
@@ -273,6 +265,14 @@ public class DatabasePlugin extends AbstractPlugin {
         return METADATA;
     }
 
+    /**
+     * Returns the schema for SQL database operations.
+     * The schema accepts either a named connection or inline driver and URL
+     * attributes, plus optional username, password, SQL and queryTimeout;
+     * the SQL may also be supplied as the element body.
+     *
+     * @return the database operation configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
