@@ -24,7 +24,7 @@ import java.net.ServerSocket;
 import java.net.URI;
 
 /**
- * WebHarvest IDE - Embedded Jetty Server
+ * Runs the WebHarvest IDE in an embedded Jetty server.
  * 
  * Modern web-based IDE with:
  * - Monaco Editor (VS Code editor)
@@ -44,10 +44,23 @@ public class WebHarvestServer {
     private Server server;
     private final int port;
     
+    /**
+     * Creates an IDE server configured to listen on the supplied port on the loopback interface.
+     *
+     * @param port local TCP port for the embedded server
+     */
     public WebHarvestServer(int port) {
         this.port = port;
     }
     
+    /**
+     * Configures and starts the embedded server, opens the local IDE in a browser when supported,
+     * and blocks while joining the Jetty server lifecycle.
+     *
+     * @throws Exception if server configuration, startup, browser URI creation or server joining
+     *                    fails
+     * @throws IllegalStateException if the packaged IDE webapp resource is missing
+     */
     public void start() throws Exception {
         LOG.info("Starting WebHarvest IDE on port {}...", port);
         LOG.info("Java version: {}", System.getProperty("java.version"));
@@ -190,6 +203,11 @@ public class WebHarvestServer {
         }
     }
     
+    /**
+     * Starts the IDE server using the default port or a {@code --port=} / {@code port=} argument.
+     *
+     * @param args command-line arguments; unrecognized arguments are ignored
+     */
     public static void main(String[] args) {
         int port = DEFAULT_PORT;
         

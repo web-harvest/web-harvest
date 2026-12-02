@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.webharvest.server.manager.ExecutionManager;
 
 /**
- * WebSocket handler for real-time execution updates
+ * Handles WebSocket connections used for real-time execution updates.
  */
 @WebSocket
 public class ExecutionWebSocketHandler {
@@ -15,6 +15,11 @@ public class ExecutionWebSocketHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ExecutionWebSocketHandler.class);
     private final ExecutionManager executionManager = ExecutionManager.getInstance();
     
+    /**
+     * Registers a connected client against the execution identifier in its path or legacy query.
+     *
+     * @param session newly established WebSocket session
+     */
     @OnWebSocketConnect
     public void onConnect(Session session) {
         String executionId = getExecutionIdFromPath(session);
@@ -37,6 +42,13 @@ public class ExecutionWebSocketHandler {
         }
     }
     
+    /**
+     * Receives a client message. Command parsing and pause/resume/stop handling are not
+     * implemented by this handler yet.
+     *
+     * @param session WebSocket session that sent the message
+     * @param message received message payload
+     */
     @OnWebSocketMessage
     public void onMessage(Session session, String message) {
         if (LOG.isDebugEnabled()) {
@@ -46,6 +58,13 @@ public class ExecutionWebSocketHandler {
         // TODO: Parse JSON and handle commands
     }
     
+    /**
+     * Removes the execution's WebSocket registration when the connection closes.
+     *
+     * @param session closed WebSocket session
+     * @param statusCode WebSocket close status code
+     * @param reason peer-provided close reason
+     */
     @OnWebSocketClose
     public void onClose(Session session, int statusCode, String reason) {
         String executionId = getExecutionIdFromPath(session);
@@ -60,6 +79,12 @@ public class ExecutionWebSocketHandler {
         }
     }
     
+    /**
+     * Logs an error reported by the WebSocket implementation.
+     *
+     * @param session WebSocket session associated with the error
+     * @param error reported WebSocket failure
+     */
     @OnWebSocketError
     public void onError(Session session, Throwable error) {
         String executionId = getExecutionIdFromPath(session);

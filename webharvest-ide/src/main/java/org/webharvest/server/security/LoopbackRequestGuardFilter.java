@@ -36,6 +36,11 @@ public final class LoopbackRequestGuardFilter implements Filter {
     /**
      * Installs the same guard for every privileged HTTP API and WebSocket route.
      */
+    /**
+     * Installs the request guard on the privileged REST API and WebSocket URL patterns.
+     *
+     * @param context Jetty servlet context to which the filters are added
+     */
     public static void install(ServletContextHandler context) {
         context.addFilter(new FilterHolder(new LoopbackRequestGuardFilter()),
                 "/api/*", EnumSet.of(DispatcherType.REQUEST));
@@ -43,11 +48,13 @@ public final class LoopbackRequestGuardFilter implements Filter {
                 "/ws/*", EnumSet.of(DispatcherType.REQUEST));
     }
 
+    /** {@inheritDoc} */
     @Override
     public void init(FilterConfig filterConfig) {
         // No configuration required.
     }
 
+    /** {@inheritDoc} */
     @Override
     public void doFilter(ServletRequest request, ServletResponse response,
                          FilterChain chain) throws IOException, ServletException {
@@ -161,6 +168,7 @@ public final class LoopbackRequestGuardFilter implements Filter {
         response.getWriter().write("Forbidden");
     }
 
+    /** {@inheritDoc} */
     @Override
     public void destroy() {
         // No resources to release.
