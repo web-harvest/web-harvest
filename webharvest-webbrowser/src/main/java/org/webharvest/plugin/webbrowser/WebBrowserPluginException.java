@@ -43,14 +43,30 @@ import org.webharvest.plugin.exceptions.PluginException;
  */
 public class WebBrowserPluginException extends PluginException {
 
+    /**
+     * Creates an exception with a detail message.
+     *
+     * @param message detail message describing the browser plugin failure
+     */
     public WebBrowserPluginException(String message) {
         super(message);
     }
 
+    /**
+     * Creates an exception with the original failure as its cause.
+     *
+     * @param cause underlying cause of the browser plugin failure
+     */
     public WebBrowserPluginException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates an exception with a detail message and underlying cause.
+     *
+     * @param message detail message describing the browser plugin failure
+     * @param cause underlying cause of the browser plugin failure
+     */
     public WebBrowserPluginException(String message, Throwable cause) {
         super(message, cause);
     }
