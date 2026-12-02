@@ -108,108 +108,208 @@ public class EmptyPlugin extends AbstractPlugin {
     /**
      * Metadata for EmptyPlugin.
      * 
-     * <p>Standalone plugin - tests if a value is empty or executes body without output.</p>
+     * <p>Standalone plugin - executes body processors and always returns an empty variable.</p>
      */
     public static class EmptyPluginMetadata implements VisualPluginMetadata {
+        /**
+                 * Returns the catalog identifier for this processor.
+                 *
+                 * @return stable plugin id
+                 */
         @Override
         public String getId() {
             return "empty";
         }
 
+        /**
+                 * Returns the display name shown in tooling.
+                 *
+                 * @return human-readable plugin name
+                 */
         @Override
         public String getName() {
             return "Empty";
         }
 
+        /**
+                 * Returns the metadata schema version string.
+                 *
+                 * @return metadata version
+                 */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+                 * Returns a summary of what this processor does at runtime.
+                 *
+                 * @return plugin description for catalogs
+                 */
         @Override
         public String getDescription() {
-            return "Serves two purposes: (1) Check if a value is empty/null, and (2) Execute processors for their side effects without producing output. Useful for grouping operations and conditional checks.";
+            return "Executes nested processors for side effects, discards the body result, and always returns an empty variable. Use expression empty(...) in conditions to test values.";
         }
 
+        /**
+                 * Returns the documented author of this processor.
+                 *
+                 * @return author name
+                 */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+                 * Returns the palette category from the {@link CorePlugin} annotation when present.
+                 *
+                 * @return category label
+                 */
         @Override
         public String getCategory() {
             CorePlugin annotation = EmptyPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Utilities";
         }
 
+        /**
+                 * Returns search tags associated with this processor.
+                 *
+                 * @return tag array (never {@code null})
+                 */
         @Override
         public String[] getTags() {
             return new String[]{"core", "empty", "grouping", "utility", "side-effects"};
         }
 
+        /**
+                 * Returns plugin dependency identifiers required before use.
+                 *
+                 * @return dependency ids (empty when none)
+                 */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+                 * Returns the fully qualified implementation class name.
+                 *
+                 * @return plugin class name
+                 */
         @Override
         public String getClassName() {
             return EmptyPlugin.class.getName();
         }
 
+        /**
+                 * Reports whether this processor belongs to the core schema.
+                 *
+                 * @return {@code true} for core plugins
+                 */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+                 * Returns the local XML element name for this processor.
+                 *
+                 * @return element name
+                 */
         @Override
         public String getElementName() {
             return "empty";
         }
 
+        /**
+                 * Returns the XML namespace URI for this core element.
+                 *
+                 * @return core schema namespace
+                 */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+                 * Returns the configuration schema for this processor element.
+                 *
+                 * @return attribute and body schema
+                 */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new EmptyPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+                 * Returns the Font Awesome icon class for visual tooling.
+                 *
+                 * @return icon css classes
+                 */
         @Override
         public String getIcon() {
             return "fas fa-square";
         }
         
+        /**
+                 * Returns the accent color used when rendering this node.
+                 *
+                 * @return hex color value
+                 */
         @Override
         public String getColor() {
             return "#6B7280"; // Gray for utilities
         }
         
+        /**
+                 * Returns the palette group label for this processor.
+                 *
+                 * @return UI group name
+                 */
         @Override
         public String getGroup() {
             return "Utility";
         }
         
+        /**
+                 * Returns the default diagram width for this processor.
+                 *
+                 * @return width in pixels
+                 */
         @Override
         public int getDefaultWidth() {
             return 180;
         }
         
+        /**
+                 * Returns the default diagram height for this processor.
+                 *
+                 * @return height in pixels
+                 */
         @Override
         public int getDefaultHeight() {
             return 140;
         }
         
+        /**
+                 * Describes optional input ports for visual metadata consumers.
+                 *
+                 * @return configured input ports (may be empty)
+                 */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
-                new InputPort("content", "Content to check (from body content)", PortType.MIXED, false)
+                new InputPort("content", "Body processors executed for side effects", PortType.MIXED, false)
             };
         }
         
+        /**
+                 * Describes output ports exposed by this processor in tooling.
+                 *
+                 * @return configured output ports
+                 */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -217,40 +317,77 @@ public class EmptyPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                 * Returns the primary port type for this processor node.
+                 *
+                 * @return port type constant
+                 */
         @Override
         public PortType getPortType() {
             return PortType.STRING;
         }
         
+        /**
+                 * Returns hover text for design surfaces.
+                 *
+                 * @return tooltip summary
+                 */
         @Override
         public String getTooltip() {
-            return "Serves two purposes: (1) Check if a value is empty/null, and (2) Execute processors for their side effects without producing output. Can contain any child plugins.";
+            return "Executes nested processors for side effects and always returns an empty variable.";
         }
         
+        /**
+                 * Returns editor shortcuts associated with this processor.
+                 *
+                 * @return shortcut definitions (may be empty)
+                 */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[0]; // Rarely used directly
         }
         
+        /**
+                 * Returns accessibility hints for assistive tooling.
+                 *
+                 * @return accessibility metadata
+                 */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "Empty Plugin",
-                "Tests if a value is empty/null or executes processors for their side effects without producing output.",
+                "Executes nested processors for side effects and always returns an empty variable.",
                 new String[]{"Tab", "Enter"}
             );
         }
         
+        /**
+                 * Returns external service links for integration metadata.
+                 *
+                 * @return linked service entries (empty when none)
+                 */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+                 * Returns parent element requirements for detail plugins.
+                 *
+                 * @return parent relationship, or {@code null} when standalone
+                 */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+                 * Returns the visual-metadata child allow-list (not the XML body schema).
+                 * This implementation returns an empty array; nested body processors are
+                 * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
+                 *
+                 * @return allowed child plugin ids (empty array here)
+                 */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins
@@ -261,50 +398,100 @@ public class EmptyPlugin extends AbstractPlugin {
      * Configuration schema for EmptyPlugin.
      */
     public static class EmptyPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+                 * Returns attribute definitions supported by this element.
+                 *
+                 * @return attribute definition array
+                 */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                             * Returns the display name shown in tooling.
+                             *
+                             * @return human-readable plugin name
+                             */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                             * Returns the attribute value type.
+                             *
+                             * @return attribute type
+                             */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                             * Reports whether the attribute must be present on the element.
+                             *
+                             * @return {@code true} when required
+                             */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                             * Returns the default attribute value when omitted.
+                             *
+                             * @return default value or {@code null} when none
+                             */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                             * Returns a summary of what this processor does at runtime.
+                             *
+                             * @return plugin description for catalogs
+                             */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the empty element";
                     }
 
+                    /**
+                             * Returns enumerated allowed values when the attribute is restricted.
+                             *
+                             * @return allowed values or {@code null} when unrestricted
+                             */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                             * Returns the minimum numeric constraint, if applicable.
+                             *
+                             * @return min value or {@code null} when not constrained
+                             */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                             * Returns the maximum numeric constraint, if applicable.
+                             *
+                             * @return max value or {@code null} when not constrained
+                             */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                             * Returns a validation pattern for string attributes, if any.
+                             *
+                             * @return pattern or {@code null} when not used
+                             */
                     @Override
                     public String getPattern() {
                         return null;
@@ -313,6 +500,12 @@ public class EmptyPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                 * Looks up a single attribute definition by name.
+                 *
+                 * @param name attribute name
+             * @return matching definition, or {@code null} when unknown
+             */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -323,36 +516,74 @@ public class EmptyPlugin extends AbstractPlugin {
             return null;
         }
         
+        /**
+                 * Returns required XML attribute names.
+                 *
+                 * @return required attribute names
+                 */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+                 * Returns optional XML attribute names.
+                 *
+                 * @return optional attribute names
+                 */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id"};
         }
 
+        /**
+                 * Returns allowed nested element names from the configuration schema.
+                 * An empty array means any core child processor may appear in the XML body.
+                 *
+                 * @return allowed sub-element names
+                 */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins
         }
 
+        /**
+                 * Returns required nested element names, if any.
+                 *
+                 * @return required sub-element names (may be empty)
+                 */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+                 * Reports whether this element may contain nested body processors or text.
+                 *
+                 * @return {@code true} when a body is allowed
+                 */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+                 * Returns the metadata schema version string.
+                 *
+                 * @return metadata version
+                 */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+                 * Performs schema-level validation before execution.
+                 * Defers element rules to plugin lifecycle hooks where noted in code.
+                 *
+                 * @param configuration configuration to validate
+                 * @throws PluginValidationException when configuration is invalid
+                 */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -361,11 +592,21 @@ public class EmptyPlugin extends AbstractPlugin {
         }
     }
 
+/**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new EmptyPluginMetadata();
     }
 
+/**
+     * Returns the configuration schema for optional {@code id} and executable empty body content.
+     *
+     * @return schema from {@link EmptyPluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new EmptyPluginMetadata().getConfigurationSchema();
     }
@@ -379,8 +620,12 @@ public class EmptyPlugin extends AbstractPlugin {
     }
 
     /**
-     * {@inheritDoc}
-     */
+         * Runs nested processors for side effects and always returns {@link EmptyVariable#INSTANCE}.
+         *
+         * @param context execution scope for nested processors
+         * @return always {@link EmptyVariable#INSTANCE}
+         * @throws InterruptedException when a nested processor is interrupted
+         */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         // Execute nested plugins for their side effects, but intentionally
