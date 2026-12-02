@@ -107,6 +107,13 @@ public final class ClassLoaderUtil {
         return file.getName().toLowerCase().endsWith(".jar");
     }
 
+    /**
+     * Loads a plugin class through WebHarvest's root class loader.
+     *
+     * @param fullClassName fully qualified name of the plugin class
+     * @return the initialized plugin class
+     * @throws PluginException if the name is null, the class cannot be found, or a required class is missing
+     */
     public static Class< ? > getPluginClass(String fullClassName)
             throws PluginException {
         if (fullClassName == null) {

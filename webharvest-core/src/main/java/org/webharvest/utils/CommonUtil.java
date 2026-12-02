@@ -207,8 +207,8 @@ public class CommonUtil {
      * Checks if specified file path is absolute. Criteria for recogning absolute file paths is
      * that i starts with /, \, or X: where X is some letter.
      *
-     * @param path
-     * @return True, if specified filepath is absolute, false otherwise.
+     * @param path file path to classify
+     * @return {@code true} if the path is absolute; {@code false} otherwise
      */
     public static boolean isPathAbsolute(String path) {
         if (path == null) {
@@ -225,9 +225,9 @@ public class CommonUtil {
     /**
      * For the given working path and file path returns absolute file path.
      *
-     * @param workingPath
-     * @param filePath
-     * @return Absolute path of the second parameter according to absolute working path.
+     * @param workingPath absolute or relative base directory
+     * @param filePath path to resolve against {@code workingPath} when it is relative
+     * @return absolute form of {@code filePath} according to {@code workingPath}
      */
     public static String getAbsoluteFilename(String workingPath, String filePath) {
         filePath = adaptFilename(filePath);
@@ -630,8 +630,8 @@ public class CommonUtil {
     /**
      * Checks if specified link is full URL.
      *
-     * @param link
-     * @return True, if full URl, false otherwise.
+     * @param link link value to classify
+     * @return {@code true} if the link is an absolute URL; {@code false} otherwise
      */
     public static boolean isFullUrl(String link) {
         if (link == null) {

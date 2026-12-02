@@ -37,7 +37,7 @@ import java.io.IOException;
 import java.io.Reader;
 
 /**
- * Represent an object holding character stream {@link Reader}.
+ * Defines an object that exposes a character-stream {@link Reader}.
  *
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT
@@ -49,7 +49,8 @@ public interface HasReader {
     /**
      * Gets the {@link Reader} for character stream.
      *
-     * @return stream {@link Reader}.
+     * @return character stream reader
+     * @throws IOException if the reader cannot be obtained
      */
     Reader getReader() throws IOException;
 

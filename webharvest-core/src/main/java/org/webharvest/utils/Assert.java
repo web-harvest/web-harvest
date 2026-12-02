@@ -41,42 +41,90 @@ package org.webharvest.utils;
 import java.text.MessageFormat;
 
 /**
- * Created by IntelliJ IDEA.
- * User: awajda
- * Date: Sep 23, 2010
- * Time: 10:46:47 PM
+ * Provides assertion helpers that throw exceptions when supplied conditions are not met.
  */
 @SuppressWarnings({"UnusedDeclaration"})
 public class Assert {
 
+    /**
+     * Asserts that the supplied reference is {@code null}.
+     *
+     * @param obj reference expected to be null
+     * @throws IllegalArgumentException if {@code obj} is not null
+     */
     public static void isNull(Object obj) {
         isNull(obj, "Expected null reference, but was {0}", obj);
     }
 
+    /**
+     * Asserts that the supplied reference is {@code null}, using a formatted failure message.
+     *
+     * @param obj reference expected to be null
+     * @param messagePattern {@link MessageFormat} pattern used when the assertion fails
+     * @param args arguments substituted into {@code messagePattern}
+     * @throws IllegalArgumentException if {@code obj} is not null
+     */
     public static void isNull(Object obj, String messagePattern, Object... args) {
         isTrue(obj == null, messagePattern, args);
     }
 
+    /**
+     * Asserts that the supplied reference is not {@code null}.
+     *
+     * @param obj reference required to be non-null
+     * @throws IllegalArgumentException if {@code obj} is null
+     */
     public static void notNull(Object obj) {
         notNull(obj, "Should not be null");
     }
 
+    /**
+     * Asserts that the supplied reference is not {@code null}, using a formatted failure message.
+     *
+     * @param obj reference required to be non-null
+     * @param messagePattern {@link MessageFormat} pattern used when the assertion fails
+     * @param args arguments substituted into {@code messagePattern}
+     * @throws IllegalArgumentException if {@code obj} is null
+     */
     public static void notNull(Object obj, String messagePattern, Object... args) {
         isTrue(obj != null, messagePattern, args);
     }
 
+    /**
+     * Asserts that a condition is true.
+     *
+     * @param bool condition to evaluate
+     * @param messagePattern {@link MessageFormat} pattern used when the assertion fails
+     * @param args arguments substituted into {@code messagePattern}
+     * @throws IllegalArgumentException if {@code bool} is false
+     */
     public static void isTrue(boolean bool, String messagePattern, Object... args) {
         if (!bool) {
             throw new IllegalArgumentException(MessageFormat.format(messagePattern, args));
         }
     }
 
+    /**
+     * Asserts that a condition is false.
+     *
+     * @param bool condition to evaluate
+     * @param messagePattern {@link MessageFormat} pattern used when the assertion fails
+     * @param args arguments substituted into {@code messagePattern}
+     * @throws IllegalArgumentException if {@code bool} is true
+     */
     public static void isFalse(boolean bool, String messagePattern, Object... args) {
         if (bool) {
             throw new IllegalArgumentException(MessageFormat.format(messagePattern, args));
         }
     }
 
+    /**
+     * Creates and throws an exception for a code path that must be unreachable.
+     *
+     * @param th cause associated with the unexpected code path
+     * @return never returns; the method always throws
+     * @throws IllegalStateException always
+     */
     public static IllegalStateException shouldNeverHappen(Throwable th) {
         throw new IllegalStateException("This should NEVER happen", th);
     }
