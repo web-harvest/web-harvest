@@ -199,12 +199,7 @@ public class BodyProcessorPlugin extends AbstractPlugin {
              * @return the schema describing this plugin's supported configuration
              */
             @Override
-            /**
-     * Returns the configuration schema supplied by this plugin's metadata.
-     *
-     * @return schema with no attributes or required child elements and with body content allowed
-     */
-    public PluginConfigurationSchema getConfigurationSchema() {
+            public PluginConfigurationSchema getConfigurationSchema() {
                 return new PluginConfigurationSchema() {
                     @Override
                     public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
@@ -257,6 +252,11 @@ public class BodyProcessorPlugin extends AbstractPlugin {
         };
     }
 
+    /**
+     * Returns the configuration schema supplied by this plugin's metadata.
+     *
+     * @return schema with no attributes or required child elements and with body content allowed
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return getMetadata().getConfigurationSchema();
     }
