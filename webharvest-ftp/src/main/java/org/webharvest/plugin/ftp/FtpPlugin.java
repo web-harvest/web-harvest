@@ -349,6 +349,7 @@ public class FtpPlugin extends AbstractPlugin {
      * @param context execution context providing the FTP resource
      * @return the result produced by the selected FTP operation
      * @throws InterruptedException if the execution is interrupted
+     * @throws RuntimeException if the FTP connection or selected operation fails
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
