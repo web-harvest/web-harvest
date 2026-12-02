@@ -6,15 +6,23 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Explicit element local-name alias table.
+ * Maps explicitly configured document element local names to catalog local names.
  *
- * <p>The Stage-1 default is <strong>empty</strong>: there is no {@code database}↔{@code db}
- * (or any other) element alias. Aliases, when configured, map a document local name
- * to the catalog local name used as the index key.
+ * <p>The Stage-1 default is empty: no implicit element aliases are applied.
+ * For example, {@code database} and {@code db} remain distinct unless a mapping
+ * is explicitly supplied. Unmapped local names are preserved unchanged.</p>
  */
 public final class ElementAliasTable {
     private final Map<String, String> aliasesToCanonical;
 
+    /**
+     * Creates an immutable alias table from document names to catalog names.
+     * The supplied mappings are copied in their iteration order.
+     *
+     * @param aliasesToCanonical explicit document-local-name to catalog-local-name mappings
+     * @throws NullPointerException if the map, a key or a value is {@code null}
+     * @throws IllegalArgumentException if any key or value is empty
+     */
     public ElementAliasTable(Map<String, String> aliasesToCanonical) {
         Objects.requireNonNull(aliasesToCanonical, "aliasesToCanonical");
         Map<String, String> copy = new LinkedHashMap<>();
@@ -29,14 +37,22 @@ public final class ElementAliasTable {
         this.aliasesToCanonical = Collections.unmodifiableMap(copy);
     }
 
-    /** Default Stage-1 table: no element aliases. */
+    /**
+     * Creates the default Stage-1 alias table, which contains no aliases.
+     *
+     * @return an empty immutable alias table
+     */
     public static ElementAliasTable empty() {
         return new ElementAliasTable(Map.of());
     }
 
     /**
-     * Returns the canonical local name for indexing/lookup. Unmapped names are
-     * returned unchanged.
+     * Returns the catalog local name corresponding to a document local name.
+     * Unmapped names are returned unchanged.
+     *
+     * @param localName document element local name to resolve
+     * @return mapped catalog local name, or {@code localName} when no alias exists
+     * @throws NullPointerException if {@code localName} is {@code null}
      */
     public String canonicalize(String localName) {
         Objects.requireNonNull(localName, "localName");
@@ -44,6 +60,11 @@ public final class ElementAliasTable {
         return mapped != null ? mapped : localName;
     }
 
+    /**
+     * Returns the immutable document-name to catalog-name mappings.
+     *
+     * @return unmodifiable alias mappings in their configured iteration order
+     */
     public Map<String, String> asMap() {
         return aliasesToCanonical;
     }
