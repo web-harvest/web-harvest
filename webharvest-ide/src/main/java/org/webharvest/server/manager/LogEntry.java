@@ -89,6 +89,11 @@ public class LogEntry {
                   .replace("\t", "\\t");
     }
     
+    /**
+     * Returns a concise human-readable representation of this log entry.
+     *
+     * @return formatted timestamp, severity and message
+     */
     @Override
     public String toString() {
         return String.format("[%s] %s: %s", 
