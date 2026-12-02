@@ -58,7 +58,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Basic evaluation utilities
+ * Provides basic evaluation utilities for paths, values, XML, URLs and files.
  */
 public class CommonUtil {
 
@@ -73,25 +73,51 @@ public class CommonUtil {
     }
 
     /**
-     * Contains pair of integer values
+     * Holds the two integer coordinates or bounds of a parsed pair.
      */
     public static class IntPair {
 
+        /** First value in the pair. */
         public int x;
+
+        /** Second value in the pair. */
         public int y;
 
+        /** Creates a pair whose values are initially zero. */
         public IntPair() {
         }
 
+        /**
+         * Creates a pair with the supplied values.
+         *
+         * @param x first value
+         * @param y second value
+         */
         public IntPair(int x, int y) {
             this.x = x;
             this.y = y;
         }
 
+        /**
+         * Returns a readable representation of both values.
+         *
+         * @return the pair formatted as {@code x = <value>, y = <value>}
+         */
         public String toString() {
             return "x = " + x + ", y = " + y;
         }
 
+        /**
+         * Parses a single integer or a separator-delimited pair into this instance.
+         * Missing lower bounds default to {@code 1}; missing upper bounds use
+         * {@code maxValue}. A single integer is assigned to both values.
+         *
+         * @param s integer or pair text to parse
+         * @param separator character separating the two values
+         * @param maxValue value used when the upper bound is omitted
+         * @throws NumberFormatException if a non-empty bound is not an integer
+         * @throws NullPointerException if {@code s} is {@code null}
+         */
         public void defineFromString(String s, char separator, int maxValue) {
             int columnIndex = s.indexOf(separator);
             if (columnIndex == -1) {
@@ -114,18 +140,43 @@ public class CommonUtil {
         }
     }
 
+    /**
+     * Tests whether an object's string representation is null, empty or whitespace-only.
+     *
+     * @param o object to convert to a string
+     * @return {@code true} when the converted value is blank; {@code false} otherwise
+     */
     public static boolean isEmptyString(Object o) {
         return StringUtils.isBlank(ObjectUtils.toString(o));
     }
 
+    /**
+     * Returns an object's string representation, or a default when the object is null.
+     *
+     * @param value object to convert
+     * @param defaultValue string returned when {@code value} is {@code null}
+     * @return the converted value or {@code defaultValue}
+     */
     public static String nvl(Object value, String defaultValue) {
         return ObjectUtils.toString(value, defaultValue);
     }
 
+    /**
+     * Normalizes Windows path separators to forward slashes.
+     *
+     * @param filePath path to normalize
+     * @return the normalized path, or {@code null} when {@code filePath} is null
+     */
     public static String adaptFilename(String filePath) {
         return filePath == null ? null : filePath.replace('\\', '/');
     }
 
+    /**
+     * Tests whether a string is null or has zero length.
+     *
+     * @param s string to test
+     * @return {@code true} when {@code s} is null or empty; whitespace is not treated as empty
+     */
     public static boolean isEmpty(String s) {
         return StringUtils.isEmpty(s);
     }
@@ -194,7 +245,10 @@ public class CommonUtil {
     }
 
     /**
-     * Extracts a filename and directory from an absolute path.
+     * Extracts the directory portion of a path after normalizing separators.
+     *
+     * @param path path whose directory portion is required
+     * @return path prefix before the final separator
      */
     public static String getDirectoryFromPath(String path) {
         path = adaptFilename(path);
@@ -204,7 +258,10 @@ public class CommonUtil {
     }
 
     /**
-     * Extracts a filename from an absolute path.
+     * Extracts the final path component after either slash style.
+     *
+     * @param path path whose final component is required
+     * @return text after the final slash or backslash, or the original path when no separator exists
      */
     public static String getFileFromPath(String path) {
         int i1 = path.lastIndexOf("/");
@@ -223,7 +280,8 @@ public class CommonUtil {
      *
      * @deprecated Provides unnecessary complexity for logging facility.
      * @param length actually the currently invoked processor level
-     * @return
+     * @return an empty string when {@code length} is less than one; otherwise four spaces
+     *         per processor level before the current level
      */
     @Deprecated
     public static String indent(int length) {
@@ -275,6 +333,17 @@ public class CommonUtil {
         }
     }
 
+    /**
+     * Encodes URL query parameter values while preserving parameter names.
+     * The URL is returned unchanged when it has no query; a null URL produces
+     * an empty string. Parameters are separated by {@code &}; values are
+     * decoded and re-encoded with the requested charset.
+     *
+     * @param url URL whose query values should be encoded
+     * @param charset character encoding used for parameter values
+     * @return URL with encoded query values
+     * @throws VariableException if the requested charset is unsupported
+     */
     public static String encodeUrl(String url, String charset) {
         if (url == null) {
             return "";
@@ -313,8 +382,9 @@ public class CommonUtil {
     /**
      * Checks if specified string value represents boolean true value.
      *
-     * @return If specified string equals (ignoring case) to 1, true or yes then
-     *         true, otherwise false.
+     * @param value string value to inspect
+     * @return {@code true} for {@code "1"}, {@code "true"} or {@code "yes"} (case-insensitive
+     *         for words); {@code false} for all other values, including {@code null}
      */
     public static boolean isBooleanTrue(String value) {
         return value != null && ("1".equals(value) || "true".equalsIgnoreCase(value) || "yes".equalsIgnoreCase(value));
@@ -322,10 +392,12 @@ public class CommonUtil {
     }
 
     /**
-     * Reads boolean value from string
+     * Reads a boolean value from a string.
      *
-     * @param value
-     * @param defaultValue value to be returned if string value is not recognized
+     * @param value text to parse
+     * @param defaultValue value returned when the text is not recognized
+     * @return {@code true} for {@code "1"}, {@code "true"} or {@code "yes"}; {@code false}
+     *         for {@code "0"}, {@code "false"} or {@code "no"}; otherwise {@code defaultValue}
      */
     public static Boolean getBooleanValue(String value, Boolean defaultValue) {
         if ("1".equals(value) || "true".equalsIgnoreCase(value) || "yes".equalsIgnoreCase(value)) {
@@ -338,10 +410,11 @@ public class CommonUtil {
     }
 
     /**
-     * Reads integer value from string
+     * Reads an integer value from a string.
      *
-     * @param value
-     * @param defaultValue value to be returned if string value is not valid integer
+     * @param value text to parse as a decimal integer
+     * @param defaultValue value returned when parsing fails
+     * @return parsed integer, or {@code defaultValue} when the input is not a valid integer
      */
     public static int getIntValue(String value, int defaultValue) {
         try {
@@ -352,10 +425,11 @@ public class CommonUtil {
     }
 
     /**
-     * Reads double value from string
+     * Reads a double-precision value from a string.
      *
-     * @param value
-     * @param defaultValue value to be returned if string value is not valid double
+     * @param value text to parse as a double
+     * @param defaultValue value returned when the input is null or cannot be parsed
+     * @return parsed double, or {@code defaultValue} when parsing fails
      */
     public static double getDoubleValue(String value, double defaultValue) {
         if (value == null) {
@@ -370,7 +444,11 @@ public class CommonUtil {
 
     /**
      * Escapes XML metacharacters (&amp;, &apos;, &quot;, &lt;, &gt;) using
-     * their corresponding XML entity references.
+     * their corresponding XML entity references. Existing recognized entity
+     * references are preserved.
+     *
+     * @param s text to escape
+     * @return escaped text, or {@code null} when {@code s} is {@code null}
      */
     public static String escapeXml(String s) {
         if (s != null) {
@@ -414,7 +492,15 @@ public class CommonUtil {
     }
 
     /**
-     * Serializes item after XPath or XQuery processor execution using Saxon.
+     * Serializes an XPath or XQuery result item using Saxon.
+     * Document and element nodes are serialized with the default output
+     * properties overridden by the supplied properties; other items use their
+     * string value.
+     *
+     * @param item result item to serialize
+     * @param outputProperties serialization properties applied to node items
+     * @return serialized node or the item's string value
+     * @throws XPathException if Saxon cannot serialize the node
      */
     public static String serializeItem(Item item, Properties outputProperties) throws XPathException {
         if (item instanceof NodeInfo) {
@@ -435,6 +521,16 @@ public class CommonUtil {
         return item.getStringValue();
     }
 
+    /**
+     * Reads a file into a string using the requested character encoding.
+     * An empty file produces an empty string; files larger than the maximum
+     * supported string buffer are rejected.
+     *
+     * @param file file to read
+     * @param encoding character encoding name
+     * @return file contents as a string
+     * @throws IOException if the file is missing, too large or cannot be read
+     */
     public static String readStringFromFile(File file, String encoding) throws IOException {
         if (!file.exists()) {
             throw new IOException("File doesn't exist!");
@@ -488,11 +584,11 @@ public class CommonUtil {
     /**
      * Saves specified content to the file with specified charset.
      *
-     * @param file
-     * @param content
-     * @param charset
-     * @throws IOException
-     * @throws UnsupportedEncodingException
+     * @param file destination file, created or truncated before writing
+     * @param content text to write
+     * @param charset character encoding name
+     * @throws IOException if the file cannot be opened or written
+     * @throws UnsupportedEncodingException if the requested charset is unsupported
      */
     public static void saveStringToFile(File file, String content, String charset) throws IOException {
         try (FileOutputStream out = new FileOutputStream(file)) {
@@ -502,6 +598,13 @@ public class CommonUtil {
         }
     }
 
+    /**
+     * Reads the complete contents of a file into a byte array.
+     *
+     * @param file file to read
+     * @return all file bytes in their original order
+     * @throws IOException if the file cannot be opened, is too large or cannot be read completely
+     */
     public static byte[] readBytesFromFile(File file) throws IOException {
         try (FileInputStream fileinputstream = new FileInputStream(file)) {
             long l = file.length();
@@ -716,11 +819,11 @@ public class CommonUtil {
     }
 
     /**
-     * Reads content from specified URL
+     * Reads the response body from a URL using its declared charset or UTF-8 fallback.
      *
-     * @param url
-     * @return Read content as string.
-     * @throws IOException
+     * @param url URL to open and read
+     * @return response body as a string
+     * @throws IOException if the connection cannot be opened or the response cannot be read
      */
     public static String readStringFromUrl(URL url) throws IOException {
         URLConnection connection = url.openConnection();
@@ -789,17 +892,27 @@ public class CommonUtil {
     }
 
     /**
-     * Checks if specified string exists in given array
+     * Checks whether a string exists in the given array using the requested case comparison.
      *
-     * @param array         Array of strings
-     * @param s             String to be looked for in array
-     * @param caseSensitive Tells whether search is case sensitive
-     * @return True if string is found in array, false otherwise
+     * <p>When {@code caseSensitive} is {@code true}, entries are compared using
+     * {@link String#equals(Object)}. When it is {@code false}, entries are compared using
+     * {@link String#equalsIgnoreCase(String)}, which performs locale-independent,
+     * case-insensitive comparison.</p>
+     *
+     * <p>A {@code null} array or search string returns {@code false}; {@code null} array
+     * entries never match.</p>
+     *
+     * @param array         array of strings to search
+     * @param s             string to look for in the array
+     * @param caseSensitive {@code true} for exact, case-sensitive matching;
+     *                      {@code false} to ignore case
+     * @return {@code true} if a non-null array entry matches according to
+     *         {@code caseSensitive}; {@code false} otherwise
      */
     public static boolean existsInStringArray(String[] array, String s, boolean caseSensitive) {
         if (s != null && array != null) {
             for (String e : array) {
-                if ((caseSensitive && s.equals(e)) || s.equalsIgnoreCase(e)) {
+                if (caseSensitive ? s.equals(e) : s.equalsIgnoreCase(e)) {
                     return true;
                 }
             }
@@ -829,6 +942,18 @@ public class CommonUtil {
         return result;
     }
 
+    /**
+     * Splits a string using any character in the delimiter set.
+     * Optionally trims tokens and retains empty tokens produced by consecutive
+     * delimiters or a trailing delimiter. A leading delimiter does not create
+     * a leading empty token. A null input string produces an empty array.
+     *
+     * @param s string to split
+     * @param delimiters characters treated as delimiters
+     * @param trimTokens whether to trim each non-empty token
+     * @param allowEmptyTokens whether to retain empty tokens between or after delimiters
+     * @return tokens in their original order
+     */
     public static String[] tokenize(String s, String delimiters, boolean trimTokens, boolean allowEmptyTokens) {
         if (s == null) {
             return new String[]{};
@@ -882,7 +1007,7 @@ public class CommonUtil {
     }
 
     /**
-     * Searches specified value in given collection
+     * Searches a collection for the first element equal to the requested value.
      *
      * @param c     Collection to be searched
      * @param value Object searched for

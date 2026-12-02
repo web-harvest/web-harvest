@@ -89,12 +89,19 @@ public class CommonUtilPathTokenBranchContractTest {
     }
 
     @Test
-    public void existsInStringArrayMatchesIgnoreCaseEvenWhenSensitiveFlagSet() {
+    public void existsInStringArrayRespectsCaseSensitiveFlag() {
         String[] values = {"Alpha", "beta"};
+
+        assertTrue(CommonUtil.existsInStringArray(values, "Alpha", true));
+        assertFalse(CommonUtil.existsInStringArray(values, "alpha", true));
         assertTrue(CommonUtil.existsInStringArray(values, "alpha", false));
-        assertTrue(CommonUtil.existsInStringArray(values, "alpha", true));
+        assertTrue(CommonUtil.existsInStringArray(values, "BETA", false));
+
         assertFalse(CommonUtil.existsInStringArray(values, "gamma", true));
+        assertFalse(CommonUtil.existsInStringArray(values, "gamma", false));
+        assertFalse(CommonUtil.existsInStringArray(new String[] {null}, "missing", false));
         assertFalse(CommonUtil.existsInStringArray(null, "x", true));
+        assertFalse(CommonUtil.existsInStringArray(values, null, true));
     }
 
     @Test
