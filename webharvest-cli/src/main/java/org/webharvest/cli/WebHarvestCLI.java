@@ -84,6 +84,23 @@ public class WebHarvestCLI {
 
     private static final Logger LOG = LoggerFactory.getLogger(WebHarvestCLI.class);
 
+    /**
+     * Parses command-line arguments into a map of option names and values.
+     * Each argument is treated as one token. The first {@code '='} separates
+     * the option name from its value; when a separator is present, surrounding
+     * whitespace is removed from the name and value. An argument without
+     * {@code '='} is stored unchanged as a key with an empty value. When case
+     * sensitivity is disabled, option names are converted to lowercase using
+     * the JVM default locale. Later occurrences of the same normalized key
+     * replace earlier values.
+     *
+     * @param args command-line argument tokens; must not be {@code null} and
+     *             must not contain {@code null} elements
+     * @param caseSensitive {@code true} to preserve option-name case;
+     *                      {@code false} to normalize names to lowercase
+     * @return a mutable map containing the parsed option names and values
+     * @throws NullPointerException if {@code args} or any argument is {@code null}
+     */
     public static Map<String, String> getArgValue(String[] args, boolean caseSensitive) {
         Map<String, String> params = new HashMap<String, String>();
         for (String curr : args) {
@@ -102,10 +119,34 @@ public class WebHarvestCLI {
         return params;
     }
 
+    /**
+     * Parses command-line arguments using case-insensitive option names.
+     * This is equivalent to {@link #getArgValue(String[], boolean)
+     * getArgValue(args, false)}.
+     *
+     * @param args command-line argument tokens; must not be {@code null} and
+     *             must not contain {@code null} elements
+     * @return a mutable map containing the parsed option names and values
+     * @throws NullPointerException if {@code args} or any argument is {@code null}
+     */
     public static Map<String, String> getArgValue(String[] args) {
         return getArgValue(args, false);
     }
 
+    /**
+     * Runs a WebHarvest configuration from the command line.
+     * The configuration is supplied with {@code config=<path>} or
+     * {@code config=<http(s)-URL>}; optional arguments configure the working
+     * directory, logging, database drivers and initial context variables.
+     * With no arguments or a help option, the method prints usage and exits
+     * with status {@code 0}. If the configuration argument is missing or
+     * empty, it prints usage and exits with status {@code 1}.
+     *
+     * @param args command-line arguments in the legacy {@code name=value}
+     *             format; must not be {@code null}
+     * @throws IOException if the configuration source cannot be created from
+     *                     the supplied file path or URL
+     */
     public static void main(final String[] args) throws IOException {
         final Map<String, String> params = getArgValue(args);
 
