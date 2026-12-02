@@ -100,6 +100,7 @@ public class ZipEntryPlugin extends AbstractPlugin {
      * @param context execution context containing the active archive and charset
      * @return the empty variable after the entry has been written
      * @throws InterruptedException if execution of the entry body is interrupted
+     * @throws RuntimeException if no active archive exists, the entry name is blank, or writing fails
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
