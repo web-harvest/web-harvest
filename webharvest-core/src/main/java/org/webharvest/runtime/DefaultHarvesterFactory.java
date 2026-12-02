@@ -26,6 +26,15 @@ public final class DefaultHarvesterFactory implements HarvesterFactory {
     private final ScraperScope scraperScope;
     private final Provider<ExecutionScopeContext> executionScopeProvider;
 
+    /**
+     * Creates a factory wired to the providers and scopes used by the runtime.
+     *
+     * @param scraperProvider provider of the WebScraper used by created Harvesters
+     * @param contextFactory factory for each Harvester's scraper context
+     * @param eventBusProvider provider of the runtime event bus
+     * @param scraperScope scope that owns the active Harvester lifecycle
+     * @param executionScopeProvider provider of the execution-specific scope context
+     */
     @Inject
     public DefaultHarvesterFactory(final Provider<WebScraper> scraperProvider,
                                    final ContextFactory contextFactory,
@@ -43,6 +52,11 @@ public final class DefaultHarvesterFactory implements HarvesterFactory {
      * Compatibility constructor for callers that assemble the factory directly.
      * Container-managed factories should use the injected constructor so each
      * Harvester receives its execution-scoped registration owner.
+     *
+     * @param scraperProvider provider of the WebScraper used by created Harvesters
+     * @param contextFactory factory for each Harvester's scraper context
+     * @param eventBusProvider provider of the runtime event bus
+     * @param scraperScope scope that owns the active Harvester lifecycle
      */
     public DefaultHarvesterFactory(final Provider<WebScraper> scraperProvider,
                                    final ContextFactory contextFactory,
