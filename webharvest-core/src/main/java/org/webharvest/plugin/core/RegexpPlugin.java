@@ -66,190 +66,72 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Regular expression processor - pattern matching, extraction, and text replacement.
- * 
+ * Regular expression processor for matching, extraction, capture groups, and replacement.
+ *
  * <p>
- * The {@code <regexp>} processor provides powerful regular expression capabilities for:
- * pattern matching, text extraction using capture groups, search and replace operations,
- * and complex text parsing. It automatically stores captured groups as variables for
- * easy access.
+ * The {@code &lt;regexp&gt;} element compiles a {@code java.util.regex.Pattern} against source text
+ * from {@link RegexpPatternPlugin} and {@link RegexpSourcePlugin} children (or {@code pattern}/
+ * {@code source} properties when children are absent, as in unit tests). Optional
+ * {@link RegexpResultPlugin} supplies per-match output templates.
  * </p>
- * 
- * <h2>Core Features</h2>
+ *
+ * <h2>Usage Examples</h2>
+ *
+ * <h3>Example 1: Extract capture groups</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;regexp&gt;
+ *   &lt;regexp-pattern&gt;&lt;![CDATA[(\w+)=(\d+)]]&gt;&lt;/regexp-pattern&gt;
+ *   &lt;regexp-source&gt;id=7&lt;/regexp-source&gt;
+ * &lt;/regexp&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Example 2: Find-and-replace with a result template</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;regexp replace="true"&gt;
+ *   &lt;regexp-pattern&gt;\d+&lt;/regexp-pattern&gt;
+ *   &lt;regexp-source&gt;a12b34&lt;/regexp-source&gt;
+ *   &lt;regexp-result&gt;#&lt;/regexp-result&gt;
+ * &lt;/regexp&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Parameters</h3>
  * <ul>
- *   <li><strong>Pattern matching:</strong> Find patterns in text using Java regex syntax</li>
- *   <li><strong>Capture groups:</strong> Extract parts of matches into variables (group0-group99)</li>
- *   <li><strong>Search &amp; replace:</strong> Replace matched text with templates</li>
- *   <li><strong>Multiple matches:</strong> Process all matches or limit with max attribute</li>
- *   <li><strong>Regex flags:</strong> Case-insensitive, multiline, dotall, etc.</li>
+ *   <li><strong>{@code replace}</strong> — when {@code true}, rewrites source via {@code Matcher.appendReplacement} (default {@code false})</li>
+ *   <li><strong>{@code max}</strong> — maximum {@code matcher.find()} iterations (defaults to {@link org.webharvest.WHConstants#DEFAULT_MAX_LOOPS} when blank)</li>
+ *   <li><strong>{@code flag-caseinsensitive}</strong>, <strong>{@code flag-multiline}</strong>, <strong>{@code flag-dotall}</strong>, <strong>{@code flag-unicodecase}</strong>, <strong>{@code flag-canoneq}</strong> — map to {@code Pattern} flags (attribute absent ⇒ {@code false} unless the value is unparsable, then dotall/unicodecase fall back to {@code true})</li>
+ *   <li><strong>Children</strong> — {@code regexp-pattern} and {@code regexp-source} required; {@code regexp-result} optional</li>
  * </ul>
- * 
- * <h3>Captured Group Variables (Bug #62 Fixed in v2.2.0)</h3>
+ *
+ * <h3>Return Value</h3>
  * <p>
- * Capture groups from pattern matching are automatically stored as variables:
+ * Returns a {@link org.webharvest.runtime.variables.ListVariable}. Match mode adds one
+ * {@link org.webharvest.runtime.variables.NodeVariable} per match after template processing.
+ * Replace mode returns a single item with the rewritten source. Empty pattern or empty
+ * source yields an empty list without running the matcher. Matcher failures yield an empty list.
  * </p>
- * <ul>
- *   <li><strong>${group0}:</strong> Full matched text (entire pattern match)</li>
- *   <li><strong>${group1}:</strong> First capturing group (...)</li>
- *   <li><strong>${group2}:</strong> Second capturing group</li>
- *   <li><strong>${groupN}:</strong> Nth capturing group (up to 100 groups)</li>
- * </ul>
- * 
- * <p>
- * <strong>Bug #62 Fix:</strong> Prior to v2.2.0, sequential (non-nested) regexp calls
- * would incorrectly share group variables. Groups are now properly cleared before each
- * regexp execution, ensuring complete isolation.
- * </p>
- * 
- * <h3>Usage Examples</h3>
- * 
- * <h4>Example 1: Extract email addresses</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="emails">
- *   <regexp>
- *     <regexp-pattern>([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})</regexp-pattern>
- *     <regexp-source>
- *       <http url="https://example.com/contacts"/>
- *     </regexp-source>
- *   </regexp>
- * </def>
- * 
- * <loop item="email">
- *   ${emails}
- *   
- *   <file path="emails.txt" action="append">${email}&#10;</file>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 2: Parse key-value pairs with capture groups</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="data">name:John;email:john@example.com;age:30</def>
- * 
- * <loop item="pair">
- *   <regexp>
- *     <regexp-pattern>([^;]+)</regexp-pattern>
- *     <regexp-source>${data}</regexp-source>
- *   </regexp>
- *   
- *   <!-- For each pair, extract key and value -->
- *   <regexp>
- *     <regexp-pattern>([^:]+):([^:]+)</regexp-pattern>
- *     <regexp-source>${pair}</regexp-source>
- *   </regexp>
- *   
- *   <!-- group1 = key, group2 = value (Bug #62: properly isolated!) -->
- *   <def var="${group1}" value="${group2}"/>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 3: Find and replace</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="html">
- *   <http url="https://example.com/page"/>
- * </def>
- * 
- * <!-- Replace all http:// with https:// -->
- * <def var="secureHtml">
- *   <regexp replace="true">
- *     <regexp-pattern>http://</regexp-pattern>
- *     <regexp-source>${html}</regexp-source>
- *     <regexp-result>https://</regexp-result>
- *   </regexp>
- * </def>
- * </config>
- * }</pre>
- * 
- * <h4>Example 4: Extract URLs with named groups</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="url">
- *   <regexp>
- *     <regexp-pattern>https?://([^/]+)(/.*)</regexp-pattern>
- *     <regexp-source>
- *       <http url="https://example.com/links"/>
- *     </regexp-source>
- *   </regexp>
- *   
- *   <!-- group0 = full URL, group1 = domain, group2 = path -->
- *   <file path="urls.txt" action="append">
- *     URL: ${group0}
- *     Domain: ${group1}
- *     Path: ${group2}
- *   </file>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 5: Case-insensitive search</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <regexp flag-caseinsensitive="true">
- *   <regexp-pattern>error|warning|fail</regexp-pattern>
- *   <regexp-source>
- *     <file path="log.txt" action="read"/>
- *   </regexp-source>
- * </regexp>
- * </config>
- * }</pre>
- * 
- * <h3>Child Elements</h3>
- * <ul>
- *   <li><strong>{@code <regexp-pattern>}:</strong> Regular expression pattern (required)</li>
- *   <li><strong>{@code <regexp-source>}:</strong> Text to search/process (required)</li>
- *   <li><strong>{@code <regexp-result>}:</strong> Template for formatting results (optional)</li>
- * </ul>
- * 
- * <h3>Attributes</h3>
- * <ul>
- *   <li><strong>replace:</strong> If true, performs find &amp; replace (default: false)</li>
- *   <li><strong>max:</strong> Maximum matches to process (default: 1000000)</li>
- *   <li><strong>flag-caseinsensitive:</strong> Ignore case (default: false)</li>
- *   <li><strong>flag-multiline:</strong> ^ and $ match line boundaries (default: false)</li>
- *   <li><strong>flag-dotall:</strong> . matches newlines (default: true)</li>
- *   <li><strong>flag-unicodecase:</strong> Unicode-aware case folding (default: true)</li>
- *   <li><strong>flag-canoneq:</strong> Canonical equivalence (default: false)</li>
- * </ul>
- * 
- * <h3>Common Patterns</h3>
- * <pre>{@code
- * <!-- Extract emails -->
- * <regexp-pattern>([\\w.-]+@[\\w.-]+\\.\\w+)</regexp-pattern>
- * 
- * <!-- Extract phone numbers -->
- * <regexp-pattern>\\d{3}-\\d{3}-\\d{4}</regexp-pattern>
- * 
- * <!-- Extract between tags -->
- * <regexp-pattern><title>(.*?)</title></regexp-pattern>
- * 
- * <!-- Split CSV -->
- * <regexp-pattern>([^,]+)</regexp-pattern>
- * }</pre>
- * 
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Group isolation:</strong> Groups cleared before each regexp (Bug #62 fixed)</li>
- *   <li><strong>Java regex syntax:</strong> Uses {@code java.util.regex.Pattern}</li>
- *   <li><strong>Returns ListVariable:</strong> All matches as list items</li>
- *   <li><strong>Max limit:</strong> Default 1M matches (adjust if needed)</li>
+ *   <li><strong>Capture groups</strong> — {@code group0} is the full match; {@code group1}… are parentheses groups, cleared before each match (Bug #62)</li>
+ *   <li><strong>Default result</strong> — when {@code regexp-result} is omitted, each list item uses {@code group0}</li>
+ *   <li><strong>Detail plugins</strong> — {@link RegexpPatternPlugin}, {@link RegexpSourcePlugin}, and {@link RegexpResultPlugin} are configuration placeholders; matching runs in this processor</li>
+ *   <li><strong>Interruption</strong> — {@link InterruptedException} propagates and restores the interrupt flag</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <tokenize>} - Simple text splitting</li>
- *   <li>{@code <xpath>} - XML querying</li>
- *   <li>{@code <script>} - Complex regex with JavaScript</li>
+ *   <li>{@code &lt;regexp-pattern&gt;} — pattern text ({@link RegexpPatternPlugin})</li>
+ *   <li>{@code &lt;regexp-source&gt;} — haystack text ({@link RegexpSourcePlugin})</li>
+ *   <li>{@code &lt;regexp-result&gt;} — per-match template ({@link RegexpResultPlugin})</li>
+ *   <li>{@code &lt;tokenize&gt;} — delimiter splitting without regex groups</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
@@ -268,6 +150,13 @@ public class RegexpPlugin extends AbstractPlugin {
     
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.RegexpPlugin");
 
+    /**
+     * Resolves pattern, source, and result from child configurations or properties, then matches or replaces.
+     *
+     * @param context execution scope receiving {@code groupN} variables for each match
+     * @return match or replacement results as a {@link org.webharvest.runtime.variables.ListVariable}
+     * @throws InterruptedException when nested child evaluation is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.debug("RegexpPlugin.doExecute: START - Method entered");
@@ -505,98 +394,192 @@ public class RegexpPlugin extends AbstractPlugin {
      * <p>Master plugin - requires regexp-pattern and regexp-source as children. Provides powerful regular expression capabilities for pattern matching, text extraction using capture groups, search and replace operations, and complex text parsing.</p>
      */
     public static class RegexpPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "regexp";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "Regular Expression";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Regular expression processor providing powerful pattern matching, text extraction using capture groups, search and replace operations, and complex text parsing. Automatically stores captured groups as variables (group0-group99) for easy access. Supports multiple matches, regex flags (case-insensitive, multiline, dotall, etc.), and search/replace operations with templates.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = RegexpPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Extraction";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "regexp", "regex", "pattern", "matching", "replacement", "extraction", "text-processing"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return RegexpPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "regexp";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new RegexpPluginConfigurationSchema();
         }
         
-        // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-search";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#10B981"; // Green for extraction/text processing
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Extraction";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 220;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 140;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -604,6 +587,11 @@ public class RegexpPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -612,16 +600,31 @@ public class RegexpPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Regular expression processor for pattern matching, text extraction, and search/replace. Automatically stores captured groups as variables (group0-group99).";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -629,6 +632,11 @@ public class RegexpPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -638,16 +646,31 @@ public class RegexpPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns regexp child element ids for visual metadata.
+         *
+         * @return allowed child plugin ids
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[]{"regexp-pattern", "regexp-source", "regexp-result"};
@@ -658,46 +681,93 @@ public class RegexpPlugin extends AbstractPlugin {
      * Configuration schema for RegexpPlugin.
      */
     public static class RegexpPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array (empty for regexp)
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[0];
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names.
+         *
+         * @return required sub-element names
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[]{"regexp-pattern", "regexp-source"};
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[]{"regexp-pattern", "regexp-source", "regexp-result"};
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"replace", "max", "flag-caseinsensitive", "flag-multiline", "flag-dotall", "flag-unicodecase", "flag-canoneq"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -706,15 +776,30 @@ public class RegexpPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new RegexpPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for regexp children and optional flags.
+     *
+     * @return schema from {@link RegexpPluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new RegexpPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates configuration before execution.
+     *
+     * @param configuration parsed regexp element configuration
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) {
         // Validate configuration first
@@ -722,6 +807,11 @@ public class RegexpPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures configuration is non-null; regexp-specific rules are enforced at runtime.
+     *
+     * @param configuration configuration to validate
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
         // No specific validation needed for regexp plugin placeholder
