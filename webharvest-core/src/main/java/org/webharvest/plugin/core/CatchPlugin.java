@@ -190,7 +190,12 @@ public class CatchPlugin extends AbstractPlugin {
         }
 
         @Override
-        public PluginConfigurationSchema getConfigurationSchema() {
+        /**
+     * Returns the configuration schema exposed by this plugin's metadata.
+     *
+     * @return the schema describing this plugin's supported configuration
+     */
+    public PluginConfigurationSchema getConfigurationSchema() {
             return new CatchPluginConfigurationSchema();
         }
         
