@@ -59,228 +59,88 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Variable retrieval processor - retrieves variable value from execution context.
- * 
+ * Variable lookup processor - returns a {@link Variable} from {@link DynamicScopeContext} by name.
+ *
  * <p>
- * The {@code <get-var>} processor retrieves the value of a previously defined variable
- * and returns it for use in the current execution flow. It's commonly used to pass
- * data between different parts of a scraper configuration while preserving the original
- * Variable type (binary data, XML structure, lists).
+ * The {@code &lt;get&gt;} element (catalog id {@code get-var}) resolves the {@code var} attribute,
+ * optionally interpolating {@code ${...}} in the attribute value, then returns
+ * {@link DynamicScopeContext#getVar(String)} without converting to {@code String}.
+ * Use this when a child processor must receive the original variable type (binary, XML, lists).
  * </p>
- * 
- * <p>
- * <strong>Note:</strong> In most cases, you can use the simpler {@code ${varname}} syntax
- * for variable interpolation within text content. The {@code <get-var>} processor is
- * specifically needed when you want to pass the actual Variable object (preserving type)
- * to another processor without String conversion.
- * </p>
- * 
- * <h2>get-var vs Template ${} Syntax</h2>
- * <table border="1">
- * <caption>get-var and template variable access</caption>
+ *
+ * <h2>Lookup contract</h2>
+ * <ul>
+ *   <li><strong>Scope:</strong> Delegates to {@code context.getVar}; parent scopes are visible per context rules</li>
+ *   <li><strong>Dynamic names:</strong> When {@code var} contains {@code ${}}, the name is evaluated via {@link BaseTemplater} before lookup</li>
+ *   <li><strong>Missing variable:</strong> Throws {@link RuntimeException} when lookup returns {@code null}</li>
+ *   <li><strong>Validation:</strong> {@code var} is required at configuration validation time</li>
+ * </ul>
+ *
+ * <h2>get vs template {@code ${}} syntax</h2>
+ * <table>
+ * <caption>Variable access styles</caption>
  *   <tr>
  *     <th>Syntax</th>
- *     <th>Use Case</th>
- *     <th>Result Type</th>
+ *     <th>Use case</th>
+ *     <th>Result type</th>
  *   </tr>
  *   <tr>
  *     <td>{@code ${varname}}</td>
- *     <td>Text interpolation in attributes/content</td>
- *     <td>String (calls toString())</td>
+ *     <td>Text interpolation in attributes or content</td>
+ *     <td>{@code String} ({@code toString()})</td>
  *   </tr>
  *   <tr>
- *     <td>{@code <get-var var="varname"/>}</td>
- *     <td>Pass Variable object to processor</td>
- *     <td>Original Variable type (binary, XML, list)</td>
+ *     <td>{@code &lt;get var="varname"/&gt;}</td>
+ *     <td>Pass {@link Variable} to a child processor</td>
+ *     <td>Original variable type</td>
  *   </tr>
  * </table>
- * 
- * <h3>Usage Examples</h3>
- * 
- * <h4>Example 1: Simple text retrieval (both syntaxes work)</h4>
+ *
+ * <h2>Usage Examples</h2>
+ *
+ * <h3>Example 1: Pass XML to XPath</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="apiUrl" value="https://api.example.com"/>
- * 
- * <!-- Template syntax (simpler) -->
- * <http url="${apiUrl}/users"/>
- * 
- * <!-- Processor syntax (explicit) -->
- * <http>
- *   <get-var var="apiUrl"/>/users
- * </http>
- * </config>
+ * &lt;def var="page"&gt;
+ *   &lt;http url="https://example.com"/&gt;
+ * &lt;/def&gt;
+ * &lt;xpath expression="//title/text()"&gt;
+ *   &lt;get var="page"/&gt;
+ * &lt;/xpath&gt;
  * }</pre>
- * 
- * <h4>Example 2: Preserving binary data (use get-var!)</h4>
+ *
+ * <h3>Example 2: Dynamic variable name</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Download image as binary -->
- * <def var="imageData">
- *   <http url="https://example.com/logo.png"/>
- * </def>
- * 
- * <!-- CORRECT: get-var preserves byte[] array -->
- * <file path="logo.png" action="write" type="binary">
- *   <get-var var="imageData"/>
- * </file>
- * 
- * <!-- WRONG: ${imageData} converts to String, corrupts binary! -->
- * <file path="broken.png" action="write" type="binary">
- *   ${imageData}  <!-- ❌ Corrupted! -->
- * </file>
- * </config>
+ * &lt;def var="targetName" value="payload"/&gt;
+ * &lt;def var="payload" value="stored-value"/&gt;
+ * &lt;get var="${targetName}"/&gt;
  * }</pre>
- * 
- * <h4>Example 3: Preserving XML structure</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="xmlData">
- *   <json-to-xml>
- *     <http url="https://api.example.com/data.json"/>
- *   </json-to-xml>
- * </def>
- * 
- * <!-- get-var preserves XML structure for XPath -->
- * <def var="username">
- *   <xpath expression="//user/name/text()">
- *     <get-var var="xmlData"/>
- *   </xpath>
- * </def>
- * </config>
- * }</pre>
- * 
- * <h4>Example 4: Working with lists</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="productIds">
- *   <xpath expression="//product/@id">
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
- * 
- * <!-- Loop needs Variable object, not String -->
- * <loop item="id">
- *   <get-var var="productIds"/>
- *   
- *   <http url="https://example.com/product/${id}"/>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 5: Dynamic variable names with template interpolation</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="lang" value="en"/>
- * <def var="greeting_en" value="Hello"/>
- * <def var="greeting_pl" value="Cześć"/>
- * <def var="greeting_de" value="Hallo"/>
- * 
- * <!-- Dynamic variable name -->
- * <get-var var="greeting_${lang}"/>
- * <!-- Result: Hello (retrieves greeting_en) -->
- * </config>
- * }</pre>
- * 
- * <h4>Example 6: Reusing expensive HTTP calls</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Fetch API data once -->
- * <def var="apiData">
- *   <http url="https://api.example.com/data?key=${apiKey}"/>
- * </def>
- * 
- * <!-- Reuse the same response multiple times -->
- * <def var="userId">
- *   <xpath expression="//user/@id">
- *     <json-to-xml><get-var var="apiData"/></json-to-xml>
- *   </xpath>
- * </def>
- * 
- * <def var="userName">
- *   <xpath expression="//user/name">
- *     <json-to-xml><get-var var="apiData"/></json-to-xml>
- *   </xpath>
- * </def>
- * 
- * <def var="userEmail">
- *   <xpath expression="//user/email">
- *     <json-to-xml><get-var var="apiData"/></json-to-xml>
- *   </xpath>
- * </def>
- * </config>
- * }</pre>
- * 
- * <h3>When to Use</h3>
- * 
- * <p><strong>Use {@code <get-var>} when you need to:</strong></p>
+ *
+ * <h3>Parameters</h3>
  * <ul>
- *   <li>Pass binary data to {@code <file>} (images, PDFs, ZIPs)</li>
- *   <li>Preserve XML/JSON structure for XPath/XQuery processing</li>
- *   <li>Work with ListVariable in {@code <loop>} iterations</li>
- *   <li>Use dynamic variable names (e.g., {@code var="item_${index}"})</li>
- *   <li>Chain processors that expect Variable objects, not Strings</li>
+ *   <li><strong>Required {@code var}:</strong> Variable name to read (supports template interpolation)</li>
  * </ul>
- * 
- * <p><strong>Use {@code ${variable}} when you need to:</strong></p>
- * <ul>
- *   <li>Interpolate text in URLs, paths, or content</li>
- *   <li>Build strings from variables</li>
- *   <li>Simple text replacement (toString() is acceptable)</li>
- * </ul>
- * 
- * <h3>Error Handling</h3>
- * <p>
- * If the requested variable doesn't exist in the current scope or any parent scope,
- * {@code <get-var>} throws a RuntimeException:
- * </p>
- * <pre>
- * Error retrieving variable 'productId': Variable 'productId' is not defined!
- * </pre>
- * <p>
- * This strict behavior helps catch typos and missing variable definitions early in
- * the execution. To handle optional variables, use {@code <if>}:
- * </p>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <if condition="${empty(optionalVar)}">
- *   <!-- Variable doesn't exist, use default -->
- *   <def var="optionalVar" value="default"/>
- * </if>
- * 
- * <get-var var="optionalVar"/>
- * </config>
- * }</pre>
- * 
+ *
+ * <h3>Return Value</h3>
+ * <p>The resolved {@link Variable}; not coerced to {@code String}.</p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Type preservation:</strong> Preserves original Variable type (NodeVariable, ListVariable, etc.)</li>
- *   <li><strong>Variable scope:</strong> Searches current scope, then parent scopes up to global</li>
- *   <li><strong>Template support:</strong> The {@code var} attribute itself supports ${} interpolation</li>
- *   <li><strong>No fallback:</strong> Missing variables throw error (unlike ${} which may return empty)</li>
- *   <li><strong>Performance:</strong> O(1) variable lookup, safe to use extensively</li>
+ *   <li><strong>Element name:</strong> XML element is {@code get}; catalog id is {@code get-var}</li>
+ *   <li><strong>No body:</strong> Schema disallows child processors or text body</li>
+ *   <li><strong>Errors:</strong> Undefined names fail fast with {@code Error retrieving variable ...}</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <def>} - Define or update variables</li>
- *   <li>{@code <var>} - Alternative variable definition syntax</li>
- *   <li>{@code ${varname}} - Template variable interpolation</li>
- *   <li>{@code <empty>} - Check if variable is empty</li>
+ *   <li>{@link DefPlugin} - define or update variables (preferred)</li>
+ *   <li>{@link SetVarPlugin} - legacy in-place assignment</li>
+ *   <li>{@link VarPlugin} - legacy {@code name} attribute syntax</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
+ * @see DefPlugin
  */
 @CorePlugin(
     namespace = "http://org.webharvest/schema/2.1/core",
@@ -293,9 +153,6 @@ public class GetVarPlugin extends AbstractPlugin {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.GetVarPlugin");
 
-    /**
-     * {@inheritDoc}
-     */
     /**
      * Metadata for GetVarPlugin.
      * 
@@ -312,6 +169,11 @@ public class GetVarPlugin extends AbstractPlugin {
         public String getDescription() { return "Retrieves the value of a previously defined variable and returns it for use in the current execution flow. Preserves the original Variable type (binary data, XML structure, lists). Commonly used to pass data between different parts of a scraper configuration. In most cases, use ${varname} syntax for text interpolation. Use get-var when you need to pass the actual Variable object without String conversion."; }
         @Override
         public String getAuthor() { return "Web-Harvest Team"; }
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = GetVarPlugin.class.getAnnotation(CorePlugin.class);
@@ -343,12 +205,22 @@ public class GetVarPlugin extends AbstractPlugin {
         public int getDefaultWidth() { return 180; }
         @Override
         public int getDefaultHeight() { return 100; }
+        /**
+         * Returns visual input ports (the {@code var} attribute).
+         *
+         * @return input port descriptors
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
                 new InputPort("var", "Variable name to retrieve (from var attribute)", PortType.STRING, true)
             };
         }
+        /**
+         * Returns the mixed-type output port carrying the retrieved variable.
+         *
+         * @return output port descriptors
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -361,6 +233,11 @@ public class GetVarPlugin extends AbstractPlugin {
         public String getTooltip() { return "Retrieves the value of a previously defined variable and returns it for use in the current execution flow. Preserves the original Variable type (binary data, XML structure, lists). Use when you need to pass the actual Variable object without String conversion."; }
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() { return new KeyboardShortcut[0]; } // Rarely used directly
+        /**
+         * Returns accessibility metadata for catalog and screen-reader tooling.
+         *
+         * @return accessibility description
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -381,6 +258,11 @@ public class GetVarPlugin extends AbstractPlugin {
      * Configuration schema for GetVarPlugin.
      */
     public static class GetVarPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions for the required {@code var} name.
+         *
+         * @return attribute schema entries
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[] {
@@ -406,6 +288,12 @@ public class GetVarPlugin extends AbstractPlugin {
                 }
             };
         }
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return definition for {@code var}, or {@code null}
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) { 
             if ("var".equals(name)) {
@@ -425,6 +313,12 @@ public class GetVarPlugin extends AbstractPlugin {
         public String[] getOptionalAttributes() { return new String[0]; }
         @Override
         public String[] getRequiredAttributes() { return new String[]{"var"}; }
+        /**
+         * Ensures {@code var} is present and non-blank.
+         *
+         * @param configuration configuration to validate
+         * @throws org.webharvest.plugin.exceptions.PluginValidationException when invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws org.webharvest.plugin.exceptions.PluginValidationException {
             if (configuration == null) {
@@ -437,13 +331,20 @@ public class GetVarPlugin extends AbstractPlugin {
         }
     }
     
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new GetVarPluginMetadata();
     }
 
     /**
-     * Returns the configuration schema for the get-var plugin.
+     * Returns the configuration schema for the {@code get} element.
+     *
+     * @return schema requiring {@code var} and disallowing body content
      */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new PluginConfigurationSchema() {
@@ -515,6 +416,15 @@ public class GetVarPlugin extends AbstractPlugin {
         return doExecute(context);
     }
 
+    /**
+     * Resolves the {@code var} attribute (with optional template interpolation) and returns
+     * {@link DynamicScopeContext#getVar(String)}.
+     *
+     * @param context execution scope
+     * @return the variable value without string conversion
+     * @throws InterruptedException when template evaluation is interrupted
+     * @throws RuntimeException when the name is missing or the variable is undefined
+     */
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
         String varName = config.getProperty("var", "");

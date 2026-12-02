@@ -48,32 +48,37 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * Variable reference processor - alternative syntax for {@code <def>} with name attribute.
- * 
+ * Legacy variable reference processor using the {@code name} attribute (prefer {@link DefPlugin}).
+ *
  * <p>
- * The {@code <var>} processor is an alternative to {@code <def>} that uses {@code name}
- * attribute instead of {@code var}. Both define variables - this is a legacy syntax
- * maintained for compatibility.
+ * The {@code &lt;var&gt;} element first attempts {@link DynamicScopeContext#getVar(String)}
+ * for the {@code name} attribute. When a non-empty value exists, it returns that
+ * {@link Variable} unchanged. Otherwise it executes child body content and, when non-empty,
+ * stores the result with {@link DynamicScopeContext#setLocalVar(String, Variable)} in the
+ * current scope only.
  * </p>
- * 
+ *
+ * <h2>Lookup and define contract</h2>
+ * <ul>
+ *   <li><strong>Read path:</strong> Returns an existing variable when {@code getVar} is non-null and not {@link EmptyVariable}</li>
+ *   <li><strong>Define path:</strong> Body result is written with {@code setLocalVar}; does not call {@code replaceExistingVar}</li>
+ *   <li><strong>Missing name:</strong> Returns {@link EmptyVariable} without throwing</li>
+ *   <li><strong>Missing variable and empty body:</strong> Returns {@link EmptyVariable}</li>
+ * </ul>
+ *
  * <h2>Usage</h2>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Legacy syntax -->
- * <var name="apiUrl">https://api.example.com</var>
- * 
- * <!-- Modern syntax (preferred) -->
- * <def var="apiUrl">https://api.example.com</def>
- * </config>
+ * &lt;!-- Legacy syntax --&gt;
+ * &lt;var name="apiUrl"&gt;https://api.example.com&lt;/var&gt;
+ *
+ * &lt;!-- Preferred syntax --&gt;
+ * &lt;def var="apiUrl"&gt;https://api.example.com&lt;/def&gt;
  * }</pre>
- * 
- * <p><strong>Recommendation:</strong> Use {@code <def var="...">} for new configurations.</p>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
- * @deprecated Use {@code <def>} instead
+ * @deprecated Use {@link DefPlugin} instead
  * @see DefPlugin
  */
 @CorePlugin(
@@ -86,6 +91,13 @@ public class VarPlugin extends AbstractPlugin {
     
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.VarPlugin");
 
+    /**
+     * Resolves or defines the variable named by the {@code name} attribute.
+     *
+     * @param context execution scope
+     * @return the looked-up variable, a new body-defined value, or {@link EmptyVariable}
+     * @throws InterruptedException when body execution is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
@@ -124,6 +136,11 @@ public class VarPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns catalog metadata for the legacy {@code var} element.
+     *
+     * @return plugin metadata including configuration schema
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new PluginMetadata() {
@@ -242,11 +259,22 @@ public class VarPlugin extends AbstractPlugin {
         };
     }
 
+    /**
+     * Accepts configuration; no extra initialization state is required.
+     *
+     * @param configuration parsed var element configuration
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) {
         // No initialization needed
     }
 
+    /**
+     * Ensures the {@code name} attribute is present before execution.
+     *
+     * @param configuration configuration to validate
+     * @throws IllegalArgumentException when {@code name} is blank
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
         String name = configuration.getProperty("name", "");
