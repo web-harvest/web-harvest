@@ -98,81 +98,81 @@ import java.util.concurrent.ConcurrentHashMap;
  * <h2>Usage Examples</h2>
  * 
  * <h3>Example 1: Render JavaScript-heavy page</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Regular HTTP can't see JavaScript content -->
- * <def var="staticHtml">
- *     <http url="https://spa-app.example.com"/>
- * </def>
- * <!-- Result: Just loading spinner HTML, no actual data -->
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Regular HTTP can't see JavaScript content --&gt;
+ * &lt;def var="staticHtml"&gt;
+ *     &lt;http url="https://spa-app.example.com"/&gt;
+ * &lt;/def&gt;
+ * &lt;!-- Result: Just loading spinner HTML, no actual data --&gt;
  * 
- * <!-- WebBrowser executes JavaScript -->
- * <def var="renderedHtml">
- *     <web-browser action="load" url="https://spa-app.example.com" wait="3000"/>
- *     <web-browser action="get-content"/>
- * </def>
- * <!-- Result: Fully rendered page with AJAX data -->
+ * &lt;!-- WebBrowser executes JavaScript --&gt;
+ * &lt;def var="renderedHtml"&gt;
+ *     &lt;web-browser action="load" url="https://spa-app.example.com" wait="3000"/&gt;
+ *     &lt;web-browser action="get-content"/&gt;
+ * &lt;/def&gt;
+ * &lt;!-- Result: Fully rendered page with AJAX data --&gt;
  * 
- * <def var="products">
- *     <xpath expression="//div[@class='product']">
- *         <html-to-xml>${renderedHtml}</html-to-xml>
- *     </xpath>
- * </def>
- * </config>
- * }</pre>
+ * &lt;def var="products"&gt;
+ *     &lt;xpath expression="//div[@class='product']"&gt;
+ *         &lt;html-to-xml&gt;${renderedHtml}&lt;/html-to-xml&gt;
+ *     &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <h3>Example 2: Single Page Application (SPA) scraping</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Load SPA page -->
- * <web-browser action="load" url="https://spa.example.com/products" page="main" wait="4000"/>
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Load SPA page --&gt;
+ * &lt;web-browser action="load" url="https://spa.example.com/products" page="main" wait="4000"/&gt;
  * 
- * <!-- Get rendered content -->
- * <def var="spaContent">
- *     <web-browser action="get-content" page="main"/>
- * </def>
+ * &lt;!-- Get rendered content --&gt;
+ * &lt;def var="spaContent"&gt;
+ *     &lt;web-browser action="get-content" page="main"/&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Extract data with XPath -->
- * <loop item="product">
- *     <xpath expression="//div[@class='product-card']">
- *         <html-to-xml>${spaContent}</html-to-xml>
- *     </xpath>
+ * &lt;!-- Extract data with XPath --&gt;
+ * &lt;loop item="product"&gt;
+ *     &lt;xpath expression="//div[@class='product-card']"&gt;
+ *         &lt;html-to-xml&gt;${spaContent}&lt;/html-to-xml&gt;
+ *     &lt;/xpath&gt;
  *     
- *     <def var="title">
- *         <xpath expression=".//h3/text()">${product}</xpath>
- *     </def>
- * </loop>
+ *     &lt;def var="title"&gt;
+ *         &lt;xpath expression=".//h3/text()"&gt;${product}&lt;/xpath&gt;
+ *     &lt;/def&gt;
+ * &lt;/loop&gt;
  * 
- * <!-- Close browser -->
- * <web-browser action="close" page="main"/>
- * </config>
- * }</pre>
+ * &lt;!-- Close browser --&gt;
+ * &lt;web-browser action="close" page="main"/&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <h3>Example 3: Execute JavaScript on page</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Load page -->
- * <web-browser action="load" url="http://example.com" page="main" wait="2000"/>
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Load page --&gt;
+ * &lt;web-browser action="load" url="http://example.com" page="main" wait="2000"/&gt;
  * 
- * <!-- Click "Load More" button via JavaScript -->
- * <web-browser action="execute-script" page="main">
+ * &lt;!-- Click "Load More" button via JavaScript --&gt;
+ * &lt;web-browser action="execute-script" page="main"&gt;
  *   document.querySelector('#load-more-button').click();
- * </web-browser>
+ * &lt;/web-browser&gt;
  * 
- * <!-- Wait for AJAX -->
- * <sleep milliseconds="2000"/>
+ * &lt;!-- Wait for AJAX --&gt;
+ * &lt;sleep milliseconds="2000"/&gt;
  * 
- * <!-- Get updated content -->
- * <def var="moreContent">
- *     <web-browser action="get-content" page="main"/>
- * </def>
+ * &lt;!-- Get updated content --&gt;
+ * &lt;def var="moreContent"&gt;
+ *     &lt;web-browser action="get-content" page="main"/&gt;
+ * &lt;/def&gt;
  * 
- * <web-browser action="close" page="main"/>
- * </config>
- * }</pre>
+ * &lt;web-browser action="close" page="main"/&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <h2>When to Use</h2>
  * <ul>
