@@ -28,6 +28,21 @@ mvn --batch-mode --no-transfer-progress -pl webharvest-core -am verify
 
 The full Core verification is the required gate for Core changes. It includes the configured Checkstyle and JaCoCo checks; do not replace it with a focused test and describe the result as a complete pass.
 
+## Javadoc API validation
+
+Every pull request that changes production Java source is checked for complete public/protected API Javadoc before the full reactor build. The check is incremental: it scans changed production Java files against the target branch and requires type, method, constructor, field and enum documentation, including relevant parameter, return, generic-parameter and exception tags.
+
+Run the same check locally after fetching `main`:
+
+```bash
+git fetch origin main
+bash tools/ci/check_javadoc_changes.sh origin/main
+```
+
+For another base branch, pass its ref or commit SHA instead of `origin/main`. The check emits a per-module XML report at `target/javadoc-checkstyle-result.xml`. Fatal Javadoc doclint errors are independently enforced during Javadoc JAR generation; non-fatal doclet warnings remain visible and are tracked in [Issue #291](https://github.com/web-harvest/web-harvest/issues/291).
+
+The full changed-source Javadoc contract and examples are in [Java Javadoc Standards](docs/JAVADOC_STANDARDS.md).
+
 ## Full reactor validation
 
 For changes that may affect multiple modules, run:

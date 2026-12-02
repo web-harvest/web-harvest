@@ -321,6 +321,14 @@ Post-merge checks on the final main commit completed: OSV, full Java 17 reactor/
 - Actual Javadoc JAR inspection covered all eight modules, 1,101 HTML pages and 44,334 local href/src references; no missing local files or unresolved local fragments were found.
 - The visible warning baseline is: Core at least 100 (Javadoc output capped at 100), Database 14, FTP 7, Mail 5, WebBrowser 4, ZIP 2, CLI 3 and IDE 74. These warnings primarily concern missing comments and incomplete parameter/return/throws descriptions. Track remediation in [Issue #291](https://github.com/web-harvest/web-harvest/issues/291); do not suppress doclint or enable warning-fatal mode merely to make the build green.
 
+### Required Javadoc for changed public API
+
+- New and changed public/protected production Java API must carry meaningful Javadoc for type purpose, generic parameters, method/constructor parameters, non-void results and declared/contractually significant exceptions.
+- Overrides inherit the interface/superclass contract with `{@inheritDoc}` when semantics are unchanged; implementation-specific guarantees or qualifications must be stated explicitly.
+- A dedicated Checkstyle gate fails pull requests that introduce or modify undocumented public/protected API. The repository-wide Checkstyle report remains visible for the existing legacy warning inventory and does not turn unrelated historical warnings into blocking errors.
+- Java Javadoc generation remains independently enforced with default doclint fatal errors. Non-fatal doclet warnings remain tracked in [Issue #291](https://github.com/web-harvest/web-harvest/issues/291); `failOnWarnings` is not enabled until that debt is remediated and reviewed.
+- The normative authoring rules and local validation command are in [Java Javadoc Standards](JAVADOC_STANDARDS.md).
+
 ### Exact-head quality and security evidence
 
 On PR #317 head `7659929e361f394a61a23216d31313e83f936786`:

@@ -47,6 +47,9 @@ import java.util.Set;
  * @author Piotr Dyraga
  * @since 2.1.0-SNAPSHOT
  * @version %I%, %G%
+ *
+ * @param <K> type of key used to identify a registered value
+ * @param <V> type of value stored in the registry
  */
 public abstract class AbstractRegistry<K, V> implements Registry<K, V> {
 

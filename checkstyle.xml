@@ -5,6 +5,11 @@
 
 <module name="Checker">
     <property name="charset" value="UTF-8"/>
+    <!--
+      Repository-wide rules remain warning-level while pre-existing debt is
+      inventoried. Changed public/protected API is enforced by the separate
+      javadoc-checkstyle.xml PR gate; do not rely on warning-level output alone.
+    -->
     <property name="severity" value="warning"/>
     <property name="fileExtensions" value="java, properties, xml"/>
     
@@ -45,11 +50,24 @@
     <module name="TreeWalker">
         <!-- Checks for Javadoc comments. -->
         <module name="InvalidJavadocPosition"/>
-        <module name="JavadocMethod"/>
-        <module name="JavadocType"/>
-        <module name="JavadocVariable"/>
-        <module name="JavadocStyle"/>
-        <module name="MissingJavadocMethod"/>
+        <module name="JavadocMethod">
+            <property name="accessModifiers" value="public, protected"/>
+        </module>
+        <module name="MissingJavadocType">
+            <property name="scope" value="protected"/>
+        </module>
+        <module name="JavadocType">
+            <property name="scope" value="protected"/>
+        </module>
+        <module name="JavadocVariable">
+            <property name="scope" value="protected"/>
+        </module>
+        <module name="JavadocStyle">
+            <property name="scope" value="protected"/>
+        </module>
+        <module name="MissingJavadocMethod">
+            <property name="scope" value="protected"/>
+        </module>
         
         <!-- Checks for Naming Conventions. -->
         <module name="ConstantName"/>

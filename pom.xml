@@ -71,6 +71,8 @@
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <!-- The active Checkstyle configuration is property-driven so focused PR gates can select a stricter ruleset. -->
+        <checkstyle.config.location>checkstyle.xml</checkstyle.config.location>
         <rhino.version>1.7.15.1</rhino.version>
         <slf4j.version>2.0.20</slf4j.version>
         <log4j.version>2.25.5</log4j.version>
@@ -435,8 +437,8 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <configLocation>checkstyle.xml</configLocation>
-                    <encoding>UTF-8</encoding>
+                    <configLocation>${checkstyle.config.location}</configLocation>
+                    <inputEncoding>UTF-8</inputEncoding>
                     <consoleOutput>true</consoleOutput>
                     <failsOnError>true</failsOnError>
                     <linkXRef>false</linkXRef>
