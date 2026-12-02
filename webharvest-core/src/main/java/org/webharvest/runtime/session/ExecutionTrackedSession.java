@@ -75,7 +75,7 @@ public interface ExecutionTrackedSession extends ScraperSession {
     TerminationDisposition getTerminationDisposition();
 
     /**
-     * Blocks until the worker is known to have exited.
+     * Waits until worker exit is observed, returning immediately when no worker was submitted.
      *
      * @throws InterruptedException if the waiting thread is interrupted
      */
@@ -85,17 +85,18 @@ public interface ExecutionTrackedSession extends ScraperSession {
      * Blocks until an unresponsive execution state is observed or the timeout expires.
      *
      * @param timeoutMillis maximum time to wait, in milliseconds
-     * @return true only if UNRESPONSIVE was observed; false if the timeout elapsed first
+     * @return true only if the execution is still observed as UNRESPONSIVE after the wait; false otherwise
      * @throws IllegalArgumentException if timeoutMillis is negative
      * @throws InterruptedException if the waiting thread is interrupted
      */
     boolean awaitExecutionUnresponsive(long timeoutMillis) throws InterruptedException;
 
     /**
-     * Blocks until worker exit is observed or the timeout expires.
+     * Waits until worker exit is observed or the timeout expires; an execution not yet submitted is already complete.
      *
      * @param timeoutMillis maximum time to wait, in milliseconds
-     * @return true only when worker exit has been observed; false if the timeout elapsed first
+     * @return true when worker exit has been observed or no worker was submitted; false if the timeout elapsed first
+     * @throws IllegalArgumentException if timeoutMillis is negative
      * @throws InterruptedException if the waiting thread is interrupted
      */
     boolean awaitExecutionCompletion(long timeoutMillis) throws InterruptedException;
