@@ -35,7 +35,7 @@ package org.webharvest.plugin.core;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.webharvest.exception.PluginException;
+import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -57,155 +57,90 @@ import org.webharvest.runtime.variables.Variable;
 
 
 /**
- * Multi-branch conditional processor - switch/case statement with multiple conditions.
- * 
+ * Multi-branch conditional processor - evaluates {@code &lt;if&gt;} branches and optional default {@code &lt;else&gt;}.
+ *
  * <p>
- * The {@code <case>} processor evaluates multiple {@code <if>} conditions in sequence and
- * executes the first matching branch. It's equivalent to if-else-if chains but with cleaner
- * syntax for multiple conditions. Provides structured conditional logic.
+ * The {@code &lt;case&gt;} processor walks child {@link IfPlugin} elements in document order,
+ * evaluates each {@code condition} via {@link IfPlugin#matchesCondition(DynamicScopeContext)},
+ * and executes the first matching branch through the normal plugin lifecycle.
+ * An optional {@link ElsePlugin} child (at most one) runs when no {@code &lt;if&gt;} condition matches.
+ * {@code &lt;if&gt;} elements nested inside Case do not use their own sibling {@code &lt;else&gt;} for
+ * branch selection; Case owns default-branch semantics.
  * </p>
- * 
+ *
  * <h2>Usage Examples</h2>
- * 
+ *
  * <h3>Example 1: Route by HTTP status</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <case>
- *   <if condition="${httpStatus == '200'}">
- *     <def var="result" value="success"/>
- *   </if>
- *   <if condition="${httpStatus == '404'}">
- *     <def var="result" value="not_found"/>
- *   </if>
- *   <if condition="${httpStatus >= '500'}">
- *     <def var="result" value="server_error"/>
- *   </if>
- *   <else>
- *     <def var="result" value="unknown"/>
- *   </else>
- * </case>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;case&gt;
+ *   &lt;if condition="${httpStatus == '200'}"&gt;
+ *     &lt;def var="result" value="success"/&gt;
+ *   &lt;/if&gt;
+ *   &lt;if condition="${httpStatus == '404'}"&gt;
+ *     &lt;def var="result" value="not_found"/&gt;
+ *   &lt;/if&gt;
+ *   &lt;if condition="${httpStatus &gt;= '500'}"&gt;
+ *     &lt;def var="result" value="server_error"/&gt;
+ *   &lt;/if&gt;
+ *   &lt;else&gt;
+ *     &lt;def var="result" value="unknown"/&gt;
+ *   &lt;/else&gt;
+ * &lt;/case&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h3>Example 2: User role-based processing</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <case>
- *   <if condition="${userRole == 'admin'}">
- *     <def var="permissions" value="full_access"/>
- *     <def var="dashboard" value="admin_dashboard"/>
- *   </if>
- *   <if condition="${userRole == 'moderator'}">
- *     <def var="permissions" value="moderate_content"/>
- *     <def var="dashboard" value="moderator_dashboard"/>
- *   </if>
- *   <if condition="${userRole == 'user'}">
- *     <def var="permissions" value="basic_access"/>
- *     <def var="dashboard" value="user_dashboard"/>
- *   </if>
- *   <else>
- *     <def var="permissions" value="guest_access"/>
- *     <def var="dashboard" value="login_page"/>
- *   </else>
- * </case>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;case&gt;
+ *   &lt;if condition="${userRole == 'admin'}"&gt;
+ *     &lt;def var="permissions" value="full_access"/&gt;
+ *   &lt;/if&gt;
+ *   &lt;if condition="${userRole == 'moderator'}"&gt;
+ *     &lt;def var="permissions" value="moderate_content"/&gt;
+ *   &lt;/if&gt;
+ *   &lt;if condition="${userRole == 'user'}"&gt;
+ *     &lt;def var="permissions" value="basic_access"/&gt;
+ *   &lt;/if&gt;
+ *   &lt;else&gt;
+ *     &lt;def var="permissions" value="guest_access"/&gt;
+ *   &lt;/else&gt;
+ * &lt;/case&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h3>Example 3: File type processing</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="fileExtension">
- *   <xpath expression="substring-after(//file/@name, '.')">
- *     <get var="fileInfo"/>
- *   </xpath>
- * </def>
- * 
- * <case>
- *   <if condition="${fileExtension == 'xml'}">
- *     <def var="processor" value="xml_parser"/>
- *     <def var="outputFormat" value="structured_data"/>
- *   </if>
- *   <if condition="${fileExtension == 'json'}">
- *     <def var="processor" value="json_parser"/>
- *     <def var="outputFormat" value="structured_data"/>
- *   </if>
- *   <if condition="${fileExtension == 'csv'}">
- *     <def var="processor" value="csv_parser"/>
- *     <def var="outputFormat" value="tabular_data"/>
- *   </if>
- *   <else>
- *     <def var="processor" value="text_parser"/>
- *     <def var="outputFormat" value="plain_text"/>
- *   </else>
- * </case>
- * </config>
- * }</pre>
- * 
- * <h3>Example 4: Error handling with case</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="errorCode">
- *   <try>
- *     <http url="https://api.example.com/data"/>
- *   </try>
- *   <catch>
- *     <def var="errorType">${exception.class.simpleName}</def>
- *   </catch>
- * </def>
- * 
- * <case>
- *   <if condition="${errorType == 'ConnectException'}">
- *     <def var="action" value="retry_later"/>
- *     <def var="message" value="Network connection failed"/>
- *   </if>
- *   <if condition="${errorType == 'SocketTimeoutException'}">
- *     <def var="action" value="increase_timeout"/>
- *     <def var="message" value="Request timed out"/>
- *   </if>
- *   <if condition="${errorType == 'IOException'}">
- *     <def var="action" value="check_permissions"/>
- *     <def var="message" value="IO error occurred"/>
- *   </if>
- *   <else>
- *     <def var="action" value="log_and_continue"/>
- *     <def var="message" value="Unknown error: ${errorType}"/>
- *   </else>
- * </case>
- * </config>
- * }</pre>
- * 
+ *
  * <h3>Parameters</h3>
  * <ul>
- *   <li><strong>Content (body)</strong>: Contains {@code <if>} and optional {@code <else>} elements</li>
+ *   <li><strong>Optional {@code id}</strong>: Element identifier for tooling</li>
+ *   <li><strong>Body children</strong>: One or more {@code &lt;if&gt;} branches and at most one {@code &lt;else&gt;} default branch</li>
  * </ul>
- * 
- * <h3>Behavior</h3>
- * <ul>
- *   <li><strong>Sequential Evaluation:</strong> Conditions evaluated in order</li>
- *   <li><strong>First Match Wins:</strong> Only first matching {@code <if>} executes</li>
- *   <li><strong>Else Fallback:</strong> Optional {@code <else>} executes if no conditions match</li>
- *   <li><strong>Single Execution:</strong> Only one branch executes per case statement</li>
- * </ul>
- * 
+ *
+ * <h3>Return Value</h3>
+ * <p>
+ * Returns the variable from the first matching {@link IfPlugin} branch, the {@link ElsePlugin} body when
+ * no condition matches, or {@link EmptyVariable} when there is no match and no default branch.
+ * </p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>First match wins:</strong> Only first matching {@code <if>} executes</li>
- *   <li><strong>Else is optional:</strong> Executed if no conditions match</li>
- *   <li><strong>Condition Order:</strong> Order of {@code <if>} elements matters</li>
- *   <li><strong>Variable Scope:</strong> Variables defined in executed branch are available after</li>
+ *   <li><strong>Sequential evaluation</strong>: Branches are tested in document order; the first match wins</li>
+ *   <li><strong>Condition errors</strong>: Failures while evaluating a condition propagate; they are not treated as a non-match</li>
+ *   <li><strong>Branch cleanup</strong>: Non-matching {@code &lt;if&gt;} instances are {@link org.webharvest.plugin.Plugin#cleanup() cleaned up} before the next branch is tested</li>
+ *   <li><strong>Structure validation</strong>: At most one {@code &lt;else&gt;}; only {@code &lt;if&gt;} and {@code &lt;else&gt;} are allowed as Case children</li>
+ *   <li><strong>Registry types</strong>: Child elements must instantiate {@link IfPlugin} and {@link ElsePlugin} via the core registry</li>
+ *   <li><strong>Else detail</strong>: {@link MasterDetailConstraint} allows at most one Else section in visual tooling</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <if>} - Single conditional execution</li>
- *   <li>{@code <else>} - Fallback execution</li>
- *   <li>{@code <def>} - Variable definition</li>
+ *   <li>{@code &lt;if&gt;} - Conditional branch with {@code condition} attribute</li>
+ *   <li>{@code &lt;else&gt;} - Default branch when no {@code &lt;if&gt;} matches</li>
+ *   <li>{@code &lt;def&gt;} - Define variables inside a branch body</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
@@ -232,107 +167,212 @@ public class CasePlugin extends AbstractPlugin {
 
     /**
      * Metadata for CasePlugin.
-     * 
-     * <p>Master plugin - allows if and else as children. Multi-branch conditional execution.</p>
+     *
+     * <p>Master plugin - allows {@code if} and {@code else} as children. Multi-branch conditional execution.</p>
      */
     public static class CasePluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "case";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "Case";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Multi-branch conditional processor - evaluates multiple if-else conditions in sequence and executes the first matching branch. Equivalent to if-else-if chains but with cleaner syntax. Provides structured conditional logic for routing execution flow.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = CasePlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Control";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "case", "conditional", "if", "else", "switch", "master"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return CasePlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "case";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
-        public PluginConfigurationSchema getConfigurationSchema() {
+        /**
+     * Returns the configuration schema for optional {@code id} and {@code if}/{@code else} branch children.
+     *
+     * @return schema from {@link CasePluginMetadata}
+     */
+    public PluginConfigurationSchema getConfigurationSchema() {
             return new CasePluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-code-branch";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#10B981"; // Green for control flow
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Control Flow";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 240;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 200;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[0]; // No input ports
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -340,16 +380,31 @@ public class CasePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Multi-branch conditional processor - evaluates multiple if-else conditions in sequence and executes the first matching branch. Allows if and else as children. Provides structured conditional logic for routing execution flow.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -357,6 +412,11 @@ public class CasePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -366,16 +426,31 @@ public class CasePlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list.
+         *
+         * @return allowed child plugin element names ({@code if}, {@code else})
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[]{"if", "else"}; // Master plugin - allows if and else
@@ -383,53 +458,103 @@ public class CasePlugin extends AbstractPlugin {
     }
     
     /**
-     * Configuration schema for CasePlugin.
+     * Configuration schema for CasePlugin element attributes and body children.
      */
     public static class CasePluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the case element";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
@@ -438,6 +563,12 @@ public class CasePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -448,36 +579,72 @@ public class CasePlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[]{"if"};
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[]{"if", "else"};
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -486,20 +653,42 @@ public class CasePlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new CasePluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for optional {@code id} and {@code if}/{@code else} branch children.
+     *
+     * @return schema from {@link CasePluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new CasePluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Accepts configuration; this processor requires no extra initialization state.
+     *
+     * @param configuration parsed case element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures configuration is non-null before execution.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is {@code null}
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -508,6 +697,17 @@ public class CasePlugin extends AbstractPlugin {
         // Additional validation can be added here if needed
     }
 
+    /**
+     * Selects and executes the first matching {@link IfPlugin} branch, or the default {@link ElsePlugin}.
+     * Validates branch structure (allowed element types, single default Else) before evaluating conditions.
+     * Uses {@link IfPlugin#matchesCondition(DynamicScopeContext)} for branch selection and
+     * {@link IfPlugin#execute(DynamicScopeContext)} for the matching branch so lifecycle events and cleanup run.
+     *
+     * @param context execution scope for condition evaluation and branch bodies
+     * @return result from the chosen branch, or {@link EmptyVariable} when nothing matches
+     * @throws InterruptedException when a nested processor is interrupted
+     * @throws IllegalArgumentException when branch children violate Case structure rules
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.info("CasePlugin.doExecute: START");
