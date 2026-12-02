@@ -61,15 +61,15 @@ import org.webharvest.utils.CommonUtil;
  * charset (UTF-8 by default). The active archive is supplied through the
  * scoped execution context; an entry outside {@code <zip>} is rejected.</p>
  *
- * <pre>{@code
- * <def var="archive">
- *   <zip>
- *     <zip-entry name="products.txt">
- *       <template><![CDATA[Product export]]></template>
- *     </zip-entry>
- *   </zip>
- * </def>
- * }</pre>
+ * <pre>
+ * &lt;def var="archive"&gt;
+ *   &lt;zip&gt;
+ *     &lt;zip-entry name="products.txt"&gt;
+ *       &lt;template&gt;&lt;![CDATA[Product export]]&gt;&lt;/template&gt;
+ *     &lt;/zip-entry&gt;
+ *   &lt;/zip&gt;
+ * &lt;/def&gt;
+ * </pre>
  *
  * @author WebHarvest Team
  * @version 2.2.0
@@ -82,11 +82,26 @@ public class ZipEntryPlugin extends AbstractPlugin {
     private static final String NAME_ATT_NAME = "name";
     private static final String CHARSET_ATT_NAME = "charset";
 
+    /**
+     * Performs no additional initialization for a ZIP entry.
+     *
+     * @param configuration validated entry configuration
+     * @throws PluginException declared by the plugin initialization contract; this implementation performs no
+     *                          operation that raises it
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // No initialization needed
     }
 
+    /**
+     * Evaluates the entry body and writes its encoded bytes to the active ZIP archive.
+     *
+     * @param context execution context containing the active archive and charset
+     * @return the empty variable after the entry has been written
+     * @throws InterruptedException if execution of the entry body is interrupted
+     * @throws RuntimeException if no active archive exists, the entry name is blank, or writing fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         ZipOutputStream zipOutStream = ZipPlugin.getActiveZipOutputStream(context);
@@ -113,6 +128,12 @@ public class ZipEntryPlugin extends AbstractPlugin {
         return EmptyVariable.INSTANCE;
     }
 
+    /**
+     * Validates that the required ZIP entry name is present.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the name attribute is missing or blank
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         String name = configuration.getProperty(NAME_ATT_NAME);
@@ -121,6 +142,11 @@ public class ZipEntryPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns the metadata used to register and describe the ZIP entry plugin.
+     *
+     * @return ZIP entry plugin metadata
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new PluginMetadata() {
@@ -191,6 +217,12 @@ public class ZipEntryPlugin extends AbstractPlugin {
         };
     }
 
+    /**
+     * Returns the configuration schema for ZIP entry elements.
+     * The schema requires an entry name and supports an optional character set.
+     *
+     * @return the ZIP entry configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new PluginConfigurationSchema() {
             @Override
