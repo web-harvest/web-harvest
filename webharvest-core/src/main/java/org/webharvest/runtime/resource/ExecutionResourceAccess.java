@@ -149,6 +149,8 @@ public interface ExecutionResourceAccess {
          * Returns whether the ownership token has been removed from its ledger.
          * Implementations with no separate retirement phase may use CLOSED as
          * their compatibility default.
+         *
+         * @return true when the registration token has been removed from the ledger
          */
         default boolean isRetired() {
             return getState() == ResourceState.CLOSED;
