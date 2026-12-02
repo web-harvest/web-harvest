@@ -68,11 +68,20 @@ public final class ExecutionScopeContext implements AutoCloseable {
     private boolean active;
     private boolean closed;
 
+    /**
+     * Creates an execution-scope context before it is bound to a Harvester.
+     */
     @Inject
     public ExecutionScopeContext() {
     }
 
-    /** Binds this scope to its exact Harvester before scoped objects are injected. */
+    /**
+     * Binds this scope to its exact Harvester before scoped objects are injected.
+     *
+     * @param owner Harvester whose execution owns this scope
+     * @throws IllegalArgumentException if owner is null
+     * @throws IllegalStateException if this context has already begun or has been closed
+     */
     public synchronized void begin(final Harvester owner) {
         if (owner == null) {
             throw new IllegalArgumentException("Harvester is required");
@@ -85,7 +94,12 @@ public final class ExecutionScopeContext implements AutoCloseable {
         active = true;
     }
 
-    /** Returns the owner of this execution scope. */
+    /**
+     * Returns the Harvester that owns this active execution scope.
+     *
+     * @return owning Harvester
+     * @throws IllegalStateException if this scope has not begun or has been closed
+     */
     public synchronized Harvester getHarvester() {
         if (!active || closed) {
             throw new IllegalStateException("Execution scope is not active");
@@ -93,7 +107,12 @@ public final class ExecutionScopeContext implements AutoCloseable {
         return harvester;
     }
 
-    /** Returns the execution generation captured when this scope began. */
+    /**
+     * Returns the execution generation captured when this scope began.
+     *
+     * @return generation assigned to the owning Harvester for this execution
+     * @throws IllegalStateException if this scope has not begun or has been closed
+     */
     public synchronized long getExecutionGeneration() {
         if (!active || closed) {
             throw new IllegalStateException("Execution scope is not active");
@@ -102,8 +121,16 @@ public final class ExecutionScopeContext implements AutoCloseable {
     }
 
     /**
-     * Registers a subscriber once by identity and owns its unregistration.
-     * Synchronization makes registration atomic with scope closure.
+     * Registers a subscriber once by object identity and owns its unregistration.
+     * Synchronization makes registration atomic with scope closure. Registering
+     * the same subscriber instance again is a no-op.
+     *
+     * @param eventBus event bus on which the subscriber receives events
+     * @param subscriber subscriber instance to register for this scope
+     * @throws IllegalArgumentException if eventBus or subscriber is null, or the
+     *                                  subscriber has no valid event handler
+     * @throws IllegalStateException if this scope is not active or no longer
+     *                               accepts subscribers
      */
     public synchronized void register(final EventBus eventBus, final Object subscriber) {
         if (eventBus == null || subscriber == null) {
@@ -120,7 +147,18 @@ public final class ExecutionScopeContext implements AutoCloseable {
         eventBuses.put(subscriber, eventBus);
     }
 
-    /** Retires every subscriber before the owning Guice scope is exited. */
+    /**
+     * Retires every subscriber before the owning Guice scope is exited.
+     *
+     * <p>Scoped subscribers are first told to stop accepting callbacks, then
+     * unregistered from their original event buses. Failed unregistrations are
+     * retained so a later close call can retry them; callback failures alone
+     * do not retain an already-unregistered subscriber.</p>
+     *
+     * @throws IllegalStateException if one or more subscriber callbacks or
+     *                               unregistrations fail without a fatal error
+     * @throws Error if a subscriber callback or unregistration raises an error
+     */
     @Override
     public void close() {
         List<Object> snapshot;
