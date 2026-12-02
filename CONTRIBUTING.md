@@ -119,7 +119,8 @@ A green focused test is not evidence that the complete module or repository is g
 
 - Use English for code, identifiers, comments, Javadoc, commit messages, issues, PRs and project documentation.
 - Follow conventions in the affected module.
-- Document public API behavior and compatibility constraints.
+- Document public API behavior and compatibility constraints in [Java Javadoc Standards](docs/JAVADOC_STANDARDS.md). Public/protected API added or changed in production Java sources must pass the changed-source Javadoc Checkstyle gate in CI.
+- Run the changed-source gate locally with `bash tools/ci/check_javadoc_changes.sh origin/main` after fetching the base branch.
 - Avoid dependencies unless justified and reviewed.
 - Preserve backward compatibility unless a breaking change is explicitly agreed and documented.
 - Update user/developer documentation when behavior, configuration or supported workflows change.
