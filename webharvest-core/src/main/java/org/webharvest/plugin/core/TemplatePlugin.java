@@ -137,9 +137,9 @@ import org.slf4j.LoggerFactory;
  *     &lt;template&gt;
  *       <![CDATA[
  *         &lt;div class="product" id="product-${i}"&gt;
- *           <h3>${name}</h3>
- *           <p class="price">$${price}</p>
- *           <a href="/product/${i}">View Details</a>
+ *           &lt;h3&gt;${name}&lt;/h3&gt;
+ *           &lt;p class="price"&gt;$${price}&lt;/p&gt;
+ *           &lt;a href="/product/${i}"&gt;View Details&lt;/a&gt;
  *         &lt;/div&gt;
  *       ]]>
  *     &lt;/template&gt;
