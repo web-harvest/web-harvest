@@ -67,36 +67,81 @@ while IFS= read -r module; do
         "-Dcheckstyle.output.file=$report" \
         org.apache.maven.plugins:maven-checkstyle-plugin:3.3.1:check
 
-    # A successful run must have actually inspected every requested source file.
-    # This avoids a false green caused by an incorrectly interpreted include pattern.
-    python3 - "$report" "$module" "${includes[@]}" <<'PY'
+    # Verify both the applied Checkstyle rules and the complete report scope.
+    # Maven POM configuration can override command-line defaults; fail closed if
+    # the dedicated Javadoc ruleset was not actually loaded.
+    python3 - "$report" "$repo_root/$module/target/checkstyle-configuration.xml" "$module" "${includes[@]}" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 report = Path(sys.argv[1])
-module = sys.argv[2]
-expected = {f"{module}/src/main/java/{path}".replace("\\", "/") for path in sys.argv[3:]}
+config = Path(sys.argv[2])
+module = sys.argv[3]
+expected = {f"{module}/src/main/java/{path}".replace("\\", "/") for path in sys.argv[4:]}
 
 if not report.is_file():
     raise SystemExit(f"Javadoc Checkstyle report was not created: {report}")
-
-root = ET.parse(report).getroot()
-scanned = {
-    element.attrib.get("name", "").replace("\\", "/")
-    for element in root.findall("file")
-}
-missing = {
-    path for path in expected
-    if not any(name.endswith(path) for name in scanned)
-}
-if missing:
+if not config.is_file():
     raise SystemExit(
-        "Javadoc Checkstyle did not scan all changed source files: "
-        + ", ".join(sorted(missing))
+        f"Maven did not materialize the applied Checkstyle configuration: {config}"
     )
 
-print(f"Verified Checkstyle scanned all {len(expected)} changed source file(s) in {module}.")
+config_root = ET.parse(config).getroot()
+module_names = {element.attrib.get("name") for element in config_root.iter("module")}
+required_modules = {
+    "MissingJavadocType", "JavadocType", "MissingJavadocMethod",
+    "JavadocMethod", "JavadocVariable", "JavadocStyle",
+}
+missing_modules = required_modules - module_names
+if missing_modules:
+    raise SystemExit(
+        "The strict Javadoc ruleset was not applied; missing modules: "
+        + ", ".join(sorted(missing_modules))
+    )
+forbidden_modules = {"FinalParameters", "JavadocPackage"} & module_names
+if forbidden_modules:
+    raise SystemExit(
+        "The changed-source Javadoc gate loaded unrelated repository rules: "
+        + ", ".join(sorted(forbidden_modules))
+    )
+
+report_root = ET.parse(report).getroot()
+actual = {
+    element.attrib.get("name", "").replace("\\", "/")
+    for element in report_root.findall("file")
+}
+def module_relative(name):
+    marker = f"{module}/src/main/java/"
+    index = name.find(marker)
+    return name[index:] if index >= 0 else name
+
+scanned = {module_relative(name) for name in actual}
+if scanned != expected:
+    missing = expected - scanned
+    unexpected = scanned - expected
+    raise SystemExit(
+        "Javadoc Checkstyle source scope mismatch; "
+        f"missing={sorted(missing)}, unexpected={sorted(unexpected)}"
+    )
+
+errors = [
+    (file.attrib.get("name", ""), error.attrib.get("line", ""),
+     error.attrib.get("message", ""), error.attrib.get("source", ""))
+    for file in report_root.findall("file")
+    for error in file.findall("error")
+]
+if errors:
+    details = "\n".join(
+        f"{name}:{line}: {message} [{source}]"
+        for name, line, message, source in errors
+    )
+    raise SystemExit("Changed production API has Javadoc violations:\n" + details)
+
+print(
+    f"Verified strict Javadoc Checkstyle configuration and all "
+    f"{len(expected)} changed production source file(s) in {module}; 0 violations."
+)
 PY
 done < <(printf '%s\n' "${!files_by_module[@]}" | sort)
 
