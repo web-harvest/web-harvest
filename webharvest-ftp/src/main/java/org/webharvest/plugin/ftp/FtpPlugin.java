@@ -71,61 +71,61 @@ import org.slf4j.LoggerFactory;
  * <h2>Usage Examples</h2>
  * 
  * <h3>Example 1: Download file from FTP</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <ftp host="ftp.example.com" 
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;ftp host="ftp.example.com" 
  *      username="user" 
- *      password="pass">
+ *      password="pass"&gt;
  *     
- *     <def var="fileContent">
- *         <ftp-get path="/data/products.xml"/>
- *     </def>
+ *     &lt;def var="fileContent"&gt;
+ *         &lt;ftp-get path="/data/products.xml"/&gt;
+ *     &lt;/def&gt;
  *     
- *     <file path="products.xml" action="write">
+ *     &lt;file path="products.xml" action="write"&gt;
  *         ${fileContent}
- *     </file>
- * </ftp>
- * </config>
- * }</pre>
+ *     &lt;/file&gt;
+ * &lt;/ftp&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <h3>Example 2: Upload scraped data to FTP</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="scrapedData">
- *     <http url="https://example.com/api/data"/>
- * </def>
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="scrapedData"&gt;
+ *     &lt;http url="https://example.com/api/data"/&gt;
+ * &lt;/def&gt;
  * 
- * <ftp host="ftp.backup.com" 
+ * &lt;ftp host="ftp.backup.com" 
  *      username="backup_user" 
- *      password="backup_pass">
+ *      password="backup_pass"&gt;
  *     
- *     <ftp-put path="/backups/data-${_date}.json">
+ *     &lt;ftp-put path="/backups/data-${_date}.json"&gt;
  *         ${scrapedData}
- *     </ftp-put>
- * </ftp>
- * </config>
- * }</pre>
+ *     &lt;/ftp-put&gt;
+ * &lt;/ftp&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <h3>Example 3: List and download all files</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <ftp host="ftp.example.com" username="user" password="pass">
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;ftp host="ftp.example.com" username="user" password="pass"&gt;
  *     
- *     <def var="fileList">
- *         <ftp-list path="/data/"/>
- *     </def>
+ *     &lt;def var="fileList"&gt;
+ *         &lt;ftp-list path="/data/"/&gt;
+ *     &lt;/def&gt;
  *     
- *     <loop item="filename">
+ *     &lt;loop item="filename"&gt;
  *         ${fileList}
  *         
- *         <ftp-get path="/data/${filename}"/>
- *     </loop>
- * </ftp>
- * </config>
- * }</pre>
+ *         &lt;ftp-get path="/data/${filename}"/&gt;
+ *     &lt;/loop&gt;
+ * &lt;/ftp&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <h2>Parameters</h2>
  * <ul>
@@ -292,6 +292,11 @@ public class FtpPlugin extends AbstractPlugin {
         }
     };
 
+    /**
+     * Returns the metadata that identifies this FTP operation plugin.
+     *
+     * @return immutable metadata for the {@code ftp} element
+     */
     @Override
     public PluginMetadata getMetadata() {
         return METADATA;
@@ -309,6 +314,12 @@ public class FtpPlugin extends AbstractPlugin {
         return METADATA.getConfigurationSchema();
     }
 
+    /**
+     * Validates the FTP connection and operation configuration during initialization.
+     *
+     * @param configuration configuration supplied for this plugin instance
+     * @throws PluginException if the configuration is null or lacks a required attribute
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -316,6 +327,12 @@ public class FtpPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Checks the FTP connection and operation configuration against its schema.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the configuration is null or a required attribute is missing
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -325,6 +342,14 @@ public class FtpPlugin extends AbstractPlugin {
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Connects to the configured FTP server and performs the selected operation.
+     * Supported actions are get, put, list, mkdir, rmdir and del.
+     *
+     * @param context execution context providing the FTP resource
+     * @return the result produced by the selected FTP operation
+     * @throws InterruptedException if the execution is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
