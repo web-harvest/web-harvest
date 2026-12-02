@@ -20,36 +20,42 @@ public @interface UiTool {
 
     /**
      * Implementation class of the tool. The client may lazy-load it by name.
+     *
      * @return tool implementation class
      */
     Class<?> value();
 
     /**
      * Unique identifier (defaults to the simple class name).
+     *
      * @return tool identifier, or an empty string to use the default
      */
     String id() default "";
 
     /**
      * Human-friendly label (defaults to synthesized name).
+     *
      * @return display label, or an empty string to use the synthesized name
      */
     String label() default "";
 
     /**
      * Short description displayed in tooltips or menus.
+     *
      * @return tool description, or an empty string when unspecified
      */
     String description() default "";
 
     /**
      * Optional icon resource (relative path or token).
+     *
      * @return icon resource path or token, or an empty string when unspecified
      */
     String icon() default "";
 
     /**
      * Preferred placement (e.g., "panel", "modal", "inline").
+     *
      * @return preferred tool placement
      */
     String placement() default "panel";
