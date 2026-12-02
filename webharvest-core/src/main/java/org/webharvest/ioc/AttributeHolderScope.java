@@ -160,7 +160,9 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
 
         /**
          * Restores the scope that was active on this thread before installation.
-         * A handle that has already closed has no further effect.
+         * A handle that has already closed has no further effect. If the installed
+         * holder stack was replaced, the previous stack is still restored before
+         * the replacement is reported as an error.
          *
          * @throws IllegalStateException if called from another thread, closed out
          *         of LIFO order, or if a different non-null stack replaced the installed stack
