@@ -223,7 +223,7 @@ public class FtpGetPlugin extends AbstractPlugin {
     /**
      * Returns the metadata that identifies this FTP download plugin.
      *
-     * @return immutable metadata for the {@code ftp-get} element
+     * @return metadata descriptor for the {@code ftp-get} element
      */
     @Override
     public PluginMetadata getMetadata() {
@@ -272,7 +272,8 @@ public class FtpGetPlugin extends AbstractPlugin {
      *
      * @param context execution context providing the FTP resource and charset
      * @return downloaded file contents as a node variable
-     * @throws InterruptedException if the execution is interrupted
+     * @throws InterruptedException if evaluating the body for a missing remote path is interrupted
+     * @throws RuntimeException if FTP connection, authentication or file download fails
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
