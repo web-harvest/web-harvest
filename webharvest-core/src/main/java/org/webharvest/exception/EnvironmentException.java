@@ -52,7 +52,7 @@ public class EnvironmentException extends BaseException {
      * Creates an environment exception with the failure that prevented a
      * required JVM capability from being used.
      *
-     * @param cause exception describing the unsupported environment condition
+     * @param e exception describing the unsupported environment condition
      */
     public EnvironmentException(Exception e) {
         super(e);
