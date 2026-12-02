@@ -273,6 +273,7 @@ public class FtpPutPlugin extends AbstractPlugin {
      * @param context execution context providing the FTP resource and charset
      * @return a node variable describing the successful upload
      * @throws InterruptedException if the execution is interrupted
+     * @throws RuntimeException if the FTP upload fails
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
