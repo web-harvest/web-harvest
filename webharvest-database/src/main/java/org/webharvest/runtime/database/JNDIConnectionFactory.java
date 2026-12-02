@@ -102,6 +102,12 @@ public class JNDIConnectionFactory implements ConnectionFactory {
         throw new UnsupportedOperationException();
     }
 
+    /**
+     * Creates the initial JNDI naming context used for data-source lookups.
+     *
+     * @return a new initial naming context
+     * @throws NamingException if the naming context cannot be initialized
+     */
     protected Context createContext() throws NamingException {
         return new InitialContext();
     }
@@ -112,6 +118,9 @@ public class JNDIConnectionFactory implements ConnectionFactory {
      * Otherwise, when provided name does not fulfill JNDI naming policy, it is
      * prefixed with environment-related component's binding subtree
      * ({@code java:comp/env}).
+     *
+     * @param name configured JNDI name or fully qualified binding
+     * @return the original fully qualified name, or the name prefixed with {@code java:comp/env/}
      */
     protected String convertIntoJndiName(final String name) {
         if (!name.startsWith(CONTAINER_PREFIX) && name.indexOf(':') == -1) {
