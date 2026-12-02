@@ -61,245 +61,121 @@ import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * Loop iterator processor - repeats execution for each item in a collection.
- * 
+ * Collection iterator processor - repeats body execution for each resolved item.
+ *
  * <p>
- * The {@code <loop>} processor is fundamental for iterating over collections of data,
- * such as product lists, search results, paginated APIs, or any repeating data structure.
- * It executes its body content once for each item, with optional index tracking and empty-item handling.
+ * The {@code &lt;loop&gt;} processor normalizes an input collection once, then runs its body
+ * once per item (or up to {@code maxloops} when no collection is present). Each iteration
+ * executes inside {@link DynamicScopeContext#executeWithinNewContext(java.util.concurrent.Callable)}
+ * so body-local variables are isolated; the outer scope retains the final {@code item} and
+ * {@code index} values after the loop completes.
  * </p>
- * 
- * <h2>Loop Input Sources</h2>
- * <p>Input is normalized once before iteration. Supported forms are:</p>
- * <ul>
- *   <li><strong>items attribute:</strong> A delimited string, or an exact ${variable} reference.
- *       A ListVariable is iterated element-by-element with its Variable types preserved;
- *       a scalar variable is split using the configured delimiter.</li>
- *   <li><strong>Leading list/xpath child:</strong> The first direct {@code <list>} or {@code <xpath>}
- *       child is evaluated once and its result becomes the input collection.</li>
- *   <li><strong>Inline text:</strong> Direct text content is split by newline by default.
- *       An exact ${variable} reference is resolved before splitting.</li>
- *   <li><strong>No source:</strong> The loop retains count-only behavior and runs up to maxloops
- *       with an empty item value.</li>
- * </ul>
- * <p>An optional {@code <body>} wrapper is unwrapped. Without it, the remaining direct child
- * processors form the body. If a source is present without body processors, the source items
- * themselves are returned in order.</p>
+ *
+ * <h2>Input source resolution</h2>
+ * <p>Source normalization is delegated to package-private {@code LoopInputSourceResolver}
+ * (not part of the public API) and follows this precedence:</p>
+ * <ol>
+ *   <li><strong>{@code items} attribute</strong> — literal delimited text, or an exact
+ *       {@code ${variable}} reference. {@link org.webharvest.runtime.variables.ListVariable}
+ *       members are iterated with their {@link Variable} types preserved; scalars are split
+ *       with the configured delimiter (comma by default).</li>
+ *   <li><strong>Leading {@code &lt;list&gt;} or {@code &lt;xpath&gt;} child</strong> —
+ *       evaluated once in an isolated scope; the result is flattened to an ordered item list.</li>
+ *   <li><strong>Inline text</strong> — {@code _textContent} split by delimiter (newline by default),
+ *       with the same exact-variable reference rules as {@code items}.</li>
+ *   <li><strong>No source</strong> — count-only mode: up to {@code maxloops} iterations with an
+ *       empty {@link NodeVariable} item (unless {@code maxloops} is negative, which performs
+ *       zero iterations without a source).</li>
+ * </ol>
+ * <p>An optional {@code &lt;body&gt;} wrapper is unwrapped. When a source is present and the
+ * resolved body has no child processors, each iteration returns the current source item unless
+ * the body explicitly returns a non-empty value.</p>
+ *
+ * <h2>Usage Examples</h2>
+ *
+ * <h3>Example 1: Delimited items attribute</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;loop item="url" delimiter="," maxloops="50"&gt;
+ *   &lt;!-- items may be an attribute instead of body text --&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Example 2: Loop over an XPath source child</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;loop item="product" index="i"&gt;
+ *   &lt;xpath expression="//div[@class='product']"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/products"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ *   &lt;def var="name"&gt;
+ *     &lt;xpath expression=".//h3/text()"&gt;${product}&lt;/xpath&gt;
+ *   &lt;/def&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Example 3: Skip empty items</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;loop item="link" empty="true"&gt;
+ *   &lt;xpath expression="//a/@href"&gt;...&lt;/xpath&gt;
+ *   &lt;http url="${link}"/&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
+ * }</pre>
  *
  * <h3>Parameters</h3>
  * <ul>
- *   <li><strong>items:</strong> Optional literal string or exact variable reference.</li>
- *   <li><strong>item:</strong> Variable name for current item in each iteration (default: _item).</li>
- *   <li><strong>index:</strong> Variable name for 0-based iteration index (default: _index).</li>
- *   <li><strong>maxloops:</strong> Maximum body executions (default: 100, prevents runaway loops).
- *       Items skipped by {@code empty="true"} do not consume this limit; the index retains the source position.</li>
- *   <li><strong>delimiter:</strong> Literal string separator; comma by default for items and newline for inline text.</li>
- *   <li><strong>empty:</strong> Skip values for which {@link Variable#isEmpty()} is true (default: false).
- *       Literal tokens are trimmed before they become Variables; typed collection values are preserved.</li>
- *   <li><strong>filter:</strong> Reserved but not implemented; non-empty values are logged and ignored.</li>
+ *   <li><strong>{@code items}</strong> — optional literal string or exact {@code ${variable}} reference</li>
+ *   <li><strong>{@code item}</strong> — variable name for the current item (default {@code _item})</li>
+ *   <li><strong>{@code index}</strong> — variable name for the 0-based source position (default {@code _index})</li>
+ *   <li><strong>{@code maxloops}</strong> — maximum body executions (default {@code 100}).
+ *       {@code 0} returns an empty result without evaluating a child source.
+ *       Negative values remove the execution cap when a source is present.
+ *       Skipped {@code empty="true"} items do not increment the execution counter but retain
+ *       the source index position.</li>
+ *   <li><strong>{@code delimiter}</strong> — literal separator ({@code ,} for {@code items},
+ *       newline for inline text by default)</li>
+ *   <li><strong>{@code empty}</strong> — when {@code true}, skip items for which
+ *       {@link Variable#isEmpty()} is {@code true} (default {@code false})</li>
+ *   <li><strong>{@code filter}</strong> — reserved; non-empty values are logged and ignored</li>
  * </ul>
- * 
- * <h3>Usage Examples</h3>
- * 
- * <h4>Example 1: Loop over XPath results</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="product" index="i" maxloops="50">
- *   <xpath expression="//div[@class='product']">
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xpath>
- *   
- *   <!-- Extract product details -->
- *   <def var="name">
- *     <xpath expression=".//h3/text()">${product}</xpath>
- *   </def>
- *   <def var="price">
- *     <xpath expression=".//span[@class='price']/text()">${product}</xpath>
- *   </def>
- *   
- *   <!-- Save product -->
- *   <file path="products/product-${i}.json" action="write">
- *     {"name": "${name}", "price": "${price}"}
- *   </file>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 2: Loop over delimited list</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="urls">
- *   http://example.com/page1
- *   http://example.com/page2
- *   http://example.com/page3
- * </def>
- * 
- * <loop item="url">
- *   ${urls}
- *   
- *   <http url="${url}"/>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 3: Pagination scraping</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="pageNumbers">1,2,3,4,5,6,7,8,9,10</def>
- * 
- * <loop item="pageNum" index="i" delimiter=",">
- *   ${pageNumbers}
- *   
- *   <def var="pageContent">
- *     <http url="https://example.com/products?page=${pageNum}"/>
- *   </def>
- *   
- *   <file path="pages/page-${pageNum}.html" action="write">
- *     ${pageContent}
- *   </file>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 4: Loop with index and counter</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="totalCount" value="0"/>
- * 
- * <loop item="item" index="idx" maxloops="100">
- *   <xpath expression="//li">
- *     <html-to-xml>
- *       <http url="https://example.com/list"/>
- *     </html-to-xml>
- *   </xpath>
- *   
- *   <!-- Track iteration number -->
- *   <file path="scraping.log" action="append">
- *     Processing item ${idx}: ${item}
- *   </file>
- *   
- *   <!-- Update counter -->
- *   <def var="totalCount" value="${totalCount}1"/>
- * </loop>
- * 
- * <!-- Final count -->
- * <file path="summary.txt" action="write">
- *   Processed ${totalCount} items
- * </file>
- * </config>
- * }</pre>
- * 
- * <h4>Example 5: Skip empty items</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="link" empty="true">
- *   <xpath expression="//a/@href">
- *     <html-to-xml>
- *       <http url="https://example.com/links"/>
- *     </html-to-xml>
- *   </xpath>
- *   
- *   <!-- Only non-empty links are processed -->
- *   <http url="${link}"/>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 6: Nested loops (products and variants)</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="product" index="i">
- *   <xpath expression="//div[@class='product']">
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xpath>
- *   
- *   <def var="productName">
- *     <xpath expression=".//h3/text()">${product}</xpath>
- *   </def>
- *   
- *   <!-- Nested loop for product variants -->
- *   <loop item="variant" index="j">
- *     <xpath expression=".//div[@class='variant']">${product}</xpath>
- *     
- *     <def var="size">
- *       <xpath expression=".//span[@class='size']/text()">${variant}</xpath>
- *     </def>
- *     
- *     <file path="products/product-${i}-variant-${j}.txt" action="write">
- *       ${productName} - Size: ${size}
- *     </file>
- *   </loop>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h3>Loop Control</h3>
- * 
- * <p><strong>maxloops:</strong> Safety limit to prevent infinite loops</p>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Default limit: 100 iterations -->
- * <loop item="item">...</loop>
- * 
- * <!-- Custom limit: 1000 iterations -->
- * <loop item="item" maxloops="1000">...</loop>
- * 
- * <!-- No limit (use with caution!) -->
- * <loop item="item" maxloops="-1">...</loop>
- * </config>
- * }</pre>
- * 
- * <p><strong>Breaking out of loop:</strong></p>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="item" maxloops="1000">
- *   <xpath expression="//item">...</xpath>
- *   
- *   <!-- Exit loop on condition -->
- *   <if condition="${item = 'STOP'}">
- *     <exit/>
- *   </if>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h3>Performance Considerations</h3>
- * <ul>
- *   <li><strong>Set realistic maxloops:</strong> Prevents runaway loops if data is larger than expected</li>
- *   <li><strong>Reuse HTTP responses:</strong> Fetch once outside loop, extract inside</li>
- *   <li><strong>Batch file writes:</strong> Accumulate data, write once after loop</li>
- *   <li><strong>Filter data before passing it to Loop:</strong> Use XPath predicates in the source expression</li>
- * </ul>
- * 
+ *
+ * <h3>Return Value</h3>
+ * <p>
+ * Returns a {@link NodeVariable} whose string value is the concatenation of each iteration's
+ * body result (non-null and not {@link EmptyVariable}). {@code maxloops=0} yields an empty
+ * string without resolving input.
+ * </p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Variable scope:</strong> Each body iteration gets an isolated scope; the final processed item/index remain visible after the loop</li>
- *   <li><strong>Index is 0-based:</strong> First iteration has index=0</li>
- *   <li><strong>Empty handling:</strong> By default, empty items are processed (set empty="true" to skip)</li>
- *   <li><strong>Delimiter:</strong> Delimiters are literal strings; items defaults to comma and inline text defaults to newline</li>
- *   <li><strong>Type preservation:</strong> ListVariable elements retain their Variable type; delimited text becomes NodeVariable</li>
+ *   <li><strong>Scope</strong> — body variables are confined to the iteration scope; outer
+ *       variables overridden in the body are restored. The final item and index remain visible
+ *       in the outer scope (including after a body failure).</li>
+ *   <li><strong>Index</strong> — 0-based; stored as a string {@link NodeVariable}</li>
+ *   <li><strong>Exceptions</strong> — {@link ScraperExecutionExitException} and
+ *       {@link InterruptedException} propagate; other body failures propagate after cleanup;
+ *       unexpected checked exceptions wrap in {@link IllegalStateException}</li>
+ *   <li><strong>Child allow-list</strong> — {@link LoopPluginMetadata#getAllowedChildPlugins()}
+ *       returns an empty array (any child in visual metadata); XML body children are governed
+ *       by {@link LoopPluginConfigurationSchema#getAllowedSubElements()}</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <while>} - Conditional iteration (while condition is true)</li>
- *   <li>{@code <xpath>} - Extract lists for iteration</li>
- *   <li>{@code <exit>} - Break out of loop early</li>
- *   <li>{@code <if>} - Conditional processing within loop</li>
+ *   <li>{@code &lt;while&gt;} — conditional iteration</li>
+ *   <li>{@code &lt;xpath&gt;} / {@code &lt;list&gt;} — typical loop input sources</li>
+ *   <li>{@code &lt;exit&gt;} — exit the scraper from within a loop body</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.3.0
  * @since 1.0
@@ -314,6 +190,16 @@ public class LoopPlugin extends AbstractPlugin {
     
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.LoopPlugin");
 
+    /**
+     * Resolves the iteration collection, runs the body per item, and aggregates iteration results.
+     *
+     * @param context execution scope; receives final {@code item} and {@code index} bindings
+     * @return concatenated body output as a {@link NodeVariable}, or empty when {@code maxloops=0}
+     * @throws InterruptedException when a nested processor or body is interrupted
+     * @throws ScraperExecutionExitException when a nested {@code exit} aborts the scraper
+     * @throws RuntimeException when the loop body fails (iteration scope is cleaned first)
+     * @throws IllegalStateException when an unexpected checked exception occurs during execution
+     */
     @Override
     @SuppressWarnings("PMD.AvoidInstantiatingObjectsInLoops")
     protected Variable doExecute(final DynamicScopeContext context) throws InterruptedException {
@@ -466,102 +352,197 @@ public class LoopPlugin extends AbstractPlugin {
 
     /**
      * Metadata for LoopPlugin.
-     * 
-     * <p>Master plugin - can contain any child plugins. Iterates over collections.</p>
+     *
+     * <p>Master plugin — may contain arbitrary nested body processors. Iterates over collections.</p>
      */
     public static class LoopPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "loop";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "Loop";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Iterates over collections of data, executing body content once for each item. Supports XPath results, variables, and delimited strings. Essential for scraping paginated data, product lists, and repeating structures.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = LoopPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Control";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"loop", "iteration", "core", "control", "container"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return LoopPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "loop";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new LoopPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-sync-alt";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#10B981"; // Green for control flow
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Control Flow";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 240;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 180;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -569,6 +550,11 @@ public class LoopPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -576,16 +562,31 @@ public class LoopPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Iterates over collections of data, executing body content once for each item. Supports XPath results, variables, and delimited strings. Can contain any child plugins. Essential for scraping paginated data and repeating structures.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -593,6 +594,11 @@ public class LoopPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -602,21 +608,44 @@ public class LoopPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return {@code null} because Loop is a standalone container processor
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         * An empty array means any nested processor may appear in tooling diagrams.
+         * XML body children are governed by
+         * {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         *
+         * @return allowed child plugin ids (empty array means unrestricted in visual metadata)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Empty array means can contain any child plugins
         }
 
+        /**
+         * Reports whether visual tooling should accept arbitrary nested children.
+         *
+         * @return {@code true} for this container processor
+         */
         @Override
         public boolean acceptsArbitraryChildren() {
             return true;
@@ -627,66 +656,135 @@ public class LoopPlugin extends AbstractPlugin {
      * Configuration schema for LoopPlugin.
      */
     public static class LoopPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array (empty; attributes are listed via optional names only)
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[0];
         }
 
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when none are declared
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         * An empty array means any core child processor may appear in the XML body.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Empty means can contain any child plugins
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"items", "item", "index", "maxloops", "filter", "empty", "delimiter"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names (none)
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         * Defers element rules to plugin lifecycle hooks where noted in code.
+         *
+         * @param configuration configuration to validate
+         * @throws org.webharvest.plugin.exceptions.PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws org.webharvest.plugin.exceptions.PluginValidationException {
             // No validation needed for now
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new LoopPluginMetadata();
     }
     
+    /**
+     * Returns the configuration schema for loop attributes and executable body content.
+     *
+     * @return schema from {@link LoopPluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new LoopPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Accepts configuration; this processor requires no extra initialization state.
+     *
+     * @param configuration parsed loop element configuration
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) {
         // No initialization needed
     }
 
+    /**
+     * Performs no additional configuration checks beyond the base plugin lifecycle.
+     *
+     * @param configuration configuration to validate
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
         // No validation needed for now
