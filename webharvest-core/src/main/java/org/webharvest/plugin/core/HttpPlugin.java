@@ -70,127 +70,87 @@ import org.webharvest.runtime.templaters.BaseTemplater;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 
 /**
- * HTTP plugin for making HTTP/HTTPS requests.
- * 
+ * HTTP/HTTPS request processor — dispatches through {@link HttpService} with nested headers and query parameters.
+ *
  * <p>
- * This plugin performs GET and POST requests with full support for:
- * headers, parameters, authentication, redirects, proper URL encoding, and binary content.
+ * The {@code &lt;http&gt;} element templates {@code url}, {@code method}, and {@code body}, reads child
+ * {@code &lt;http-header&gt;} and {@code &lt;http-param&gt;} definitions from {@link PluginConfiguration}
+ * (element body text is stored as {@code _textContent}), and returns the response in a {@link NodeVariable}.
  * </p>
- * 
- * <h2>Binary Content Support (Bug #39 - Fixed in v2.2.0)</h2>
- * <p>
- * <strong>Issue:</strong> Binary content (images, PDFs, videos) was always converted to String,
- * corrupting binary data. No way to force binary mode for misconfigured servers.
- * </p>
- * <p>
- * <strong>Example:</strong><br>
- * Image URL: {@code http://example.com/image/12345} (no .jpg extension)<br>
- * Server Content-Type: {@code text/plain} (WRONG! Actually JPEG)<br>
- * Before fix: Binary data converted to String → corrupted (0xFF → 0xEF 0xBF 0xBD)<br>
- * After fix: Auto-detected as image/* → binary data preserved
- * </p>
- * <p>
- * <strong>Fix:</strong> HttpPlugin now auto-detects binary MIME types (image/*, video/*, audio/*,
- * application/pdf, etc.) and stores response as {@code byte[]} in NodeVariable instead of String.
- * This prevents corruption of binary data.
- * </p>
- * 
- * <h3>URL Encoding (Bug #55 - Fixed in v2.2.0)</h3>
- * <p>
- * <strong>Issue:</strong> Character '#' in URL parameter values was not encoded,
- * causing URL truncation. Everything after '#' was treated as fragment/anchor.
- * </p>
- * <p>
- * <strong>Example:</strong><br>
- * Input: {@code http://example.com?color=#FF0000}<br>
- * Before fix: {@code http://example.com?color=} (truncated!)<br>
- * After fix: {@code http://example.com?color=%23FF0000} (correct)
- * </p>
- * <p>
- * <strong>Fix:</strong> {@link org.webharvest.utils.CommonUtil#encodeUrl(String, String)} 
- * now properly encodes '#' as %23 in parameter values.
- * </p>
- * 
- * <h4>Example 1: Simple GET Request</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="url">https://httpbin.org/get</def>
- * <def var="response">
- *     <http url="${url}"/>
- * </def>
- * <file action="write" path="target/http_output.txt">
- *     <get var="response"/>
- * </file>
- * </config>
- * }</pre>
- * 
- * <h4>Example 2: POST with JSON</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <http url="https://api.example.com/users" method="POST">
- *   <http-header name="Content-Type">application/json</http-header>
- *   <http-header name="Authorization">Bearer ${apiToken}</http-header>
- *   <http-param name="data">{"name": "John", "age": 30}</http-param>
- * </http>
- * </config>
- * }</pre>
- * 
- * <h4>Example 3: Binary Content (Images, PDFs)</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <http url="http://example.com/image.jpg"/>
- * <file action="write" path="downloaded_image.jpg" type="binary">${http}</file>
- * </config>
- * }</pre>
- * 
- * <h4>Example 4: URL with Special Characters</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Color parameter #FF0000 is automatically encoded as %23FF0000 -->
- * <http url="http://example.com/api?color=#FF0000&amp;size=large"/>
- * </config>
- * }</pre>
- * 
- * <h3>Parameters</h3>
+ *
+ * <h2>Request assembly</h2>
  * <ul>
- *   <li><strong>url</strong> (required): The HTTP/HTTPS URL to request</li>
- *   <li><strong>method</strong> (optional): HTTP method (GET, POST, PUT, DELETE, etc.) - default: GET</li>
- *   <li><strong>timeout</strong> (optional): Response inactivity and connection-pool acquisition timeout in milliseconds - default: 30000</li>
- *   <li><strong>charset</strong> (optional): Character encoding - default: UTF-8</li>
- *   <li><strong>followRedirects</strong> (optional): Follow HTTP redirects - default: true</li>
+ *   <li><strong>Headers</strong>: Collected from {@code http-header} children; names are case-insensitive and
+ *       duplicate values are joined with {@code ", "}</li>
+ *   <li><strong>Query parameters</strong>: Every {@code http-param} child is UTF-8 URL-encoded and appended to the
+ *       request URL query string for all HTTP methods (including POST); use the {@code body} attribute for entity bodies</li>
+ *   <li><strong>Service-managed runs</strong>: When {@link DynamicScopeContext#getResourceAccess()} is non-null,
+ *       {@link ExecutionAwareHttpService} is required; {@code timeout} (default {@code 30000} ms) is capped by
+ *       {@link ExecutionDeadline}</li>
+ *   <li><strong>Legacy path</strong>: Without resource access, GET and POST use dedicated {@link HttpService} helpers;
+ *       other methods use {@link HttpService#request(String, String, String, Map)}</li>
  * </ul>
- * 
- * <h3>Sub-elements</h3>
+ *
+ * <h2>Response handling</h2>
+ * <p>
+ * Text responses are returned as {@link NodeVariable} strings. Binary MIME families ({@code image/*},
+ * {@code video/*}, {@code application/pdf}, and similar) are returned as {@code byte[]} to avoid corruption (bug #39).
+ * </p>
+ *
+ * <h2>Usage Examples</h2>
+ *
+ * <h3>Example 1: GET with query parameters</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;http url="https://example.com/search"&gt;
+ *   &lt;http-param name="q"&gt;web harvest&lt;/http-param&gt;
+ * &lt;/http&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Example 2: POST with JSON body and headers</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;http url="https://api.example.com/users" method="POST" body='{"name":"John"}'&gt;
+ *   &lt;http-header name="Content-Type"&gt;application/json&lt;/http-header&gt;
+ *   &lt;http-header name="Authorization"&gt;Bearer ${apiToken}&lt;/http-header&gt;
+ * &lt;/http&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Attributes</h3>
  * <ul>
- *   <li>{@code <http-header>} - Define HTTP request headers</li>
- *   <li>{@code <http-param>} - Define POST/PUT form parameters</li>
+ *   <li><strong>{@code url}</strong> (required): Target URL; templated with {@link BaseTemplater}</li>
+ *   <li><strong>{@code method}</strong> (optional): {@code GET}, {@code POST}, {@code PUT}, {@code PATCH},
+ *       {@code DELETE}, {@code HEAD}, {@code OPTIONS}, or {@code TRACE}; default {@code GET}</li>
+ *   <li><strong>{@code body}</strong> (optional): Request entity body; templated; default empty</li>
+ *   <li><strong>{@code timeout}</strong> (optional): Positive timeout in milliseconds; default {@code 30000}</li>
  * </ul>
- * 
- * <h3>Important Notes</h3>
+ *
+ * <h3>Return Value</h3>
+ * <p>Response body as {@link NodeVariable} (text or binary per Content-Type detection).</p>
+ *
+ * <h3>Failure behavior</h3>
  * <ul>
- *   <li><strong>Binary Auto-Detection</strong>: Automatically detects binary content (images, PDFs, videos) and stores as byte[]</li>
- *   <li><strong>URL Encoding</strong>: Special characters (#, &amp;, =, etc.) are automatically encoded</li>
- *   <li><strong>HTTPS Support</strong>: Full SSL/TLS support with certificate validation</li>
- *   <li><strong>Response Variable</strong>: HTTP response content is available in ${http} or assigned variable</li>
+ *   <li>Missing or blank {@code url} → {@link IllegalArgumentException} / {@link RuntimeException} during execution</li>
+ *   <li>Unsupported method or non-positive {@code timeout} → {@link IllegalArgumentException}</li>
+ *   <li>Uninjected {@link HttpService}, expired execution deadline, or transport errors →
+ *       {@link IllegalStateException} with message {@code HTTP request failed: ...}</li>
+ *   <li>{@link InterruptedException} is rethrown with the interrupt flag set</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <http-header>} - HTTP request headers</li>
- *   <li>{@code <http-param>} - HTTP form parameters</li>
- *   <li>{@code <html-to-xml>} - Convert HTML response to XML for XPath</li>
- *   <li>{@code <xpath>} - Extract data from HTML/XML response</li>
- *   <li>{@code <regexp>} - Extract data with regular expressions</li>
- *   <li>{@code <file>} - Save HTTP response to file</li>
+ *   <li>{@code &lt;http-header&gt;} — request headers (detail child)</li>
+ *   <li>{@code &lt;http-param&gt;} — URL query parameters (detail child)</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
- * @see org.webharvest.utils.CommonUtil#encodeUrl(String, String)
+ * @see HttpHeaderPlugin
+ * @see HttpParamPlugin
  */
 @CorePlugin(
     elementName = "http",
@@ -241,6 +201,11 @@ public class HttpPlugin extends AbstractPlugin {
     @Inject
     private HttpService httpService;
     
+    /**
+     * Accepts configuration; no additional HTTP-specific initialization state is required.
+     *
+     * @param configuration parsed {@code http} element configuration
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) {
         // Plugin initialization logic
@@ -254,6 +219,14 @@ public class HttpPlugin extends AbstractPlugin {
             "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE");
     private static final List<String> METHODS_USING_GET = List.of("GET", "HEAD");
 
+    /**
+     * Resolves templates, assembles headers and query parameters, invokes {@link HttpService}, and maps the response.
+     *
+     * @param context execution scope (resource access, deadline, charset)
+     * @return response body as {@link NodeVariable}
+     * @throws InterruptedException when the HTTP call or a nested step is interrupted
+     * @throws IllegalStateException when {@link HttpService} is missing, the deadline expired, or the request fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.debug("HttpPlugin.doExecute: START - Method entered!");
@@ -521,6 +494,12 @@ public class HttpPlugin extends AbstractPlugin {
             || mimeType.contains("binary");         // Any "binary" hint
     }
     
+    /**
+     * Ensures {@code url} is present and {@code method} is a supported HTTP verb.
+     *
+     * @param configuration configuration to validate
+     * @throws IllegalArgumentException when {@code url} is missing or {@code method} is unsupported
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
         String url = configuration.getProperty("url");
@@ -539,6 +518,11 @@ public class HttpPlugin extends AbstractPlugin {
         }
     }
     
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new HttpPluginMetadata();
@@ -552,66 +536,131 @@ public class HttpPlugin extends AbstractPlugin {
      */
     public static class HttpPluginMetadata implements VisualPluginMetadata {
         
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "http";
         }
         
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "HTTP Request";
         }
         
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Performs HTTP/HTTPS requests with full support for headers, parameters, authentication, redirects, and binary content. Supports GET and POST methods.";
         }
         
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
         
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"http", "web", "request", "core", "network", "api"};
         }
         
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[]{"HttpService"};
         }
         
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public org.webharvest.plugin.PluginConfigurationSchema getConfigurationSchema() {
             return new HttpPluginConfigurationSchema();
         }
         
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
         
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "http";
         }
         
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
         
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return HttpPlugin.class.getName();
         }
         
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
         
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = HttpPlugin.class.getAnnotation(CorePlugin.class);
@@ -619,31 +668,61 @@ public class HttpPlugin extends AbstractPlugin {
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-globe";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#3B82F6"; // Blue for HTTP/Network
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "HTTP & Network";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 220;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 120;
         }
         
+        /**
+         * Returns input port metadata for visual tooling.
+         *
+         * @return input port descriptors
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -651,6 +730,11 @@ public class HttpPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns output port metadata for visual tooling.
+         *
+         * @return output port descriptors
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -658,16 +742,31 @@ public class HttpPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor.
+         *
+         * @return port type
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+         * Returns extended tooltip text for the visual editor.
+         *
+         * @return tooltip text
+         */
         @Override
         public String getTooltip() {
             return "Performs HTTP/HTTPS requests with full support for headers, parameters, authentication, redirects, and binary content. Supports GET and POST methods. Allows http-header and http-param as children.";
         }
         
+        /**
+         * Returns keyboard shortcuts registered for this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -675,6 +774,11 @@ public class HttpPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility metadata for screen readers and tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -684,16 +788,31 @@ public class HttpPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Master plugin - no parent required
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         *
+         * @return allowed child plugin ids
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[]{"http-header", "http-param"}; // Master plugin - allows these children
@@ -705,82 +824,238 @@ public class HttpPlugin extends AbstractPlugin {
      */
     public static class HttpPluginConfigurationSchema implements org.webharvest.plugin.PluginConfigurationSchema {
         
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition[]{
                 new org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() { return "url"; }
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public org.webharvest.plugin.PluginConfigurationSchema.AttributeType getType() { return org.webharvest.plugin.PluginConfigurationSchema.AttributeType.URL; }
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() { return true; }
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() { return null; }
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() { return "The URL to request"; }
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() { return null; }
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() { return null; }
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() { return null; }
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() { return null; }
                 },
                 new org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() { return "method"; }
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public org.webharvest.plugin.PluginConfigurationSchema.AttributeType getType() { return org.webharvest.plugin.PluginConfigurationSchema.AttributeType.ENUM; }
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() { return false; }
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() { return "GET"; }
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() { return "HTTP method (GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE)"; }
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() { return SUPPORTED_METHODS.toArray(new String[0]); }
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() { return null; }
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() { return null; }
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() { return null; }
                 },
                 new org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() { return "body"; }
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public org.webharvest.plugin.PluginConfigurationSchema.AttributeType getType() { return org.webharvest.plugin.PluginConfigurationSchema.AttributeType.STRING; }
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() { return false; }
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() { return null; }
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() { return "Request body for POST requests"; }
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() { return null; }
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() { return null; }
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() { return null; }
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() { return null; }
                 }
             };
         }
         
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[]{"url"};
         }
         
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"method", "body"};
         }
         
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws org.webharvest.plugin.exceptions.PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws org.webharvest.plugin.exceptions.PluginValidationException {
             String url = configuration.getProperty("url");
@@ -794,6 +1069,12 @@ public class HttpPlugin extends AbstractPlugin {
             }
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -804,21 +1085,41 @@ public class HttpPlugin extends AbstractPlugin {
             return null;
         }
         
+        /**
+         * Returns allowed nested child element names from the configuration schema.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[]{"http-header", "http-param"}; // Master plugin - allows these children
         }
         
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
         
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return false;
         }
         
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.1.0-SNAPSHOT";
