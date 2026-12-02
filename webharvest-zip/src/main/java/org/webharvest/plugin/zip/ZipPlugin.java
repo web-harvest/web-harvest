@@ -173,7 +173,13 @@ public class ZipPlugin extends AbstractPlugin {
             }
 
             @Override
-            public PluginConfigurationSchema getConfigurationSchema() {
+            /**
+     * Returns the configuration schema for ZIP archive elements.
+     * The schema accepts nested {@code zip-entry} elements and defines no attributes.
+     *
+     * @return the ZIP archive configuration schema
+     */
+    public PluginConfigurationSchema getConfigurationSchema() {
                 return ZipPlugin.this.getConfigurationSchema();
             }
 
