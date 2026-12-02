@@ -310,6 +310,23 @@ public class DefaultPluginFactory implements PluginFactory {
         private final boolean corePlugin;
         private final String className;
 
+        /**
+         * Creates metadata for a plugin implementation.
+         *
+         * @param id stable plugin identifier
+         * @param name display name of the plugin
+         * @param version plugin version
+         * @param description human-readable plugin description
+         * @param author plugin author or maintainer
+         * @param category plugin category
+         * @param tags descriptive tags associated with the plugin
+         * @param dependencies identifiers of required plugins
+         * @param configurationSchema configuration contract, or null when no schema is supplied
+         * @param namespace XML namespace used to identify the plugin element
+         * @param elementName XML local element name
+         * @param corePlugin whether the plugin is part of the Core distribution
+         * @param className fully qualified implementation class name
+         */
         public DefaultPluginMetadata(String id, String name, String version, String description,
                                    String author, String category, String[] tags,
                                    String[] dependencies,
