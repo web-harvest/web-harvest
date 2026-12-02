@@ -223,7 +223,7 @@ public class FtpPutPlugin extends AbstractPlugin {
     /**
      * Returns the metadata that identifies this FTP upload plugin.
      *
-     * @return immutable metadata for the {@code ftp-put} element
+     * @return metadata descriptor for the {@code ftp-put} element
      */
     @Override
     public PluginMetadata getMetadata() {
