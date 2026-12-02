@@ -225,6 +225,13 @@ public class FtpGetPlugin extends AbstractPlugin {
         return METADATA;
     }
 
+    /**
+     * Returns the schema describing the FTP download element's configuration.
+     * The element requires host, user and password, accepts an optional port
+     * and remote path, and may obtain the path from its body when omitted.
+     *
+     * @return the FTP download configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
