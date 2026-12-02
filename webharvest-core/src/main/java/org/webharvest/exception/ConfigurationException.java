@@ -41,17 +41,31 @@ package org.webharvest.exception;
  */
 public class ConfigurationException extends BaseException {
 
+    /** Creates a configuration exception without a detail message or cause. */
     public ConfigurationException() {
     }
 
+    /**
+     * Creates a configuration exception with a detail message.
+     * @param message detail message, or {@code null} when unspecified
+     */
     public ConfigurationException(String message) {
         super(message);
     }
 
+    /**
+     * Creates a configuration exception with the supplied cause.
+     * @param cause underlying cause, or {@code null} when unspecified
+     */
     public ConfigurationException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates a configuration exception with a detail message and cause.
+     * @param message detail message, or {@code null} when unspecified
+     * @param cause underlying cause, or {@code null} when unspecified
+     */
     public ConfigurationException(String message, Throwable cause) {
         super(message, cause);
     }

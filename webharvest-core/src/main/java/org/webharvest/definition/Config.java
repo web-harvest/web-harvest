@@ -51,14 +51,20 @@ import org.webharvest.definition.PluginConfigurationTree;
 public interface Config {
 
     // TODO rbala Missing javadoc documentation
+    /** Identifies the XML configuration namespace generation. */
     enum Version {
-        // TODO rbala Missing javadoc documentation
+        /** Legacy Web-Harvest 1.0 configuration namespace. */
         v1,
-        // TODO rbala Missing javadoc documentation
+        /** Configuration namespaces other than the legacy 1.0 namespace. */
         v2
     }
 
-    // TODO rbala Missing javadoc
+    /**
+     * Returns the version inferred from the loaded configuration's root namespace.
+     *
+     * @return {@link Version#v1} for the legacy 1.0 namespace; otherwise {@link Version#v2}
+     * @throws IllegalStateException if the configuration has not been loaded
+     */
     Version getVersion();
 
     /**

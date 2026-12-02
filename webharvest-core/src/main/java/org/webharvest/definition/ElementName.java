@@ -50,30 +50,63 @@ public class ElementName implements Comparable, Serializable {
     private String name;
     private String uri;
 
+    /**
+     * Creates a qualified element name.
+     *
+     * @param name local element name; must not be {@code null} or empty
+     * @param uri namespace URI associated with the element; must be non-null for equality and ordering operations
+     * @throws IllegalArgumentException if {@code name} is {@code null} or empty
+     */
     public ElementName(String name, String uri) {
         Assert.isFalse(CommonUtil.isEmptyString(name), "Element name cannot be empty!");
         this.name = name;
         this.uri = uri;
     }
 
+    /**
+     * Returns the local element name.
+     *
+     * @return local element name
+     */
     public String getName() {
         return name;
     }
 
+    /**
+     * Returns the namespace URI associated with this element name.
+     *
+     * @return namespace URI supplied to the constructor
+     */
     public String getUri() {
         return uri;
     }
 
+    /**
+     * Returns a diagnostic representation containing the local name and namespace URI.
+     *
+     * @return local name and namespace URI separated by a comma
+     */
     @Override
     public String toString() {
         return name + ", " + uri;
     }
 
+    /**
+     * Returns a hash code derived from the local name and namespace URI.
+     *
+     * @return hash code consistent with {@link #equals(Object)}
+     */
     @Override
     public int hashCode() {
         return (name + "," + uri).hashCode();
     }
 
+    /**
+     * Compares both the local name and namespace URI.
+     *
+     * @param obj object to compare with this element name
+     * @return {@code true} only when {@code obj} is an {@code ElementName} with equal name and URI
+     */
     @Override
     public boolean equals(Object obj) {
         if (obj instanceof ElementName) {
@@ -83,6 +116,13 @@ public class ElementName implements Comparable, Serializable {
         return false;
     }
 
+    /**
+     * Orders element names by local name and then by namespace URI.
+     *
+     * @param o object to compare; non-{@code ElementName} values sort before this instance
+     * @return a negative, zero or positive value according to the name/URI ordering; returns
+     *         {@code -1} when {@code o} is not an {@code ElementName}
+     */
     @Override
     public int compareTo(Object o) {
         if (o instanceof ElementName) {

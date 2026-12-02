@@ -42,8 +42,13 @@ import org.webharvest.WHConstants;
 import org.webharvest.utils.CommonUtil;
 
 /**
+ * Describes the suggested tags, attributes and related metadata for one configuration element.
+ *
+ * <p>The descriptor parses the legacy comma-separated tag and attribute declarations supplied
+ * to its constructor. Returned sets and the dependent-processor array are the live backing
+ * collections, not defensive copies.</p>
+ *
  * @author Vladimir Nikic
- * Date: May 24, 2007
  */
 public class ElementInfo {
 
@@ -70,6 +75,25 @@ public class ElementInfo {
 
     private Class[] dependantProcessors;
 
+    /**
+     * Creates element metadata from the legacy tag and attribute declaration strings.
+     * Tag and attribute names are normalized to lower case. A leading {@code !} marks a
+     * required tag or attribute; {@code p:*} and {@code v:*} declare parameter and variable
+     * namespace attributes. Attribute value alternatives may be written in parentheses and
+     * separated by semicolons.
+     *
+     * <p>The definition and processor class arguments are retained for source compatibility;
+     * their former fields were removed in v2.2.x. The dependent-processor array is retained
+     * directly and is not copied.</p>
+     *
+     * @param name element name used when rendering its template
+     * @param definitionClass legacy definition class argument; currently ignored
+     * @param processorClass legacy processor class argument; currently ignored
+     * @param validTags comma-separated allowed tags, with {@code null} meaning all tags allowed
+     * @param validAtts comma-separated attribute declarations, or {@code null} for no declarations
+     * @param isInternal whether the element is internal to Web-Harvest
+     * @param dependantProcessors processor classes associated with this element; retained by reference
+     */
     public ElementInfo(String name,
                        Class definitionClass,  // v2.2.x: type removed (IElementDef deleted)
                        Class processorClass,  // v2.2.x: type removed (Processor deleted)
@@ -134,8 +158,10 @@ public class ElementInfo {
     }
 
     /**
-     * @param onlyRequiredAtts only required attributes
-     * @return Template with allowed attributes.
+     * Builds an XML element template containing either all declared attributes or only required ones.
+     *
+     * @param onlyRequiredAtts {@code true} to include only required attributes; {@code false} to include all declared attributes
+     * @return template string for this element, including its closing tag or self-closing form
      */
     public String getTemplate(boolean onlyRequiredAtts) {
         StringBuilder result = new StringBuilder().append("<{0}").append(this.name);
@@ -154,50 +180,111 @@ public class ElementInfo {
         return result.toString();
     }
 
+    /**
+     * Returns the legacy definition class slot.
+     *
+     * @return always {@code null}; the definition-class field was removed in v2.2.x
+     */
     public Class getDefinitionClass() {  // v2.2.x: type removed (IElementDef deleted)
         return null;  // v2.2.x: field removed
     }
 
+    /**
+     * Returns the legacy processor class slot.
+     *
+     * @return always {@code null}; the processor-class field was removed in v2.2.x
+     */
     public Class getProcessorClass() {  // v2.2.x: type removed (Processor deleted)
         return null;  // v2.2.x: field removed
     }
 
+    /**
+     * Returns the configuration element name.
+     *
+     * @return element name supplied to the constructor
+     */
     public String getName() {
         return name;
     }
 
+    /**
+     * Returns the set of declared allowed tag names.
+     *
+     * @return live mutable set of allowed tag names
+     */
     public Set<String> getTagsSet() {
         return tagsSet;
     }
 
+    /**
+     * Returns the set of declared attribute names.
+     *
+     * @return live mutable set of attribute names
+     */
     public Set<String> getAttsSet() {
         return attsSet;
     }
 
+    /**
+     * Returns the allowed value alternatives declared for an attribute, if any.
+     *
+     * @param attName attribute name to look up
+     * @return the stored alternatives array, or {@code null} when no alternatives were declared
+     */
     public String[] getAttValues(String attName) {
         return attValues.get(attName);
     }
 
+    /**
+     * Returns the set of attributes marked as required.
+     *
+     * @return live mutable set of required attribute names
+     */
     public Set<String> getRequiredAttsSet() {
         return requiredAttsSet;
     }
 
+    /**
+     * Returns the set of namespace-qualified attribute groups declared for this element.
+     *
+     * @return live mutable set containing the parameter and/or variable namespace markers
+     */
     public Set<String> getNsAttsSet() {
         return nsAttsSet;
     }
 
+    /**
+     * Returns the set of tag names marked as required.
+     *
+     * @return live mutable set of required tag names
+     */
     public Set<String> getRequiredTagsSet() {
         return requiredTagsSet;
     }
 
+    /**
+     * Indicates whether the declaration allows every child tag.
+     *
+     * @return {@code true} when {@code validTags} was {@code null}; otherwise {@code false}
+     */
     public boolean areAllTagsAllowed() {
         return allTagsAllowed;
     }
 
+    /**
+     * Indicates whether this element is marked as an internal Web-Harvest element.
+     *
+     * @return {@code true} when the element is internal; otherwise {@code false}
+     */
     public boolean isInternal() {
         return isInternal;
     }
 
+    /**
+     * Returns the processor classes associated with this element.
+     *
+     * @return the original dependent-processor array retained by this descriptor, or {@code null}
+     */
     public Class[] getDependantProcessors() {
         return dependantProcessors;
     }

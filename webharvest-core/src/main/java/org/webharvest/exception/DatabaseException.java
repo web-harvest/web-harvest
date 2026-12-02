@@ -41,17 +41,31 @@ package org.webharvest.exception;
  */
 public class DatabaseException extends BaseException {
 
+    /** Creates a database exception without a detail message or cause. */
     public DatabaseException() {
     }
 
+    /**
+     * Creates a database exception with a detail message.
+     * @param message detail message, or {@code null} when unspecified
+     */
     public DatabaseException(String message) {
         super(message);
     }
 
+    /**
+     * Creates a database exception with the supplied cause.
+     * @param cause underlying cause, or {@code null} when unspecified
+     */
     public DatabaseException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates a database exception with a detail message and cause.
+     * @param message detail message, or {@code null} when unspecified
+     * @param cause underlying cause, or {@code null} when unspecified
+     */
     public DatabaseException(String message, Throwable cause) {
         super(message, cause);
     }
