@@ -62,7 +62,7 @@ public interface Harvest {
      * configuration from remote location.
      *
      * @param source the URL from where to get the configuration.
-     * @param callback
+     * @param callback callback invoked after the configuration loads successfully and before execution
      * @return new {@link Harvester} instance.
      * @throws IOException problems with reading the configuration.
      */
