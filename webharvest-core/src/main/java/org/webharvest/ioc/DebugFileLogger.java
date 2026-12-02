@@ -40,6 +40,11 @@ import java.lang.annotation.Target;
 
 import com.google.inject.BindingAnnotation;
 
+/**
+ * Guice binding qualifier for fields that receive the debug file logger.
+ *
+ * <p>The annotation is retained at runtime and may be applied to fields.</p>
+ */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.FIELD})
 @BindingAnnotation
