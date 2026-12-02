@@ -228,7 +228,7 @@ public class FtpPutPlugin extends AbstractPlugin {
     /**
      * Returns the schema describing the FTP upload element's configuration.
      * The element requires host, user and password, accepts an optional port
-     * and remote path, and may obtain the destination path from its body.
+     * and path, and permits a body containing the upload content.
      *
      * @return the FTP upload configuration schema
      */
