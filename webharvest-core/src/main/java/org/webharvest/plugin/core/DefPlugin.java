@@ -65,15 +65,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
-
  * Variable definition plugin - defines or updates variables in the execution context.
- * 
+ *
  * <p>
  * The {@code &lt;def&gt;} element is one of the most fundamental processors in WebHarvest.
  * It creates or updates variables in the current scope, making data available for
  * subsequent processors through variable references ({@code ${varname}}).
  * </p>
- * 
+ *
  * <h2>Variable Value Sources</h2>
  * <p>Variable value can be provided in three ways (in order of precedence):</p>
  * <ol>
@@ -81,14 +80,14 @@ import org.slf4j.LoggerFactory;
  *   <li><strong>Child processors:</strong> Result of executing nested processors</li>
  *   <li><strong>Text content:</strong> Plain text or text with variable interpolation</li>
  * </ol>
- * 
+ *
  * <h3>Template Interpolation (v2.2.x Enhancement)</h3>
  * <p>
  * All value sources support template interpolation, allowing you to reference
  * other variables using {@code ${varname}} syntax. This applies to both the
  * {@code value} attribute and text content.
  * </p>
- * 
+ *
  * <h3>Variable Scope</h3>
  * <p>
  * Variables are stored in the current execution context and are accessible to:
@@ -103,20 +102,20 @@ import org.slf4j.LoggerFactory;
  * Variables defined inside functions or loops are local to that scope unless
  * explicitly made global.
  * </p>
- * 
+ *
  * <h3>Usage Examples</h3>
- * 
+ *
  * <h4>Example 1: Simple string value</h4>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
  * &lt;def var="apiKey" value="abc123xyz"/&gt;
- * 
+ *
  * &lt;!-- Use the variable --&gt;
  * &lt;http url="https://api.example.com?key=${apiKey}"/&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h4>Example 2: Value from child processor (HTTP response)</h4>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
@@ -124,41 +123,41 @@ import org.slf4j.LoggerFactory;
  * &lt;def var="htmlContent"&gt;
  *   &lt;http url="https://example.com"/&gt;
  * &lt;/def&gt;
- * 
+ *
  * &lt;!-- Extract data from stored HTML --&gt;
  * &lt;def var="title"&gt;
  *   &lt;xpath expression="//title/text()"&gt;
- *     &lt;html-to-xml&gt;${htmlContent}&lt;/html-to-xml&gt;
+ * &lt;html-to-xml&gt;${htmlContent}&lt;/html-to-xml&gt;
  *   &lt;/xpath&gt;
  * &lt;/def&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h4>Example 3: Template interpolation in value attribute</h4>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
  * &lt;def var="baseUrl" value="https://example.com"/&gt;
  * &lt;def var="apiPath" value="/api/v1"/&gt;
- * 
+ *
  * &lt;!-- Combine variables --&gt;
  * &lt;def var="fullUrl" value="${baseUrl}${apiPath}/users"/&gt;
  * &lt;!-- Result: https://example.com/api/v1/users --&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h4>Example 4: Text content with interpolation</h4>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
  * &lt;def var="firstName" value="John"/&gt;
  * &lt;def var="lastName" value="Doe"/&gt;
- * 
+ *
  * &lt;def var="fullName"&gt;Hello, ${firstName} ${lastName}!&lt;/def&gt;
  * &lt;!-- Result: Hello, John Doe! --&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h4>Example 5: Complex value from multiple processors</h4>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
@@ -170,24 +169,24 @@ import org.slf4j.LoggerFactory;
  * &lt;/def&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h4>Example 6: Updating existing variables</h4>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
  * &lt;def var="counter" value="0"/&gt;
- * 
+ *
  * &lt;loop item="product" index="i" maxloops="100"&gt;
  *   &lt;http url="https://api.example.com/products"/&gt;
- *   
+ *
  *   &lt;!-- Update counter (concatenation, not arithmetic) --&gt;
  *   &lt;def var="counter" value="${counter}1"/&gt;
  * &lt;/loop&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h3>Common Patterns</h3>
- * 
+ *
  * <h4>Configuration Variables</h4>
  * <pre>{@code
  * &lt;config&gt;
@@ -195,29 +194,29 @@ import org.slf4j.LoggerFactory;
  *   &lt;def var="BASE_URL" value="https://production.example.com"/&gt;
  *   &lt;def var="API_KEY" value="secret_key_here"/&gt;
  *   &lt;def var="MAX_RETRIES" value="3"/&gt;
- *   
+ *
  *   &lt;!-- Rest of scraper logic --&gt;
  *   &lt;http url="${BASE_URL}/api/data?key=${API_KEY}"/&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h4>Data Accumulation</h4>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
  * &lt;def var="allProducts" value=""/&gt;
- * 
+ *
  * &lt;loop item="page" index="i" maxloops="10"&gt;
  *   &lt;def var="pageData"&gt;
- *     &lt;http url="https://api.example.com/products?page=${i}"/&gt;
+ * &lt;http url="https://api.example.com/products?page=${i}"/&gt;
  *   &lt;/def&gt;
- *   
+ *
  *   &lt;!-- Accumulate results --&gt;
  *   &lt;def var="allProducts" value="${allProducts}${pageData}"/&gt;
  * &lt;/loop&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h3>Important Notes</h3>
  * <ul>
  *   <li><strong>Variable names:</strong> Must be valid identifiers (alphanumeric + underscore)</li>
@@ -226,18 +225,18 @@ import org.slf4j.LoggerFactory;
  *   <li><strong>Type preservation:</strong> Variables store the actual Variable type (NodeVariable, ListVariable, etc.)</li>
  *   <li><strong>Performance:</strong> Variable lookup is O(1), safe to use extensively</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
  *   <li>{@code &lt;var&gt;} - Alternative syntax for variable definition</li>
  *   <li>{@code &lt;get-var&gt;} - Retrieve variable value</li>
  *   <li>{@code &lt;set-var&gt;} - Update existing variable (deprecated, use def instead)</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
- 
+ *
  */
 @CorePlugin(
     namespace = "http://org.webharvest/schema/2.1/core",
@@ -285,57 +284,57 @@ public class DefPlugin extends AbstractPlugin {
 
     /**
      * Metadata for DefPlugin.
-     * 
+     *
      * <p>Standalone plugin - defines or updates variables in the execution context.</p>
      */
     public static class DefPluginMetadata implements VisualPluginMetadata {
         /**
-                 * Returns the catalog identifier for this processor.
-                 *
-                 * @return stable plugin id
-                 */
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() { return "def"; }
         
         /**
-                 * Returns the display name shown in tooling.
-                 *
-                 * @return human-readable plugin name
-                 */
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() { return "Define Variable"; }
         
         /**
-                 * Returns the metadata schema version string.
-                 *
-                 * @return metadata version
-                 */
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() { return "2.3.0"; }
         
         /**
-                 * Returns a summary of what this processor does at runtime.
-                 *
-                 * @return plugin description for catalogs
-                 */
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() { 
             return "Defines or updates variables in the execution context. Variable value can come from value attribute, child processors, or text content. Supports template interpolation with ${var} syntax.";
         }
         
         /**
-                 * Returns the documented author of this processor.
-                 *
-                 * @return author name
-                 */
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() { return "Web-Harvest Team"; }
         
         /**
-                 * Returns the palette category from the {@link CorePlugin} annotation when present.
-                 *
-                 * @return category label
-                 */
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = DefPlugin.class.getAnnotation(CorePlugin.class);
@@ -343,117 +342,117 @@ public class DefPlugin extends AbstractPlugin {
         }
         
         /**
-                 * Returns search tags associated with this processor.
-                 *
-                 * @return tag array (never {@code null})
-                 */
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() { return new String[]{"core", "def", "variable", "assignment"}; }
         
         /**
-                 * Returns plugin dependency identifiers required before use.
-                 *
-                 * @return dependency ids (empty when none)
-                 */
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() { return new String[0]; }
         
         /**
-                 * Returns the configuration schema for this processor element.
-                 *
-                 * @return attribute and body schema
-                 */
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() { return new DefPluginConfigurationSchema(); }
         
         /**
-                 * Returns the XML namespace URI for this core element.
-                 *
-                 * @return core schema namespace
-                 */
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() { return "http://org.webharvest/schema/2.1/core"; }
         
         /**
-                 * Returns the local XML element name for this processor.
-                 *
-                 * @return element name
-                 */
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() { return "def"; }
         
         /**
-                 * Reports whether this processor belongs to the core schema.
-                 *
-                 * @return {@code true} for core plugins
-                 */
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() { return true; }
         
         /**
-                 * Returns the fully qualified implementation class name.
-                 *
-                 * @return plugin class name
-                 */
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() { return DefPlugin.class.getName(); }
         
         // VisualPluginMetadata implementation
         /**
-                 * Returns the Font Awesome icon class for visual tooling.
-                 *
-                 * @return icon css classes
-                 */
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-variable";
         }
         
         /**
-                 * Returns the accent color used when rendering this node.
-                 *
-                 * @return hex color value
-                 */
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#F59E0B"; // Amber for variables
         }
         
         /**
-                 * Returns the palette group label for this processor.
-                 *
-                 * @return UI group name
-                 */
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Variables";
         }
         
         /**
-                 * Returns the default diagram width for this processor.
-                 *
-                 * @return width in pixels
-                 */
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 200;
         }
         
         /**
-                 * Returns the default diagram height for this processor.
-                 *
-                 * @return height in pixels
-                 */
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 120;
         }
         
         /**
-                 * Describes optional input ports for visual metadata consumers.
-                 *
-                 * @return configured input ports (may be empty)
-                 */
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -462,10 +461,10 @@ public class DefPlugin extends AbstractPlugin {
         }
         
         /**
-                 * Describes output ports exposed by this processor in tooling.
-                 *
-                 * @return configured output ports
-                 */
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -474,30 +473,30 @@ public class DefPlugin extends AbstractPlugin {
         }
         
         /**
-                 * Returns the primary port type for this processor node.
-                 *
-                 * @return port type constant
-                 */
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
         /**
-                 * Returns hover text for design surfaces.
-                 *
-                 * @return tooltip summary
-                 */
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Defines or updates variables in the execution context. Variable value can come from value attribute, child processors, or text content. Supports template interpolation with ${var} syntax.";
         }
         
         /**
-                 * Returns editor shortcuts associated with this processor.
-                 *
-                 * @return shortcut definitions (may be empty)
-                 */
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -506,10 +505,10 @@ public class DefPlugin extends AbstractPlugin {
         }
         
         /**
-                 * Returns accessibility hints for assistive tooling.
-                 *
-                 * @return accessibility metadata
-                 */
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -520,32 +519,32 @@ public class DefPlugin extends AbstractPlugin {
         }
         
         /**
-                 * Returns external service links for integration metadata.
-                 *
-                 * @return linked service entries (empty when none)
-                 */
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
         /**
-                 * Returns parent element requirements for detail plugins.
-                 *
-                 * @return parent relationship, or {@code null} when standalone
-                 */
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
         /**
-                 * Returns the visual-metadata child allow-list (not the XML body schema).
-                 * This implementation returns an empty array; nested body processors are
-                 * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
-                 *
-                 * @return allowed child plugin ids (empty array here)
-                 */
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         * This implementation returns an empty array; nested body processors are
+         * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         *
+         * @return allowed child plugin ids (empty array here)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins (for value computation)
@@ -557,75 +556,75 @@ public class DefPlugin extends AbstractPlugin {
      */
     public static class DefPluginConfigurationSchema implements PluginConfigurationSchema {
         /**
-                 * Returns attribute definitions supported by this element.
-                 *
-                 * @return attribute definition array
-                 */
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[] {
                 new PluginConfigurationSchema.AttributeDefinition() {
                     /**
-                             * Returns the display name shown in tooling.
-                             *
-                             * @return human-readable plugin name
-                             */
+                     * Returns the display name shown in tooling.
+                     *
+                     * @return human-readable plugin name
+                     */
                     @Override
                     public String getName() { return "var"; }
                     /**
-                             * Returns a summary of what this processor does at runtime.
-                             *
-                             * @return plugin description for catalogs
-                             */
+                     * Returns a summary of what this processor does at runtime.
+                     *
+                     * @return plugin description for catalogs
+                     */
                     @Override
                     public String getDescription() { return "Variable name to define"; }
                     /**
-                             * Returns the attribute value type.
-                             *
-                             * @return attribute type
-                             */
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() { return PluginConfigurationSchema.AttributeType.STRING; }
                     /**
-                             * Reports whether the attribute must be present on the element.
-                             *
-                             * @return {@code true} when required
-                             */
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() { return true; }
                     /**
-                             * Returns the maximum numeric constraint, if applicable.
-                             *
-                             * @return max value or {@code null} when not constrained
-                             */
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() { return null; }
                     /**
-                             * Returns the minimum numeric constraint, if applicable.
-                             *
-                             * @return min value or {@code null} when not constrained
-                             */
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() { return null; }
                     /**
-                             * Returns enumerated allowed values when the attribute is restricted.
-                             *
-                             * @return allowed values or {@code null} when unrestricted
-                             */
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() { return null; }
                     /**
-                             * Returns the default attribute value when omitted.
-                             *
-                             * @return default value or {@code null} when none
-                             */
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() { return null; }
                     /**
-                             * Returns a validation pattern for string attributes, if any.
-                             *
-                             * @return pattern or {@code null} when not used
-                             */
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() { return null; }
                 }
@@ -633,11 +632,11 @@ public class DefPlugin extends AbstractPlugin {
         }
         
         /**
-                 * Looks up a single attribute definition by name.
-                 *
-                 * @param name attribute name
-             * @return matching definition, or {@code null} when unknown
-             */
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -649,73 +648,73 @@ public class DefPlugin extends AbstractPlugin {
         }
 
         /**
-                 * Returns the metadata schema version string.
-                 *
-                 * @return metadata version
-                 */
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
         /**
-                 * Reports whether this element may contain nested body processors or text.
-                 *
-                 * @return {@code true} when a body is allowed
-                 */
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
         /**
-                 * Returns required nested element names, if any.
-                 *
-                 * @return required sub-element names (may be empty)
-                 */
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
         /**
-                 * Returns allowed nested element names from the configuration schema.
-                 * An empty array means any core child processor may appear in the XML body.
-                 *
-                 * @return allowed sub-element names
-                 */
+         * Returns allowed nested element names from the configuration schema.
+         * An empty array means any core child processor may appear in the XML body.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins (for value computation)
         }
 
         /**
-                 * Returns optional XML attribute names.
-                 *
-                 * @return optional attribute names
-                 */
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"value"};
         }
 
         /**
-                 * Returns required XML attribute names.
-                 *
-                 * @return required attribute names
-                 */
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[]{"var"};
         }
         
         /**
-                 * Performs schema-level validation before execution.
-                 * Defers element rules to plugin lifecycle hooks where noted in code.
-                 *
-                 * @param configuration configuration to validate
-                 * @throws PluginValidationException when configuration is invalid
-                 */
+         * Performs schema-level validation before execution.
+         * Defers element rules to plugin lifecycle hooks where noted in code.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             // Validation is handled in doValidateConfiguration
@@ -723,20 +722,20 @@ public class DefPlugin extends AbstractPlugin {
     }
 
 /**
-     * Returns visual and catalog metadata for this processor.
-     *
-     * @return plugin metadata instance
-     */
+ * Returns visual and catalog metadata for this processor.
+ *
+ * @return plugin metadata instance
+ */
     @Override
     public PluginMetadata getMetadata() {
         return new DefPluginMetadata();
     }
 
 /**
-     * Returns the configuration schema describing {@code var}, optional {@code value}, and body content.
-     *
-     * @return schema from {@link DefPluginMetadata}
-     */
+ * Returns the configuration schema describing {@code var}, optional {@code value}, and body content.
+ *
+ * @return schema from {@link DefPluginMetadata}
+ */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new DefPluginMetadata().getConfigurationSchema();
     }
@@ -750,14 +749,14 @@ public class DefPlugin extends AbstractPlugin {
     }
 
     /**
-         * Resolves the variable value from the {@code value} attribute, body processors, or
-         * interpolated text, then binds it to the {@code var} name in the current scope.
-         *
-         * @param context execution context that receives the variable binding
-         * @return the stored variable value
-         * @throws InterruptedException when child execution is interrupted
-         * @throws RuntimeException when {@code var} is missing or value resolution fails
-         */
+     * Resolves the variable value from the {@code value} attribute, body processors, or
+     * interpolated text, then binds it to the {@code var} name in the current scope.
+     *
+     * @param context execution context that receives the variable binding
+     * @return the stored variable value
+     * @throws InterruptedException when child execution is interrupted
+     * @throws RuntimeException when {@code var} is missing or value resolution fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.info("DefPlugin.doExecute: START");
@@ -840,7 +839,7 @@ public class DefPlugin extends AbstractPlugin {
      * Gets the body content directly from configuration (v2.2.x ULTRA-LEAN).
      * Uses _textContent property populated by StreamingXmlParser.
      * Applies template interpolation for ${variable} expressions.
-     * 
+     *
      * @param context the execution context (needed for template interpolation)
      * @return the interpolated body content as Variable
      */

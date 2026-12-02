@@ -55,16 +55,15 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
-
  * Else branch processor - fallback execution when {@code &lt;if&gt;} condition is false.
- * 
+ *
  * <p>
  * The {@code &lt;else&gt;} processor executes when the preceding {@code &lt;if&gt;} condition
  * evaluates to false. Used with {@code &lt;if&gt;} for conditional branching logic.
  * </p>
- * 
+ *
  * <h2>Usage Examples</h2>
- * 
+ *
  * <h3>Example 1: Simple if-else logic</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
@@ -77,65 +76,65 @@ import org.webharvest.runtime.variables.Variable;
  * &lt;/else&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h3>Example 2: Handle empty results</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
  * &lt;def var="title"&gt;
  *   &lt;xpath expression="//h1/text()"&gt;
- *     &lt;html-to-xml&gt;${response}&lt;/html-to-xml&gt;
+ * &lt;html-to-xml&gt;${response}&lt;/html-to-xml&gt;
  *   &lt;/xpath&gt;
  * &lt;/def&gt;
- * 
+ *
  * &lt;if condition="${!empty(title)}"&gt;
  *   &lt;file path="title.txt" action="write"&gt;${title}&lt;/file&gt;
  * &lt;/if&gt;
  * &lt;else&gt;
  *   &lt;file path="errors.log" action="append"&gt;
- *     Title not found on page ${url}
+ * Title not found on page ${url}
  *   &lt;/file&gt;
  * &lt;/else&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h3>Example 3: Error handling with HTTP</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
  * &lt;def var="response"&gt;
  *   &lt;try&gt;
- *     &lt;http url="https://api.example.com/data"/&gt;
+ * &lt;http url="https://api.example.com/data"/&gt;
  *   &lt;/try&gt;
  *   &lt;catch&gt;
- *     &lt;empty/&gt;
+ * &lt;empty/&gt;
  *   &lt;/catch&gt;
  * &lt;/def&gt;
- * 
+ *
  * &lt;if condition="${!empty(response)}"&gt;
  *   &lt;!-- Process successful response --&gt;
  *   &lt;def var="data"&gt;
- *     &lt;json-to-xml&gt;${response}&lt;/json-to-xml&gt;
+ * &lt;json-to-xml&gt;${response}&lt;/json-to-xml&gt;
  *   &lt;/def&gt;
  * &lt;/if&gt;
  * &lt;else&gt;
  *   &lt;!-- Fallback to cached data --&gt;
  *   &lt;def var="data"&gt;
- *     &lt;file path="cache/last-response.xml" action="read"/&gt;
+ * &lt;file path="cache/last-response.xml" action="read"/&gt;
  *   &lt;/def&gt;
  * &lt;/else&gt;
  * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h3>Parameters</h3>
  * <ul>
  *   <li><strong>No parameters</strong>: Else block executes when condition is false</li>
  *   <li><strong>Content</strong>: Contains processors to execute in else case</li>
  * </ul>
- * 
+ *
  * <h3>Return Value</h3>
  * <p>Returns the result of executing the else block body, or EmptyVariable if no body.</p>
- * 
+ *
  * <h3>Important Notes</h3>
  * <ul>
  *   <li><strong>Parent Element</strong>: Must be used immediately after {@code &lt;if&gt;} or {@code &lt;case&gt;} block</li>
@@ -143,7 +142,7 @@ import org.webharvest.runtime.variables.Variable;
  *   <li><strong>Fallback Processing</strong>: Provides alternative execution path</li>
  *   <li><strong>Variable Scope</strong>: Variables defined in else block are available after execution</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
  *   <li>{@code &lt;if&gt;} - Conditional execution with condition</li>
@@ -151,13 +150,13 @@ import org.webharvest.runtime.variables.Variable;
  *   <li>{@code &lt;try&gt;} / {@code &lt;catch&gt;} - Exception handling</li>
  *   <li>{@code &lt;def&gt;} - Variable definition</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
  * @see IfPlugin
  * @see CasePlugin
- 
+ *
  */
 @CorePlugin(
     elementName = "else",
@@ -171,65 +170,65 @@ public class ElsePlugin extends AbstractPlugin {
 
     /**
      * Metadata for ElsePlugin.
-     * 
+     *
      * <p>Detail plugin - requires if as parent. Executes when if condition is false.</p>
      */
     public static class ElsePluginMetadata implements VisualPluginMetadata {
         /**
-                 * Returns the catalog identifier for this processor.
-                 *
-                 * @return stable plugin id
-                 */
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "else";
         }
 
         /**
-                 * Returns the display name shown in tooling.
-                 *
-                 * @return human-readable plugin name
-                 */
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "Else";
         }
 
         /**
-                 * Returns the metadata schema version string.
-                 *
-                 * @return metadata version
-                 */
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
         /**
-                 * Returns a summary of what this processor does at runtime.
-                 *
-                 * @return plugin description for catalogs
-                 */
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Executes body content when the preceding if condition is false. Provides fallback execution for conditional logic. Must be used within if element.";
         }
 
         /**
-                 * Returns the documented author of this processor.
-                 *
-                 * @return author name
-                 */
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
         /**
-                 * Returns the palette category from the {@link CorePlugin} annotation when present.
-                 *
-                 * @return category label
-                 */
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = ElsePlugin.class.getAnnotation(CorePlugin.class);
@@ -237,70 +236,70 @@ public class ElsePlugin extends AbstractPlugin {
         }
 
         /**
-                 * Returns search tags associated with this processor.
-                 *
-                 * @return tag array (never {@code null})
-                 */
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "else", "conditional", "fallback", "detail"};
         }
 
         /**
-                 * Returns plugin dependency identifiers required before use.
-                 *
-                 * @return dependency ids (empty when none)
-                 */
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
         /**
-                 * Returns the fully qualified implementation class name.
-                 *
-                 * @return plugin class name
-                 */
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return ElsePlugin.class.getName();
         }
 
         /**
-                 * Reports whether this processor belongs to the core schema.
-                 *
-                 * @return {@code true} for core plugins
-                 */
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
         /**
-                 * Returns the local XML element name for this processor.
-                 *
-                 * @return element name
-                 */
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "else";
         }
 
         /**
-                 * Returns the XML namespace URI for this core element.
-                 *
-                 * @return core schema namespace
-                 */
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
         /**
-                 * Returns the configuration schema for this processor element.
-                 *
-                 * @return attribute and body schema
-                 */
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new ElsePluginConfigurationSchema();
@@ -308,70 +307,70 @@ public class ElsePlugin extends AbstractPlugin {
         
         // VisualPluginMetadata implementation
         /**
-                 * Returns the Font Awesome icon class for visual tooling.
-                 *
-                 * @return icon css classes
-                 */
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-arrow-right";
         }
         
         /**
-                 * Returns the accent color used when rendering this node.
-                 *
-                 * @return hex color value
-                 */
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#818CF8"; // Light indigo for detail plugins
         }
         
         /**
-                 * Returns the palette group label for this processor.
-                 *
-                 * @return UI group name
-                 */
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Control Flow";
         }
         
         /**
-                 * Returns the default diagram width for this processor.
-                 *
-                 * @return width in pixels
-                 */
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 180;
         }
         
         /**
-                 * Returns the default diagram height for this processor.
-                 *
-                 * @return height in pixels
-                 */
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 140;
         }
         
         /**
-                 * Describes optional input ports for visual metadata consumers.
-                 *
-                 * @return configured input ports (may be empty)
-                 */
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[0]; // No input ports - executes when if condition is false
         }
         
         /**
-                 * Describes output ports exposed by this processor in tooling.
-                 *
-                 * @return configured output ports
-                 */
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -380,40 +379,40 @@ public class ElsePlugin extends AbstractPlugin {
         }
         
         /**
-                 * Returns the primary port type for this processor node.
-                 *
-                 * @return port type constant
-                 */
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
         /**
-                 * Returns hover text for design surfaces.
-                 *
-                 * @return tooltip summary
-                 */
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Executes body content when the preceding if condition is false. Provides fallback execution for conditional logic. Must be used within if element.";
         }
         
         /**
-                 * Returns editor shortcuts associated with this processor.
-                 *
-                 * @return shortcut definitions (may be empty)
-                 */
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[0]; // Detail plugin - no shortcuts
         }
         
         /**
-                 * Returns accessibility hints for assistive tooling.
-                 *
-                 * @return accessibility metadata
-                 */
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -424,32 +423,32 @@ public class ElsePlugin extends AbstractPlugin {
         }
         
         /**
-                 * Returns external service links for integration metadata.
-                 *
-                 * @return linked service entries (empty when none)
-                 */
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
         /**
-                 * Returns parent element requirements for detail plugins.
-                 *
-                 * @return parent relationship, or {@code null} when standalone
-                 */
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return new ParentChildRelationship("if", true, "If"); // Required parent
         }
         
         /**
-                 * Returns the visual-metadata child allow-list (not the XML body schema).
-                 * This implementation returns an empty array; nested body processors are
-                 * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
-                 *
-                 * @return allowed child plugin ids (empty array here)
-                 */
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         * This implementation returns an empty array; nested body processors are
+         * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         *
+         * @return allowed child plugin ids (empty array here)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // No children
@@ -461,99 +460,99 @@ public class ElsePlugin extends AbstractPlugin {
      */
     public static class ElsePluginConfigurationSchema implements PluginConfigurationSchema {
         /**
-                 * Returns attribute definitions supported by this element.
-                 *
-                 * @return attribute definition array
-                 */
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
                     /**
-                             * Returns the display name shown in tooling.
-                             *
-                             * @return human-readable plugin name
-                             */
+                     * Returns the display name shown in tooling.
+                     *
+                     * @return human-readable plugin name
+                     */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
                     /**
-                             * Returns the attribute value type.
-                             *
-                             * @return attribute type
-                             */
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
                     /**
-                             * Reports whether the attribute must be present on the element.
-                             *
-                             * @return {@code true} when required
-                             */
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
                     /**
-                             * Returns the default attribute value when omitted.
-                             *
-                             * @return default value or {@code null} when none
-                             */
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
                     /**
-                             * Returns a summary of what this processor does at runtime.
-                             *
-                             * @return plugin description for catalogs
-                             */
+                     * Returns a summary of what this processor does at runtime.
+                     *
+                     * @return plugin description for catalogs
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the else element";
                     }
 
                     /**
-                             * Returns enumerated allowed values when the attribute is restricted.
-                             *
-                             * @return allowed values or {@code null} when unrestricted
-                             */
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
                     /**
-                             * Returns the minimum numeric constraint, if applicable.
-                             *
-                             * @return min value or {@code null} when not constrained
-                             */
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
                     /**
-                             * Returns the maximum numeric constraint, if applicable.
-                             *
-                             * @return max value or {@code null} when not constrained
-                             */
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
                     /**
-                             * Returns a validation pattern for string attributes, if any.
-                             *
-                             * @return pattern or {@code null} when not used
-                             */
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
@@ -563,11 +562,11 @@ public class ElsePlugin extends AbstractPlugin {
         }
         
         /**
-                 * Looks up a single attribute definition by name.
-                 *
-                 * @param name attribute name
-             * @return matching definition, or {@code null} when unknown
-             */
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -579,73 +578,73 @@ public class ElsePlugin extends AbstractPlugin {
         }
 
         /**
-                 * Returns the metadata schema version string.
-                 *
-                 * @return metadata version
-                 */
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
         /**
-                 * Reports whether this element may contain nested body processors or text.
-                 *
-                 * @return {@code true} when a body is allowed
-                 */
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
         /**
-                 * Returns required nested element names, if any.
-                 *
-                 * @return required sub-element names (may be empty)
-                 */
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
         /**
-                 * Returns allowed nested element names from the configuration schema.
-                 * An empty array means any core child processor may appear in the XML body.
-                 *
-                 * @return allowed sub-element names
-                 */
+         * Returns allowed nested element names from the configuration schema.
+         * An empty array means any core child processor may appear in the XML body.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0];
         }
 
         /**
-                 * Returns optional XML attribute names.
-                 *
-                 * @return optional attribute names
-                 */
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id"};
         }
 
         /**
-                 * Returns required XML attribute names.
-                 *
-                 * @return required attribute names
-                 */
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
         /**
-                 * Performs schema-level validation before execution.
-                 * Defers element rules to plugin lifecycle hooks where noted in code.
-                 *
-                 * @param configuration configuration to validate
-                 * @throws PluginValidationException when configuration is invalid
-                 */
+         * Performs schema-level validation before execution.
+         * Defers element rules to plugin lifecycle hooks where noted in code.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -656,41 +655,41 @@ public class ElsePlugin extends AbstractPlugin {
     }
 
 /**
-     * Returns visual and catalog metadata for this processor.
-     *
-     * @return plugin metadata instance
-     */
+ * Returns visual and catalog metadata for this processor.
+ *
+ * @return plugin metadata instance
+ */
     @Override
     public PluginMetadata getMetadata() {
         return new ElsePluginMetadata();
     }
     
 /**
-     * Returns the configuration schema for optional {@code id} and executable else body content.
-     *
-     * @return schema from {@link ElsePluginMetadata}
-     */
+ * Returns the configuration schema for optional {@code id} and executable else body content.
+ *
+ * @return schema from {@link ElsePluginMetadata}
+ */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new ElsePluginMetadata().getConfigurationSchema();
     }
 
     /**
-         * Accepts configuration; this processor requires no extra initialization state.
-         *
-         * @param configuration parsed else element configuration
-         * @throws PluginException if initialization fails
-         */
+     * Accepts configuration; this processor requires no extra initialization state.
+     *
+     * @param configuration parsed else element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
     /**
-         * Ensures configuration is non-null before execution.
-         *
-         * @param configuration configuration to validate
-         * @throws PluginValidationException when configuration is {@code null}
-         */
+     * Ensures configuration is non-null before execution.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is {@code null}
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -700,13 +699,13 @@ public class ElsePlugin extends AbstractPlugin {
     }
 
     /**
-         * Executes the else branch body. Parent {@link IfPlugin} / {@link CasePlugin} logic
-         * decides whether this branch runs; this method only evaluates nested processors.
-         *
-         * @param context execution scope for nested processors
-         * @return aggregated body result, or empty when the body yields nothing
-         * @throws InterruptedException when a nested processor is interrupted
-         */
+     * Executes the else branch body. Parent {@link IfPlugin} / {@link CasePlugin} logic
+     * decides whether this branch runs; this method only evaluates nested processors.
+     *
+     * @param context execution scope for nested processors
+     * @return aggregated body result, or empty when the body yields nothing
+     * @throws InterruptedException when a nested processor is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         // The parent If / Case executor decides whether this branch is selected.
