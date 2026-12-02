@@ -82,11 +82,25 @@ public class ConnectionPlugin extends AbstractPlugin {
     // Internal context keys must obey VariableName rules (names cannot start with underscores).
     private static final String CONNECTION_FACTORY_KEY_PREFIX = "webharvest_db_factory_";
 
+    /**
+     * Validates the named JDBC connection configuration during initialization.
+     *
+     * @param configuration configuration supplied for this plugin instance
+     * @throws PluginException if the configuration is null or a required attribute is missing
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         doValidateConfiguration(configuration);
     }
 
+    /**
+     * Creates a session-owned connection factory and registers it under the configured ID.
+     *
+     * @param context execution context receiving the named connection factory
+     * @return the empty variable after the connection factory has been registered
+     * @throws InterruptedException if execution is interrupted
+     * @throws RuntimeException if the named connection factory cannot be registered
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
@@ -130,6 +144,12 @@ public class ConnectionPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Validates the required connection ID, JDBC driver and URL attributes.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the configuration is null or a required attribute is missing
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -152,6 +172,11 @@ public class ConnectionPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns the metadata that identifies the named JDBC connection plugin.
+     *
+     * @return metadata descriptor for the {@code connection} element
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new PluginMetadata() {
@@ -200,6 +225,14 @@ public class ConnectionPlugin extends AbstractPlugin {
         };
     }
 
+    /**
+     * Returns the schema for a named JDBC connection declaration.
+     * The schema requires id, driver and url; accepts optional username,
+     * password and legacy poolSize attributes; and does not permit a body or child elements.
+     * The poolSize attribute does not configure a multi-connection pool.
+     *
+     * @return the named connection configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new PluginConfigurationSchema() {
             @Override
@@ -321,10 +354,18 @@ public class ConnectionPlugin extends AbstractPlugin {
             this.lease = lease;
         }
 
+        /**
+         * Returns the JDBC connection associated with this lease.
+         *
+         * @return the leased JDBC connection
+         */
         public Connection getConnection() {
             return connection;
         }
 
+        /**
+         * Releases this lease at most once; physical connection closure remains owned by the pool.
+         */
         @Override
         public void close() {
             if (closed.compareAndSet(false, true) && lease != null) {
@@ -337,6 +378,11 @@ public class ConnectionPlugin extends AbstractPlugin {
      * Legacy unleased connection lookup. Managed execution should use
      * {@link #acquireNamedConnection(DynamicScopeContext, String)}.
      *
+     * @param context execution context containing the named connection factory
+     * @param connectionId ID used when the connection was declared
+     * @return a JDBC connection without an execution-scoped resource lease
+     * @throws Exception if the JDBC connection cannot be created
+     * @throws RuntimeException if the named connection is not registered or is not a connection factory
      * @deprecated does not hold a resource lease while the connection is used
      */
     @Deprecated
@@ -358,6 +404,12 @@ public class ConnectionPlugin extends AbstractPlugin {
 
     /**
      * Acquires a named connection together with its execution-scoped resource lease.
+     *
+     * @param context execution context containing the named connection factory
+     * @param connectionId ID used when the connection was declared
+     * @return a connection lease that must be closed when the SQL operation ends
+     * @throws Exception if the JDBC connection cannot be created
+     * @throws RuntimeException if the named connection is not registered
      */
     public static NamedConnectionLease acquireNamedConnection(
         DynamicScopeContext context, String connectionId) throws Exception {
@@ -373,6 +425,8 @@ public class ConnectionPlugin extends AbstractPlugin {
      * Releases a named connection pool only for legacy contexts without the
      * execution resource access capability.
      *
+     * @param context execution context containing the named connection factory
+     * @param connectionId ID used when the connection was declared
      * @deprecated managed execution owns the pool through its resource ledger
      */
     @Deprecated

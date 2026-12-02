@@ -66,9 +66,11 @@ public class JNDIConnectionFactory implements ConnectionFactory {
     private final Context context;
 
     /**
-     * Instantiates {@link JNDIConnectionFactory}, obtaining reference to
-     * the JNDI {@link Context}. If no reference to {@link Context} can be
-     * obtained, {@link NamingException} is thrown.
+     * Instantiates {@link JNDIConnectionFactory}, obtaining a reference to
+     * the JNDI {@link Context}. If the initial context cannot be obtained,
+     * the constructor wraps the naming failure in {@link DatabaseException}.
+     *
+     * @throws DatabaseException if the initial JNDI context cannot be obtained
      */
     public JNDIConnectionFactory() {
         try {
@@ -80,6 +82,7 @@ public class JNDIConnectionFactory implements ConnectionFactory {
 
     /**
      * {@inheritDoc}
+     * @throws DatabaseException if the JNDI resource cannot be looked up or a JDBC connection cannot be opened
      */
     public Connection getConnection(final String name) {
         try {
@@ -102,6 +105,12 @@ public class JNDIConnectionFactory implements ConnectionFactory {
         throw new UnsupportedOperationException();
     }
 
+    /**
+     * Creates the initial JNDI naming context used for data-source lookups.
+     *
+     * @return a new initial naming context
+     * @throws NamingException if the naming context cannot be initialized
+     */
     protected Context createContext() throws NamingException {
         return new InitialContext();
     }
@@ -112,6 +121,9 @@ public class JNDIConnectionFactory implements ConnectionFactory {
      * Otherwise, when provided name does not fulfill JNDI naming policy, it is
      * prefixed with environment-related component's binding subtree
      * ({@code java:comp/env}).
+     *
+     * @param name configured JNDI name or fully qualified binding
+     * @return the original fully qualified name, or the name prefixed with {@code java:comp/env/}
      */
     protected String convertIntoJndiName(final String name) {
         if (!name.startsWith(CONTAINER_PREFIX) && name.indexOf(':') == -1) {

@@ -255,20 +255,46 @@ public class DatabasePlugin extends AbstractPlugin {
         }
     };
 
+    /**
+     * Returns the metadata that identifies the SQL database plugin.
+     *
+     * @return metadata descriptor for the {@code database} element
+     */
     @Override
     public PluginMetadata getMetadata() {
         return METADATA;
     }
 
+    /**
+     * Returns the schema for SQL database operations.
+     * The schema accepts either a named connection or inline driver and URL
+     * attributes, plus optional username, password, SQL and queryTimeout;
+     * the SQL may also be supplied as the element body.
+     *
+     * @return the database operation configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
 
+    /**
+     * Validates the database operation configuration during initialization.
+     *
+     * @param configuration configuration supplied for this plugin instance
+     * @throws PluginException if the configuration is null or invalid
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         doValidateConfiguration(configuration);
     }
 
+    /**
+     * Validates the database connection mode and the configured SQL attributes.
+     * Exactly one connection mode is required: a named connection, or inline driver and URL.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the configuration is null or the connection settings conflict or are incomplete
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -277,6 +303,16 @@ public class DatabasePlugin extends AbstractPlugin {
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Executes the configured SQL using a named or inline JDBC connection.
+     * SELECT statements return an XML {@code results} document; update statements
+     * return a text value describing the number of affected rows.
+     *
+     * @param context execution context providing SQL body content and resource access
+     * @return a variable containing query results or the affected-row count
+     * @throws InterruptedException if execution is interrupted or cancelled
+     * @throws RuntimeException if connection setup, SQL execution or resource cleanup fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();

@@ -43,14 +43,30 @@ import org.webharvest.plugin.exceptions.PluginException;
  */
 public class DatabasePluginException extends PluginException {
 
+    /**
+     * Creates a database plugin exception with a detail message.
+     *
+     * @param message description of the database operation failure
+     */
     public DatabasePluginException(String message) {
         super(message);
     }
 
+    /**
+     * Creates a database plugin exception that wraps the original failure.
+     *
+     * @param cause underlying cause of the database operation failure
+     */
     public DatabasePluginException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates a database plugin exception with a detail message and original cause.
+     *
+     * @param message description of the database operation failure
+     * @param cause underlying cause of the database operation failure
+     */
     public DatabasePluginException(String message, Throwable cause) {
         super(message, cause);
     }

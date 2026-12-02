@@ -93,6 +93,9 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      * physical connections are released when the session completes or fails.
      *
      * @param eventBus the event bus owned by the current execution session
+     * @param sessionId ID of the session that owns this pool registration
+     * @throws IllegalArgumentException if the event bus is null or the session ID is blank
+     * @throws IllegalStateException if the pool is aborting, retired or registered to another session
      */
     public void registerForSession(final EventBus eventBus, final String sessionId) {
         if (eventBus == null) {
@@ -121,6 +124,8 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      * Unsafe legacy registration without an owner identity is deliberately
      * rejected: a shared EventBus must never close another session's pool.
      *
+     * @param eventBus event bus on which legacy unscoped registration was attempted
+     * @throws IllegalArgumentException because an owner session ID is required
      * @deprecated supply the exact owning session ID
      */
     @Deprecated
