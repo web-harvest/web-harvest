@@ -45,6 +45,9 @@ public class ExecutionManager {
     
     private static final Logger LOG = LoggerFactory.getLogger(ExecutionManager.class);
     private static final ExecutionManager INSTANCE = new ExecutionManager();
+    /**
+     * System property naming an optional Guice module used to override the IDE injector bindings.
+     */
     public static final String INJECTOR_OVERRIDE_MODULE_PROPERTY = "webharvest.ide.overrideModule";
     
     // v2.2: ThreadLocal for pause/resume access from plugins
@@ -99,6 +102,11 @@ public class ExecutionManager {
         LOG.info("Thread pool size: 5, max concurrent executions: 5");
     }
     
+    /**
+     * Returns the process-wide execution manager instance.
+     *
+     * @return shared execution manager
+     */
     public static ExecutionManager getInstance() {
         return INSTANCE;
     }
@@ -118,6 +126,12 @@ public class ExecutionManager {
         return job.checkPauseOrStop();
     }
     
+    /**
+     * Submits an execution request to the worker pool without waiting for a WebSocket client.
+     * The job is moved from active to completed storage when execution finishes.
+     *
+     * @param request configuration and identifier to execute
+     */
     public void submit(ExecutionRequest request) {
         ExecutionJob job = new ExecutionJob(
                 request.getExecutionId(),
@@ -149,7 +163,10 @@ public class ExecutionManager {
     }
     
     /**
-     * Submit execution with WebSocket wait (for IDE real-time updates)
+     * Submits execution after allowing time for the IDE WebSocket to connect.
+     * The worker waits for at most five seconds, then starts execution even if no socket connected.
+     *
+     * @param request configuration and identifier to execute
      */
     public void submitWithWebSocketWait(ExecutionRequest request) {
         ExecutionJob job = new ExecutionJob(
@@ -204,6 +221,12 @@ public class ExecutionManager {
         });
     }
     
+    /**
+     * Checks whether an open WebSocket is registered for the execution.
+     *
+     * @param executionId execution identifier
+     * @return {@code true} when a registered WebSocket exists and is open
+     */
     public boolean hasWebSocket(String executionId) {
         org.eclipse.jetty.ee9.websocket.api.Session session = webSocketSessions.get(executionId);
         return session != null && session.isOpen();
@@ -528,7 +551,10 @@ public class ExecutionManager {
     }
     
     /**
-     * Get job info for API endpoint (v2.2).
+     * Returns a job from active or completed execution storage for API lookup.
+     *
+     * @param executionId execution identifier
+     * @return matching execution job, or {@code null} when it is unknown
      */
     public ExecutionJob getExecutionJob(String executionId) {
         return getJob(executionId);
@@ -639,11 +665,22 @@ public class ExecutionManager {
         return true;
     }
     
+    /**
+     * Associates an IDE WebSocket session with an execution identifier.
+     *
+     * @param executionId execution identifier
+     * @param session open WebSocket session used for execution updates
+     */
     public void registerWebSocket(String executionId, org.eclipse.jetty.ee9.websocket.api.Session session) {
         LOG.debug("Registering WebSocket for execution: {}", executionId);
         webSocketSessions.put(executionId, session);
     }
     
+    /**
+     * Removes the WebSocket association for an execution identifier.
+     *
+     * @param executionId execution identifier to unregister
+     */
     public void unregisterWebSocket(String executionId) {
         LOG.debug("Unregistering WebSocket for execution: {}", executionId);
         webSocketSessions.remove(executionId);
@@ -800,6 +837,11 @@ public class ExecutionManager {
         return null;
     }
     
+    /**
+     * Stops accepting new work and waits up to 30 seconds for submitted executions to finish.
+     * If the timeout expires, or the waiting thread is interrupted, outstanding tasks are
+     * interrupted through {@link ExecutorService#shutdownNow()}.
+     */
     public void shutdown() {
         LOG.info("Shutting down ExecutionManager...");
         executorService.shutdown();
