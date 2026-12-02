@@ -41,17 +41,31 @@ package org.webharvest.exception;
  */
 public class BaseException extends RuntimeException {
 
+    /** Creates an exception without a detail message or cause. */
     public BaseException() {
     }
 
+    /**
+     * Creates an exception with a detail message.
+     * @param message detail message, or {@code null} when unspecified
+     */
     public BaseException(String message) {
         super(message);
     }
 
+    /**
+     * Creates an exception with the supplied cause.
+     * @param cause underlying cause, or {@code null} when unspecified
+     */
     public BaseException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates an exception with a detail message and cause.
+     * @param message detail message, or {@code null} when unspecified
+     * @param cause underlying cause, or {@code null} when unspecified
+     */
     public BaseException(String message, Throwable cause) {
         super(message, cause);
     }
