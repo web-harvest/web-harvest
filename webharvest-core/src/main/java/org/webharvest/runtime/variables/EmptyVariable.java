@@ -58,42 +58,85 @@ public class EmptyVariable extends Variable {
     private EmptyVariable() {
     }
 
+    /**
+     * Returns the empty string representation of this variable.
+     *
+     * @return an empty string
+     */
     @Override
     public String toString() {
         return StringUtils.EMPTY;
     }
 
+    /**
+     * Returns the empty string representation; the charset is not needed for an empty value.
+     *
+     * @param charset character set name accepted by the variable conversion API
+     * @return an empty string
+     */
     @Override
     public String toString(String charset) {
         return StringUtils.EMPTY;
     }
 
+    /**
+     * Returns the shared zero-length byte array.
+     *
+     * @return an empty byte array
+     */
     @Override
     public byte[] toBinary() {
         return EMPTY_BYTE_ARRAY;
     }
 
+    /**
+     * Returns the shared zero-length byte array; the charset does not affect an empty value.
+     *
+     * @param charset character set name accepted by the variable conversion API
+     * @return an empty byte array
+     */
     @Override
     public byte[] toBinary(String charset) {
         return EMPTY_BYTE_ARRAY;
     }
 
+    /**
+     * Returns an immutable empty list of variables.
+     *
+     * @return an empty list
+     */
     @Override
     public List<Variable> toList() {
         return Collections.emptyList();
     }
 
+    /**
+     * Indicates that this variable contains no value.
+     *
+     * @return always {@code true}
+     */
     @Override
     public boolean isEmpty() {
         return true;
     }
 
+    /**
+     * Returns the empty string as the wrapped representation of this variable.
+     *
+     * @return an empty string
+     */
     @Override
     public Object getWrappedObject() {
         return StringUtils.EMPTY;
     }
 
-    @Override public Iterator toIterator() {
+    /**
+     * Returns the shared empty iterator.
+     *
+     * @return an iterator with no elements
+     */
+    @Override
+    public Iterator toIterator() {
         return EmptyIterator.INSTANCE;
     }
 
