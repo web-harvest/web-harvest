@@ -99,6 +99,7 @@ public class ConnectionPlugin extends AbstractPlugin {
      * @param context execution context receiving the named connection factory
      * @return the empty variable after the connection factory has been registered
      * @throws InterruptedException if execution is interrupted
+     * @throws RuntimeException if the named connection factory cannot be registered
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
@@ -221,7 +222,8 @@ public class ConnectionPlugin extends AbstractPlugin {
             /**
      * Returns the schema for a named JDBC connection declaration.
      * The schema requires id, driver and url; accepts optional username,
-     * password and poolSize attributes; and does not permit a body or child elements.
+     * password and legacy poolSize attributes; and does not permit a body or child elements.
+     * The poolSize attribute does not configure a multi-connection pool.
      *
      * @return the named connection configuration schema
      */
