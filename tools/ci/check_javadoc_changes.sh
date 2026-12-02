@@ -121,7 +121,11 @@ if not report.is_file():
 
 root = ET.parse(report).getroot()
 files = root.findall("file")
-names = {Path(file.attrib.get("name", "")).name for file in files}
+java_files = [
+    file for file in files
+    if Path(file.attrib.get("name", "")).suffix == ".java"
+]
+names = {Path(file.attrib.get("name", "")).name for file in java_files}
 expected = {
     "JavadocGateMissingTypeProbe.java",
     "JavadocGateMissingTagsProbe.java",
@@ -136,7 +140,7 @@ errors = [
      error.attrib.get("severity", ""),
      error.attrib.get("source", ""),
      error.attrib.get("message", ""))
-    for file in files
+    for file in java_files
     for error in file.findall("error")
 ]
 if any(severity != "error" for _, severity, _, _ in errors):
@@ -185,6 +189,7 @@ root = ET.parse(report).getroot()
 actual = {
     element.attrib.get("name", "").replace("\\", "/")
     for element in root.findall("file")
+    if Path(element.attrib.get("name", "")).suffix == ".java"
 }
 def module_relative(name):
     marker = f"{module}/src/main/java/"
