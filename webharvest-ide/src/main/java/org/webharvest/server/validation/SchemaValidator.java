@@ -31,14 +31,23 @@ public class SchemaValidator {
     
     private final CorePluginRegistry pluginRegistry;
     
+    /**
+     * Creates a validator backed by the process-wide core plugin registry.
+     */
     public SchemaValidator() {
         this.pluginRegistry = CorePluginRegistry.getInstance();
     }
     
     /**
-     * Validates XML configuration against plugin schemas
-     * @param xmlContent XML configuration string
-     * @return Validation result with list of errors
+     * Validates an XML configuration against the schemas exposed by registered plugins.
+     *
+     * <p>Unknown plugins, invalid plugin context, unknown or missing attributes, invalid root
+     * structure and XML parsing failures are reported in the returned result. A plugin without
+     * an available schema is not schema-validated.</p>
+     *
+     * @param xmlContent XML configuration text to parse and validate
+     * @return a valid result when no validation errors were collected; otherwise an invalid
+     *         result containing the collected errors
      */
     public ValidationResult validate(String xmlContent) {
         List<ValidationError> errors = new ArrayList<>();
