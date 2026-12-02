@@ -62,6 +62,7 @@ import org.slf4j.LoggerFactory;
  */
 public abstract class AbstractPlugin implements Plugin {
 
+    /** Logger shared by plugin implementations for diagnostic messages. */
     protected static final Logger LOGGER = LoggerFactory.getLogger(AbstractPlugin.class);
 
     private boolean initialized = false;
