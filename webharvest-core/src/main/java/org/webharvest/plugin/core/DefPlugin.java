@@ -65,10 +65,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
+
  * Variable definition plugin - defines or updates variables in the execution context.
  * 
  * <p>
- * The {@code <def>} element is one of the most fundamental processors in WebHarvest.
+ * The {@code &lt;def&gt;} element is one of the most fundamental processors in WebHarvest.
  * It creates or updates variables in the current scope, making data available for
  * subsequent processors through variable references ({@code ${varname}}).
  * </p>
@@ -107,114 +108,114 @@ import org.slf4j.LoggerFactory;
  * 
  * <h4>Example 1: Simple string value</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="apiKey" value="abc123xyz"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="apiKey" value="abc123xyz"/&gt;
  * 
- * <!-- Use the variable -->
- * <http url="https://api.example.com?key=${apiKey}"/>
- * </config>
+ * &lt;!-- Use the variable --&gt;
+ * &lt;http url="https://api.example.com?key=${apiKey}"/&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 2: Value from child processor (HTTP response)</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="htmlContent">
- *   <http url="https://example.com"/>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="htmlContent"&gt;
+ *   &lt;http url="https://example.com"/&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Extract data from stored HTML -->
- * <def var="title">
- *   <xpath expression="//title/text()">
- *     <html-to-xml>${htmlContent}</html-to-xml>
- *   </xpath>
- * </def>
- * </config>
+ * &lt;!-- Extract data from stored HTML --&gt;
+ * &lt;def var="title"&gt;
+ *   &lt;xpath expression="//title/text()"&gt;
+ *     &lt;html-to-xml&gt;${htmlContent}&lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 3: Template interpolation in value attribute</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="baseUrl" value="https://example.com"/>
- * <def var="apiPath" value="/api/v1"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="baseUrl" value="https://example.com"/&gt;
+ * &lt;def var="apiPath" value="/api/v1"/&gt;
  * 
- * <!-- Combine variables -->
- * <def var="fullUrl" value="${baseUrl}${apiPath}/users"/>
- * <!-- Result: https://example.com/api/v1/users -->
- * </config>
+ * &lt;!-- Combine variables --&gt;
+ * &lt;def var="fullUrl" value="${baseUrl}${apiPath}/users"/&gt;
+ * &lt;!-- Result: https://example.com/api/v1/users --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 4: Text content with interpolation</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="firstName" value="John"/>
- * <def var="lastName" value="Doe"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="firstName" value="John"/&gt;
+ * &lt;def var="lastName" value="Doe"/&gt;
  * 
- * <def var="fullName">Hello, ${firstName} ${lastName}!</def>
- * <!-- Result: Hello, John Doe! -->
- * </config>
+ * &lt;def var="fullName"&gt;Hello, ${firstName} ${lastName}!&lt;/def&gt;
+ * &lt;!-- Result: Hello, John Doe! --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 5: Complex value from multiple processors</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="productData">
- *   <http url="https://api.example.com/product/123"/>
- *   <json-to-xml>${http}</json-to-xml>
- *   <xpath expression="//product/name/text()"/>
- * </def>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="productData"&gt;
+ *   &lt;http url="https://api.example.com/product/123"/&gt;
+ *   &lt;json-to-xml&gt;${http}&lt;/json-to-xml&gt;
+ *   &lt;xpath expression="//product/name/text()"/&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 6: Updating existing variables</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="counter" value="0"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="counter" value="0"/&gt;
  * 
- * <loop item="product" index="i" maxloops="100">
- *   <http url="https://api.example.com/products"/>
+ * &lt;loop item="product" index="i" maxloops="100"&gt;
+ *   &lt;http url="https://api.example.com/products"/&gt;
  *   
- *   <!-- Update counter (concatenation, not arithmetic) -->
- *   <def var="counter" value="${counter}1"/>
- * </loop>
- * </config>
+ *   &lt;!-- Update counter (concatenation, not arithmetic) --&gt;
+ *   &lt;def var="counter" value="${counter}1"/&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Common Patterns</h3>
  * 
  * <h4>Configuration Variables</h4>
  * <pre>{@code
- * <config>
- *   <!-- Define constants at the top -->
- *   <def var="BASE_URL" value="https://production.example.com"/>
- *   <def var="API_KEY" value="secret_key_here"/>
- *   <def var="MAX_RETRIES" value="3"/>
+ * &lt;config&gt;
+ *   &lt;!-- Define constants at the top --&gt;
+ *   &lt;def var="BASE_URL" value="https://production.example.com"/&gt;
+ *   &lt;def var="API_KEY" value="secret_key_here"/&gt;
+ *   &lt;def var="MAX_RETRIES" value="3"/&gt;
  *   
- *   <!-- Rest of scraper logic -->
- *   <http url="${BASE_URL}/api/data?key=${API_KEY}"/>
- * </config>
+ *   &lt;!-- Rest of scraper logic --&gt;
+ *   &lt;http url="${BASE_URL}/api/data?key=${API_KEY}"/&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Data Accumulation</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="allProducts" value=""/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="allProducts" value=""/&gt;
  * 
- * <loop item="page" index="i" maxloops="10">
- *   <def var="pageData">
- *     <http url="https://api.example.com/products?page=${i}"/>
- *   </def>
+ * &lt;loop item="page" index="i" maxloops="10"&gt;
+ *   &lt;def var="pageData"&gt;
+ *     &lt;http url="https://api.example.com/products?page=${i}"/&gt;
+ *   &lt;/def&gt;
  *   
- *   <!-- Accumulate results -->
- *   <def var="allProducts" value="${allProducts}${pageData}"/>
- * </loop>
- * </config>
+ *   &lt;!-- Accumulate results --&gt;
+ *   &lt;def var="allProducts" value="${allProducts}${pageData}"/&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Important Notes</h3>
@@ -228,14 +229,15 @@ import org.slf4j.LoggerFactory;
  * 
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <var>} - Alternative syntax for variable definition</li>
- *   <li>{@code <get-var>} - Retrieve variable value</li>
- *   <li>{@code <set-var>} - Update existing variable (deprecated, use def instead)</li>
+ *   <li>{@code &lt;var&gt;} - Alternative syntax for variable definition</li>
+ *   <li>{@code &lt;get-var&gt;} - Retrieve variable value</li>
+ *   <li>{@code &lt;set-var&gt;} - Update existing variable (deprecated, use def instead)</li>
  * </ul>
  * 
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
+ 
  */
 @CorePlugin(
     namespace = "http://org.webharvest/schema/2.1/core",

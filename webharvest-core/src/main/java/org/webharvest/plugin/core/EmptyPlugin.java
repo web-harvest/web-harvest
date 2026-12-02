@@ -53,10 +53,11 @@ import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 
 /**
+
  * Empty check processor - tests if a value is empty or executes body without output.
  * 
  * <p>
- * The {@code <empty>} processor serves two purposes: (1) Check if a value is empty/null,
+ * The {@code &lt;empty&gt;} processor serves two purposes: (1) Check if a value is empty/null,
  * and (2) Execute processors for their side effects without producing output.
  * </p>
  * 
@@ -64,36 +65,37 @@ import org.webharvest.plugin.exceptions.PluginValidationException;
  * 
  * <h3>Example 1: Check if variable is empty</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <if condition="${empty(apiKey)}">
- *   <file path="error.log" action="append">API key not configured!</file>
- *   <exit/>
- * </if>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;if condition="${empty(apiKey)}"&gt;
+ *   &lt;file path="error.log" action="append"&gt;API key not configured!&lt;/file&gt;
+ *   &lt;exit/&gt;
+ * &lt;/if&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Example 2: Execute for side effects only</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <empty>
- *   <!-- Log activity without storing result -->
- *   <file path="debug.log" action="append">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;empty&gt;
+ *   &lt;!-- Log activity without storing result --&gt;
+ *   &lt;file path="debug.log" action="append"&gt;
  *     Processing started at ${_date}
- *   </file>
- * </empty>
- * </config>
+ *   &lt;/file&gt;
+ * &lt;/empty&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <if>} - Conditional execution</li>
+ *   <li>{@code &lt;if&gt;} - Conditional execution</li>
  * </ul>
  * 
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
+ 
  */
 @CorePlugin(
     elementName = "empty",

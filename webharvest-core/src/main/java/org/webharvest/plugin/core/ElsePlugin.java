@@ -55,75 +55,76 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * Else branch processor - fallback execution when {@code <if>} condition is false.
+
+ * Else branch processor - fallback execution when {@code &lt;if&gt;} condition is false.
  * 
  * <p>
- * The {@code <else>} processor executes when the preceding {@code <if>} condition
- * evaluates to false. Used with {@code <if>} for conditional branching logic.
+ * The {@code &lt;else&gt;} processor executes when the preceding {@code &lt;if&gt;} condition
+ * evaluates to false. Used with {@code &lt;if&gt;} for conditional branching logic.
  * </p>
  * 
  * <h2>Usage Examples</h2>
  * 
  * <h3>Example 1: Simple if-else logic</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <if condition="${stock > 0}">
- *   <def var="status" value="In Stock"/>
- * </if>
- * <else>
- *   <def var="status" value="Out of Stock"/>
- * </else>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;if condition="${stock &gt; 0}"&gt;
+ *   &lt;def var="status" value="In Stock"/&gt;
+ * &lt;/if&gt;
+ * &lt;else&gt;
+ *   &lt;def var="status" value="Out of Stock"/&gt;
+ * &lt;/else&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Example 2: Handle empty results</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="title">
- *   <xpath expression="//h1/text()">
- *     <html-to-xml>${response}</html-to-xml>
- *   </xpath>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="title"&gt;
+ *   &lt;xpath expression="//h1/text()"&gt;
+ *     &lt;html-to-xml&gt;${response}&lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <if condition="${!empty(title)}">
- *   <file path="title.txt" action="write">${title}</file>
- * </if>
- * <else>
- *   <file path="errors.log" action="append">
+ * &lt;if condition="${!empty(title)}"&gt;
+ *   &lt;file path="title.txt" action="write"&gt;${title}&lt;/file&gt;
+ * &lt;/if&gt;
+ * &lt;else&gt;
+ *   &lt;file path="errors.log" action="append"&gt;
  *     Title not found on page ${url}
- *   </file>
- * </else>
- * </config>
+ *   &lt;/file&gt;
+ * &lt;/else&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Example 3: Error handling with HTTP</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="response">
- *   <try>
- *     <http url="https://api.example.com/data"/>
- *   </try>
- *   <catch>
- *     <empty/>
- *   </catch>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="response"&gt;
+ *   &lt;try&gt;
+ *     &lt;http url="https://api.example.com/data"/&gt;
+ *   &lt;/try&gt;
+ *   &lt;catch&gt;
+ *     &lt;empty/&gt;
+ *   &lt;/catch&gt;
+ * &lt;/def&gt;
  * 
- * <if condition="${!empty(response)}">
- *   <!-- Process successful response -->
- *   <def var="data">
- *     <json-to-xml>${response}</json-to-xml>
- *   </def>
- * </if>
- * <else>
- *   <!-- Fallback to cached data -->
- *   <def var="data">
- *     <file path="cache/last-response.xml" action="read"/>
- *   </def>
- * </else>
- * </config>
+ * &lt;if condition="${!empty(response)}"&gt;
+ *   &lt;!-- Process successful response --&gt;
+ *   &lt;def var="data"&gt;
+ *     &lt;json-to-xml&gt;${response}&lt;/json-to-xml&gt;
+ *   &lt;/def&gt;
+ * &lt;/if&gt;
+ * &lt;else&gt;
+ *   &lt;!-- Fallback to cached data --&gt;
+ *   &lt;def var="data"&gt;
+ *     &lt;file path="cache/last-response.xml" action="read"/&gt;
+ *   &lt;/def&gt;
+ * &lt;/else&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Parameters</h3>
@@ -137,7 +138,7 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Parent Element</strong>: Must be used immediately after {@code <if>} or {@code <case>} block</li>
+ *   <li><strong>Parent Element</strong>: Must be used immediately after {@code &lt;if&gt;} or {@code &lt;case&gt;} block</li>
  *   <li><strong>Conditional Logic</strong>: Executes only when preceding condition is false</li>
  *   <li><strong>Fallback Processing</strong>: Provides alternative execution path</li>
  *   <li><strong>Variable Scope</strong>: Variables defined in else block are available after execution</li>
@@ -145,10 +146,10 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <if>} - Conditional execution with condition</li>
- *   <li>{@code <case>} - Case-based conditional execution</li>
- *   <li>{@code <try>} / {@code <catch>} - Exception handling</li>
- *   <li>{@code <def>} - Variable definition</li>
+ *   <li>{@code &lt;if&gt;} - Conditional execution with condition</li>
+ *   <li>{@code &lt;case&gt;} - Case-based conditional execution</li>
+ *   <li>{@code &lt;try&gt;} / {@code &lt;catch&gt;} - Exception handling</li>
+ *   <li>{@code &lt;def&gt;} - Variable definition</li>
  * </ul>
  * 
  * @author WebHarvest Team
@@ -156,6 +157,7 @@ import org.webharvest.runtime.variables.Variable;
  * @since 1.0
  * @see IfPlugin
  * @see CasePlugin
+ 
  */
 @CorePlugin(
     elementName = "else",
