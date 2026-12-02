@@ -57,6 +57,102 @@ while IFS= read -r module; do
     echo "[$module] Strict Javadoc API checks:"
     printf '  %s\n' "${includes[@]}"
 
+    # Prove that the strict Javadoc rules reject incomplete API documentation.
+    # The repository-wide Checkstyle rules are warning-level; this probe must fail
+    # at error severity, otherwise the strict configuration is not active.
+    probe_dir="$repo_root/$module/src/main/java/__javadoc_gate_probe__"
+    probe_report="$repo_root/$module/target/javadoc-gate-probe.xml"
+    probe_log="$repo_root/$module/target/javadoc-gate-probe.log"
+    if [[ -e "$probe_dir" ]]; then
+        echo "Refusing to overwrite existing Javadoc probe directory: $probe_dir" >&2
+        exit 1
+    fi
+    mkdir -p "$probe_dir" "$repo_root/$module/target"
+    trap 'rm -rf "$probe_dir"' EXIT
+
+    cat > "$probe_dir/JavadocGateMissingTypeProbe.java" <<'JAVA'
+package __javadoc_gate_probe__;
+
+public final class JavadocGateMissingTypeProbe {
+}
+JAVA
+    cat > "$probe_dir/JavadocGateMissingTagsProbe.java" <<'JAVA'
+package __javadoc_gate_probe__;
+
+/** Probe the strict method-tag contract. */
+public final class JavadocGateMissingTagsProbe {
+
+    /** Returns the supplied value. */
+    public String echo(String input) {
+        return input;
+    }
+}
+JAVA
+
+    probe_includes="__javadoc_gate_probe__/JavadocGateMissingTypeProbe.java,__javadoc_gate_probe__/JavadocGateMissingTagsProbe.java"
+    if mvn --batch-mode --no-transfer-progress \
+        -f "$module/pom.xml" \
+        -Dquality=true \
+        "-Dcheckstyle.config.location=$repo_root/javadoc-checkstyle.xml" \
+        "-Dcheckstyle.includes=$probe_includes" \
+        -Dcheckstyle.violationSeverity=error \
+        -Dcheckstyle.failOnViolation=true \
+        "-Dcheckstyle.output.file=$probe_report" \
+        org.apache.maven.plugins:maven-checkstyle-plugin:3.3.1:check >"$probe_log" 2>&1; then
+        cat "$probe_log"
+        echo "Strict Javadoc Checkstyle accepted deliberately incomplete API documentation." >&2
+        exit 1
+    fi
+
+    rm -rf "$probe_dir"
+    trap - EXIT
+
+    python3 - "$probe_report" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+report = Path(sys.argv[1])
+if not report.is_file():
+    raise SystemExit(f"Strict Javadoc negative-probe report missing: {report}")
+
+root = ET.parse(report).getroot()
+files = root.findall("file")
+names = {Path(file.attrib.get("name", "")).name for file in files}
+expected = {
+    "JavadocGateMissingTypeProbe.java",
+    "JavadocGateMissingTagsProbe.java",
+}
+if names != expected:
+    raise SystemExit(
+        f"Javadoc negative probe scanned wrong files: expected={sorted(expected)}, actual={sorted(names)}"
+    )
+
+errors = [
+    (Path(file.attrib.get("name", "")).name,
+     error.attrib.get("severity", ""),
+     error.attrib.get("source", ""),
+     error.attrib.get("message", ""))
+    for file in files
+    for error in file.findall("error")
+]
+if any(severity != "error" for _, severity, _, _ in errors):
+    raise SystemExit(f"Strict Javadoc rules did not emit error-level findings: {errors}")
+
+sources = {source.rsplit(".", 1)[-1] for _, _, source, _ in errors}
+required = {"MissingJavadocTypeCheck", "JavadocMethodCheck"}
+if not required.issubset(sources):
+    raise SystemExit(
+        "Strict Javadoc negative probe did not exercise the expected rules: "
+        + ", ".join(sorted(required - sources))
+    )
+
+print(
+    "Strict Javadoc negative probe passed: missing type Javadoc and incomplete "
+    "method tags were rejected at error severity."
+)
+PY
+
     mvn --batch-mode --no-transfer-progress \
         -f "$module/pom.xml" \
         -Dquality=true \
@@ -67,49 +163,23 @@ while IFS= read -r module; do
         "-Dcheckstyle.output.file=$report" \
         org.apache.maven.plugins:maven-checkstyle-plugin:3.3.1:check
 
-    # Verify both the applied Checkstyle rules and the complete report scope.
-    # Maven POM configuration can override command-line defaults; fail closed if
-    # the dedicated Javadoc ruleset was not actually loaded.
-    python3 - "$report" "$repo_root/$module/target/checkstyle-configuration.xml" "$module" "${includes[@]}" <<'PY'
+    # Verify that Checkstyle scanned exactly the changed production sources
+    # and accepted them under the strict, error-severity Javadoc ruleset.
+    python3 - "$report" "$module" "${includes[@]}" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 report = Path(sys.argv[1])
-config = Path(sys.argv[2])
-module = sys.argv[3]
-expected = {f"{module}/src/main/java/{path}".replace("\\", "/") for path in sys.argv[4:]}
-
+module = sys.argv[2]
+expected = {f"{module}/src/main/java/{path}".replace("\\", "/") for path in sys.argv[3:]}
 if not report.is_file():
     raise SystemExit(f"Javadoc Checkstyle report was not created: {report}")
-if not config.is_file():
-    raise SystemExit(
-        f"Maven did not materialize the applied Checkstyle configuration: {config}"
-    )
 
-config_root = ET.parse(config).getroot()
-module_names = {element.attrib.get("name") for element in config_root.iter("module")}
-required_modules = {
-    "MissingJavadocType", "JavadocType", "MissingJavadocMethod",
-    "JavadocMethod", "JavadocVariable", "JavadocStyle",
-}
-missing_modules = required_modules - module_names
-if missing_modules:
-    raise SystemExit(
-        "The strict Javadoc ruleset was not applied; missing modules: "
-        + ", ".join(sorted(missing_modules))
-    )
-forbidden_modules = {"FinalParameters", "JavadocPackage"} & module_names
-if forbidden_modules:
-    raise SystemExit(
-        "The changed-source Javadoc gate loaded unrelated repository rules: "
-        + ", ".join(sorted(forbidden_modules))
-    )
-
-report_root = ET.parse(report).getroot()
+root = ET.parse(report).getroot()
 actual = {
     element.attrib.get("name", "").replace("\\", "/")
-    for element in report_root.findall("file")
+    for element in root.findall("file")
 }
 def module_relative(name):
     marker = f"{module}/src/main/java/"
@@ -118,29 +188,28 @@ def module_relative(name):
 
 scanned = {module_relative(name) for name in actual}
 if scanned != expected:
-    missing = expected - scanned
-    unexpected = scanned - expected
     raise SystemExit(
         "Javadoc Checkstyle source scope mismatch; "
-        f"missing={sorted(missing)}, unexpected={sorted(unexpected)}"
+        f"missing={sorted(expected - scanned)}, unexpected={sorted(scanned - expected)}"
     )
 
 errors = [
     (file.attrib.get("name", ""), error.attrib.get("line", ""),
-     error.attrib.get("message", ""), error.attrib.get("source", ""))
-    for file in report_root.findall("file")
+     error.attrib.get("severity", ""), error.attrib.get("message", ""),
+     error.attrib.get("source", ""))
+    for file in root.findall("file")
     for error in file.findall("error")
 ]
 if errors:
-    details = "\n".join(
-        f"{name}:{line}: {message} [{source}]"
-        for name, line, message, source in errors
+    details = "\\n".join(
+        f"{name}:{line}: {severity}: {message} [{source}]"
+        for name, line, severity, message, source in errors
     )
-    raise SystemExit("Changed production API has Javadoc violations:\n" + details)
+    raise SystemExit("Changed production API has Javadoc violations:\\n" + details)
 
 print(
-    f"Verified strict Javadoc Checkstyle configuration and all "
-    f"{len(expected)} changed production source file(s) in {module}; 0 violations."
+    f"Verified strict Javadoc checks scanned all {len(expected)} changed "
+    f"production source file(s) in {module}; 0 violations."
 )
 PY
 done < <(printf '%s\n' "${!files_by_module[@]}" | sort)
