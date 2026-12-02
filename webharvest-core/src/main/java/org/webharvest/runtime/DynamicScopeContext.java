@@ -55,21 +55,58 @@ import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.KeyValuePair;
 
 /**
- * Created by IntelliJ IDEA.
- * User: awajda
- * Date: Sep 20, 2010
- * Time: 9:32:52 PM
+ * Provides the variable and execution bindings available while a workflow is
+ * being evaluated.
+ *
+ * <p>Implementations may confine mutable variable access to one execution
+ * thread. Service-managed contexts also expose immutable execution identity,
+ * deadline and host-owned resource access bindings. The default methods retain
+ * compatibility with externally supplied legacy implementations that do not
+ * support those bindings.</p>
  */
 public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
 
+    /**
+     * Returns the current value of a named variable.
+     *
+     * @param name variable name
+     * @return the current variable value, or {@code null} when the name is not defined
+     */
     Variable getVar(String name);
 
+    /**
+     * Defines or overrides a variable in the current variable scope.
+     *
+     * @param name variable name
+     * @param value variable value; implementations may represent {@code null} as an empty variable
+     */
     void setLocalVar(String name, Variable value);
 
+    /**
+     * Converts an object to a WebHarvest variable and defines it in the current scope.
+     *
+     * @param name variable name
+     * @param value object to convert to a variable
+     */
     void setLocalVar(String name, Object value);
 
+    /**
+     * Defines each supplied entry in the current variable scope.
+     *
+     * @param map variable names and values to define; a {@code null} map is ignored
+     */
     void setLocalVar(Map<String, Object> map);
 
+    /**
+     * Executes a callable in a nested variable scope and restores the previous
+     * variable bindings when the callable completes or fails.
+     *
+     * @param callable work to execute in the nested scope
+     * @param <R> callable result type
+     * @return the value returned by the callable
+     * @throws InterruptedException if the callable is interrupted; implementations
+     *         should preserve the thread interruption status
+     */
     <R> R executeWithinNewContext(Callable<R> callable) throws InterruptedException;
 
     /**
@@ -80,8 +117,21 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
         // Compatibility default for externally supplied context implementations.
     }
 
+    /**
+     * Replaces the value at the top of an existing variable's value stack.
+     *
+     * @param name variable name
+     * @param variable replacement value
+     * @return the value that was previously at the top of the variable stack
+     */
     Variable replaceExistingVar(String name, Variable variable);
 
+    /**
+     * Tests whether a variable currently has a value in this context.
+     *
+     * @param name variable name
+     * @return {@code true} when the variable is defined; otherwise {@code false}
+     */
     boolean containsVar(String name);
 
     // REMOVED in v2.2.x - FunctionDef no longer exists
@@ -90,9 +140,23 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     // @Deprecated
     // void addFunctionDef(FunctionDef funcDef);
 
+    /**
+     * Returns the legacy scripting language setting.
+     *
+     * @return configured scripting language, or {@code null} when unset
+     * @deprecated scripting language selection is managed by the runtime's script engine
+     *             factory
+     */
     @Deprecated
     ScriptingLanguage getScriptingLanguage();
 
+    /**
+     * Sets the legacy scripting language setting.
+     *
+     * @param language scripting language to associate with this context
+     * @deprecated scripting language selection is managed by the runtime's script engine
+     *             factory
+     */
     @Deprecated
     void setScriptingLanguage(final ScriptingLanguage language);
 
@@ -106,8 +170,7 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     /**
      * Sets default configuration's charset.
      *
-     * @param charset
-     *            new default configuration's charset
+     * @param charset new default configuration's charset
      */
     void setCharset(String charset);
 
@@ -115,43 +178,45 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * Returns the script-engine factory owned by the runtime that created this context.
      * Legacy context implementations may return {@code null}; callers may then use
      * the deprecated process-wide compatibility fallback.
+     *
+     * @return runtime-owned script-engine factory, or {@code null} when unavailable
      */
     default ScriptEngineFactory getScriptEngineFactory() {
         return null;
     }
 
+    /**
+     * Returns the configuration associated with this execution context.
+     *
+     * @return execution configuration, or {@code null} when not bound
+     */
     Config getConfig();
 
+    /**
+     * Replaces the configuration associated with this context before publication.
+     *
+     * @param config configuration to associate with this context
+     * @deprecated service-managed execution binds configuration before publishing the context
+     */
     @Deprecated
     void setConfig(Config config);
-    
+
     /**
      * Returns the EventBus for publishing plugin execution events.
-     * 
-     * <p>This method is part of Bug #24: Event Sourcing for Inter-Processor Communication.
-     * It provides plugins access to the EventBus for publishing execution events.</p>
-     * 
-     * <h4>Thread Safety:</h4>
-     * <p>The EventBus reference is immutable (set once during context initialization).
-     * EventBus.post() is thread-safe and can be called from multiple threads.</p>
-     * 
-     * @return the EventBus, or null if not set (backwards compatibility)
+     *
+     * <p>The reference is established during context initialization. EventBus
+     * publication is thread-safe.</p>
+     *
+     * @return the EventBus, or {@code null} when not set (legacy compatibility)
      * @since 2.2.0
      * @see com.google.common.eventbus.EventBus
      */
     EventBus getEventBus();
-    
+
     /**
      * Returns the ScraperSession associated with this execution context.
-     * 
-     * <p>This method is part of Bug #24: Event Sourcing for Inter-Processor Communication.
-     * It provides plugins access to session metadata for event publishing.</p>
-     * 
-     * <h4>Thread Safety:</h4>
-     * <p>The ScraperSession reference is immutable (set once during context initialization).
-     * ScraperSession methods are thread-safe (volatile fields, synchronized transitions).</p>
-     * 
-     * @return the ScraperSession, or null if not set (backwards compatibility)
+     *
+     * @return associated session, or {@code null} when not set
      * @since 2.2.0
      * @see org.webharvest.runtime.session.ScraperSession
      */
@@ -159,7 +224,9 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
 
     /**
      * Returns the immutable owner of this service-managed execution, when bound.
-     * Legacy and externally supplied contexts may return null.
+     * Legacy and externally supplied contexts may return {@code null}.
+     *
+     * @return execution owner, or {@code null} when the context is not owner-bound
      */
     default ExecutionOwner getExecutionOwner() {
         return null;
@@ -167,7 +234,12 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
 
     /**
      * Binds this context to one immutable execution owner before publication.
-     * Implementations that support service-managed execution must reject rebinding.
+     * Implementations that support service-managed execution must reject rebinding
+     * and owners that do not match an already associated session.
+     *
+     * @param owner immutable owner identity to bind
+     * @throws UnsupportedOperationException when the implementation does not support
+     *         execution ownership
      */
     default void setExecutionOwner(ExecutionOwner owner) {
         if (owner != null) {
@@ -177,57 +249,66 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
 
     /**
      * Returns the immutable monotonic deadline shared by nested work in this execution.
-     * Legacy contexts may return null when no execution deadline is available.
+     * Legacy contexts may return {@code null} when no execution deadline is available.
+     *
+     * @return execution deadline, or {@code null} when unavailable
      */
     default ExecutionDeadline getExecutionDeadline() {
         return null;
     }
 
-    /** Binds the owner-matching deadline before a service-managed context is published. */
+    /**
+     * Binds the owner-matching deadline before a service-managed context is published.
+     *
+     * @param deadline monotonic execution deadline to bind
+     * @throws UnsupportedOperationException when the implementation does not support
+     *         execution deadlines
+     */
     default void setExecutionDeadline(ExecutionDeadline deadline) {
         if (deadline != null) {
             throw new UnsupportedOperationException("This context does not support execution deadlines");
         }
     }
 
-    /** Returns the immutable, execution-bound resource access facade, if present. */
+    /**
+     * Returns the immutable, execution-bound resource access facade, if present.
+     *
+     * @return execution resource access facade, or {@code null} when unavailable
+     */
     default ExecutionResourceAccess getResourceAccess() {
         return null;
     }
 
-    /** Binds the host-owned resource facade before this context is published. */
+    /**
+     * Binds the host-owned resource facade before this context is published.
+     *
+     * @param resourceAccess execution-bound resource access facade
+     * @throws UnsupportedOperationException when the implementation does not support
+     *         execution resource access
+     */
     default void setResourceAccess(ExecutionResourceAccess resourceAccess) {
         if (resourceAccess != null) {
             throw new UnsupportedOperationException("This context does not support resource access");
         }
     }
-    
+
     /**
      * Sets the EventBus for this context.
-     * 
-     * <p>This method should be called once during context initialization,
-     * before any plugins are executed.</p>
-     * 
-     * <h4>Thread Safety:</h4>
-     * <p>This method is NOT thread-safe. It must be called during initialization
-     * before the context is shared across threads.</p>
-     * 
-     * @param eventBus the EventBus to use for publishing events
+     *
+     * <p>This method should be called once during context initialization, before
+     * plugins are executed. Service-managed implementations may reject rebinding
+     * after execution bindings have been published.</p>
+     *
+     * @param eventBus EventBus to use for publishing events
      * @since 2.2.0
      */
     void setEventBus(EventBus eventBus);
-    
+
     /**
-     * Sets the ScraperSession for this context.
-     * 
-     * <p>This method should be called once during context initialization,
-     * before any plugins are executed.</p>
-     * 
-     * <h4>Thread Safety:</h4>
-     * <p>This method is NOT thread-safe. It must be called during initialization
-     * before the context is shared across threads.</p>
-     * 
-     * @param session the ScraperSession to associate with this context
+     * Sets the ScraperSession for this context before execution publication.
+     * Implementations may validate the session against an already bound execution owner.
+     *
+     * @param session session to associate with this context
      * @since 2.2.0
      */
     void setSession(ScraperSession session);
