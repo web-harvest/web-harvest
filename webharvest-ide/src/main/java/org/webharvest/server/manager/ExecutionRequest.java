@@ -1,7 +1,7 @@
 package org.webharvest.server.manager;
 
 /**
- * Execution request containing configuration and metadata
+ * Execution request containing configuration and metadata.
  */
 public class ExecutionRequest {
     
