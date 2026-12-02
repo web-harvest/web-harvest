@@ -76,11 +76,6 @@ public final class ExecutionOwner {
      *
      * @return the non-blank runtime identifier
      */
-    /**
-     * Returns the identifier of the runtime that owns this execution.
-     *
-     * @return runtime identifier
-     */
     public String getRuntimeId() {
         return runtimeId;
     }
@@ -90,11 +85,6 @@ public final class ExecutionOwner {
      *
      * @return the non-blank session identifier
      */
-    /**
-     * Returns the session identifier within the owning runtime.
-     *
-     * @return session identifier
-     */
     public String getSessionId() {
         return sessionId;
     }
@@ -103,11 +93,6 @@ public final class ExecutionOwner {
      * Returns the positive execution generation.
      *
      * @return the generation associated with this execution owner
-     */
-    /**
-     * Returns the positive generation assigned to this execution.
-     *
-     * @return execution generation
      */
     public long getExecutionGeneration() {
         return executionGeneration;
