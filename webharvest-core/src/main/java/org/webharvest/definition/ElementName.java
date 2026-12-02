@@ -54,7 +54,7 @@ public class ElementName implements Comparable, Serializable {
      * Creates a qualified element name.
      *
      * @param name local element name; must not be {@code null} or empty
-     * @param uri namespace URI associated with the element; retained as supplied
+     * @param uri namespace URI associated with the element; must be non-null for equality and ordering operations
      * @throws IllegalArgumentException if {@code name} is {@code null} or empty
      */
     public ElementName(String name, String uri) {
