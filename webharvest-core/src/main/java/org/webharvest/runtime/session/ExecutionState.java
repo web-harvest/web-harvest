@@ -50,7 +50,7 @@ public enum ExecutionState {
     RUNNING,
     /** An interruption request has been issued; worker exit is not yet observed. */
     INTERRUPT_REQUESTED,
-    /** Interruption was requested but the worker has not been observed to exit. */
+    /** The worker did not respond within the bounded grace period and has not exited. */
     UNRESPONSIVE,
     /** The worker's exit has been observed. */
     EXITED
