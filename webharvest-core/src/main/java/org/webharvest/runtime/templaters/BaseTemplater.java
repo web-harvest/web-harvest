@@ -72,9 +72,19 @@ public class BaseTemplater {
     @Inject
     public static ScriptEngineFactory scriptEngineFactory;
 
+    /** Opening delimiter used to identify an expression in a template. */
     public static String VAR_START = "${";
+    /** Closing delimiter used to identify the end of a template expression. */
     public static String VAR_END = "}";
 
+    /**
+     * Evaluates a template and converts its result to a string using the context charset.
+     *
+     * @param source template text containing zero or more {@code ${expression}} sequences
+     * @param language scripting language to use, or {@code null} to use the context language
+     * @param context runtime context used for expression evaluation and character conversion
+     * @return the evaluated text, or {@code null} when the resulting variable is empty
+     */
     public static String evaluateToString(String source, ScriptingLanguage language, DynamicScopeContext context) {
         LOGGER.debug("evaluateToString: source length={}, language={}", source == null ? -1 : source.length(), language);
         LOGGER.trace("evaluateToString: evaluating template");
@@ -84,6 +94,18 @@ public class BaseTemplater {
         return resultStr;
     }
 
+    /**
+     * Evaluates a template and returns its result without forcing string conversion.
+     *
+     * <p>A {@code null} source produces {@link EmptyVariable#INSTANCE}. If no expression
+     * delimiter is present, or no scripting language is configured, the source is
+     * returned as a node variable without script evaluation.</p>
+     *
+     * @param source template text to evaluate, or {@code null}
+     * @param language scripting language to use, or {@code null} to use the context language
+     * @param context runtime context supplying language, engine factory and evaluation state
+     * @return the evaluated value, or {@link EmptyVariable#INSTANCE} for a null source
+     */
     public static Variable evaluateToVariable(final String source,
             final ScriptingLanguage language,
             final DynamicScopeContext context) {
