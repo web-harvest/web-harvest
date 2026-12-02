@@ -196,8 +196,8 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * Replaces the configuration associated with this context before publication.
      *
      * @param config configuration to associate with this context
-     * @deprecated service-managed execution binds configuration before publishing the context
      * @throws IllegalStateException when execution bindings have already been published
+     * @deprecated service-managed execution binds configuration before publishing the context
      */
     @Deprecated
     void setConfig(Config config);
@@ -318,9 +318,9 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      *
      * @param eventBus EventBus to use for publishing events; compatibility implementations may
      *        ignore {@code null}
-     * @since 2.2.0
      * @throws IllegalStateException when the EventBus is already bound or execution bindings
      *         have been published
+     * @since 2.2.0
      */
     void setEventBus(EventBus eventBus);
 
@@ -329,9 +329,9 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * Implementations may validate the session against an already bound execution owner.
      *
      * @param session session to associate with this context
-     * @since 2.2.0
      * @throws IllegalArgumentException when the session does not match an already bound owner
      * @throws IllegalStateException when execution bindings have already been published
+     * @since 2.2.0
      */
     void setSession(ScraperSession session);
 
