@@ -320,7 +320,12 @@ public class DefPlugin extends AbstractPlugin {
         public String[] getDependencies() { return new String[0]; }
         
         @Override
-        public PluginConfigurationSchema getConfigurationSchema() { return new DefPluginConfigurationSchema(); }
+        /**
+     * Returns the schema for the required variable name and optional template value configuration.
+     *
+     * @return the variable-definition configuration schema
+     */
+    public PluginConfigurationSchema getConfigurationSchema() { return new DefPluginConfigurationSchema(); }
         
         @Override
         public String getNamespace() { return "http://org.webharvest/schema/2.1/core"; }
