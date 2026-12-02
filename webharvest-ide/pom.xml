@@ -15,6 +15,8 @@
     <properties>
         <maven.build.timestamp.format>MMMM dd, yyyy</maven.build.timestamp.format>
         <build.date>${maven.build.timestamp}</build.date>
+        <!-- General quality tools remain skipped; the changed-source Javadoc gate opts in explicitly. -->
+        <ide.quality.tools.skip>true</ide.quality.tools.skip>
     </properties>
     <build>
         <resources>
@@ -65,7 +67,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
                 <configuration>
-                    <skip>true</skip>
+                    <skip>${ide.quality.tools.skip}</skip>
                 </configuration>
             </plugin>
             <plugin>
