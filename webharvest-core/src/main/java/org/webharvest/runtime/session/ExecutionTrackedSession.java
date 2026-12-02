@@ -46,34 +46,57 @@ import java.util.List;
  */
 public interface ExecutionTrackedSession extends ScraperSession {
 
-    /** Returns the immutable runtime/session/generation owner identity. */
+    /**
+     * Returns the immutable runtime/session/generation owner identity.
+     *
+     * @return the execution owner identity
+     */
     ExecutionOwner getExecutionOwner();
 
-    /** Returns the latest observed worker execution state. */
+    /**
+     * Returns the latest observed worker execution state.
+     *
+     * @return the latest observed execution state
+     */
     ExecutionState getExecutionState();
 
-    /** Returns immutable resource-drain diagnostics captured for this session. */
+    /**
+     * Returns immutable resource-drain diagnostics captured for this session.
+     *
+     * @return an immutable snapshot of resource-drain diagnostics
+     */
     List<SessionResourceDiagnostic> getResourceDiagnostics();
 
-    /** Returns the termination disposition, independently of business outcome. */
+    /**
+     * Returns the termination disposition, independently of business outcome.
+     *
+     * @return the observed termination disposition
+     */
     TerminationDisposition getTerminationDisposition();
 
-    /** Blocks until the worker is known to have exited. */
+    /**
+     * Blocks until the worker is known to have exited.
+     *
+     * @throws InterruptedException if the waiting thread is interrupted
+     */
     void awaitExecutionCompletion() throws InterruptedException;
 
     /**
      * Blocks until an unresponsive execution state is observed or the timeout expires.
      *
      * @param timeoutMillis maximum time to wait, in milliseconds
-     * @return true only if UNRESPONSIVE was observed
+     * @return true only if UNRESPONSIVE was observed; false if the timeout elapsed first
      * @throws IllegalArgumentException if timeoutMillis is negative
+     * @throws InterruptedException if the waiting thread is interrupted
      */
     boolean awaitExecutionUnresponsive(long timeoutMillis) throws InterruptedException;
 
     /**
      * Blocks until worker exit is observed or the timeout expires.
      *
-     * @return true only when worker exit has been observed
+     * @param timeoutMillis maximum time to wait, in milliseconds
+     * @return true only when worker exit has been observed; false if the timeout elapsed first
+     * @throws InterruptedException if the waiting thread is interrupted
      */
     boolean awaitExecutionCompletion(long timeoutMillis) throws InterruptedException;
 }
