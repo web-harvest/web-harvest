@@ -48,16 +48,34 @@ import com.google.common.util.concurrent.Monitor;
 import com.google.inject.Inject;
 
 /**
- * {@link StatusHolder} implementation which bases on Scraper's events. It
- * reacts on {@link ScraperExecutionPausedEvent} and
- * {@link ScraperExecutionContinuedEvent} and changes processing status if
- * configuration's processing is in appropriate state.
+ * {@link StatusHolder} that mirrors scraper lifecycle events into a monitored
+ * {@link ScraperState}.
  *
- * It means that processing status is changed on:
+ * <p>
+ * Guice-scoped instances capture the current {@link Harvester} owner and
+ * execution generation from {@link ExecutionScopeContext}. Event callbacks that
+ * do not belong to that owner/generation are ignored. The one-argument
+ * constructor retains a legacy unscoped mode (null owner) used by direct
+ * construction and unit tests.
+ * </p>
+ *
+ * <p>
+ * Observed transitions:
+ * </p>
  * <ul>
- * <li>paused - if configuration's processing is in execution state</li>
- * <li>running - if configuration's processing is in paused state</li>
+ * <li>{@link ScraperExecutionPausedEvent} &mdash; {@link ScraperState#RUNNING}
+ * to {@link ScraperState#PAUSED}</li>
+ * <li>{@link ScraperExecutionContinuedEvent} &mdash; {@link ScraperState#PAUSED}
+ * to {@link ScraperState#RUNNING}</li>
+ * <li>{@link ScraperExecutionStoppedEvent} &mdash; {@link ScraperState#STOPPED}</li>
+ * <li>{@link ScraperExecutionExitEvent} &mdash; {@link ScraperState#EXIT}</li>
  * </ul>
+ *
+ * <p>
+ * Pause and continue waits use Guava {@link Monitor} guards that also become
+ * satisfied when the holder is retired or already terminal, so waiters are not
+ * stranded after scope close or stop/exit.
+ * </p>
  *
  * @author mczapiewski
  * @since 2.1-SNAPSHOT
@@ -84,19 +102,43 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
     private ScraperState status = ScraperState.RUNNING;
 
     /**
-     * Default class constructor which creates {@link Monitor.Guard} instances
-     * using given {@link Monitor}. Created {@link Monitor.Guard}s are
-     * responsible for allowing to change status if configuration's processing
-     * is in appropriate state.
+     * Creates an unscoped holder bound only to the supplied {@link Monitor}.
+     *
+     * <p>
+     * The execution owner is left unset, so event filtering accepts any
+     * harvester event while the holder remains active. Prefer the
+     * {@linkplain #EventBasedStatusHolder(Monitor, ExecutionScopeContext)
+     * Guice constructor} for execution-scoped runtime wiring.
+     * </p>
      *
      * @param monitor
-     *            reference to {@link Monitor} which is going to be used to
-     *            create {@link Monitor.Guard}s; must not be {@code null}
+     *            monitor used for pause/continue guards; must not be {@code null}
+     * @throws IllegalArgumentException
+     *             if {@code monitor} is {@code null}
      */
     public EventBasedStatusHolder(final Monitor monitor) {
         this(monitor, null, -1L);
     }
 
+    /**
+     * Creates an execution-scoped holder that filters events to the current
+     * harvester owner and generation.
+     *
+     * <p>
+     * When {@code executionScope} is non-null, the holder captures
+     * {@link ExecutionScopeContext#getHarvester()} and
+     * {@link ExecutionScopeContext#getExecutionGeneration()}. A null scope
+     * falls back to the unscoped legacy mode (null owner, generation
+     * {@code -1}).
+     * </p>
+     *
+     * @param monitor
+     *            monitor used for pause/continue guards; must not be {@code null}
+     * @param executionScope
+     *            current execution scope, or {@code null} for unscoped mode
+     * @throws IllegalArgumentException
+     *             if {@code monitor} is {@code null}
+     */
     @Inject
     public EventBasedStatusHolder(final Monitor monitor,
                                   final ExecutionScopeContext executionScope) {
@@ -130,11 +172,18 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
 
     /**
      * Changes status from {@link ScraperState#RUNNING} to
-     * {@link ScraperState#PAUSED}. This method is called when
-     * {@link ScraperExecutionPausedEvent} has been fired.
+     * {@link ScraperState#PAUSED} when a matching pause event is received.
+     *
+     * <p>
+     * Events for a different owner/generation, or callbacks admitted after
+     * {@link #onScopeClosed()}, are ignored. The interrupt flag is restored
+     * before rethrowing if Guava clears it while waiting on the pause guard.
+     * </p>
      *
      * @param event
-     *            an instance of {@link ScraperExecutionPausedEvent}
+     *            pause event from the scraper event bus
+     * @throws InterruptedException
+     *             if waiting for the pause guard is interrupted
      */
     @Subscribe
     public void pause(final ScraperExecutionPausedEvent event)
@@ -171,11 +220,18 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
 
     /**
      * Changes status from {@link ScraperState#PAUSED} to
-     * {@link ScraperState#RUNNING}. This method is called when
-     * {@link ScraperExecutionContinuedEvent} has been fired.
+     * {@link ScraperState#RUNNING} when a matching continue event is received.
+     *
+     * <p>
+     * Events for a different owner/generation, or callbacks admitted after
+     * {@link #onScopeClosed()}, are ignored. The interrupt flag is restored
+     * before rethrowing if Guava clears it while waiting on the continue guard.
+     * </p>
      *
      * @param event
-     *            an instance of {@link ScraperExecutionContinuedEvent}
+     *            continue event from the scraper event bus
+     * @throws InterruptedException
+     *             if waiting for the continue guard is interrupted
      */
     @Subscribe
     public void resume(final ScraperExecutionContinuedEvent event)
@@ -211,11 +267,11 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
     }
 
     /**
-     * Changes status to {@link ScraperState#STOPPED}. This method is
-     * called when {@link ScraperExecutionStoppedEvent} has been fired.
+     * Sets status to {@link ScraperState#STOPPED} when a matching stop event
+     * is received.
      *
      * @param event
-     *            an instance of {@link ScraperExecutionStoppedEvent}
+     *            stop event from the scraper event bus
      */
     @Subscribe
     public void stop(final ScraperExecutionStoppedEvent event) {
@@ -240,11 +296,11 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
     }
 
     /**
-     * Changes status to {@link ScraperState#EXIT}. This method is called
-     * when {@link ScraperExecutionExitEvent} has been fired.
+     * Sets status to {@link ScraperState#EXIT} when a matching exit event is
+     * received.
      *
      * @param event
-     *            an instance of {@link ScraperExecutionExitEvent}
+     *            exit event from the scraper event bus
      */
     @Subscribe
     public void exit(final ScraperExecutionExitEvent event) {
@@ -317,6 +373,21 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
                     : event.getExecutionGeneration() == executionGeneration)));
     }
 
+    /**
+     * Retires this holder when its execution scope closes.
+     *
+     * <p>
+     * Stops admitting new event callbacks, clears the active owner flag under
+     * the monitor (waking pause/continue waiters via terminal/retired guards),
+     * then waits for in-flight callbacks to finish. Subclasses that override
+     * this method must preserve that admission shut-off and quiescence handshake
+     * or waiters and EventBus callbacks may observe a half-closed holder.
+     * </p>
+     *
+     * @throws IllegalStateException
+     *             if in-flight callbacks do not finish within the quiescence
+     *             timeout, or the wait is interrupted
+     */
     @Override
     public void onScopeClosed() {
         synchronized (callbackLifecycleMonitor) {
@@ -334,6 +405,8 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
 
     /**
      * {@inheritDoc}
+     *
+     * @return current scraper processing status under the monitor lock
      */
     public ScraperState getStatus() {
         monitor.enter();
