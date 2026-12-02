@@ -623,14 +623,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
         }
 
         @Override
-        /**
-     * Returns the WebBrowser configuration schema.
-     * The schema requires an action and permits URL, page name, wait duration
-     * and JavaScript-enabled attributes; it also permits a plugin body.
-     *
-     * @return WebBrowser configuration schema
-     */
-    public PluginConfigurationSchema getConfigurationSchema() {
+        public PluginConfigurationSchema getConfigurationSchema() {
             return new PluginConfigurationSchema() {
                 @Override
                 public AttributeDefinition[] getAttributeDefinitions() {
@@ -699,6 +692,13 @@ public class WebBrowserPlugin extends AbstractPlugin {
         return METADATA;
     }
 
+    /**
+     * Returns the WebBrowser configuration schema.
+     * The schema requires an action and permits URL, page name, wait duration
+     * and JavaScript-enabled attributes; it also permits a plugin body.
+     *
+     * @return WebBrowser configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
