@@ -201,7 +201,7 @@ errors = [
     for error in file.findall("error")
 ]
 if errors:
-    details = "\\n".join(
+    details = "\n".join(
         f"{name}:{line}: {severity}: {message} [{source}]"
         for name, line, severity, message, source in errors
     )
