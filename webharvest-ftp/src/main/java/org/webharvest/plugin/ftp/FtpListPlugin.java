@@ -225,6 +225,13 @@ public class FtpListPlugin extends AbstractPlugin {
         return METADATA;
     }
 
+    /**
+     * Returns the schema describing the FTP directory-listing element.
+     * The element requires host, user and password, accepts an optional port
+     * and path, and may obtain the path from its body when omitted.
+     *
+     * @return the FTP directory-listing configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
