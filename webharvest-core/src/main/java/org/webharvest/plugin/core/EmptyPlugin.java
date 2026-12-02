@@ -171,7 +171,12 @@ public class EmptyPlugin extends AbstractPlugin {
         }
 
         @Override
-        public PluginConfigurationSchema getConfigurationSchema() {
+        /**
+     * Returns the schema for the optional identifier and executable body of an empty processor.
+     *
+     * @return the empty-processor configuration schema
+     */
+    public PluginConfigurationSchema getConfigurationSchema() {
             return new EmptyPluginConfigurationSchema();
         }
         
