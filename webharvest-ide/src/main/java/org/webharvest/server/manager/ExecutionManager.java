@@ -33,7 +33,7 @@ import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
 /**
- * Manages concurrent scraper executions
+ * Manages concurrent scraper executions.
  * 
  * Features:
  * - Thread pool for concurrent executions (max 5)
