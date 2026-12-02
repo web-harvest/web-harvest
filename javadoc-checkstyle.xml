@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+    "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<!--
+  Blocking Javadoc contract for changed production source files.
+  Keep this ruleset separate from the repository-wide legacy warning inventory:
+  it requires complete documentation on the public/protected API without
+  promoting unrelated historical Checkstyle warnings to build failures.
+-->
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="severity" value="error"/>
+
+    <module name="TreeWalker">
+        <!-- Every public/protected type has a purpose and documents generic parameters. -->
+        <module name="MissingJavadocType">
+            <property name="scope" value="protected"/>
+        </module>
+        <module name="JavadocType">
+            <property name="scope" value="protected"/>
+        </module>
+
+        <!-- Public/protected methods and constructors document their contract.
+             @Override methods may inherit the interface/superclass contract. -->
+        <module name="MissingJavadocMethod">
+            <property name="scope" value="protected"/>
+        </module>
+        <module name="JavadocMethod">
+            <property name="scope" value="protected"/>
+            <property name="validateThrows" value="true"/>
+        </module>
+
+        <!-- Public/protected fields and enum constants are part of the API surface. -->
+        <module name="JavadocVariable">
+            <property name="scope" value="protected"/>
+        </module>
+
+        <module name="JavadocStyle">
+            <property name="scope" value="protected"/>
+        </module>
+        <module name="InvalidJavadocPosition"/>
+    </module>
+</module>
