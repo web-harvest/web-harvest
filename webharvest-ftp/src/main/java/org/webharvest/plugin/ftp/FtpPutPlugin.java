@@ -225,6 +225,13 @@ public class FtpPutPlugin extends AbstractPlugin {
         return METADATA;
     }
 
+    /**
+     * Returns the schema describing the FTP upload element's configuration.
+     * The element requires host, user and password, accepts an optional port
+     * and remote path, and may obtain the destination path from its body.
+     *
+     * @return the FTP upload configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
