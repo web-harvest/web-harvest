@@ -789,17 +789,27 @@ public class CommonUtil {
     }
 
     /**
-     * Checks if specified string exists in given array
+     * Checks whether a string exists in the given array using the requested case comparison.
      *
-     * @param array         Array of strings
-     * @param s             String to be looked for in array
-     * @param caseSensitive Tells whether search is case sensitive
-     * @return True if string is found in array, false otherwise
+     * <p>When {@code caseSensitive} is {@code true}, entries are compared using
+     * {@link String#equals(Object)}. When it is {@code false}, entries are compared using
+     * {@link String#equalsIgnoreCase(String)}, which performs locale-independent,
+     * case-insensitive comparison.</p>
+     *
+     * <p>A {@code null} array or search string returns {@code false}; {@code null} array
+     * entries never match.</p>
+     *
+     * @param array         array of strings to search
+     * @param s             string to look for in the array
+     * @param caseSensitive {@code true} for exact, case-sensitive matching;
+     *                      {@code false} to ignore case
+     * @return {@code true} if a non-null array entry matches according to
+     *         {@code caseSensitive}; {@code false} otherwise
      */
     public static boolean existsInStringArray(String[] array, String s, boolean caseSensitive) {
         if (s != null && array != null) {
             for (String e : array) {
-                if ((caseSensitive && s.equals(e)) || s.equalsIgnoreCase(e)) {
+                if (caseSensitive ? s.equals(e) : s.equalsIgnoreCase(e)) {
                     return true;
                 }
             }

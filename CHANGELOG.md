@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **CommonUtil string-array lookup**: honor `caseSensitive=true` with exact matching and `false` with locale-independent case-insensitive matching; `null` inputs continue to return `false`.
 - **Core unit-test contracts**: Corrected CallParam mock setup to stub the configured default-value accessor, aligned stale schema version/category assertions with current metadata, and documented/tested the 13 supported HtmlToXml conversion options.
 
 ### Added

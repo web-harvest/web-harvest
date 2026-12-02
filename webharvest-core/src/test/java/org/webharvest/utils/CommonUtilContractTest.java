@@ -121,11 +121,19 @@ public class CommonUtilContractTest {
     }
 
     @Test
-    public void stringArrayLookupSupportsCaseInsensitiveMode() {
-        assertTrue(CommonUtil.existsInStringArray(new String[] {"alpha", "beta"}, "ALPHA", false));
-        assertTrue(CommonUtil.existsInStringArray(new String[] {"alpha", "beta"}, "beta", true));
-        assertFalse(CommonUtil.existsInStringArray(new String[] {"alpha", "beta"}, "gamma", false));
+    public void stringArrayLookupHonorsRequestedCaseSensitivity() {
+        String[] values = {"alpha", "beta", null};
+
+        assertTrue(CommonUtil.existsInStringArray(values, "alpha", true));
+        assertFalse(CommonUtil.existsInStringArray(values, "ALPHA", true));
+        assertTrue(CommonUtil.existsInStringArray(values, "ALPHA", false));
+        assertTrue(CommonUtil.existsInStringArray(values, "BETA", false));
+
+        assertFalse(CommonUtil.existsInStringArray(values, "gamma", true));
+        assertFalse(CommonUtil.existsInStringArray(values, "gamma", false));
+        assertTrue(CommonUtil.existsInStringArray(new String[] {""}, "", true));
+        assertTrue(CommonUtil.existsInStringArray(new String[] {""}, "", false));
         assertFalse(CommonUtil.existsInStringArray(null, "alpha", false));
-        assertFalse(CommonUtil.existsInStringArray(new String[] {"alpha"}, null, false));
+        assertFalse(CommonUtil.existsInStringArray(values, null, false));
     }
 }
