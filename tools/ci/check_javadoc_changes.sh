@@ -94,6 +94,7 @@ JAVA
     if mvn --batch-mode --no-transfer-progress \
         -f "$module/pom.xml" \
         -Dquality=true \
+        -Dcheckstyle.skip=false \
         "-Dcheckstyle.config.location=$repo_root/javadoc-checkstyle.xml" \
         "-Dcheckstyle.includes=$probe_includes" \
         -Dcheckstyle.violationSeverity=error \
@@ -157,6 +158,7 @@ PY
     mvn --batch-mode --no-transfer-progress \
         -f "$module/pom.xml" \
         -Dquality=true \
+        -Dcheckstyle.skip=false \
         "-Dcheckstyle.config.location=$repo_root/javadoc-checkstyle.xml" \
         "-Dcheckstyle.includes=$includes_csv" \
         -Dcheckstyle.violationSeverity=error \
