@@ -95,6 +95,7 @@ JAVA
         -f "$module/pom.xml" \
         -Dquality=true \
         -Dcheckstyle.skip=false \
+        -Dide.quality.tools.skip=false \
         "-Dcheckstyle.config.location=$repo_root/javadoc-checkstyle.xml" \
         "-Dcheckstyle.includes=$probe_includes" \
         -Dcheckstyle.violationSeverity=error \
@@ -159,6 +160,7 @@ PY
         -f "$module/pom.xml" \
         -Dquality=true \
         -Dcheckstyle.skip=false \
+        -Dide.quality.tools.skip=false \
         "-Dcheckstyle.config.location=$repo_root/javadoc-checkstyle.xml" \
         "-Dcheckstyle.includes=$includes_csv" \
         -Dcheckstyle.violationSeverity=error \
