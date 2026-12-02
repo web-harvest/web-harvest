@@ -55,99 +55,92 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * Function definition processor - defines reusable functions with parameters.
- * 
+ * Function definition processor - registers a named function body for {@linkplain CallPlugin invocation}.
+ *
  * <p>
- * The {@code <function>} processor defines named, reusable functions that can be
- * called multiple times from different parts of the configuration using {@code <call>}.
- * Functions support parameters, local variables, and return values, enabling
- * modular and maintainable scraper configurations.
+ * The {@code &lt;function&gt;} element declares a reusable body that {@link CallPlugin} resolves by
+ * matching the {@code name} attribute anywhere in the configuration tree. Execution of this
+ * processor does <strong>not</strong> run the nested function body; it only records that the function
+ * name was visited (as a placeholder local variable) so configuration-order tests and diagnostics
+ * can observe registration. The actual body runs when {@code &lt;call&gt;} executes the stored
+ * {@link PluginConfiguration} inside a fresh scope.
  * </p>
- * 
+ *
  * <h2>Usage Examples</h2>
- * 
+ *
  * <h3>Example 1: Simple function</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <function name="getCurrentDate">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;function name="getCurrentDate"&gt;
  *   ${_date}
- * </function>
- * 
- * <def var="timestamp">
- *   <call name="getCurrentDate"/>
- * </def>
- * </config>
+ * &lt;/function&gt;
+ * &lt;def var="timestamp"&gt;
+ *   &lt;call name="getCurrentDate"/&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h3>Example 2: Function with parameters</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <function name="fetchProduct">
- *   <def var="productId"><call-param name="productId"/></def>
- *   
- *   <http url="https://api.example.com/product/${productId}"/>
- * </function>
- * 
- * <!-- Call with different IDs -->
- * <def var="product1"><call name="fetchProduct"><call-param name="productId">123</call-param></call></def>
- * <def var="product2"><call name="fetchProduct"><call-param name="productId">456</call-param></call></def>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;function name="fetchProduct"&gt;
+ *   &lt;def var="productId"&gt;&lt;call-param name="productId"/&gt;&lt;/def&gt;
+ *   &lt;http url="https://api.example.com/product/${productId}"/&gt;
+ * &lt;/function&gt;
+ * &lt;def var="product1"&gt;&lt;call name="fetchProduct"&gt;&lt;call-param name="productId"&gt;123&lt;/call-param&gt;&lt;/call&gt;&lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h3>Example 3: Reusable extraction logic</h3>
+ *
+ * <h3>Example 3: Explicit return</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <function name="extractProductInfo">
- *   <def var="html"><call-param name="html"/></def>
- *   
- *   <def var="name">
- *     <xpath expression="//h1[@class='title']/text()">
- *       <html-to-xml>${html}</html-to-xml>
- *     </xpath>
- *   </def>
- *   
- *   <def var="price">
- *     <xpath expression="//span[@class='price']/text()">
- *       <html-to-xml>${html}</html-to-xml>
- *     </xpath>
- *   </def>
- *   
- *   <template>${name}|${price}</template>
- * </function>
- * 
- * <loop item="url">
- *   <tokenize>${urls}</tokenize>
- *   
- *   <def var="page"><http url="${url}"/></def>
- *   <def var="info">
- *     <call name="extractProductInfo">
- *       <call-param name="html">${page}</call-param>
- *     </call>
- *   </def>
- * </loop>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;function name="greet"&gt;
+ *   &lt;def var="who"&gt;&lt;call-param name="userName"/&gt;&lt;/def&gt;
+ *   &lt;return&gt;Hello, ${who}!&lt;/return&gt;
+ * &lt;/function&gt;
+ * &lt;def var="msg"&gt;&lt;call name="greet"&gt;&lt;call-param name="userName"&gt;Ada&lt;/call-param&gt;&lt;/call&gt;&lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
+ *
+ * <h3>Parameters</h3>
+ * <ul>
+ *   <li><strong>Required {@code name}</strong>: Function identifier; used for tree lookup and scope registration</li>
+ *   <li><strong>Optional {@code id}</strong>: Element identifier for tooling</li>
+ *   <li><strong>Body children</strong>: Executable logic when invoked; may include {@code call-param} markers and {@linkplain ReturnPlugin return}</li>
+ * </ul>
+ *
+ * <h3>Return Value</h3>
+ * <p>
+ * Returns {@link EmptyVariable} after registering the function name in the current scope. Invocation
+ * results are produced by {@link CallPlugin}, not by this definition step.
+ * </p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Define before use:</strong> Functions must be defined before calling</li>
- *   <li><strong>Parameters:</strong> Retrieved via {@code <call-param>} inside function body</li>
- *   <li><strong>Return value:</strong> Last expression in function body is returned</li>
- *   <li><strong>Variable scope:</strong> Function has local scope for variables</li>
+ *   <li><strong>Declaration vs execution</strong> — this plugin registers; {@link CallPlugin} executes the body later</li>
+ *   <li><strong>Discovery</strong> — {@link CallPlugin} locates {@code &lt;function&gt;} nodes by {@code name} in {@link org.webharvest.definition.PluginConfigurationTree}</li>
+ *   <li><strong>Registration marker</strong> — sets a local variable named after the function to {@link EmptyVariable} as a visited placeholder</li>
+ *   <li><strong>Parameters</strong> — {@link CallParamPlugin} reads arguments bound by {@link CallPlugin} as {@code callParam} plus a capitalized name</li>
+ *   <li><strong>Returns</strong> — implicit last expression or explicit {@link ReturnPlugin}; see {@link CallPlugin} for propagation rules</li>
+ *   <li><strong>Validation</strong> — schema validation rejects empty {@code name} and non-identifier patterns; initialize validation also permits hyphen in {@code name}</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <call>} - Invoke defined functions</li>
- *   <li>{@code <call-param>} - Define function parameters</li>
+ *   <li>{@code &lt;call&gt;} - Function invocation ({@link CallPlugin})</li>
+ *   <li>{@code &lt;call-param&gt;} - Parameters ({@link CallParamPlugin})</li>
+ *   <li>{@code &lt;return&gt;} - Explicit function return ({@link ReturnPlugin})</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
+ * @see CallPlugin
+ * @see CallParamPlugin
+ * @see ReturnPlugin
  */
 @CorePlugin(
     elementName = "function",
@@ -164,129 +157,249 @@ public class FunctionPlugin extends AbstractPlugin {
      * <p>Master plugin - allows call-param and return as children. Defines reusable functions with parameters.</p>
      */
     public static class FunctionPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "function";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "Function";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Defines reusable functions with parameters that can be called from other parts of the configuration. Functions encapsulate logic, accept parameters via call-param, and can return values using return. Essential for code reuse and modular scraper design.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = FunctionPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "core";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "function", "definition", "custom", "reusable", "master"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return FunctionPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "function";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new FunctionPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-cube";
         }
-        
+
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#8B5CF6"; // Purple for functions
         }
-        
+
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Functions & Scripting";
         }
-        
+
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 240;
         }
-        
+
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 200;
         }
-        
+
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
                 new InputPort("name", "Function name (from name attribute)", PortType.STRING, true)
             };
         }
-        
+
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
                 new OutputPort("output", "Function return value", PortType.MIXED)
             };
         }
-        
+
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
-        
+
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Defines reusable functions with parameters that can be called from other parts of the configuration. Functions encapsulate logic, accept parameters via call-param, and can return values using return. Essential for code reuse and modular scraper design.";
         }
-        
+
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
                 new KeyboardShortcut("Cmd+Shift+F", "Add Function", false)
             };
         }
-        
+
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -295,17 +408,34 @@ public class FunctionPlugin extends AbstractPlugin {
                 new String[]{"Tab", "Enter", "Escape"}
             );
         }
-        
+
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
-        
+
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return {@code null} because function definitions are standalone master elements
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
-        
+
+        /**
+         * Returns the visual-metadata child allow-list (not the full XML body schema).
+         * This implementation lists declared structural children; nested body processors are
+         * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         *
+         * @return allowed child plugin ids
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[]{"call-param", "return"}; // Master plugin - allows call-param and return
@@ -316,35 +446,70 @@ public class FunctionPlugin extends AbstractPlugin {
      * Configuration schema for FunctionPlugin.
      */
     public static class FunctionPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the function element";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
@@ -366,31 +531,61 @@ public class FunctionPlugin extends AbstractPlugin {
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "name";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return true;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Name of the function to define";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
@@ -414,6 +609,12 @@ public class FunctionPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -424,36 +625,74 @@ public class FunctionPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         *
+         * Permits {@code call-param} for parameter declarations and {@code return} for explicit exits.
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[]{"call-param", "return"}; // Master plugin - allows call-param and return
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[]{"name"};
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * Requires a non-empty {@code name} matching the identifier pattern.
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -471,15 +710,31 @@ public class FunctionPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new FunctionPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for required {@code name}, optional {@code id}, and function body content.
+     *
+     * @return schema from {@link FunctionPluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new FunctionPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates configuration before the definition element is considered initialized.
+     *
+     * @param configuration parsed function element configuration
+     * @throws PluginException when validation fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -487,6 +742,12 @@ public class FunctionPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures configuration is non-null and {@code name} is present and matches the initialize-time pattern.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -503,6 +764,14 @@ public class FunctionPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Registers the function name in the current scope without executing the function body.
+     * {@link CallPlugin} resolves the executable {@link PluginConfiguration} from the configuration tree.
+     *
+     * @param context execution scope receiving the placeholder registration variable
+     * @return {@link EmptyVariable}; invocation results come from {@link CallPlugin}
+     * @throws InterruptedException when nested work is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
