@@ -381,7 +381,8 @@ public class ConnectionPlugin extends AbstractPlugin {
      * @param context execution context containing the named connection factory
      * @param connectionId ID used when the connection was declared
      * @return a JDBC connection without an execution-scoped resource lease
-     * @throws Exception if the named connection is missing or the JDBC connection cannot be created
+     * @throws Exception if the JDBC connection cannot be created
+     * @throws RuntimeException if the named connection is not registered or is not a connection factory
      * @deprecated does not hold a resource lease while the connection is used
      */
     @Deprecated
@@ -407,7 +408,8 @@ public class ConnectionPlugin extends AbstractPlugin {
      * @param context execution context containing the named connection factory
      * @param connectionId ID used when the connection was declared
      * @return a connection lease that must be closed when the SQL operation ends
-     * @throws Exception if the named connection is missing or the JDBC connection cannot be created
+     * @throws Exception if the JDBC connection cannot be created
+     * @throws RuntimeException if the named connection is not registered
      */
     public static NamedConnectionLease acquireNamedConnection(
         DynamicScopeContext context, String connectionId) throws Exception {
