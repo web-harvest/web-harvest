@@ -46,7 +46,7 @@
         <!-- Checks for Javadoc comments. -->
         <module name="InvalidJavadocPosition"/>
         <module name="JavadocMethod">
-            <property name="scope" value="protected"/>
+            <property name="accessModifiers" value="public, protected"/>
         </module>
         <module name="MissingJavadocType">
             <property name="scope" value="protected"/>
