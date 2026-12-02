@@ -104,7 +104,7 @@ import java.util.regex.PatternSyntaxException;
  * <h2>Supported Operations</h2>
  * <ul>
  *   <li><strong>read:</strong> Read file content (text or binary)</li>
- *   <li><strong>write:</strong> Write content to file (parent directory must already exist)</li>
+ *   <li><strong>write:</strong> Write content to file (missing parent directories are created when possible)</li>
  *   <li><strong>append:</strong> Append content to existing file</li>
  *   <li><strong>list:</strong> List directory contents with optional filtering</li>
  * </ul>
@@ -121,150 +121,150 @@ import java.util.regex.PatternSyntaxException;
  * </p>
  * <strong>Example - Download binary file:</strong>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Download image -->
- * <def var="imageData">
- *   <http url="https://example.com/image.jpg"/>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Download image --&gt;
+ * &lt;def var="imageData"&gt;
+ *   &lt;http url="https://example.com/image.jpg"/&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Save as binary (no corruption!) -->
- * <file path="downloaded.jpg" action="write" type="binary">
- *   <get-var var="imageData"/>
- * </file>
- * </config>
+ * &lt;!-- Save as binary (no corruption!) --&gt;
+ * &lt;file path="downloaded.jpg" action="write" type="binary"&gt;
+ *   &lt;get-var var="imageData"/&gt;
+ * &lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: Read text file</h4>
+ * <h3>Example 1: Read text file</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="config">
- *   <file path="config.txt" action="read"/>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="config"&gt;
+ *   &lt;file path="config.txt" action="read"/&gt;
+ * &lt;/def&gt;
  * 
- * <!-- File content is now in ${config} variable -->
- * </config>
+ * &lt;!-- File content is now in ${config} variable --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 2: Write text file</h4>
+ * <h3>Example 2: Write text file</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <file path="output.txt" action="write">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;file path="output.txt" action="write"&gt;
  *   This is the file content
  *   with multiple lines
- * </file>
- * </config>
+ * &lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 3: Write HTML from HTTP response</h4>
+ * <h3>Example 3: Write HTML from HTTP response</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="htmlPage">
- *   <http url="https://example.com"/>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="htmlPage"&gt;
+ *   &lt;http url="https://example.com"/&gt;
+ * &lt;/def&gt;
  * 
- * <file path="page.html" action="write" charset="UTF-8">
+ * &lt;file path="page.html" action="write" charset="UTF-8"&gt;
  *   ${htmlPage}
- * </file>
- * </config>
+ * &lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 4: Save JSON API response</h4>
+ * <h3>Example 4: Save JSON API response</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <file path="data/products.json" action="write">
- *   <http url="https://api.example.com/products">
- *     <http-header name="Accept">application/json</http-header>
- *   </http>
- * </file>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;file path="data/products.json" action="write"&gt;
+ *   &lt;http url="https://api.example.com/products"&gt;
+ *     &lt;http-header name="Accept"&gt;application/json&lt;/http-header&gt;
+ *   &lt;/http&gt;
+ * &lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 5: Download binary file (image, PDF, ZIP)</h4>
+ * <h3>Example 5: Download binary file (image, PDF, ZIP)</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <file path="downloads/document.pdf" action="write" type="binary">
- *   <http url="https://example.com/report.pdf"/>
- * </file>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;file path="downloads/document.pdf" action="write" type="binary"&gt;
+ *   &lt;http url="https://example.com/report.pdf"/&gt;
+ * &lt;/file&gt;
  * 
- * <!-- Works with images, ZIPs, executables, etc. -->
- * <file path="archive.zip" action="write" type="binary">
- *   <http url="https://example.com/data.zip"/>
- * </file>
- * </config>
+ * &lt;!-- Works with images, ZIPs, executables, etc. --&gt;
+ * &lt;file path="archive.zip" action="write" type="binary"&gt;
+ *   &lt;http url="https://example.com/data.zip"/&gt;
+ * &lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 6: Append to log file</h4>
+ * <h3>Example 6: Append to log file</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="url" index="i">
- *   <def var="urls">http://example.com/page1&#10;http://example.com/page2</def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;loop item="url" index="i"&gt;
+ *   &lt;def var="urls"&gt;http://example.com/page1&#10;http://example.com/page2&lt;/def&gt;
  *   
- *   <def var="page">
- *     <http url="${url}"/>
- *   </def>
+ *   &lt;def var="page"&gt;
+ *     &lt;http url="${url}"/&gt;
+ *   &lt;/def&gt;
  *   
- *   <!-- Append each result to log -->
- *   <file path="scraping.log" action="append">
+ *   &lt;!-- Append each result to log --&gt;
+ *   &lt;file path="scraping.log" action="append"&gt;
  *     Processed ${url} at ${_date}
- *   </file>
- * </loop>
- * </config>
+ *   &lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 7: List directory files</h4>
+ * <h3>Example 7: List directory files</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- List all files in directory -->
- * <def var="fileList">
- *   <file path="downloads/" action="list"/>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- List all files in directory --&gt;
+ * &lt;def var="fileList"&gt;
+ *   &lt;file path="downloads/" action="list"/&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Process each file -->
- * <loop item="filename">
+ * &lt;!-- Process each file --&gt;
+ * &lt;loop item="filename"&gt;
  *   ${fileList}
  *   
- *   <file path="downloads/${filename}" action="read"/>
- * </loop>
- * </config>
+ *   &lt;file path="downloads/${filename}" action="read"/&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 8: List with filter (wildcard pattern)</h4>
+ * <h3>Example 8: List with filter (wildcard pattern)</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- List only .xml files -->
- * <def var="xmlFiles">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- List only .xml files --&gt;
+ * &lt;def var="xmlFiles"&gt;
  *   <file path="configs/" 
  *         action="list" 
  *         listfilter="*.xml"
  *         listfiles="true"
  *         listdirs="false"/>
- * </def>
- * </config>
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 9: Recursive directory listing</h4>
+ * <h3>Example 9: Recursive directory listing</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- List all Java files recursively -->
- * <def var="javaFiles">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- List all Java files recursively --&gt;
+ * &lt;def var="javaFiles"&gt;
  *   <file path="src/" 
  *         action="list"
  *         listfilter="*.java"
  *         listrecursive="true"/>
- * </def>
- * </config>
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>File Paths</h3>
@@ -288,9 +288,8 @@ import java.util.regex.PatternSyntaxException;
  * 
  * <h3>Directory Requirements</h3>
  * <p>
- * When writing files, the target's parent directory must already exist.
- * The file processor does not create missing parent directories; a write to a
- * path whose parent does not exist fails without creating that directory chain.
+ * Write and append call {@code File.mkdirs()} on the parent path before staging content.
+ * Listing and reading still require the target path to exist.
  * </p>
  * 
  * <h3>List Filter Wildcards</h3>
@@ -308,76 +307,77 @@ import java.util.regex.PatternSyntaxException;
  *   <li><strong>Write safety:</strong> Write action overwrites existing files without warning</li>
  *   <li><strong>Append behavior:</strong> Creates file if it doesn't exist</li>
  *   <li><strong>Binary vs Text:</strong> Use {@code type="binary"} for images, ZIPs, PDFs to avoid corruption</li>
+ *   <li><strong>Binary read:</strong> {@code action="read"} with {@code type="binary"} currently returns {@link EmptyVariable}</li>
  *   <li><strong>Performance:</strong> Large files are read entirely into memory - consider file size</li>
  *   <li><strong>Thread safety:</strong> Multiple threads can write to different files safely</li>
  * </ul>
  * 
  * <h3>Common Patterns</h3>
  * 
- * <h4>Pattern 1: Scrape and save HTML pages</h4>
+ * <h3>Pattern 1: Scrape and save HTML pages</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="pageNum" index="i" maxloops="10">
- *   <def var="urls">1,2,3,4,5,6,7,8,9,10</def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;loop item="pageNum" index="i" maxloops="10"&gt;
+ *   &lt;def var="urls"&gt;1,2,3,4,5,6,7,8,9,10&lt;/def&gt;
  *   
- *   <def var="html">
- *     <http url="https://example.com/page/${pageNum}"/>
- *   </def>
+ *   &lt;def var="html"&gt;
+ *     &lt;http url="https://example.com/page/${pageNum}"/&gt;
+ *   &lt;/def&gt;
  *   
- *   <file path="pages/page-${pageNum}.html" action="write">
+ *   &lt;file path="pages/page-${pageNum}.html" action="write"&gt;
  *     ${html}
- *   </file>
- * </loop>
- * </config>
+ *   &lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Pattern 2: Download all images from a page</h4>
+ * <h3>Pattern 2: Download all images from a page</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="imageUrls">
- *   <xpath expression="//img/@src">
- *     <html-to-xml>
- *       <http url="https://example.com"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="imageUrls"&gt;
+ *   &lt;xpath expression="//img/@src"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <loop item="url" index="i">
+ * &lt;loop item="url" index="i"&gt;
  *   ${imageUrls}
  *   
- *   <file path="images/image-${i}.jpg" action="write" type="binary">
- *     <http url="${url}"/>
- *   </file>
- * </loop>
- * </config>
+ *   &lt;file path="images/image-${i}.jpg" action="write" type="binary"&gt;
+ *     &lt;http url="${url}"/&gt;
+ *   &lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Pattern 3: Export to CSV file</h4>
+ * <h3>Pattern 3: Export to CSV file</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Write CSV header -->
- * <file path="products.csv" action="write">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Write CSV header --&gt;
+ * &lt;file path="products.csv" action="write"&gt;
  *   ID,Name,Price
- * </file>
+ * &lt;/file&gt;
  * 
- * <!-- Append each product -->
- * <loop item="product">
- *   <xpath expression="//product">
- *     <http url="https://api.example.com/products"/>
- *   </xpath>
+ * &lt;!-- Append each product --&gt;
+ * &lt;loop item="product"&gt;
+ *   &lt;xpath expression="//product"&gt;
+ *     &lt;http url="https://api.example.com/products"/&gt;
+ *   &lt;/xpath&gt;
  *   
- *   <def var="id"><xpath expression="@id"/></def>
- *   <def var="name"><xpath expression="name/text()"/></def>
- *   <def var="price"><xpath expression="price/text()"/></def>
+ *   &lt;def var="id"&gt;&lt;xpath expression="@id"/&gt;&lt;/def&gt;
+ *   &lt;def var="name"&gt;&lt;xpath expression="name/text()"/&gt;&lt;/def&gt;
+ *   &lt;def var="price"&gt;&lt;xpath expression="price/text()"/&gt;&lt;/def&gt;
  *   
- *   <file path="products.csv" action="append">
+ *   &lt;file path="products.csv" action="append"&gt;
  *     ${id},${name},${price}
- *   </file>
- * </loop>
- * </config>
+ *   &lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Related Processors</h3>
@@ -416,98 +416,198 @@ public class FilePlugin extends AbstractPlugin {
      * <p>Standalone plugin - provides file system operations (read, write, append, list).</p>
      */
     public static class FilePluginMetadata implements VisualPluginMetadata {
+            /**
+                        * Returns the catalog identifier for this processor.
+                        *
+                        * @return stable plugin id
+                        */
             @Override
             public String getId() {
                 return "file";
             }
 
+            /**
+                        * Returns the display name shown in tooling.
+                        *
+                        * @return human-readable plugin name
+                        */
             @Override
             public String getName() {
             return "File";
             }
 
+            /**
+                        * Returns the metadata schema version string.
+                        *
+                        * @return metadata version
+                        */
             @Override
             public String getVersion() {
             return "2.3.0";
             }
 
+            /**
+                        * Returns a summary of what this processor does at runtime.
+                        *
+                        * @return plugin description for catalogs
+                        */
             @Override
             public String getDescription() {
             return "Provides file system operations: read files, write/append content, and list directories. Supports both text and binary files with full character encoding support. Essential for saving scraped data and loading configuration files.";
             }
 
+            /**
+                        * Returns the documented author of this processor.
+                        *
+                        * @return author name
+                        */
             @Override
             public String getAuthor() {
                 return "Web-Harvest Team";
             }
 
+            /**
+                        * Returns the palette category from the {@link CorePlugin} annotation when present..
+                        *
+                        * @return category label
+                        */
             @Override
         public String getCategory() {
             CorePlugin annotation = FilePlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Storage";
         }
 
+            /**
+                        * Returns search tags associated with this processor.
+                        *
+                        * @return tag array (never {@code null})
+                        */
             @Override
             public String[] getTags() {
             return new String[]{"core", "file", "filesystem", "read", "write", "list", "storage", "io"};
             }
 
+            /**
+                        * Returns plugin dependency identifiers required before use.
+                        *
+                        * @return dependency ids (empty when none)
+                        */
             @Override
             public String[] getDependencies() {
                 return new String[0];
             }
 
+            /**
+                        * Returns the fully qualified implementation class name.
+                        *
+                        * @return plugin class name
+                        */
             @Override
             public String getClassName() {
                 return FilePlugin.class.getName();
             }
 
+            /**
+                        * Reports whether this processor belongs to the core schema.
+                        *
+                        * @return {@code true} for core plugins
+                        */
             @Override
             public boolean isCorePlugin() {
                 return true;
             }
 
+            /**
+                        * Returns the local XML element name for this processor.
+                        *
+                        * @return element name
+                        */
             @Override
             public String getElementName() {
                 return "file";
             }
 
+            /**
+                        * Returns the XML namespace URI for this core element.
+                        *
+                        * @return core schema namespace
+                        */
             @Override
             public String getNamespace() {
                 return "http://org.webharvest/schema/2.1/core";
             }
 
+            /**
+                        * Returns the configuration schema for this processor element.
+                        *
+                        * @return attribute and body schema
+                        */
             @Override
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return configuration schema
+     */
             public PluginConfigurationSchema getConfigurationSchema() {
             return new FilePluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+                * Returns the Font Awesome icon class for visual tooling.
+                *
+                * @return icon css classes
+                */
         @Override
         public String getIcon() {
             return "fas fa-file";
         }
         
+        /**
+                * Returns the accent color used when rendering this node.
+                *
+                * @return hex color value
+                */
         @Override
         public String getColor() {
             return "#6366F1"; // Indigo for file system operations
         }
         
+        /**
+                * Returns the palette group label for this processor.
+                *
+                * @return UI group name
+                */
         @Override
         public String getGroup() {
             return "File System";
         }
         
+        /**
+                * Returns the default diagram width for this processor.
+                *
+                * @return width in pixels
+                */
         @Override
         public int getDefaultWidth() {
             return 220;
         }
         
+        /**
+                * Returns the default diagram height for this processor.
+                *
+                * @return height in pixels
+                */
         @Override
         public int getDefaultHeight() {
             return 140;
         }
         
+        /**
+                * Describes optional input ports for visual metadata consumers.
+                *
+                * @return configured input ports (may be empty)
+                */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -516,6 +616,11 @@ public class FilePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Describes output ports exposed by this processor in tooling.
+                *
+                * @return configured output ports
+                */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -523,16 +628,31 @@ public class FilePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Returns the primary port type for this processor node.
+                *
+                * @return port type constant
+                */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+                * Returns hover text for design surfaces.
+                *
+                * @return tooltip summary
+                */
         @Override
         public String getTooltip() {
             return "Provides file system operations: read files, write/append content, and list directories. Supports both text and binary files with full character encoding support. Essential for saving scraped data and loading configuration files.";
         }
         
+        /**
+                * Returns editor shortcuts associated with this processor.
+                *
+                * @return shortcut definitions (may be empty)
+                */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -540,6 +660,11 @@ public class FilePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Returns accessibility hints for assistive tooling.
+                *
+                * @return accessibility metadata
+                */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -549,16 +674,31 @@ public class FilePlugin extends AbstractPlugin {
             );
         }
         
+        /**
+                * Returns external service links for integration metadata.
+                *
+                * @return linked service entries (empty when none)
+                */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+                * Returns parent element requirements for detail plugins.
+                *
+                * @return parent relationship, or {@code null} when standalone
+                */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+                * Returns the visual-metadata child allow-list (not the XML body schema).
+                *
+                * @return allowed child plugin ids (empty array here)
+                */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins (for content generation)
@@ -569,418 +709,828 @@ public class FilePlugin extends AbstractPlugin {
      * Configuration schema for FilePlugin.
      */
     public static class FilePluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+                * Returns attribute definitions supported by this element.
+                *
+                * @return attribute definition array
+                */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the file element";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "path";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "Path to the file or directory";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return true;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.FILE_PATH;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "action";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "File operation to perform (read, write, append, list)";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.ENUM;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return "read";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"read", "write", "append", "list"};
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "type";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "File type (text, binary)";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.ENUM;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return "text";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"text", "binary"};
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "charset";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "Character encoding for text files";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return "UTF-8";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "listfilter";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "Filter pattern for listing files (supports * and ? wildcards)";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.REGEX;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return "";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "listfiles";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "Whether to include files in listing";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.BOOLEAN;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return "true";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"true", "false"};
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "listdirs";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "Whether to include directories in listing";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.BOOLEAN;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return "true";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"true", "false"};
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "listrecursive";
                     }
 
+                    /**
+                                        * Returns a summary of what this processor does at runtime.
+                                        *
+                                        * @return plugin description for catalogs
+                                        */
                     @Override
                     public String getDescription() {
                         return "Whether to list files recursively";
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.BOOLEAN;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return "false";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"true", "false"};
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
@@ -989,6 +1539,12 @@ public class FilePlugin extends AbstractPlugin {
             };
         }
 
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -999,36 +1555,72 @@ public class FilePlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+                * Returns the metadata schema version string.
+                *
+                * @return metadata version
+                */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+                * Reports whether this element may contain nested body processors or text.
+                *
+                * @return {@code true} when a body is allowed
+                */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+                * Returns required nested element names, if any.
+                *
+                * @return required sub-element names (may be empty)
+                */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+                * Returns allowed nested element names from the configuration schema.
+                *
+                * @return allowed sub-element names
+                */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins (for content generation)
         }
 
+        /**
+                * Returns optional XML attribute names.
+                *
+                * @return optional attribute names
+                */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id", "action", "type", "charset", "listfilter", "listfiles", "listdirs", "listrecursive"};
         }
 
+        /**
+                * Returns required XML attribute names.
+                *
+                * @return required attribute names
+                */
         @Override
         public String[] getRequiredAttributes() {
             return new String[]{"path"};
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -1073,15 +1665,37 @@ public class FilePlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new FilePluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new FilePluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Dispatches read, write, append, or list actions for a path under the injected working directory.
+     * Write and append evaluate body content; list returns newline-separated names; read returns
+     * {@link org.webharvest.runtime.variables.NodeVariable} text or {@link EmptyVariable} when missing.
+     * Binary read currently returns {@link EmptyVariable}.
+     *
+     * @param context execution scope for templates and body evaluation
+     * @return file content, directory listing, or {@link EmptyVariable} on empty path or handled failures
+     * @throws InterruptedException when interrupted during I/O or body execution
+     * @throws org.webharvest.exception.FileException on write failures and some I/O errors
+     * @throws org.webharvest.exception.ScraperExecutionExitException when body execution exits
+     */
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.info("FilePlugin.doExecute: START");
         PluginConfiguration config = getConfiguration();
@@ -1508,6 +2122,12 @@ public class FilePlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Initializes runtime state from configuration.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -1515,6 +2135,12 @@ public class FilePlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Validates configuration; rejects null configuration and invalid attribute values.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {

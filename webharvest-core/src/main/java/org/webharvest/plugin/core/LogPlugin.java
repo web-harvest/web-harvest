@@ -59,78 +59,78 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: Basic Progress Logging</h4>
+ * <h3>Example 1: Basic Progress Logging</h3>
  * <pre>{@code
- * <config>
- *     <loop item="url" index="i">
- *         <list>
- *             <template>https://page1.com</template>
- *             <template>https://page2.com</template>
- *             <template>https://page3.com</template>
- *         </list>
+ * &lt;config&gt;
+ *     &lt;loop item="url" index="i"&gt;
+ *         &lt;list&gt;
+ *             &lt;template&gt;https://page1.com&lt;/template&gt;
+ *             &lt;template&gt;https://page2.com&lt;/template&gt;
+ *             &lt;template&gt;https://page3.com&lt;/template&gt;
+ *         &lt;/list&gt;
  *         
- *         <log>Processing page ${i}: ${url}</log>
+ *         &lt;log&gt;Processing page ${i}: ${url}&lt;/log&gt;
  *         
- *         <var-def name="response">
- *             <http url="${url}"/>
- *         </var-def>
- *     </loop>
- * </config>
+ *         &lt;var-def name="response"&gt;
+ *             &lt;http url="${url}"/&gt;
+ *         &lt;/var-def&gt;
+ *     &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 2: Error Logging</h4>
+ * <h3>Example 2: Error Logging</h3>
  * <pre>{@code
- * <config>
- *     <try>
- *         <var-def name="data">
- *             <http url="https://api.example.com/data"/>
- *         </var-def>
- *     </try>
- *     <catch>
- *         <log dest="err">ERROR: Failed to fetch data - ${sys.exception}</log>
- *         <log dest="err">Timestamp: ${sys.currentTime()}</log>
- *     </catch>
- * </config>
+ * &lt;config&gt;
+ *     &lt;try&gt;
+ *         &lt;var-def name="data"&gt;
+ *             &lt;http url="https://api.example.com/data"/&gt;
+ *         &lt;/var-def&gt;
+ *     &lt;/try&gt;
+ *     &lt;catch&gt;
+ *         &lt;log dest="err"&gt;ERROR: Failed to fetch data - ${sys.exception}&lt;/log&gt;
+ *         &lt;log dest="err"&gt;Timestamp: ${sys.currentTime()}&lt;/log&gt;
+ *     &lt;/catch&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 3: Debug Information</h4>
+ * <h3>Example 3: Debug Information</h3>
  * <pre>{@code
- * <config>
- *     <log>Starting scraper...</log>
+ * &lt;config&gt;
+ *     &lt;log&gt;Starting scraper...&lt;/log&gt;
  *     
- *     <var-def name="page">
- *         <http url="https://example.com"/>
- *     </var-def>
+ *     &lt;var-def name="page"&gt;
+ *         &lt;http url="https://example.com"/&gt;
+ *     &lt;/var-def&gt;
  *     
- *     <log>Page fetched: ${sys.length(page)} bytes</log>
+ *     &lt;log&gt;Page fetched: ${sys.length(page)} bytes&lt;/log&gt;
  *     
- *     <var-def name="title">
- *         <xpath type="css" expression="title">
- *             <html-to-xml>${page}</html-to-xml>
- *         </xpath>
- *     </var-def>
+ *     &lt;var-def name="title"&gt;
+ *         &lt;xpath type="css" expression="title"&gt;
+ *             &lt;html-to-xml&gt;${page}&lt;/html-to-xml&gt;
+ *         &lt;/xpath&gt;
+ *     &lt;/var-def&gt;
  *     
- *     <log>Title extracted: ${title}</log>
- *     <log>Scraper completed successfully!</log>
- * </config>
+ *     &lt;log&gt;Title extracted: ${title}&lt;/log&gt;
+ *     &lt;log&gt;Scraper completed successfully!&lt;/log&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 4: Conditional Logging</h4>
+ * <h3>Example 4: Conditional Logging</h3>
  * <pre>{@code
- * <config>
- *     <var-def name="count">
- *         <xpath expression="count(//item)">
- *             <html-to-xml>${response}</html-to-xml>
- *         </xpath>
- *     </var-def>
+ * &lt;config&gt;
+ *     &lt;var-def name="count"&gt;
+ *         &lt;xpath expression="count(//item)"&gt;
+ *             &lt;html-to-xml&gt;${response}&lt;/html-to-xml&gt;
+ *         &lt;/xpath&gt;
+ *     &lt;/var-def&gt;
  *     
- *     <if condition="${count > 0}">
- *         <log>Found ${count} items to process</log>
- *     </if>
- *     <else>
- *         <log dest="err">WARNING: No items found!</log>
- *     </else>
- * </config>
+ *     &lt;if condition="${count &gt; 0}">
+ *         &lt;log&gt;Found ${count} items to process&lt;/log&gt;
+ *     &lt;/if&gt;
+ *     &lt;else&gt;
+ *         &lt;log dest="err"&gt;WARNING: No items found!&lt;/log&gt;
+ *     &lt;/else&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Best Practices</h3>
@@ -196,15 +196,22 @@ import org.webharvest.runtime.variables.Variable;
  * </p>
  * 
  * <pre>{@code
- * <!-- Log AND store the message -->
- * <var-def name="status">
- *     <log>Processing completed at ${sys.currentTime()}</log>
- * </var-def>
+ * &lt;!-- Log AND store the message --&gt;
+ * &lt;var-def name="status"&gt;
+ *     &lt;log&gt;Processing completed at ${sys.currentTime()}&lt;/log&gt;
+ * &lt;/var-def&gt;
  * }</pre>
  * 
- * @author Robert Bala (TDD implementation based on original concept by zsombor)
+ * <h3>Return Value</h3>
+ * <p>
+ * Writes the evaluated body to {@code System.out} or {@code System.err} based on {@code dest}
+ * (default {@code out}). Returns a {@link NodeVariable} holding the message when body content
+ * is non-empty; otherwise {@link EmptyVariable}.
+ * </p>
+ *
+ * @author WebHarvest Team
+ * @version 2.2.0
  * @since 2.2.0
- * Historical related type: {@code EchoPlugin}.
  */
 @CorePlugin(
     elementName = "log",
@@ -218,6 +225,12 @@ public class LogPlugin extends AbstractPlugin {
     
     private String dest;
 
+    /**
+     * Validates configuration; rejects null configuration and invalid attribute values.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -232,6 +245,12 @@ public class LogPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Initializes runtime state from configuration.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         this.dest = configuration.getProperty("dest");
@@ -242,6 +261,13 @@ public class LogPlugin extends AbstractPlugin {
         LOGGER.debug("LogPlugin initialized: dest={}", this.dest);
     }
 
+    /**
+     * Executes the processor against the current scope.
+     *
+     * @param context execution scope
+     * @return processor result variable
+     * @throws InterruptedException when execution is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         // Read inline XML text first, then execute nested body plugins if present.
@@ -283,98 +309,198 @@ public class LogPlugin extends AbstractPlugin {
      * <p>Standalone plugin - writes text to standard output (stdout) or standard error (stderr).</p>
      */
     public static class LogPluginMetadata implements VisualPluginMetadata {
+        /**
+                * Returns the catalog identifier for this processor.
+                *
+                * @return stable plugin id
+                */
         @Override
         public String getId() {
             return "log";
         }
 
+        /**
+                * Returns the display name shown in tooling.
+                *
+                * @return human-readable plugin name
+                */
         @Override
         public String getName() {
             return "Log";
         }
 
+        /**
+                * Returns the metadata schema version string.
+                *
+                * @return metadata version
+                */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+                * Returns a summary of what this processor does at runtime.
+                *
+                * @return plugin description for catalogs
+                */
         @Override
         public String getDescription() {
             return "Writes text to standard output (stdout) or standard error (stderr). Essential for debugging, progress monitoring, and integration with CI/CD pipelines. Supports variable interpolation in messages.";
         }
 
+        /**
+                * Returns the documented author of this processor.
+                *
+                * @return author name
+                */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+                * Returns the palette category from the {@link CorePlugin} annotation when present..
+                *
+                * @return category label
+                */
         @Override
         public String getCategory() {
             CorePlugin annotation = LogPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Utilities";
         }
 
+        /**
+                * Returns search tags associated with this processor.
+                *
+                * @return tag array (never {@code null})
+                */
         @Override
         public String[] getTags() {
             return new String[]{"core", "log", "output", "debug", "console", "utility", "monitoring"};
         }
 
+        /**
+                * Returns plugin dependency identifiers required before use.
+                *
+                * @return dependency ids (empty when none)
+                */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+                * Returns the fully qualified implementation class name.
+                *
+                * @return plugin class name
+                */
         @Override
         public String getClassName() {
             return LogPlugin.class.getName();
         }
 
+        /**
+                * Reports whether this processor belongs to the core schema.
+                *
+                * @return {@code true} for core plugins
+                */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+                * Returns the local XML element name for this processor.
+                *
+                * @return element name
+                */
         @Override
         public String getElementName() {
             return "log";
         }
 
+        /**
+                * Returns the XML namespace URI for this core element.
+                *
+                * @return core schema namespace
+                */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+                * Returns the configuration schema for this processor element.
+                *
+                * @return attribute and body schema
+                */
         @Override
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return configuration schema
+     */
         public PluginConfigurationSchema getConfigurationSchema() {
             return new LogPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+                * Returns the Font Awesome icon class for visual tooling.
+                *
+                * @return icon css classes
+                */
         @Override
         public String getIcon() {
             return "fas fa-file-alt";
         }
         
+        /**
+                * Returns the accent color used when rendering this node.
+                *
+                * @return hex color value
+                */
         @Override
         public String getColor() {
             return "#6B7280"; // Gray for utility plugins
         }
         
+        /**
+                * Returns the palette group label for this processor.
+                *
+                * @return UI group name
+                */
         @Override
         public String getGroup() {
             return "Utility";
         }
         
+        /**
+                * Returns the default diagram width for this processor.
+                *
+                * @return width in pixels
+                */
         @Override
         public int getDefaultWidth() {
             return 200;
         }
         
+        /**
+                * Returns the default diagram height for this processor.
+                *
+                * @return height in pixels
+                */
         @Override
         public int getDefaultHeight() {
             return 100;
         }
         
+        /**
+                * Describes optional input ports for visual metadata consumers.
+                *
+                * @return configured input ports (may be empty)
+                */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -382,21 +508,41 @@ public class LogPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Describes output ports exposed by this processor in tooling.
+                *
+                * @return configured output ports
+                */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[0]; // No output - writes to console
         }
         
+        /**
+                * Returns the primary port type for this processor node.
+                *
+                * @return port type constant
+                */
         @Override
         public PortType getPortType() {
             return PortType.STRING;
         }
         
+        /**
+                * Returns hover text for design surfaces.
+                *
+                * @return tooltip summary
+                */
         @Override
         public String getTooltip() {
             return "Writes text to standard output (stdout) or standard error (stderr). Essential for debugging, progress monitoring, and integration with CI/CD pipelines. Supports variable interpolation in messages.";
         }
         
+        /**
+                * Returns editor shortcuts associated with this processor.
+                *
+                * @return shortcut definitions (may be empty)
+                */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -404,6 +550,11 @@ public class LogPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Returns accessibility hints for assistive tooling.
+                *
+                * @return accessibility metadata
+                */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -413,16 +564,31 @@ public class LogPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+                * Returns external service links for integration metadata.
+                *
+                * @return linked service entries (empty when none)
+                */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+                * Returns parent element requirements for detail plugins.
+                *
+                * @return parent relationship, or {@code null} when standalone
+                */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+                * Returns the visual-metadata child allow-list (not the XML body schema).
+                *
+                * @return allowed child plugin ids (empty array here)
+                */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins for message generation
@@ -433,50 +599,100 @@ public class LogPlugin extends AbstractPlugin {
      * Configuration schema for LogPlugin.
      */
     public static class LogPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+                * Returns attribute definitions supported by this element.
+                *
+                * @return attribute definition array
+                */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the display name shown in tooling.
+                                        *
+                                        * @return human-readable plugin name
+                                        */
                     @Override
                     public String getName() {
                         return "dest";
                     }
 
+                            /**
+                                                        * Returns the attribute value type.
+                                                        *
+                                                        * @return attribute type
+                                                        */
                             @Override
                             public AttributeType getType() {
                                 return AttributeType.STRING;
                             }
 
+                            /**
+                                                        * Reports whether the attribute must be present on the element.
+                                                        *
+                                                        * @return {@code true} when required
+                                                        */
                             @Override
                             public boolean isRequired() {
                                 return false;
                             }
 
+                            /**
+                                                        * Returns the default attribute value when omitted.
+                                                        *
+                                                        * @return default value or {@code null} when none
+                                                        */
                             @Override
                             public String getDefaultValue() {
                                 return "out";
                             }
 
+                            /**
+                                                        * Returns a summary of what this processor does at runtime.
+                                                        *
+                                                        * @return plugin description for catalogs
+                                                        */
                             @Override
                             public String getDescription() {
                                 return "Destination: 'out' for stdout, 'err' for stderr";
                             }
 
+                            /**
+                                                        * Returns enumerated allowed values when the attribute is restricted.
+                                                        *
+                                                        * @return allowed values or {@code null} when unrestricted
+                                                        */
                             @Override
                             public String[] getAllowedValues() {
                                 return new String[]{"out", "err"};
                             }
 
+                            /**
+                                                        * Returns the minimum numeric constraint, if applicable.
+                                                        *
+                                                        * @return min value or {@code null} when not constrained
+                                                        */
                             @Override
                             public Number getMinValue() {
                                 return null;
                             }
 
+                            /**
+                                                        * Returns the maximum numeric constraint, if applicable.
+                                                        *
+                                                        * @return max value or {@code null} when not constrained
+                                                        */
                             @Override
                             public Number getMaxValue() {
                                 return null;
                             }
 
+                            /**
+                                                        * Returns a validation pattern for string attributes, if any.
+                                                        *
+                                                        * @return pattern or {@code null} when not used
+                                                        */
                             @Override
                             public String getPattern() {
                                 return null;
@@ -485,6 +701,12 @@ public class LogPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -495,36 +717,72 @@ public class LogPlugin extends AbstractPlugin {
             return null;
         }
         
+        /**
+                * Returns required XML attribute names.
+                *
+                * @return required attribute names
+                */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+                * Returns optional XML attribute names.
+                *
+                * @return optional attribute names
+                */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"dest"};
         }
 
+        /**
+                * Returns allowed nested element names from the configuration schema.
+                *
+                * @return allowed sub-element names
+                */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins for message generation
         }
 
+        /**
+                * Returns required nested element names, if any.
+                *
+                * @return required sub-element names (may be empty)
+                */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+                * Reports whether this element may contain nested body processors or text.
+                *
+                * @return {@code true} when a body is allowed
+                */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+                * Returns the metadata schema version string.
+                *
+                * @return metadata version
+                */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -533,13 +791,22 @@ public class LogPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new LogPluginMetadata();
     }
     
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new LogPluginMetadata().getConfigurationSchema();
     }
 }
-
