@@ -65,203 +65,126 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * While loop processor - repeats execution while condition remains true.
- * 
+ * Conditional iteration processor - repeats body execution while a boolean condition holds.
+ *
  * <p>
- * The {@code <while>} processor executes its body content repeatedly as long as the
- * specified condition evaluates to true. Unlike {@code <loop>}, which iterates over
- * a collection, {@code <while>} continues until a condition becomes false or maxloops
- * limit is reached.
+ * The {@code &lt;while&gt;} processor evaluates its condition before each iteration,
+ * runs child processors in the body while the condition is true and iteration limits
+ * allow, and aggregates body results across iterations. Unlike {@code &lt;loop&gt;},
+ * which walks a collection, {@code &lt;while&gt;} is intended for pagination,
+ * polling, and other stop-when conditions.
  * </p>
- * 
- * <h2>Bug #19 Fix: Memory Leak Prevention (v2.2.0)</h2>
+ *
+ * <h2>Condition attributes and evaluation</h2>
  * <p>
- * <strong>Problem:</strong> Variables created inside while loop body accumulated in memory,
- * causing {@code OutOfMemoryError} during long-running loops (pagination, API polling).
+ * At runtime, the {@code test} attribute is read first; when absent or empty,
+ * {@code condition} is used for backward compatibility (schema metadata still lists
+ * {@code condition} as required). The attribute value is expanded with
+ * {@link org.webharvest.runtime.templaters.BaseTemplater}, then evaluated with the
+ * context scripting engine. A {@link Boolean} result is used directly; other
+ * non-null values are interpreted via
+ * {@link org.webharvest.utils.CommonUtil#isBooleanTrue(String)}. When the initial
+ * evaluation throws, the implementation falls back to string truthiness on the
+ * templated value. After each body iteration the condition is re-evaluated; a
+ * re-evaluation failure stops the loop (condition treated as false). An empty or
+ * whitespace-only condition typically yields no iterations.
  * </p>
+ *
+ * <h2>Iteration and safety limits</h2>
  * <p>
- * <strong>Solution:</strong> Each while iteration now executes in a nested {@link DynamicScopeContext}.
- * Temporary variables are automatically cleaned up after each iteration, preventing memory leaks
- * in long-running loops.
+ * {@code maxloops} limits iterations: parsed as a number with default {@code 1000}
+ * when omitted or non-numeric. The effective cap is
+ * {@code Math.max(0, Math.min(parsedMax, 10000))}. Schema validation accepts
+ * {@code maxloops} only in {@code 1}..{@code 1000000} when present. When the
+ * condition literal is {@code true} (case-insensitive) and {@code maxloops} is not
+ * set on the element, the loop stops after one iteration to avoid an unbounded
+ * literal-true spin.
  * </p>
+ *
+ * <h2>Index variable lifecycle</h2>
  * <p>
- * <strong>Impact:</strong> Can now safely run while loops with 10,000+ iterations without memory issues.
- * Particularly important for pagination scenarios where loop runs until "hasNextPage" becomes false.
+ * Optional {@code index} names a zero-based counter in the parent scope: set to
+ * {@code 0} before the loop, shadowed inside each nested iteration scope during
+ * body execution, then advanced in the parent scope after each iteration completes.
  * </p>
- * 
+ *
+ * <h2>Nested scope and memory (Bug #19)</h2>
+ * <p>
+ * Each iteration runs inside
+ * {@link DynamicScopeContext#executeWithinNewContext(java.util.concurrent.Callable)}
+ * so temporary variables from the body are discarded after that iteration.
+ * </p>
+ *
+ * <h2>Result aggregation and {@code empty}</h2>
+ * <p>
+ * When {@code empty} is false (default), each iteration's body result is flattened
+ * with {@link Variable#toList()} into a {@link ListVariable}. When {@code empty} is
+ * true, body output is not collected and {@link EmptyVariable} is returned.
+ * An empty aggregate yields {@link EmptyVariable}.
+ * </p>
+ *
+ * <h2>Exceptions and interruption</h2>
+ * <p>
+ * {@link org.webharvest.exception.ScraperExecutionExitException} propagates unchanged
+ * (for example {@code &lt;exit&gt;} from the body). {@link InterruptedException} restores
+ * the interrupt flag and propagates.
+ * </p>
+ *
+ * <h2>Usage Examples</h2>
+ *
+ * <h3>Example 1: Pagination until a flag becomes false</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="hasNextPage" value="true"/&gt;
+ * &lt;while test="${hasNextPage}" maxloops="20"&gt;
+ *   ...
+ * &lt;/while&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Example 2: Legacy {@code condition} attribute</h3>
+ * <pre>{@code
+ * &lt;while condition="${retryCount &lt; 3}" maxloops="3" index="i"&gt;
+ *   ...
+ * &lt;/while&gt;
+ * }</pre>
+ *
  * <h3>Parameters</h3>
  * <ul>
- *   <li><strong>condition (or test):</strong> Boolean expression evaluated before each iteration</li>
- *   <li><strong>index:</strong> Variable name for 0-based iteration counter (optional)</li>
- *   <li><strong>maxloops:</strong> Safety limit to prevent infinite loops (default: 100)</li>
- *   <li><strong>empty:</strong> Skip empty results if true (default: false)</li>
+ *   <li><strong>{@code test}</strong> (preferred) or <strong>{@code condition}</strong> — boolean expression evaluated each iteration</li>
+ *   <li><strong>{@code index}</strong> — optional variable name for 0-based iteration counter</li>
+ *   <li><strong>{@code maxloops}</strong> — iteration ceiling (runtime default 1000 when omitted; effective cap 10000)</li>
+ *   <li><strong>{@code empty}</strong> — when true, discard aggregated output (default false)</li>
+ *   <li><strong>{@code id}</strong> — optional element identifier</li>
  * </ul>
- * 
- * <h3>Usage Examples</h3>
- * 
- * <h4>Example 1: Pagination with has-next indicator</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="hasNextPage" value="true"/>
- * <def var="page" value="1"/>
- * 
- * <while condition="${hasNextPage}" maxloops="20">
- *   <def var="response">
- *     <http url="https://api.example.com/products?page=${page}"/>
- *   </def>
- *   
- *   <!-- Check if there's a next page -->
- *   <def var="hasNextPage">
- *     <xpath expression="//pagination/hasNext/text()">
- *       <json-to-xml>${response}</json-to-xml>
- *     </xpath>
- *   </def>
- *   
- *   <!-- Increment page -->
- *   <def var="page">
- *     <script>parseInt(context.getVar("page")) + 1</script>
- *   </def>
- * </while>
- * </config>
- * }</pre>
- * 
- * <h4>Example 2: Retry logic with backoff</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="success" value="false"/>
- * <def var="retryCount" value="0"/>
- * 
- * <while condition="${!success && retryCount < 3}" maxloops="3">
- *   <def var="response">
- *     <http url="https://api.example.com/data"/>
- *   </def>
- *   
- *   <if condition="${!empty(response)}">
- *     <def var="success" value="true"/>
- *   </if>
- *   <else>
- *     <def var="retryCount">
- *       <script>parseInt(context.getVar("retryCount")) + 1</script>
- *     </def>
- *     <sleep time="1000"/>  <!-- Wait before retry -->
- *   </else>
- * </while>
- * </config>
- * }</pre>
- * 
- * <h4>Example 3: Process until specific value found</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="found" value="false"/>
- * 
- * <while condition="${!found}" maxloops="50" index="i">
- *   <def var="item">
- *     <http url="https://api.example.com/item/${i}"/>
- *   </def>
- *   
- *   <if condition="${item == 'TARGET'}">
- *     <def var="found" value="true"/>
- *   </if>
- * </while>
- * </config>
- * }</pre>
- * 
- * <h4>Example 4: Dynamic pagination (unknown page count)</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="hasMore" value="true"/>
- * <def var="offset" value="0"/>
- * 
- * <while test="${hasMore}" maxloops="100">
- *   <def var="data">
- *     <http url="https://api.example.com/items?offset=${offset}&limit=100"/>
- *   </def>
- *   
- *   <!-- Check if response has items -->
- *   <def var="itemCount">
- *     <xpath expression="count(//item)">
- *       <json-to-xml>${data}</json-to-xml>
- *     </xpath>
- *   </def>
- *   
- *   <if condition="${itemCount == '0'}">
- *     <def var="hasMore" value="false"/>
- *   </if>
- *   <else>
- *     <def var="offset">
- *       <script>parseInt(context.getVar("offset")) + 100</script>
- *     </def>
- *   </else>
- * </while>
- * </config>
- * }</pre>
- * 
- * <h3>Condition vs Loop</h3>
- * <table border="1">
- * <caption>while and loop use-case comparison</caption>
- *   <tr>
- *     <th>Use {@code <while>} when:</th>
- *     <th>Use {@code <loop>} when:</th>
- *   </tr>
- *   <tr>
- *     <td>Pagination with unknown page count</td>
- *     <td>Iterating over known collection</td>
- *   </tr>
- *   <tr>
- *     <td>Retry logic until success</td>
- *     <td>Processing list of URLs</td>
- *   </tr>
- *   <tr>
- *     <td>Search until item found</td>
- *     <td>Extract all items from XPath</td>
- *   </tr>
- *   <tr>
- *     <td>Continue while condition true</td>
- *     <td>Process each item in array</td>
- *   </tr>
- * </table>
- * 
- * <h3>Infinite Loop Protection</h3>
+ *
+ * <h3>Return Value</h3>
  * <p>
- * Always set {@code maxloops} to prevent infinite loops:
+ * {@link ListVariable} of aggregated body values when {@code empty} is false and at least
+ * one value was collected; otherwise {@link EmptyVariable}.
  * </p>
- * <pre>{@code
- * <!-- Safe: has limit -->
- * <while condition="${hasMore}" maxloops="100">
- *   ...
- * </while>
- * 
- * <!-- Dangerous: no explicit limit (defaults to 100) -->
- * <while condition="${true}">
- *   ...  <!-- Will stop after 100 iterations -->
- * </while>
- * }</pre>
- * 
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Condition evaluation:</strong> Re-evaluated before each iteration</li>
- *   <li><strong>Index variable:</strong> Auto-incremented, starts at 0</li>
- *   <li><strong>maxloops default:</strong> 100 iterations (safety measure)</li>
- *   <li><strong>Infinite loops:</strong> Set maxloops=-1 to disable limit (risky!)</li>
- *   <li><strong>test vs condition:</strong> Both attributes work (condition preferred)</li>
+ *   <li><strong>Configuration snapshot</strong> — plugin configuration is read once at the start of {@link #doExecute(DynamicScopeContext)} so nested scope cleanup cannot invalidate a second read.</li>
+ *   <li><strong>Schema vs runtime</strong> — {@code test} is the runtime-preferred attribute name but is not duplicated in {@link WhilePluginConfigurationSchema#getAttributeDefinitions()}.</li>
+ *   <li><strong>Child allow-list</strong> — {@link WhilePluginMetadata#getAllowedChildPlugins()} returns an empty array (any child in visual metadata); XML body children are governed by {@link WhilePluginConfigurationSchema#getAllowedSubElements()}</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <loop>} - Iterate over collections</li>
- *   <li>{@code <if>} - One-time conditional execution</li>
- *   <li>{@code <exit>} - Break out of while loop</li>
- *   <li>{@code <script>} - Complex condition logic</li>
+ *   <li>{@code &lt;loop&gt;} — iterate over collections</li>
+ *   <li>{@code &lt;if&gt;} — single-shot conditional execution</li>
+ *   <li>{@code &lt;exit&gt;} — leave the while loop</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
+ * @see LoopPlugin
  */
+
 @CorePlugin(
     elementName = "while",
     description = "While plugin that provides while loop functionality",
@@ -278,98 +201,193 @@ public class WhilePlugin extends AbstractPlugin {
      * <p>Master plugin - can contain any child plugins. Repeats execution while condition is true.</p>
      */
     public static class WhilePluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "while";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "While";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Repeats execution while condition remains true. Unlike loop which iterates over collections, while continues until condition becomes false or maxloops limit is reached. Essential for pagination, API polling, and conditional repetition.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = WhilePlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Control";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "while", "loop", "iteration", "condition", "control", "container", "master"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return WhilePlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "while";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new WhilePluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-redo";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#10B981"; // Green for control flow
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Control Flow";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 240;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 180;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -377,6 +395,11 @@ public class WhilePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -384,16 +407,31 @@ public class WhilePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Repeats execution while condition remains true. Unlike loop which iterates over collections, while continues until condition becomes false or maxloops limit is reached. Essential for pagination, API polling, and conditional repetition. Can contain any child plugins.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -401,6 +439,11 @@ public class WhilePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -410,21 +453,44 @@ public class WhilePlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return {@code null} because While is a standalone container processor
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         * An empty array means any nested processor may appear in tooling diagrams.
+         * XML body children are governed by
+         * {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         *
+         * @return allowed child plugin ids (empty array means unrestricted in visual metadata)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Empty array means can contain any child plugins
         }
 
+        /**
+         * Reports whether visual tooling should accept arbitrary nested children.
+         *
+         * @return {@code true} for this container processor
+         */
         @Override
         public boolean acceptsArbitraryChildren() {
             return true;
@@ -435,30 +501,60 @@ public class WhilePlugin extends AbstractPlugin {
      * Configuration schema for WhilePlugin.
      */
     public static class WhilePluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                         new PluginConfigurationSchema.AttributeDefinition() {
+                            /**
+                             * Returns the attribute name.
+                             *
+                             * @return attribute local name
+                             */
                             @Override
                             public String getName() {
                                 return "id";
                             }
 
+                            /**
+                             * Returns the attribute value type.
+                             *
+                             * @return attribute type
+                             */
                             @Override
                             public PluginConfigurationSchema.AttributeType getType() {
                                 return PluginConfigurationSchema.AttributeType.STRING;
                             }
 
+                            /**
+                             * Reports whether the attribute must be present on the element.
+                             *
+                             * @return {@code true} when required
+                             */
                             @Override
                             public boolean isRequired() {
                                 return false;
                             }
 
+                            /**
+                             * Returns the default attribute value when omitted.
+                             *
+                             * @return default value or {@code null} when none
+                             */
                             @Override
                             public String getDefaultValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns human-readable documentation for this attribute.
+                             *
+                             * @return attribute description
+                             */
                             @Override
                             public String getDescription() {
                                 return "Optional identifier for the while element";
@@ -469,42 +565,82 @@ public class WhilePlugin extends AbstractPlugin {
                                 return null;
                             }
 
+                            /**
+                             * Returns the minimum numeric constraint, if applicable.
+                             *
+                             * @return min value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMinValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns the maximum numeric constraint, if applicable.
+                             *
+                             * @return max value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMaxValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns a validation pattern for string attributes, if any.
+                             *
+                             * @return pattern or {@code null} when not used
+                             */
                             @Override
                             public String getPattern() {
                                 return null;
                             }
                         },
                         new PluginConfigurationSchema.AttributeDefinition() {
+                            /**
+                             * Returns the attribute name.
+                             *
+                             * @return attribute local name
+                             */
                             @Override
                             public String getName() {
                                 return "condition";
                             }
 
+                            /**
+                             * Returns the attribute value type.
+                             *
+                             * @return attribute type
+                             */
                             @Override
                             public PluginConfigurationSchema.AttributeType getType() {
                                 return PluginConfigurationSchema.AttributeType.STRING;
                             }
 
+                            /**
+                             * Reports whether the attribute must be present on the element.
+                             *
+                             * @return {@code true} when required
+                             */
                             @Override
                             public boolean isRequired() {
                                 return true;
                             }
 
+                            /**
+                             * Returns the default attribute value when omitted.
+                             *
+                             * @return default value or {@code null} when none
+                             */
                             @Override
                             public String getDefaultValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns human-readable documentation for this attribute.
+                             *
+                             * @return attribute description
+                             */
                             @Override
                             public String getDescription() {
                                 return "Condition to evaluate for loop continuation";
@@ -515,42 +651,82 @@ public class WhilePlugin extends AbstractPlugin {
                                 return null;
                             }
 
+                            /**
+                             * Returns the minimum numeric constraint, if applicable.
+                             *
+                             * @return min value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMinValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns the maximum numeric constraint, if applicable.
+                             *
+                             * @return max value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMaxValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns a validation pattern for string attributes, if any.
+                             *
+                             * @return pattern or {@code null} when not used
+                             */
                             @Override
                             public String getPattern() {
                                 return null;
                             }
                         },
                         new PluginConfigurationSchema.AttributeDefinition() {
+                            /**
+                             * Returns the attribute name.
+                             *
+                             * @return attribute local name
+                             */
                             @Override
                             public String getName() {
                                 return "index";
                             }
 
+                            /**
+                             * Returns the attribute value type.
+                             *
+                             * @return attribute type
+                             */
                             @Override
                             public PluginConfigurationSchema.AttributeType getType() {
                                 return PluginConfigurationSchema.AttributeType.STRING;
                             }
 
+                            /**
+                             * Reports whether the attribute must be present on the element.
+                             *
+                             * @return {@code true} when required
+                             */
                             @Override
                             public boolean isRequired() {
                                 return false;
                             }
 
+                            /**
+                             * Returns the default attribute value when omitted.
+                             *
+                             * @return default value or {@code null} when none
+                             */
                             @Override
                             public String getDefaultValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns human-readable documentation for this attribute.
+                             *
+                             * @return attribute description
+                             */
                             @Override
                             public String getDescription() {
                                 return "Variable name for loop index";
@@ -561,42 +737,82 @@ public class WhilePlugin extends AbstractPlugin {
                                 return null;
                             }
 
+                            /**
+                             * Returns the minimum numeric constraint, if applicable.
+                             *
+                             * @return min value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMinValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns the maximum numeric constraint, if applicable.
+                             *
+                             * @return max value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMaxValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns a validation pattern for string attributes, if any.
+                             *
+                             * @return pattern or {@code null} when not used
+                             */
                             @Override
                             public String getPattern() {
                                 return null;
                             }
                         },
                         new PluginConfigurationSchema.AttributeDefinition() {
+                            /**
+                             * Returns the attribute name.
+                             *
+                             * @return attribute local name
+                             */
                             @Override
                             public String getName() {
                                 return "maxloops";
                             }
 
+                            /**
+                             * Returns the attribute value type.
+                             *
+                             * @return attribute type
+                             */
                             @Override
                             public PluginConfigurationSchema.AttributeType getType() {
                                 return PluginConfigurationSchema.AttributeType.INTEGER;
                             }
 
+                            /**
+                             * Reports whether the attribute must be present on the element.
+                             *
+                             * @return {@code true} when required
+                             */
                             @Override
                             public boolean isRequired() {
                                 return false;
                             }
 
+                            /**
+                             * Returns the default attribute value when omitted.
+                             *
+                             * @return default value or {@code null} when none
+                             */
                             @Override
                             public String getDefaultValue() {
                                 return "1000";
                             }
 
+                            /**
+                             * Returns human-readable documentation for this attribute.
+                             *
+                             * @return attribute description
+                             */
                             @Override
                             public String getDescription() {
                                 return "Maximum number of loop iterations";
@@ -607,42 +823,82 @@ public class WhilePlugin extends AbstractPlugin {
                                 return null;
                             }
 
+                            /**
+                             * Returns the minimum numeric constraint, if applicable.
+                             *
+                             * @return min value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMinValue() {
                                 return 1;
                             }
 
+                            /**
+                             * Returns the maximum numeric constraint, if applicable.
+                             *
+                             * @return max value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMaxValue() {
                                 return 1000000;
                             }
 
+                            /**
+                             * Returns a validation pattern for string attributes, if any.
+                             *
+                             * @return pattern or {@code null} when not used
+                             */
                             @Override
                             public String getPattern() {
                                 return null;
                             }
                         },
                         new PluginConfigurationSchema.AttributeDefinition() {
+                            /**
+                             * Returns the attribute name.
+                             *
+                             * @return attribute local name
+                             */
                             @Override
                             public String getName() {
                                 return "empty";
                             }
 
+                            /**
+                             * Returns the attribute value type.
+                             *
+                             * @return attribute type
+                             */
                             @Override
                             public PluginConfigurationSchema.AttributeType getType() {
                                 return PluginConfigurationSchema.AttributeType.BOOLEAN;
                             }
 
+                            /**
+                             * Reports whether the attribute must be present on the element.
+                             *
+                             * @return {@code true} when required
+                             */
                             @Override
                             public boolean isRequired() {
                                 return false;
                             }
 
+                            /**
+                             * Returns the default attribute value when omitted.
+                             *
+                             * @return default value or {@code null} when none
+                             */
                             @Override
                             public String getDefaultValue() {
                                 return "false";
                             }
 
+                            /**
+                             * Returns human-readable documentation for this attribute.
+                             *
+                             * @return attribute description
+                             */
                             @Override
                             public String getDescription() {
                                 return "Whether to return empty result (true) or collect results (false)";
@@ -653,16 +909,31 @@ public class WhilePlugin extends AbstractPlugin {
                                 return new String[]{"true", "false"};
                             }
 
+                            /**
+                             * Returns the minimum numeric constraint, if applicable.
+                             *
+                             * @return min value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMinValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns the maximum numeric constraint, if applicable.
+                             *
+                             * @return max value or {@code null} when not constrained
+                             */
                             @Override
                             public Number getMaxValue() {
                                 return null;
                             }
 
+                            /**
+                             * Returns a validation pattern for string attributes, if any.
+                             *
+                             * @return pattern or {@code null} when not used
+                             */
                             @Override
                             public String getPattern() {
                                 return null;
@@ -671,6 +942,12 @@ public class WhilePlugin extends AbstractPlugin {
                     };
                 }
                 
+                /**
+                 * Looks up a single attribute definition by name.
+                 *
+                 * @param name attribute name
+                 * @return matching definition, or {@code null} when unknown
+                 */
                 @Override
                 public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
                     for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -681,36 +958,73 @@ public class WhilePlugin extends AbstractPlugin {
                     return null;
                 }
 
+                /**
+                 * Returns the metadata schema version string.
+                 *
+                 * @return metadata version
+                 */
                 @Override
                 public String getVersion() {
                     return "2.3.0";
                 }
 
+                /**
+                 * Reports whether this element may contain nested body processors or text.
+                 *
+                 * @return {@code true} when a body is allowed
+                 */
                 @Override
                 public boolean allowsBody() {
                     return true;
                 }
 
+                /**
+                 * Returns required nested element names, if any.
+                 *
+                 * @return required sub-element names (may be empty)
+                 */
                 @Override
                 public String[] getRequiredSubElements() {
                     return new String[0];
                 }
 
+                /**
+                 * Returns allowed nested element names from the configuration schema.
+                 * An empty array means any core child processor may appear in the XML body.
+                 *
+                 * @return allowed sub-element names
+                 */
                 @Override
                 public String[] getAllowedSubElements() {
                     return new String[0]; // Empty means can contain any child plugins
                 }
 
+                /**
+                 * Returns optional XML attribute names.
+                 *
+                 * @return optional attribute names
+                 */
                 @Override
                 public String[] getOptionalAttributes() {
                     return new String[]{"id", "index", "maxloops", "empty"};
                 }
 
+                /**
+                 * Returns required XML attribute names.
+                 *
+                 * @return required attribute names
+                 */
                 @Override
                 public String[] getRequiredAttributes() {
                     return new String[]{"condition"};
                 }
 
+                /**
+                 * Performs schema-level validation before execution.
+                 *
+                 * @param configuration configuration to validate
+                 * @throws PluginValidationException when configuration is invalid
+                 */
                 @Override
                 public void validate(PluginConfiguration configuration) throws PluginValidationException {
                     if (configuration == null) {
@@ -737,15 +1051,31 @@ public class WhilePlugin extends AbstractPlugin {
                 }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new WhilePluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for while attributes and executable body content.
+     *
+     * @return schema from {@link WhilePluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new WhilePluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates configuration and prepares the processor for execution.
+     *
+     * @param configuration parsed while element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -753,6 +1083,12 @@ public class WhilePlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Validates while attributes; allows empty condition (treated as false at runtime).
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is {@code null} or maxloops is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -778,6 +1114,14 @@ public class WhilePlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Runs the while loop: evaluates condition, executes body in nested scopes, aggregates results.
+     *
+     * @param context execution scope
+     * @return aggregated body results, or {@link EmptyVariable} when {@code empty} is true or no values collected
+     * @throws InterruptedException when a nested processor is interrupted
+     * @throws RuntimeException when plugin configuration is missing at execution time
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.debug("WhilePlugin.doExecute: START");
