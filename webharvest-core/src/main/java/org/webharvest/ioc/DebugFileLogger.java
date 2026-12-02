@@ -52,12 +52,12 @@ import com.google.inject.BindingAnnotation;
 public @interface DebugFileLogger {
 
     /**
-     * Logger's name
+     * Logger's name.
      */
     String NAME = "debugFileLogger";
 
     /**
-     * Logger's layout
+     * Logger's layout.
      */
     String LAYOUT = "%m\n";
 }
