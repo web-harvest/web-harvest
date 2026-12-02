@@ -55,6 +55,7 @@ import com.google.inject.Scope;
  *
  * Based on work by Matthias Treydte (waldheinz at gmail.com).
  *
+ * @param <AHT> attribute-holder type used as the backing store for scoped objects
  * @author Robert Bala
  * @author Piotr Dyraga
  * @since 2.1.0-SNAPSHOT
