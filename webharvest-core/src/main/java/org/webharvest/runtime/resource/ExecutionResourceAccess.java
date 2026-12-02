@@ -207,7 +207,10 @@ public interface ExecutionResourceAccess {
         CLOSE_FAILED,
         /** The drain budget expired before close dispatch; the resource is retained. */
         QUARANTINED,
-        /** Diagnostic-only state for a fatal error raised while draining a resource. */
+        /**
+         * Diagnostic-only state synthesized when a close failure is a fatal
+         * {@link Error}; the underlying ledger state remains CLOSE_FAILED.
+         */
         DRAIN_FAILED
     }
 }
