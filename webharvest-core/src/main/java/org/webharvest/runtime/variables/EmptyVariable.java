@@ -44,7 +44,10 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Empty variable.
+ * Canonical variable representing an empty value.
+ *
+ * <p>String and binary conversions return empty values, collection and iterator
+ * conversions are empty, and {@link #isEmpty()} always returns true.</p>
  */
 public class EmptyVariable extends Variable {
 
