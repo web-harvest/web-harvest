@@ -92,7 +92,8 @@ public class ZipPlugin extends AbstractPlugin {
      * Performs no additional initialization for a ZIP archive.
      *
      * @param configuration validated archive configuration
-     * @throws PluginException if plugin initialization fails
+     * @throws PluginException declared by the plugin initialization contract; this implementation performs no
+     *                          operation that raises it
      */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
@@ -138,10 +139,10 @@ public class ZipPlugin extends AbstractPlugin {
     }
 
     /**
-     * Validates the archive configuration; this plugin defines no attributes to validate.
+     * Accepts the archive configuration because this plugin defines no attributes.
      *
      * @param configuration configuration to validate
-     * @throws PluginValidationException if configuration validation fails
+     * @throws PluginValidationException declared by the validation hook; this implementation does not raise it
      */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
