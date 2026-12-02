@@ -32,6 +32,7 @@ public final class DefaultConfigFactory implements ConfigFactory {
      *
      * @param source configuration resource to parse on demand
      * @return configuration backed by the supplied source and a provider-created parser
+     * @throws IllegalArgumentException if the source or provider-created parser is {@code null}
      */
     @Override
     public Config create(final ConfigSource source) {
