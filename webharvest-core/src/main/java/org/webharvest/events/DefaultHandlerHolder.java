@@ -80,6 +80,12 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
     private final ConcurrentMap<Harvester, HarvesterRoute> routes =
         new ConcurrentHashMap<Harvester, HarvesterRoute>();
 
+    /**
+     * Creates the runtime-wide event dispatcher.
+     *
+     * @param registry registry used to bind each active Harvester to its runtime event bus
+     * @param provider provider of the runtime event bus used for new Harvester routes
+     */
     @Inject
     public DefaultHandlerHolder(final Registry<Harvester, EventBus> registry,
                                  final Provider<EventBus> provider) {
