@@ -623,7 +623,14 @@ public class WebBrowserPlugin extends AbstractPlugin {
         }
 
         @Override
-        public PluginConfigurationSchema getConfigurationSchema() {
+        /**
+     * Returns the WebBrowser configuration schema.
+     * The schema requires an action and permits URL, page name, wait duration
+     * and JavaScript-enabled attributes; it also permits a plugin body.
+     *
+     * @return WebBrowser configuration schema
+     */
+    public PluginConfigurationSchema getConfigurationSchema() {
             return new PluginConfigurationSchema() {
                 @Override
                 public AttributeDefinition[] getAttributeDefinitions() {
@@ -682,6 +689,11 @@ public class WebBrowserPlugin extends AbstractPlugin {
         }
     };
 
+    /**
+     * Returns the metadata used to register and describe the WebBrowser plugin.
+     *
+     * @return WebBrowser plugin metadata
+     */
     @Override
     public PluginMetadata getMetadata() {
         return METADATA;
@@ -691,11 +703,23 @@ public class WebBrowserPlugin extends AbstractPlugin {
         return METADATA.getConfigurationSchema();
     }
 
+    /**
+     * Validates the supplied configuration before the plugin can execute.
+     *
+     * @param configuration plugin configuration to initialize
+     * @throws PluginException if the configuration is invalid
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         doValidateConfiguration(configuration);
     }
 
+    /**
+     * Validates the configuration against the WebBrowser plugin schema.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the configuration is null or violates the schema
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -704,6 +728,14 @@ public class WebBrowserPlugin extends AbstractPlugin {
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Executes the configured browser action within the owner-bound browser session.
+     *
+     * @param context execution context providing the session, deadline and resource access
+     * @return result produced by the configured browser action
+     * @throws InterruptedException if execution is interrupted
+     * @throws RuntimeException if the operation fails, the deadline expires or the browser session closes
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
