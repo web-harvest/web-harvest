@@ -20,13 +20,13 @@ public @interface ExpressionCapable {
 
     /**
      * Name of the attribute that can open an expression builder.
+     * @return configuration attribute name
      */
     String attribute();
 
     /**
      * Optional description of the expression context (e.g., XPath, Groovy).
+     * @return expression context description, or an empty string when unspecified
      */
     String context() default "";
 }
-
-
