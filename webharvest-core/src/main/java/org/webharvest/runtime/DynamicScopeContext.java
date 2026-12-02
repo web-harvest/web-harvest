@@ -197,6 +197,7 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      *
      * @param config configuration to associate with this context
      * @deprecated service-managed execution binds configuration before publishing the context
+     * @throws IllegalStateException when execution bindings have already been published
      */
     @Deprecated
     void setConfig(Config config);
@@ -234,8 +235,9 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
 
     /**
      * Binds this context to one immutable execution owner before publication.
-     * Implementations that support service-managed execution must reject rebinding
-     * and owners that do not match an already associated session.
+     * Implementations that support service-managed execution must reject null owners,
+     * rebinding and owners that do not match an already associated session. The default
+     * compatibility implementation treats {@code null} as a no-op.
      *
      * @param owner immutable owner identity to bind
      * @throws UnsupportedOperationException when the compatibility implementation does not
@@ -262,6 +264,8 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
 
     /**
      * Binds the owner-matching deadline before a service-managed context is published.
+     * The default compatibility implementation treats {@code null} as a no-op; a
+     * service-managed implementation requires a non-null deadline and a previously bound owner.
      *
      * @param deadline monotonic execution deadline to bind
      * @throws UnsupportedOperationException when the compatibility implementation does not
@@ -287,15 +291,17 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     }
 
     /**
-     * Binds the host-owned resource facade before this context is published.
+     * Binds the host-owned resource facade before this context is published. The default
+     * compatibility implementation treats {@code null} as a no-op; a service-managed
+     * implementation requires a non-null facade and a previously bound matching owner.
      *
      * @param resourceAccess execution-bound resource access facade
      * @throws UnsupportedOperationException when the compatibility implementation does not
      *         support a non-null resource facade
      * @throws IllegalArgumentException when a service-managed implementation receives a null
-     *         facade or one owned by another execution
-     * @throws IllegalStateException when the owner is not yet bound, resource access is already
-     *         bound, or execution bindings are frozen
+     *         facade, no owner has been bound, or the facade belongs to another execution
+     * @throws IllegalStateException when resource access is already bound or execution bindings
+     *         are frozen
      */
     default void setResourceAccess(ExecutionResourceAccess resourceAccess) {
         if (resourceAccess != null) {
@@ -313,6 +319,8 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * @param eventBus EventBus to use for publishing events; compatibility implementations may
      *        ignore {@code null}
      * @since 2.2.0
+     * @throws IllegalStateException when the EventBus is already bound or execution bindings
+     *         have been published
      */
     void setEventBus(EventBus eventBus);
 
