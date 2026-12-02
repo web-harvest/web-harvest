@@ -65,6 +65,12 @@ public final class DefaultHarvesterFactory implements HarvesterFactory {
         this(scraperProvider, contextFactory, eventBusProvider, scraperScope, null);
     }
 
+    /**
+     * Creates a Harvester backed by the configured scraper, context and runtime scopes.
+     *
+     * @param config configuration to execute
+     * @return a new Harvester configured for the supplied definition
+     */
     @Override
     public Harvester create(final Config config) {
         return new ScrapingHarvester(
