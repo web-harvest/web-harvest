@@ -238,8 +238,11 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * and owners that do not match an already associated session.
      *
      * @param owner immutable owner identity to bind
-     * @throws UnsupportedOperationException when the implementation does not support
-     *         execution ownership
+     * @throws UnsupportedOperationException when the compatibility implementation does not
+     *         support a non-null owner
+     * @throws IllegalArgumentException when a service-managed implementation receives a null
+     *         owner or an owner that does not match the associated session
+     * @throws IllegalStateException when the owner is already bound or execution bindings are frozen
      */
     default void setExecutionOwner(ExecutionOwner owner) {
         if (owner != null) {
@@ -261,8 +264,12 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * Binds the owner-matching deadline before a service-managed context is published.
      *
      * @param deadline monotonic execution deadline to bind
-     * @throws UnsupportedOperationException when the implementation does not support
-     *         execution deadlines
+     * @throws UnsupportedOperationException when the compatibility implementation does not
+     *         support a non-null deadline
+     * @throws IllegalArgumentException when a service-managed implementation receives a null
+     *         deadline or a deadline owned by another execution
+     * @throws IllegalStateException when the owner is not yet bound, a deadline is already bound,
+     *         or execution bindings are frozen
      */
     default void setExecutionDeadline(ExecutionDeadline deadline) {
         if (deadline != null) {
@@ -283,8 +290,12 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * Binds the host-owned resource facade before this context is published.
      *
      * @param resourceAccess execution-bound resource access facade
-     * @throws UnsupportedOperationException when the implementation does not support
-     *         execution resource access
+     * @throws UnsupportedOperationException when the compatibility implementation does not
+     *         support a non-null resource facade
+     * @throws IllegalArgumentException when a service-managed implementation receives a null
+     *         facade or one owned by another execution
+     * @throws IllegalStateException when the owner is not yet bound, resource access is already
+     *         bound, or execution bindings are frozen
      */
     default void setResourceAccess(ExecutionResourceAccess resourceAccess) {
         if (resourceAccess != null) {
@@ -299,7 +310,8 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * plugins are executed. Service-managed implementations may reject rebinding
      * after execution bindings have been published.</p>
      *
-     * @param eventBus EventBus to use for publishing events
+     * @param eventBus EventBus to use for publishing events; compatibility implementations may
+     *        ignore {@code null}
      * @since 2.2.0
      */
     void setEventBus(EventBus eventBus);
@@ -310,6 +322,8 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      *
      * @param session session to associate with this context
      * @since 2.2.0
+     * @throws IllegalArgumentException when the session does not match an already bound owner
+     * @throws IllegalStateException when execution bindings have already been published
      */
     void setSession(ScraperSession session);
 
