@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * WebSocket handler for Visual Semantic Model real-time communication
+ * Handles real-time Visual Semantic Model communication between the IDE frontend and agents.
  * 
  * Handles:
  * - Frontend connections (send model updates)
@@ -38,6 +38,14 @@ public class VisualSemanticModelWebSocketHandler {
     // Buffer actions when frontend is not connected (dla LLM)
     private static final Queue<JsonObject> pendingActions = new ConcurrentLinkedQueue<>();
     
+    /**
+     * Registers a frontend or agent session and sends the current model snapshot to new agents.
+     * A frontend connection also triggers delivery of actions buffered while no frontend was
+     * connected.
+     *
+     * @param session newly established WebSocket session; its {@code clientType} query parameter
+     *                determines whether it is treated as {@code frontend} or {@code agent}
+     */
     @OnWebSocketConnect
     public void onConnect(Session session) {
         String clientType = getClientType(session);
@@ -60,6 +68,13 @@ public class VisualSemanticModelWebSocketHandler {
         }
     }
     
+    /**
+     * Processes a model update, agent action or action result according to the connected client
+     * type. Unsupported message types and messages from the wrong client type are not forwarded.
+     *
+     * @param session WebSocket session that sent the message
+     * @param message JSON message payload
+     */
     @OnWebSocketMessage
     public void onMessage(Session session, String message) {
         try {
@@ -110,6 +125,13 @@ public class VisualSemanticModelWebSocketHandler {
         }
     }
     
+    /**
+     * Removes a closing session from both frontend and agent session registries.
+     *
+     * @param session closed WebSocket session
+     * @param statusCode WebSocket close status code
+     * @param reason peer-provided close reason
+     */
     @OnWebSocketClose
     public void onClose(Session session, int statusCode, String reason) {
         String sessionId = session.getRemoteAddress().toString();
@@ -118,6 +140,12 @@ public class VisualSemanticModelWebSocketHandler {
         LOG.info("Visual Semantic Model WebSocket closed: sessionId=" + sessionId + ", code=" + statusCode + ", reason=" + reason);
     }
     
+    /**
+     * Logs an error reported by the WebSocket implementation.
+     *
+     * @param session WebSocket session associated with the error
+     * @param error reported WebSocket failure
+     */
     @OnWebSocketError
     public void onError(Session session, Throwable error) {
         LOG.error("Visual Semantic Model WebSocket error", error);
@@ -167,7 +195,12 @@ public class VisualSemanticModelWebSocketHandler {
     }
     
     /**
-     * Broadcast model update to all agents
+     * Broadcasts a model update to every currently registered open agent session.
+     *
+     * <p>Sessions that are closed or fail during transmission are not counted as sent. This
+     * method does not retain the update for agents that connect later.</p>
+     *
+     * @param model model JSON object to broadcast
      */
     public static void broadcastToAgents(JsonObject model) {
         JsonObject update = new JsonObject();
