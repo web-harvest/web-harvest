@@ -20,11 +20,12 @@ if ! git rev-parse --verify "${base_ref}^{commit}" >/dev/null 2>&1; then
     exit 2
 fi
 
-mapfile -t changed_sources < <(
-    git diff --name-only --diff-filter=ACMR "$base_ref" HEAD |
-        grep -E '^webharvest-[^/]+/src/main/java/.+\.java$' |
-        sort -u || true
-)
+changed_files="$(git diff --name-only --diff-filter=ACMR "$base_ref" HEAD)"
+changed_sources=()
+while IFS= read -r path; do
+    [[ "$path" =~ ^webharvest-[^/]+/src/main/java/.+\.java$ ]] || continue
+    changed_sources+=("$path")
+done <<< "$changed_files"
 
 if [[ ${#changed_sources[@]} -eq 0 ]]; then
     echo "Javadoc API gate: no changed production Java sources; nothing to check."
