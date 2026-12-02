@@ -165,13 +165,7 @@ public class ZipEntryPlugin extends AbstractPlugin {
             }
 
             @Override
-            /**
-     * Returns the configuration schema for ZIP entry elements.
-     * The schema requires an entry name and supports an optional character set.
-     *
-     * @return the ZIP entry configuration schema
-     */
-    public PluginConfigurationSchema getConfigurationSchema() {
+            public PluginConfigurationSchema getConfigurationSchema() {
                 return ZipEntryPlugin.this.getConfigurationSchema();
             }
 
@@ -197,6 +191,12 @@ public class ZipEntryPlugin extends AbstractPlugin {
         };
     }
 
+    /**
+     * Returns the configuration schema for ZIP entry elements.
+     * The schema requires an entry name and supports an optional character set.
+     *
+     * @return the ZIP entry configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new PluginConfigurationSchema() {
             @Override
