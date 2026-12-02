@@ -223,7 +223,7 @@ public class FtpListPlugin extends AbstractPlugin {
     /**
      * Returns the metadata that identifies this FTP directory-listing plugin.
      *
-     * @return immutable metadata for the {@code ftp-list} element
+     * @return metadata descriptor for the {@code ftp-list} element
      */
     @Override
     public PluginMetadata getMetadata() {
@@ -272,7 +272,8 @@ public class FtpListPlugin extends AbstractPlugin {
      *
      * @param context execution context providing the FTP resource
      * @return XML containing each entry's name, size and file type
-     * @throws InterruptedException if the execution is interrupted
+     * @throws InterruptedException if evaluating the body for a missing directory path is interrupted
+     * @throws RuntimeException if FTP connection, authentication or directory listing fails
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
