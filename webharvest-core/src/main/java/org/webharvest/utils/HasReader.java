@@ -49,7 +49,8 @@ public interface HasReader {
     /**
      * Gets the {@link Reader} for character stream.
      *
-     * @return stream {@link Reader}.
+     * @return character stream reader
+     * @throws IOException if the reader cannot be obtained
      */
     Reader getReader() throws IOException;
 
