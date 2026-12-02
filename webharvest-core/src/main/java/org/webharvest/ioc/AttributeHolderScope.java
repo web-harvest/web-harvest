@@ -69,7 +69,12 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
 
     /**
      * Immutable, reusable description of the current nested scope path.
-     * Holder instances are intentionally shared by reference.
+     *
+     * <p>The snapshot owns an unmodifiable copy of the holder list, but retains
+     * each holder instance by reference. It can therefore be installed more
+     * than once, including on different threads, without copying the attributes
+     * stored in those holders. The snapshot is bound to the scope instance that
+     * created it.</p>
      */
     public final class ScopeSnapshot {
         private final AttributeHolderScope<AHT> owner = AttributeHolderScope.this;
@@ -104,8 +109,12 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
 
     /**
      * Installs a previously captured scope path on the current thread.
-     * Installation is nest-safe and must be closed in LIFO order on the same
-     * thread. Any scope that was already active on the worker is restored.
+     * A new holder stack is created for the installation, while the holder
+     * instances in that stack remain shared with the snapshot and its source
+     * scope. Installation is nest-safe and must be closed in LIFO order on the
+     * same thread. Any scope that was already active on the worker is restored.
+     * This does not propagate other thread-local state, including
+     * {@code ScraperContext} variable frames.
      *
      * @param snapshot non-empty snapshot captured by this scope instance
      * @return a handle that restores the worker's previous scope when closed
