@@ -49,7 +49,6 @@ import org.webharvest.utils.CommonUtil;
  * collections, not defensive copies.</p>
  *
  * @author Vladimir Nikic
- * @since 2.1.0
  */
 public class ElementInfo {
 
