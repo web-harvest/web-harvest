@@ -154,7 +154,7 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
          * A handle that has already closed has no further effect.
          *
          * @throws IllegalStateException if called from another thread, closed out
-         *         of LIFO order, or after the installed scope stack was replaced
+         *         of LIFO order, or if a different non-null stack replaced the installed stack
          */
         @Override
         public void close() {
