@@ -30,8 +30,10 @@ public interface ExecutionResourceAccess {
      *
      * @param resourceId non-blank identifier unique within this owner's session scope
      * @param abortAction optional best-effort action that attempts to interrupt
-     *                    resource I/O during termination
-     * @param closeAction optional action that releases the underlying resource
+     *                    resource I/O during termination, or null when no abort
+     *                    callback is available
+     * @param closeAction optional action that releases the underlying resource,
+     *                    or null when no provider close callback is required
      * @return handle for observing resource state and acquiring attributed leases
      * @throws IllegalArgumentException if resourceId is null or blank
      * @throws IllegalStateException if this execution no longer admits registrations
@@ -51,8 +53,10 @@ public interface ExecutionResourceAccess {
      *
      * @param resourceId non-blank identifier unique within this owner's operation scope
      * @param abortAction optional best-effort action that attempts to interrupt
-     *                    resource I/O during operation termination
-     * @param closeAction optional action that releases the underlying resource
+     *                    resource I/O during operation termination, or null when
+     *                    no abort callback is available
+     * @param closeAction optional action that releases the underlying resource,
+     *                    or null when no provider close callback is required
      * @return operation-scoped handle for observing and closing this resource
      * @throws IllegalArgumentException if resourceId is null or blank
      * @throws IllegalStateException if this execution no longer admits registrations
