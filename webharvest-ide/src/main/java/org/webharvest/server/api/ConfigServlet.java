@@ -25,8 +25,10 @@ import java.io.IOException;
 import java.util.stream.Collectors;
 
 /**
- * REST API for configuration operations
- * 
+ * Provides REST endpoints for validating XML configuration and reporting persistence-operation status.
+ *
+ * <p>The save and list routes currently return HTTP 501 (NOT_IMPLEMENTED).</p>
+ *
  * Endpoints:
  * POST /api/config/validate - Validate XML configuration
  * POST /api/config/save - Save configuration
@@ -35,10 +37,17 @@ import java.util.stream.Collectors;
 public class ConfigServlet extends HttpServlet {
     
     private static final Logger LOG = LoggerFactory.getLogger(ConfigServlet.class);
+    /** JSON serializer used for configuration REST responses. */
     private final Gson gson = new Gson();
+    /** Core configuration factory used for structural XML validation. */
     private final ConfigFactory configFactory;
+    /** Plugin-schema validator used before structural configuration parsing. */
     private final SchemaValidator schemaValidator;
     
+    /**
+     * Creates the configuration servlet and initializes its Core configuration factory and
+     * schema validator.
+     */
     public ConfigServlet() {
         LOG.info("Initializing ConfigServlet with SchemaValidator...");
         Injector injector = Guice.createInjector(
@@ -61,6 +70,7 @@ public class ConfigServlet extends HttpServlet {
         return sanitized.trim().isEmpty() ? "" : sanitized;
     }
     
+    /** {@inheritDoc} */
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
@@ -76,6 +86,7 @@ public class ConfigServlet extends HttpServlet {
         }
     }
     
+    /** {@inheritDoc} */
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
