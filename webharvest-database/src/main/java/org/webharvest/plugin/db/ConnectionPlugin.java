@@ -219,7 +219,13 @@ public class ConnectionPlugin extends AbstractPlugin {
             public String getNamespace() { return "http://org.webharvest/schema/2.1/core"; }
             
             @Override
-            /**
+            public PluginConfigurationSchema getConfigurationSchema() {
+                return ConnectionPlugin.this.getConfigurationSchema();
+            }
+        };
+    }
+
+    /**
      * Returns the schema for a named JDBC connection declaration.
      * The schema requires id, driver and url; accepts optional username,
      * password and legacy poolSize attributes; and does not permit a body or child elements.
@@ -227,12 +233,6 @@ public class ConnectionPlugin extends AbstractPlugin {
      *
      * @return the named connection configuration schema
      */
-    public PluginConfigurationSchema getConfigurationSchema() {
-                return ConnectionPlugin.this.getConfigurationSchema();
-            }
-        };
-    }
-
     public PluginConfigurationSchema getConfigurationSchema() {
         return new PluginConfigurationSchema() {
             @Override
