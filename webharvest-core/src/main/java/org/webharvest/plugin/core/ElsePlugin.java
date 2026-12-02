@@ -235,7 +235,12 @@ public class ElsePlugin extends AbstractPlugin {
         }
 
         @Override
-        public PluginConfigurationSchema getConfigurationSchema() {
+        /**
+     * Returns the schema for the optional identifier and executable body of an else branch.
+     *
+     * @return the else-branch configuration schema
+     */
+    public PluginConfigurationSchema getConfigurationSchema() {
             return new ElsePluginConfigurationSchema();
         }
         
