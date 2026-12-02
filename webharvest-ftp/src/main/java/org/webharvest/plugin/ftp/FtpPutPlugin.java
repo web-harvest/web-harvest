@@ -61,16 +61,16 @@ import org.slf4j.LoggerFactory;
  * </p>
  * 
  * <h2>Usage</h2>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <ftp host="ftp.example.com" username="user" password="pass">
- *     <ftp-put path="/upload/data.xml">
- *         <http url="https://example.com/data"/>
- *     </ftp-put>
- * </ftp>
- * </config>
- * }</pre>
+ * <pre>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;ftp host="ftp.example.com" username="user" password="pass"&gt;
+ *     &lt;ftp-put path="/upload/data.xml"&gt;
+ *         &lt;http url="https://example.com/data"/&gt;
+ *     &lt;/ftp-put&gt;
+ * &lt;/ftp&gt;
+ * &lt;/config&gt;
+ * </pre>
  * 
  * <p>See {@link FtpPlugin} for complete FTP examples.</p>
  * 
@@ -220,6 +220,11 @@ public class FtpPutPlugin extends AbstractPlugin {
         }
     };
 
+    /**
+     * Returns the metadata that identifies this FTP upload plugin.
+     *
+     * @return immutable metadata for the {@code ftp-put} element
+     */
     @Override
     public PluginMetadata getMetadata() {
         return METADATA;
@@ -236,11 +241,23 @@ public class FtpPutPlugin extends AbstractPlugin {
         return METADATA.getConfigurationSchema();
     }
 
+    /**
+     * Validates the plugin configuration during initialization.
+     *
+     * @param configuration configuration supplied for this plugin instance
+     * @throws PluginException if the configuration is null or lacks a required attribute
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         doValidateConfiguration(configuration);
     }
 
+    /**
+     * Checks the FTP upload configuration against its declared schema.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException if the configuration is null or a required attribute is missing
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -249,6 +266,14 @@ public class FtpPutPlugin extends AbstractPlugin {
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Uploads the evaluated body content to the configured remote FTP path.
+     * The execution charset is used when available; UTF-8 is the fallback.
+     *
+     * @param context execution context providing the FTP resource and charset
+     * @return a node variable describing the successful upload
+     * @throws InterruptedException if the execution is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
