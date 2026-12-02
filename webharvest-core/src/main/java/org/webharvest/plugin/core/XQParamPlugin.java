@@ -53,118 +53,118 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * XQuery parameter definition - used within {@code <xquery>} to pass parameters.
+ * XQuery parameter definition - used within {@code &lt;xquery&gt;} to pass parameters.
  * 
  * <p>
- * The {@code <xq-param>} processor defines parameters for XQuery expressions, enabling
- * dynamic data binding and type-safe parameter passing. Must be used as a child element of {@code <xquery>}.
+ * The {@code &lt;xq-param&gt;} processor defines parameters for XQuery expressions, enabling
+ * dynamic data binding and type-safe parameter passing. Must be used as a child element of {@code &lt;xquery&gt;}.
  * </p>
  * 
  * <h2>Usage Examples</h2>
  * 
  * <h3>Example 1: Basic parameter binding</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <xquery>
- *   <xq-expression>
- *     <![CDATA[
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;xquery&gt;
+ *   &lt;xq-expression&gt;
+ *     &lt;![CDATA[
  *       declare variable $minPrice as xs:double external;
- *       //product[price > $minPrice]
- *     ]]>
- *   </xq-expression>
- *   <xq-param name="minPrice" type="xs:double">100.0</xq-param>
- * </xquery>
- * </config>
+ *       //product[price &gt; $minPrice]
+ *     ]]&gt;
+ *   &lt;/xq-expression&gt;
+ *   &lt;xq-param name="minPrice" type="xs:double"&gt;100.0&lt;/xq-param&gt;
+ * &lt;/xquery&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Example 2: Multiple parameters with different types</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <xquery>
- *   <xq-expression>
- *     <![CDATA[
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;xquery&gt;
+ *   &lt;xq-expression&gt;
+ *     &lt;![CDATA[
  *       declare variable $category as xs:string external;
  *       declare variable $maxPrice as xs:double external;
  *       declare variable $includeOutOfStock as xs:boolean external;
  *       
  *       for $p in //product
  *       where $p/category = $category
- *         and $p/price <= $maxPrice
- *         and ($includeOutOfStock or $p/stock > 0)
+ *         and $p/price &lt;= $maxPrice
+ *         and ($includeOutOfStock or $p/stock &gt; 0)
  *       return $p
- *     ]]>
- *   </xq-expression>
- *   <xq-param name="category" type="xs:string">electronics</xq-param>
- *   <xq-param name="maxPrice" type="xs:double">500.0</xq-param>
- *   <xq-param name="includeOutOfStock" type="xs:boolean">false</xq-param>
- * </xquery>
- * </config>
+ *     ]]&gt;
+ *   &lt;/xq-expression&gt;
+ *   &lt;xq-param name="category" type="xs:string"&gt;electronics&lt;/xq-param&gt;
+ *   &lt;xq-param name="maxPrice" type="xs:double"&gt;500.0&lt;/xq-param&gt;
+ *   &lt;xq-param name="includeOutOfStock" type="xs:boolean"&gt;false&lt;/xq-param&gt;
+ * &lt;/xquery&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Example 3: Dynamic parameters from variables</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="searchTerm">laptop</def>
- * <def var="priceRange">1500</def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="searchTerm"&gt;laptop&lt;/def&gt;
+ * &lt;def var="priceRange"&gt;1500&lt;/def&gt;
  * 
- * <xquery>
- *   <xq-expression>
- *     <![CDATA[
+ * &lt;xquery&gt;
+ *   &lt;xq-expression&gt;
+ *     &lt;![CDATA[
  *       declare variable $search as xs:string external;
  *       declare variable $maxPrice as xs:double external;
  *       
- *       <results>
+ *       &lt;results&gt;
  *         {
  *           for $p in //product
  *           where contains(lower-case($p/name), lower-case($search))
- *             and $p/price <= $maxPrice
+ *             and $p/price &lt;= $maxPrice
  *           order by $p/price ascending
  *           return $p
  *         }
- *       </results>
- *     ]]>
- *   </xq-expression>
- *   <xq-param name="search" type="xs:string">${searchTerm}</xq-param>
- *   <xq-param name="maxPrice" type="xs:double">${priceRange}</xq-param>
- * </xquery>
- * </config>
+ *       &lt;/results&gt;
+ *     ]]&gt;
+ *   &lt;/xq-expression&gt;
+ *   &lt;xq-param name="search" type="xs:string"&gt;${searchTerm}&lt;/xq-param&gt;
+ *   &lt;xq-param name="maxPrice" type="xs:double"&gt;${priceRange}&lt;/xq-param&gt;
+ * &lt;/xquery&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Example 4: XML node parameters (Bug #61 fix)</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="userProfile">
- *   <html-to-xml>
- *     <http url="https://api.example.com/user/123"/>
- *   </html-to-xml>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="userProfile"&gt;
+ *   &lt;html-to-xml&gt;
+ *     &lt;http url="https://api.example.com/user/123"/&gt;
+ *   &lt;/html-to-xml&gt;
+ * &lt;/def&gt;
  * 
- * <xquery>
- *   <xq-expression>
- *     <![CDATA[
+ * &lt;xquery&gt;
+ *   &lt;xq-expression&gt;
+ *     &lt;![CDATA[
  *       declare variable $profile as node() external;
  *       
- *       <userSummary>
- *         <name>{$profile//name/text()}</name>
- *         <email>{$profile//email/text()}</email>
- *         <preferences>
+ *       &lt;userSummary&gt;
+ *         &lt;name&gt;{$profile//name/text()}&lt;/name&gt;
+ *         &lt;email&gt;{$profile//email/text()}&lt;/email&gt;
+ *         &lt;preferences&gt;
  *           {
  *             for $pref in $profile//preference
- *             return <pref>{$pref/@name}</pref>
+ *             return &lt;pref&gt;{$pref/@name}&lt;/pref&gt;
  *           }
- *         </preferences>
- *       </userSummary>
- *     ]]>
- *   </xq-expression>
- *   <xq-param name="profile" type="node()">
- *     <get-var name="userProfile"/>
- *   </xq-param>
- * </xquery>
- * </config>
+ *         &lt;/preferences&gt;
+ *       &lt;/userSummary&gt;
+ *     ]]&gt;
+ *   &lt;/xq-expression&gt;
+ *   &lt;xq-param name="profile" type="node()"&gt;
+ *     &lt;get var="userProfile"/&gt;
+ *   &lt;/xq-param&gt;
+ * &lt;/xquery&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Parameters</h3>
@@ -180,12 +180,12 @@ import org.webharvest.runtime.variables.Variable;
  *   <li><strong>xs:integer</strong> - Whole numbers</li>
  *   <li><strong>xs:double</strong> - Decimal numbers</li>
  *   <li><strong>xs:boolean</strong> - true/false values</li>
- *   <li><strong>node()</strong> - XML/HTML content (requires {@code <get-var>})</li>
+ *   <li><strong>node()</strong> - XML/HTML content (often via {@code &lt;get&gt;} child body)</li>
  * </ul>
  * 
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Parent Element</strong>: Must be used as child of {@code <xquery>} element</li>
+ *   <li><strong>Parent Element</strong>: Must be used as child of {@code &lt;xquery&gt;} element</li>
  *   <li><strong>Variable Declaration</strong>: XQuery must declare external variables</li>
  *   <li><strong>Type Safety</strong>: Use type attribute for proper data type conversion</li>
  *   <li><strong>Multiple Parameters</strong>: Can define multiple parameters for single query</li>
@@ -195,16 +195,16 @@ import org.webharvest.runtime.variables.Variable;
  * <h3>Bug Fix (r825 - Oct 2025)</h3>
  * <p>
  * <strong>Critical Fix:</strong> XQParamPlugin.doExecute() now properly executes child elements
- * like {@code <get-var>} instead of returning EmptyVariable. This enables node() type parameters
+ * like {@code &lt;get&gt;} instead of returning EmptyVariable. This enables node() type parameters
  * to receive actual XML data from context variables.
  * </p>
  * 
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <xquery>} - Main XQuery processor (parent element)</li>
- *   <li>{@code <xq-expression>} - XQuery expression definition</li>
- *   <li>{@code <get-var>} - Retrieve variable value for node() parameters</li>
- *   <li>{@code <def>} - Variable definition for dynamic values</li>
+ *   <li>{@code &lt;xquery&gt;} - Main XQuery processor (parent element)</li>
+ *   <li>{@code &lt;xq-expression&gt;} - XQuery expression definition</li>
+ *   <li>{@code &lt;get-var&gt;} - Retrieve variable value for node() parameters</li>
+ *   <li>{@code &lt;def&gt;} - Variable definition for dynamic values</li>
  * </ul>
  * 
  * @author WebHarvest Team
@@ -226,98 +226,198 @@ public class XQParamPlugin extends AbstractPlugin {
      * <p>Detail plugin - requires xquery as parent. Defines parameters for XQuery expressions, enabling dynamic data binding and type-safe parameter passing.</p>
      */
     public static class XQParamPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "xq-param";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "XQuery Parameter";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "XQuery parameter definition used within XQuery expressions to pass parameters. Enables dynamic data binding and type-safe parameter passing. Supports multiple types: xs:string, xs:integer, xs:double, xs:boolean, and node() for XML content. Parameters can be defined with sequences (integer*, double*, etc.) and support dynamic values using ${var} syntax.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = XQParamPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Extraction";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "xq-param", "xquery", "parameter", "external", "binding"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return XQParamPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "xq-param";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return schema from metadata
+         */
         @Override
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return schema from metadata
+         */
         public PluginConfigurationSchema getConfigurationSchema() {
             return new XQParamPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-tag";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#10B981"; // Green for extraction/query
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Extraction";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 200;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 100;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -325,26 +425,51 @@ public class XQParamPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[0]; // No output - parameter is bound to XQuery
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "XQuery parameter definition. Defines parameters for XQuery expressions, enabling dynamic data binding and type-safe parameter passing.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[0]; // Detail plugin - no shortcuts
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -354,16 +479,31 @@ public class XQParamPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return new ParentChildRelationship("xquery", true, "XQuery");
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         *
+         * @return allowed child plugin ids
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins for parameter value generation
@@ -374,127 +514,267 @@ public class XQParamPlugin extends AbstractPlugin {
      * Configuration schema for XQParamPlugin.
      */
     public static class XQParamPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the xq-param element";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "name";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return true;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Name of the XQuery parameter (matches XQuery variable name)";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "type";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return "node()";
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "XQuery data type: xs:string, xs:integer, xs:double, xs:boolean, node(), or sequences (integer*, double*, etc.)";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"node()", "node()*", "integer", "integer*", "long", "long*", 
@@ -502,16 +782,31 @@ public class XQParamPlugin extends AbstractPlugin {
                                           "string", "string*"};
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
@@ -520,6 +815,12 @@ public class XQParamPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -530,36 +831,72 @@ public class XQParamPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins for parameter value generation
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id", "type"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[]{"name"};
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -590,15 +927,31 @@ public class XQParamPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new XQParamPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return schema from metadata
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new XQParamPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates configuration and prepares the processor for execution.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -606,6 +959,12 @@ public class XQParamPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures configuration satisfies the schema contract.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -635,6 +994,13 @@ public class XQParamPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Executes this processor against the current scope.
+     *
+     * @param context execution scope
+     * @return processor result variable
+     * @throws InterruptedException when execution is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         // Execute child elements (like <get-var>) to get parameter value
