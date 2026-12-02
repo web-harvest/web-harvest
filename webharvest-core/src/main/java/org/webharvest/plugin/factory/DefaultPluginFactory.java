@@ -65,6 +65,7 @@ public class DefaultPluginFactory implements PluginFactory {
      * Constructor that requires a plugin registry.
      * 
      * @param pluginRegistry the plugin registry to use
+     * @throws IllegalArgumentException if {@code pluginRegistry} is {@code null}
      */
     public DefaultPluginFactory(PluginRegistry pluginRegistry) {
         if (pluginRegistry == null) {
@@ -73,11 +74,26 @@ public class DefaultPluginFactory implements PluginFactory {
         this.pluginRegistry = pluginRegistry;
     }
 
+    /**
+     * Creates a plugin instance from its implementation class without applying configuration.
+     *
+     * @param pluginClass plugin implementation class to instantiate
+     * @return a newly instantiated plugin
+     * @throws PluginException if the class cannot be instantiated
+     */
     @Override
     public Plugin createPlugin(Class<? extends Plugin> pluginClass) throws PluginException {
         return createPlugin(pluginClass, null);
     }
 
+    /**
+     * Creates a plugin instance from its implementation class and optionally initializes it.
+     *
+     * @param pluginClass plugin implementation class to instantiate
+     * @param configuration configuration to apply, or {@code null} to leave it uninitialized
+     * @return a newly instantiated plugin
+     * @throws PluginException if the class is {@code null}, instantiation fails, or initialization fails
+     */
     @Override
     public Plugin createPlugin(Class<? extends Plugin> pluginClass, PluginConfiguration configuration) throws PluginException {
         if (pluginClass == null) {
@@ -97,6 +113,13 @@ public class DefaultPluginFactory implements PluginFactory {
         }
     }
 
+    /**
+     * Creates a fresh instance of the implementation registered under the supplied plugin ID.
+     *
+     * @param pluginId registered plugin identifier
+     * @return a newly instantiated plugin
+     * @throws PluginException if the ID is null, blank, unknown, or instantiation fails
+     */
     @Override
     public Plugin createPlugin(String pluginId) throws PluginException {
         if (pluginId == null || pluginId.trim().isEmpty()) {
@@ -112,6 +135,14 @@ public class DefaultPluginFactory implements PluginFactory {
         throw new PluginException("Plugin not found: " + pluginId);
     }
 
+    /**
+     * Creates a fresh instance of the implementation registered under the supplied plugin ID.
+     *
+     * @param pluginId registered plugin identifier
+     * @param configuration configuration to apply to the new instance
+     * @return a newly instantiated and configured plugin
+     * @throws PluginException if the ID is null, blank, unknown, or creation/initialization fails
+     */
     @Override
     public Plugin createPlugin(String pluginId, PluginConfiguration configuration) throws PluginException {
         if (pluginId == null || pluginId.trim().isEmpty()) {
@@ -127,11 +158,28 @@ public class DefaultPluginFactory implements PluginFactory {
         throw new PluginException("Plugin not found: " + pluginId);
     }
 
+    /**
+     * Creates a fresh instance of the plugin registered for an XML namespace and element name.
+     *
+     * @param namespace plugin XML namespace
+     * @param elementName plugin XML local element name
+     * @return a newly instantiated plugin
+     * @throws PluginException if either identifier is null or blank, no plugin is registered, or creation fails
+     */
     @Override
     public Plugin createPlugin(String namespace, String elementName) throws PluginException {
         return createPlugin(namespace, elementName, null);
     }
 
+    /**
+     * Creates a fresh instance of the plugin registered for an XML namespace and element name.
+     *
+     * @param namespace plugin XML namespace
+     * @param elementName plugin XML local element name
+     * @param configuration configuration to apply to the new instance
+     * @return a newly instantiated and configured plugin
+     * @throws PluginException if either identifier is null or blank, no plugin is registered, or creation/initialization fails
+     */
     @Override
     public Plugin createPlugin(String namespace, String elementName, PluginConfiguration configuration) throws PluginException {
         if (namespace == null || namespace.trim().isEmpty()) {
@@ -150,11 +198,26 @@ public class DefaultPluginFactory implements PluginFactory {
         throw new PluginException("Plugin not found: " + namespace + ":" + elementName);
     }
 
+    /**
+     * Rejects mock-plugin creation because the former {@code MockPlugin} implementation was removed.
+     *
+     * @param pluginClass plugin implementation class supplied by the caller
+     * @return this implementation does not return a mock plugin
+     * @throws PluginException because mock-plugin creation is unsupported
+     */
     @Override
     public Plugin createMockPlugin(Class<? extends Plugin> pluginClass) throws PluginException {
         return createMockPlugin(pluginClass, null);
     }
 
+    /**
+     * Rejects mock-plugin creation because the former {@code MockPlugin} implementation was removed.
+     *
+     * @param pluginClass plugin implementation class supplied by the caller
+     * @param configuration configuration supplied by the caller
+     * @return this implementation does not return a mock plugin
+     * @throws PluginException because mock-plugin creation is unsupported
+     */
     @Override
     public Plugin createMockPlugin(Class<? extends Plugin> pluginClass, PluginConfiguration configuration) throws PluginException {
         if (pluginClass == null) {
@@ -174,6 +237,12 @@ public class DefaultPluginFactory implements PluginFactory {
         }
     }
 
+    /**
+     * Checks whether a suitable supported constructor can be found for the plugin class.
+     *
+     * @param pluginClass plugin implementation class to inspect
+     * @return {@code true} when a suitable constructor is available; otherwise {@code false}
+     */
     @Override
     public boolean canCreatePlugin(Class<? extends Plugin> pluginClass) {
         if (pluginClass == null) {
@@ -189,6 +258,12 @@ public class DefaultPluginFactory implements PluginFactory {
         }
     }
 
+    /**
+     * Looks up the implementation class registered under a plugin ID.
+     *
+     * @param pluginId plugin identifier to look up
+     * @return registered implementation class, or {@code null} when the ID is invalid or unknown
+     */
     @Override
     public Class<? extends Plugin> getPluginClass(String pluginId) {
         if (pluginId == null || pluginId.trim().isEmpty()) {
@@ -199,6 +274,13 @@ public class DefaultPluginFactory implements PluginFactory {
         return plugin != null ? plugin.getClass() : null;
     }
 
+    /**
+     * Looks up the implementation class registered for an XML namespace and element name.
+     *
+     * @param namespace plugin XML namespace
+     * @param elementName plugin XML local element name
+     * @return registered implementation class, or {@code null} when either value is null or no plugin matches
+     */
     @Override
     public Class<? extends Plugin> getPluginClass(String namespace, String elementName) {
         if (namespace == null || elementName == null) {
