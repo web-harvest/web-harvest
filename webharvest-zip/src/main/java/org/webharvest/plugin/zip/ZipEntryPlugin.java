@@ -86,7 +86,8 @@ public class ZipEntryPlugin extends AbstractPlugin {
      * Performs no additional initialization for a ZIP entry.
      *
      * @param configuration validated entry configuration
-     * @throws PluginException if plugin initialization fails
+     * @throws PluginException declared by the plugin initialization contract; this implementation performs no
+     *                          operation that raises it
      */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
