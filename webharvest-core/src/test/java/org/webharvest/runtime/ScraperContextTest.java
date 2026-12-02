@@ -58,6 +58,7 @@ import org.unitils.inject.annotation.InjectInto;
 import org.unitils.inject.annotation.TestedObject;
 import org.unitils.mock.annotation.Dummy;
 import org.unitils.reflectionassert.ReflectionComparatorMode;
+import org.webharvest.definition.Config;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
@@ -388,6 +389,45 @@ public class ScraperContextTest extends UnitilsTestNG {
             assertTrue(expected.getMessage().contains("already bound"));
         }
         assertSame(first, context.getEventBus());
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void executionBindingsCannotBeReplacedAfterPublication() {
+        Config originalConfig = (Config) Proxy.newProxyInstance(
+            Config.class.getClassLoader(), new Class<?>[] { Config.class },
+            (proxy, method, arguments) -> null);
+        Config replacementConfig = (Config) Proxy.newProxyInstance(
+            Config.class.getClassLoader(), new Class<?>[] { Config.class },
+            (proxy, method, arguments) -> null);
+        com.google.common.eventbus.EventBus originalEventBus =
+            new com.google.common.eventbus.EventBus();
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
+
+        context.setConfig(originalConfig);
+        context.setEventBus(originalEventBus);
+        context.setSession(sessionWithId("session-a"));
+        context.setExecutionOwner(owner);
+        context.setExecutionDeadline(ExecutionDeadline.unbounded(owner));
+        context.setResourceAccess(new LedgerExecutionResourceCoordinator(
+            new ResourceLedger("runtime-a"), owner).getAccess());
+        context.freezeExecutionBindings();
+
+        try {
+            context.setConfig(replacementConfig);
+            throw new AssertionError("Expected Config replacement after publication to fail");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("frozen"));
+        }
+        assertSame(originalConfig, context.getConfig());
+
+        try {
+            context.setEventBus(new com.google.common.eventbus.EventBus());
+            throw new AssertionError("Expected EventBus replacement after publication to fail");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("frozen"));
+        }
+        assertSame(originalEventBus, context.getEventBus());
     }
 
     @Test
