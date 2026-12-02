@@ -66,9 +66,11 @@ public class JNDIConnectionFactory implements ConnectionFactory {
     private final Context context;
 
     /**
-     * Instantiates {@link JNDIConnectionFactory}, obtaining reference to
-     * the JNDI {@link Context}. If no reference to {@link Context} can be
-     * obtained, {@link NamingException} is thrown.
+     * Instantiates {@link JNDIConnectionFactory}, obtaining a reference to
+     * the JNDI {@link Context}. If the initial context cannot be obtained,
+     * the constructor wraps the naming failure in {@link DatabaseException}.
+     *
+     * @throws DatabaseException if the initial JNDI context cannot be obtained
      */
     public JNDIConnectionFactory() {
         try {
