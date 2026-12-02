@@ -102,10 +102,10 @@ import java.io.StringReader;
  * HTML from the web is often "tag soup" - syntactically invalid but rendered by browsers:
  * </p>
  * <ul>
- *   <li>Unclosed tags: {@code <p>Text<p>More text}</li>
- *   <li>Missing quotes: {@code <div class=container>}</li>
- *   <li>Invalid nesting: {@code <b><i>Text</b></i>}</li>
- *   <li>Missing closing tags: {@code <li>Item 1<li>Item 2}</li>
+ *   <li>Unclosed tags: {@code &lt;p&gt;Text&lt;p&gt;More text}</li>
+ *   <li>Missing quotes: {@code &lt;div class=container&gt;}</li>
+ *   <li>Invalid nesting: {@code &lt;b&gt;&lt;i&gt;Text&lt;/b&gt;&lt;/i&gt;}</li>
+ *   <li>Missing closing tags: {@code &lt;li&gt;Item 1&lt;li&gt;Item 2}</li>
  * </ul>
  * <p>
  * XPath requires well-formed XML. {@code <html-to-xml>} fixes all these issues,
@@ -129,166 +129,166 @@ import java.io.StringReader;
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: Convert HTTP response to XML for XPath</h4>
+ * <h3>Example 1: Convert HTTP response to XML for XPath</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="productName">
- *   <xpath expression="//h1[@class='product-title']/text()">
- *     <html-to-xml>
- *       <http url="https://example.com/product/123"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="productName"&gt;
+ *   &lt;xpath expression="//h1[@class='product-title']/text()"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/product/123"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 2: Extract multiple fields from page</h4>
+ * <h3>Example 2: Extract multiple fields from page</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Fetch page once -->
- * <def var="htmlPage">
- *   <http url="https://example.com/article/456"/>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Fetch page once --&gt;
+ * &lt;def var="htmlPage"&gt;
+ *   &lt;http url="https://example.com/article/456"/&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Convert to XML once -->
- * <def var="xmlPage">
- *   <html-to-xml>${htmlPage}</html-to-xml>
- * </def>
+ * &lt;!-- Convert to XML once --&gt;
+ * &lt;def var="xmlPage"&gt;
+ *   &lt;html-to-xml&gt;${htmlPage}&lt;/html-to-xml&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Extract multiple fields -->
- * <def var="title">
- *   <xpath expression="//h1/text()">
+ * &lt;!-- Extract multiple fields --&gt;
+ * &lt;def var="title"&gt;
+ *   &lt;xpath expression="//h1/text()"&gt;
  *     ${xmlPage}
- *   </xpath>
- * </def>
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <def var="author">
- *   <xpath expression="//meta[@name='author']/@content">
+ * &lt;def var="author"&gt;
+ *   &lt;xpath expression="//meta[@name='author']/@content"&gt;
  *     ${xmlPage}
- *   </xpath>
- * </def>
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <def var="content">
- *   <xpath expression="//div[@class='content']">
+ * &lt;def var="content"&gt;
+ *   &lt;xpath expression="//div[@class='content']"&gt;
  *     ${xmlPage}
- *   </xpath>
- * </def>
- * </config>
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 3: Extract all links from page</h4>
+ * <h3>Example 3: Extract all links from page</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="links">
- *   <xpath expression="//a/@href">
- *     <html-to-xml>
- *       <http url="https://example.com/links"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="links"&gt;
+ *   &lt;xpath expression="//a/@href"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/links"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Loop through all links -->
- * <loop item="link">
+ * &lt;!-- Loop through all links --&gt;
+ * &lt;loop item="link"&gt;
  *   ${links}
  *   
- *   <http url="${link}"/>
- * </loop>
- * </config>
+ *   &lt;http url="${link}"/&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 4: Extract table data</h4>
+ * <h3>Example 4: Extract table data</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="rows">
- *   <xpath expression="//table[@id='products']/tr">
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="rows"&gt;
+ *   &lt;xpath expression="//table[@id='products']/tr"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/products"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <loop item="row">
+ * &lt;loop item="row"&gt;
  *   ${rows}
  *   
- *   <def var="productName">
- *     <xpath expression="td[1]/text()">${row}</xpath>
- *   </def>
- *   <def var="productPrice">
- *     <xpath expression="td[2]/text()">${row}</xpath>
- *   </def>
+ *   &lt;def var="productName"&gt;
+ *     &lt;xpath expression="td[1]/text()"&gt;${row}&lt;/xpath&gt;
+ *   &lt;/def&gt;
+ *   &lt;def var="productPrice"&gt;
+ *     &lt;xpath expression="td[2]/text()"&gt;${row}&lt;/xpath&gt;
+ *   &lt;/def&gt;
  *   
- *   <!-- Save to file/database -->
- * </loop>
- * </config>
+ *   &lt;!-- Save to file/database --&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 5: Complex selector with namespaces</h4>
+ * <h3>Example 5: Complex selector with namespaces</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="articles">
- *   <xpath expression="//article[contains(@class, 'news-item')]//h2/text()">
- *     <html-to-xml>
- *       <http url="https://news.example.com"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="articles"&gt;
+ *   &lt;xpath expression="//article[contains(@class, 'news-item')]//h2/text()"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://news.example.com"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 6: Handling malformed HTML</h4>
+ * <h3>Example 6: Handling malformed HTML</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Even badly broken HTML works -->
- * <def var="brokenHtml" value="<p>Unclosed paragraph<div>No closing div<b>Bold"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Even badly broken HTML works --&gt;
+ * &lt;def var="brokenHtml" value="&lt;p&gt;Unclosed paragraph&lt;div&gt;No closing div&lt;b&gt;Bold"/&gt;
  * 
- * <html-to-xml>${brokenHtml}</html-to-xml>
- * <!-- Result: Well-formed XML with auto-closed tags -->
- * </config>
+ * &lt;html-to-xml&gt;${brokenHtml}&lt;/html-to-xml&gt;
+ * &lt;!-- Result: Well-formed XML with auto-closed tags --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Common Patterns</h3>
  * 
- * <h4>Pattern 1: Fetch → Convert → Extract</h4>
+ * <h3>Pattern 1: Fetch → Convert → Extract</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- 1. Fetch HTML -->
- * <def var="page">
- *   <http url="https://example.com"/>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- 1. Fetch HTML --&gt;
+ * &lt;def var="page"&gt;
+ *   &lt;http url="https://example.com"/&gt;
+ * &lt;/def&gt;
  * 
- * <!-- 2. Convert to XML -->
- * <def var="xml">
- *   <html-to-xml>${page}</html-to-xml>
- * </def>
+ * &lt;!-- 2. Convert to XML --&gt;
+ * &lt;def var="xml"&gt;
+ *   &lt;html-to-xml&gt;${page}&lt;/html-to-xml&gt;
+ * &lt;/def&gt;
  * 
- * <!-- 3. Extract data with XPath -->
- * <def var="data">
- *   <xpath expression="//div[@class='content']/p">
+ * &lt;!-- 3. Extract data with XPath --&gt;
+ * &lt;def var="data"&gt;
+ *   &lt;xpath expression="//div[@class='content']/p"&gt;
  *     ${xml}
- *   </xpath>
- * </def>
- * </config>
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Pattern 2: Inline conversion (compact)</h4>
+ * <h3>Pattern 2: Inline conversion (compact)</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="title">
- *   <xpath expression="//title/text()">
- *     <html-to-xml>
- *       <http url="https://example.com"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="title"&gt;
+ *   &lt;xpath expression="//title/text()"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Technical Details</h3>
@@ -317,11 +317,10 @@ import java.io.StringReader;
  *       <li>Slower but more robust</li>
  *     </ul>
  *   </li>
- *   <li><strong>Apache Tika:</strong> Content extraction
+ *   <li><strong>Basic cleaning:</strong> Regex-based fallback when parsers fail
  *     <ul>
- *       <li>Last resort - extracts just text</li>
- *       <li>Works when HTML is completely broken</li>
- *       <li>Loses structure but preserves content</li>
+ *       <li>Used when all structured parsers return empty results</li>
+ *       <li>Less precise but still yields a usable XML fragment</li>
  *     </ul>
  *   </li>
  * </ol>
@@ -338,7 +337,7 @@ import java.io.StringReader;
  * 
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Input and options:</strong> HTML is supplied through body content; optional boolean attributes control conversion and output cleanup</li>
+ *   <li><strong>Input and options:</strong> HTML is supplied through body content; boolean attributes are declared in the schema for tooling but are not read by the current conversion implementation</li>
  *   <li><strong>Input source:</strong> Can be from {@code <http>}, {@code <file>}, {@code <def>}, or literal text</li>
  *   <li><strong>Output format:</strong> Always well-formed XML (validates against XML spec)</li>
  *   <li><strong>Memory usage:</strong> Entire HTML is loaded into memory - consider file size</li>
@@ -350,7 +349,7 @@ import java.io.StringReader;
  * 
  * <p><strong>If XPath returns empty results:</strong></p>
  * <ul>
- *   <li>Save XML to file and inspect: {@code <file path="debug.xml" action="write">${xmlPage}</file>}</li>
+ *   <li>Save XML to file and inspect: {@code &lt;file path="debug.xml" action="write"&gt;${xmlPage}&lt;/file&gt;}</li>
  *   <li>Check if namespaces were added by parser</li>
  *   <li>Verify element names (may be lowercased)</li>
  *   <li>Try simpler XPath expression first</li>
@@ -400,98 +399,193 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
      * <p>Standalone plugin - converts HTML content to well-formed XML.</p>
      */
     public static class HtmlToXmlPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "html-to-xml";
         }
 
+        /**
+         * Returns the human-readable strategy label for logging.
+         *
+         * @return strategy name
+         */
         @Override
         public String getName() {
             return "HTML to XML";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Converts potentially malformed HTML from web pages into well-formed XML that can be processed using XPath and XQuery. Essential for web scraping as most web pages contain invalid HTML that XML parsers reject. Uses multiple parsing strategies (JSoup and TagSoup) for maximum compatibility.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = HtmlToXmlPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Extraction";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "html", "xml", "conversion", "parser", "data-transformation", "web-scraping"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[]{"Jsoup", "TagSoup"};
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new HtmlToXmlPluginConfigurationSchema();
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "html-to-xml";
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return HtmlToXmlPlugin.class.getName();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-code-branch";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#F59E0B"; // Amber for data transformation
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Data Transformation";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 240;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 140;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -499,6 +593,11 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -506,16 +605,31 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.XML;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Converts potentially malformed HTML from web pages into well-formed XML that can be processed using XPath and XQuery. Essential for web scraping as most web pages contain invalid HTML that XML parsers reject. Uses multiple parsing strategies for maximum compatibility.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -523,6 +637,11 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -532,16 +651,33 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         * This implementation returns an empty array; nested body processors are
+         * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         *
+         * @return allowed child plugin ids (empty array here)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins for HTML content generation
@@ -579,46 +715,91 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
                 String description
         ) {
             definitions.put(name, new PluginConfigurationSchema.AttributeDefinition() {
+        /**
+         * Returns the attribute name.
+         *
+         * @return attribute local name
+         */
                 @Override
                 public String getName() {
                     return name;
                 }
 
+        /**
+         * Returns the attribute value type.
+         *
+         * @return attribute type
+         */
                 @Override
                 public PluginConfigurationSchema.AttributeType getType() {
                     return PluginConfigurationSchema.AttributeType.BOOLEAN;
                 }
 
+        /**
+         * Reports whether the attribute must be present on the element.
+         *
+         * @return {@code true} when required
+         */
                 @Override
                 public boolean isRequired() {
                     return false;
                 }
 
+        /**
+         * Returns the default attribute value when omitted.
+         *
+         * @return default value or {@code null} when none
+         */
                 @Override
                 public String getDefaultValue() {
                     return "false";
                 }
 
+        /**
+         * Returns human-readable documentation for this attribute.
+         *
+         * @return attribute description
+         */
                 @Override
                 public String getDescription() {
                     return description;
                 }
 
+        /**
+         * Returns enumerated allowed values when the attribute is restricted.
+         *
+         * @return allowed values or {@code null} when unrestricted
+         */
                 @Override
                 public String[] getAllowedValues() {
                     return new String[]{"true", "false"};
                 }
 
+        /**
+         * Returns the minimum numeric constraint, if applicable.
+         *
+         * @return min value or {@code null} when not constrained
+         */
                 @Override
                 public Number getMinValue() {
                     return null;
                 }
 
+        /**
+         * Returns the maximum numeric constraint, if applicable.
+         *
+         * @return max value or {@code null} when not constrained
+         */
                 @Override
                 public Number getMaxValue() {
                     return null;
                 }
 
+        /**
+         * Returns a validation pattern for string attributes, if any.
+         *
+         * @return pattern or {@code null} when not used
+         */
                 @Override
                 public String getPattern() {
                     return null;
@@ -626,11 +807,22 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             });
         }
 
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return ATTRIBUTE_DEFINITIONS.values().toArray(new PluginConfigurationSchema.AttributeDefinition[0]);
         }
 
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             if (name == null) {
@@ -639,53 +831,103 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             return ATTRIBUTE_DEFINITIONS.get(name.toLowerCase());
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return ATTRIBUTE_DEFINITIONS.keySet().toArray(new String[0]);
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         * An empty array means any core child processor may appear in the XML body.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins for HTML content generation
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             // No specific validation needed
         }
     }
     
+        /**
+         * Returns visual and catalog metadata for this processor.
+         *
+         * @return plugin metadata instance
+         */
     @Override
     public PluginMetadata getMetadata() {
         return new HtmlToXmlPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor.
+     *
+     * @return schema from plugin metadata
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new HtmlToXmlPluginMetadata().getConfigurationSchema();
     }
 
     /**
-     * {@inheritDoc}
+     * Accepts configuration; no plugin-specific initialization state is required.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
      */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
@@ -693,13 +935,23 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
     }
 
     /**
-     * {@inheritDoc}
+     * Validates configuration using the schema and plugin rules.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is invalid
      */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         // No specific validation needed
     }
 
+    /**
+     * Converts HTML from the body through JSoup, optional JSoup clean, TagSoup, then basic cleaning.
+     *
+     * @param context active execution scope
+     * @return {@link NodeVariable} with XML text, or {@code &lt;empty/&gt;} when input is missing
+     * @throws InterruptedException when a nested processor is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         // Execute body content to get HTML string
@@ -776,6 +1028,13 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
      * If everything OK → use CSS selectors
      */
     private class JSoupParseStrategy implements HtmlParsingStrategy {
+        /**
+         * Parses HTML using this strategy.
+         *
+         * @param html source HTML
+         * @return converted XML fragment, or {@code null} when this strategy cannot proceed
+         * @throws Exception when parsing fails unexpectedly
+         */
         @Override
         public String parse(String html) throws Exception {
             LOGGER.debug("Trying JSoup.parse() strategy");
@@ -799,6 +1058,11 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             return documentToXmlString(document);
         }
 
+        /**
+         * Returns the human-readable strategy label for logging.
+         *
+         * @return strategy name
+         */
         @Override
         public String getName() {
             return "JSoup.parse()";
@@ -810,6 +1074,13 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
      * If content disappeared / structure broken → try Jsoup.clean(...) with different Safelist
      */
     private class JSoupCleanStrategy implements HtmlParsingStrategy {
+        /**
+         * Parses HTML using this strategy.
+         *
+         * @param html source HTML
+         * @return converted XML fragment, or {@code null} when this strategy cannot proceed
+         * @throws Exception when parsing fails unexpectedly
+         */
         @Override
         public String parse(String html) throws Exception {
             LOGGER.debug("Trying JSoup.clean() strategy");
@@ -842,6 +1113,11 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "JSoup.clean()";
@@ -854,6 +1130,13 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
      * If you need streaming/low memory → TagSoup + SAX
      */
     private class TagSoupStrategy implements HtmlParsingStrategy {
+        /**
+         * Parses HTML using this strategy.
+         *
+         * @param html source HTML
+         * @return converted XML fragment, or {@code null} when this strategy cannot proceed
+         * @throws Exception when parsing fails unexpectedly
+         */
         @Override
         public String parse(String html) throws Exception {
             LOGGER.debug("Trying TagSoup + SAX strategy");
@@ -897,6 +1180,11 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
             }
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "TagSoup + SAX";

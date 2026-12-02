@@ -83,12 +83,12 @@ import org.webharvest.runtime.variables.Variable;
  * <p>
  * <strong>Before Fix:</strong><br>
  * Input JSON: {@code {"article": {"content": "hello world"}}}<br>
- * Output XML: {@code <article>hello world</article>} (content key lost!)
+ * Output XML: {@code &lt;article&gt;hello world&lt;/article&gt;} (content key lost!)
  * </p>
  * <p>
  * <strong>After Fix (v2.2.0):</strong><br>
  * Input JSON: {@code {"article": {"content": "hello world"}}}<br>
- * Output XML: {@code <article><content>hello world</content></article>} (preserved!)
+ * Output XML: {@code &lt;article&gt;&lt;content&gt;hello world&lt;/content&gt;&lt;/article&gt;} (preserved!)
  * </p>
  * <p>
  * Fix implemented via custom {@link JsonXmlConverter} which treats all JSON keys
@@ -97,124 +97,93 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: Parse JSON API response</h4>
+ * <h3>Example 1: Parse JSON API response</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="userName">
- *   <xpath expression="//user/name/text()">
- *     <json-to-xml>
- *       <http url="https://api.example.com/user/123">
- *         <http-header name="Accept">application/json</http-header>
- *       </http>
- *     </json-to-xml>
- *   </xpath>
- * </def>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="userName"&gt;
+ *   &lt;xpath expression="//user/name/text()"&gt;
+ *     &lt;json-to-xml&gt;
+ *       &lt;http url="https://api.example.com/user/123"&gt;
+ *         &lt;http-header name="Accept"&gt;application/json&lt;/http-header&gt;
+ *       &lt;/http&gt;
+ *     &lt;/json-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 2: Extract from nested JSON</h4>
+ * <h3>Example 2: Extract from nested JSON</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- JSON: {"data": {"users": [{"id": 1, "name": "John"}, {"id": 2, "name": "Jane"}]}} -->
- * <def var="userNames">
- *   <xpath expression="//users/item/name/text()">
- *     <json-to-xml>
- *       <http url="https://api.example.com/users"/>
- *     </json-to-xml>
- *   </xpath>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- JSON: {"data": {"users": [{"id": 1, "name": "John"}, {"id": 2, "name": "Jane"}]}} --&gt;
+ * &lt;def var="userNames"&gt;
+ *   &lt;xpath expression="//users/item/name/text()"&gt;
+ *     &lt;json-to-xml&gt;
+ *       &lt;http url="https://api.example.com/users"/&gt;
+ *     &lt;/json-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Result: List of names -->
- * <loop item="name">
+ * &lt;!-- Result: List of names --&gt;
+ * &lt;loop item="name"&gt;
  *   ${userNames}
  *   
- *   <file path="names.txt" action="append">${name}&#10;</file>
- * </loop>
- * </config>
+ *   &lt;file path="names.txt" action="append"&gt;${name}&amp;#10;&lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 3: JSON array processing</h4>
+ * <h3>Example 3: JSON array processing</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- JSON: [{"id": 1, "title": "Post 1"}, {"id": 2, "title": "Post 2"}] -->
- * <loop item="post">
- *   <xpath expression="//item">
- *     <json-to-xml>
- *       <http url="https://api.example.com/posts"/>
- *     </json-to-xml>
- *   </xpath>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- JSON: [{"id": 1, "title": "Post 1"}, {"id": 2, "title": "Post 2"}] --&gt;
+ * &lt;loop item="post"&gt;
+ *   &lt;xpath expression="//item"&gt;
+ *     &lt;json-to-xml&gt;
+ *       &lt;http url="https://api.example.com/posts"/&gt;
+ *     &lt;/json-to-xml&gt;
+ *   &lt;/xpath&gt;
  *   
- *   <def var="postId"><xpath expression="id/text()">${post}</xpath></def>
- *   <def var="postTitle"><xpath expression="title/text()">${post}</xpath></def>
+ *   &lt;def var="postId"&gt;&lt;xpath expression="id/text()"&gt;${post}&lt;/xpath&gt;&lt;/def&gt;
+ *   &lt;def var="postTitle"&gt;&lt;xpath expression="title/text()"&gt;${post}&lt;/xpath&gt;&lt;/def&gt;
  *   
- *   <file path="posts/post-${postId}.txt" action="write">
+ *   &lt;file path="posts/post-${postId}.txt" action="write"&gt;
  *     ${postTitle}
- *   </file>
- * </loop>
- * </config>
+ *   &lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 4: Complex nested data extraction</h4>
+ * <h3>Example 4: Complex nested data extraction</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="addresses">
- *   <xpath expression="//users/item[address/city/text()='London']/address/street/text()">
- *     <json-to-xml>
- *       <http url="https://api.example.com/users"/>
- *     </json-to-xml>
- *   </xpath>
- * </def>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="addresses"&gt;
+ *   &lt;xpath expression="//users/item[address/city/text()='London']/address/street/text()"&gt;
+ *     &lt;json-to-xml&gt;
+ *       &lt;http url="https://api.example.com/users"/&gt;
+ *     &lt;/json-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 5: Custom root tag name</h4>
+ * <h3>Example 5: Custom root tag name</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <json-to-xml tag="root">
- *   <http url="https://api.example.com/data"/>
- * </json-to-xml>
- * <!-- Output: <root>...</root> instead of default <json>...</json> -->
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;json-to-xml tag="root"&gt;
+ *   &lt;http url="https://api.example.com/data"/&gt;
+ * &lt;/json-to-xml&gt;
+ * &lt;!-- Output: &lt;root&gt;... instead of default &lt;data&gt;... --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>JSON to XML Mapping</h3>
- * <table border="1">
- * <caption>JSON to XML type conversion examples</caption>
- *   <tr>
- *     <th>JSON Type</th>
- *     <th>XML Representation</th>
- *   </tr>
- *   <tr>
- *     <td>Object {@code {"key": "value"}}</td>
- *     <td>{@code <key>value</key>}</td>
- *   </tr>
- *   <tr>
- *     <td>Array {@code [1, 2, 3]}</td>
- *     <td>{@code <item>1</item><item>2</item><item>3</item>}</td>
- *   </tr>
- *   <tr>
- *     <td>Nested {@code {"user": {"name": "John"}}}</td>
- *     <td>{@code <user><name>John</name></user>}</td>
- *   </tr>
- *   <tr>
- *     <td>Number {@code 42}</td>
- *     <td>{@code <number>42</number>}</td>
- *   </tr>
- *   <tr>
- *     <td>Boolean {@code true}</td>
- *     <td>{@code <boolean>true</boolean>}</td>
- *   </tr>
- *   <tr>
- *     <td>Null {@code null}</td>
- *     <td>{@code <null/>}</td>
- *   </tr>
- * </table>
- * 
+  * 
  * <h3>Array Handling</h3>
  * <p>
  * JSON arrays are converted to repeated {@code <item>} elements:
@@ -230,7 +199,7 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Root element:</strong> Output is always wrapped in root element (default: {@code <json>})</li>
+ *   <li><strong>Root element:</strong> Output is wrapped using the {@code tag} attribute (default: {@code data})</li>
  *   <li><strong>Array items:</strong> Array elements use {@code <item>} tag name</li>
  *   <li><strong>Key preservation:</strong> All JSON keys are preserved (Bug #61 fixed)</li>
  *   <li><strong>Type information:</strong> JSON types are preserved in element structure</li>
@@ -273,98 +242,193 @@ public class JsonToXmlPlugin extends AbstractPlugin {
      * <p>Standalone plugin - converts JSON data to XML for XPath processing.</p>
      */
     public static class JsonToXmlPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "json-to-xml";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "JSON to XML";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Converts JSON data (from REST APIs, files, etc.) into well-formed XML. Enables unified querying with XPath for both HTML pages and JSON APIs. Essential for processing JSON API responses and extracting nested data structures. All JSON keys are preserved, including 'content' key (Bug #61 fixed in v2.2.0).";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = JsonToXmlPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Extraction";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "json", "xml", "converter", "transformation", "api"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return JsonToXmlPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "json-to-xml";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new JsonToXmlPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-exchange-alt";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#60A5FA"; // Light blue for XML/JSON
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "XML & JSON";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 200;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 120;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -373,6 +437,11 @@ public class JsonToXmlPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -380,16 +449,31 @@ public class JsonToXmlPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.XML;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Converts JSON data into well-formed XML. Enables unified querying with XPath for both HTML pages and JSON APIs. Essential for processing JSON API responses and extracting nested data structures.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -397,6 +481,11 @@ public class JsonToXmlPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -406,16 +495,33 @@ public class JsonToXmlPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         * This implementation returns an empty array; nested body processors are
+         * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         *
+         * @return allowed child plugin ids (empty array here)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins
@@ -426,50 +532,100 @@ public class JsonToXmlPlugin extends AbstractPlugin {
      * Configuration schema for JsonToXmlPlugin.
      */
     public static class JsonToXmlPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+        /**
+         * Returns the attribute name.
+         *
+         * @return attribute local name
+         */
                     @Override
                     public String getName() {
                         return TAG_ATT_NAME;
                     }
 
+        /**
+         * Returns the attribute value type.
+         *
+         * @return attribute type
+         */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+        /**
+         * Reports whether the attribute must be present on the element.
+         *
+         * @return {@code true} when required
+         */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+        /**
+         * Returns the default attribute value when omitted.
+         *
+         * @return default value or {@code null} when none
+         */
                     @Override
                     public String getDefaultValue() {
                         return "data";
                     }
 
+        /**
+         * Returns human-readable documentation for this attribute.
+         *
+         * @return attribute description
+         */
                     @Override
                     public String getDescription() {
                         return "Root tag name for XML output";
                     }
 
+        /**
+         * Returns enumerated allowed values when the attribute is restricted.
+         *
+         * @return allowed values or {@code null} when unrestricted
+         */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+        /**
+         * Returns the minimum numeric constraint, if applicable.
+         *
+         * @return min value or {@code null} when not constrained
+         */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+        /**
+         * Returns the maximum numeric constraint, if applicable.
+         *
+         * @return max value or {@code null} when not constrained
+         */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+        /**
+         * Returns a validation pattern for string attributes, if any.
+         *
+         * @return pattern or {@code null} when not used
+         */
                     @Override
                     public String getPattern() {
                         return null;
@@ -478,6 +634,12 @@ public class JsonToXmlPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -488,61 +650,128 @@ public class JsonToXmlPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         * An empty array means any core child processor may appear in the XML body.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"tag"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             // No validation needed - tag is optional
         }
     }
 
+        /**
+         * Returns visual and catalog metadata for this processor.
+         *
+         * @return plugin metadata instance
+         */
     @Override
     public PluginMetadata getMetadata() {
         return new JsonToXmlPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor.
+     *
+     * @return schema from plugin metadata
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new JsonToXmlPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Accepts configuration; no plugin-specific initialization state is required.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Validates configuration using the schema and plugin rules.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         // No validation needed - tag is optional
     }
 
+    /**
+     * Converts JSON from the body to XML via {@link JsonXmlConverter}; uses root tag {@code data}
+     * by default, returns {@code &lt;empty/&gt;} for blank input, and wraps invalid JSON in CDATA.
+     *
+     * @param context active execution scope
+     * @return {@link NodeVariable} with XML text
+     * @throws InterruptedException when a nested processor is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         try {

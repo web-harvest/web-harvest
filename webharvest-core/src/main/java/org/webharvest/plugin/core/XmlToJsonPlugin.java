@@ -74,153 +74,120 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: Convert extracted data to JSON</h4>
+ * <h3>Example 1: Convert extracted data to JSON</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Extract product data as XML -->
- * <def var="productXml">
- *   <xpath expression="//div[@class='product']">
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Extract product data as XML --&gt;
+ * &lt;def var="productXml"&gt;
+ *   &lt;xpath expression="//div[@class='product']"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/products"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Convert to JSON -->
- * <def var="productJson">
- *   <xml-to-json>${productXml}</xml-to-json>
- * </def>
+ * &lt;!-- Convert to JSON --&gt;
+ * &lt;def var="productJson"&gt;
+ *   &lt;xml-to-json&gt;${productXml}&lt;/xml-to-json&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Save as JSON file -->
- * <file path="products.json" action="write">
+ * &lt;!-- Save as JSON file --&gt;
+ * &lt;file path="products.json" action="write"&gt;
  *   ${productJson}
- * </file>
- * </config>
+ * &lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 2: POST JSON to API</h4>
+ * <h3>Example 2: POST JSON to API</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Build XML structure -->
- * <def var="userData">
- *   <template>
- *     <![CDATA[
- *     <user>
- *       <name>John Doe</name>
- *       <email>john@example.com</email>
- *       <age>30</age>
- *     </user>
- *     ]]>
- *   </template>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Build XML structure --&gt;
+ * &lt;def var="userData"&gt;
+ *   &lt;template&gt;
+ *     &lt;![CDATA[
+ *     &lt;user&gt;
+ *       &lt;name&gt;John Doe&lt;/name&gt;
+ *       &lt;email&gt;john@example.com&lt;/email&gt;
+ *       &lt;age&gt;30&lt;/age&gt;
+ *     &lt;/user&gt;
+ *     ]]&gt;
+ *   &lt;/template&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Convert to JSON -->
- * <def var="userJson">
- *   <xml-to-json>${userData}</xml-to-json>
- * </def>
+ * &lt;!-- Convert to JSON --&gt;
+ * &lt;def var="userJson"&gt;
+ *   &lt;xml-to-json&gt;${userData}&lt;/xml-to-json&gt;
+ * &lt;/def&gt;
  * 
- * <!-- POST to API -->
- * <http url="https://api.example.com/users" method="POST">
- *   <http-header name="Content-Type">application/json</http-header>
- *   <template>${userJson}</template>
- * </http>
- * </config>
+ * &lt;!-- POST to API --&gt;
+ * &lt;http url="https://api.example.com/users" method="POST"&gt;
+ *   &lt;http-header name="Content-Type"&gt;application/json&lt;/http-header&gt;
+ *   &lt;template&gt;${userJson}&lt;/template&gt;
+ * &lt;/http&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 3: Scrape HTML → Export JSON</h4>
+ * <h3>Example 3: Scrape HTML → Export JSON</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Scrape product list -->
- * <def var="products">
- *   <xpath expression="//div[@class='product']">
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xpath>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Scrape product list --&gt;
+ * &lt;def var="products"&gt;
+ *   &lt;xpath expression="//div[@class='product']"&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/products"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xpath&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Build XML structure -->
- * <def var="productsXml">
- *   <template>
- *     <![CDATA[<products>]]>
- *   </template>
- * </def>
+ * &lt;!-- Build XML structure --&gt;
+ * &lt;def var="productsXml"&gt;
+ *   &lt;template&gt;
+ *     &lt;![CDATA[&lt;products&gt;]]&gt;
+ *   &lt;/template&gt;
+ * &lt;/def&gt;
  * 
- * <loop item="product">
+ * &lt;loop item="product"&gt;
  *   ${products}
  *   
- *   <def var="name"><xpath expression=".//h3/text()">${product}</xpath></def>
- *   <def var="price"><xpath expression=".//span[@class='price']/text()">${product}</xpath></def>
+ *   &lt;def var="name"&gt;&lt;xpath expression=".//h3/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *   &lt;def var="price"&gt;&lt;xpath expression=".//span[@class='price']/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
  *   
- *   <def var="productsXml" value="${productsXml}">
- *     <template>
- *       <![CDATA[
- *       <product>
- *         <name>${name}</name>
- *         <price>${price}</price>
- *       </product>
- *       ]]>
- *     </template>
- *   </def>
- * </loop>
+ *   &lt;def var="productsXml" value="${productsXml}"&gt;
+ *     &lt;template&gt;
+ *       &lt;![CDATA[
+ *       &lt;product&gt;
+ *         &lt;name&gt;${name}&lt;/name&gt;
+ *         &lt;price&gt;${price}&lt;/price&gt;
+ *       &lt;/product&gt;
+ *       ]]&gt;
+ *     &lt;/template&gt;
+ *   &lt;/def&gt;
+ * &lt;/loop&gt;
  * 
- * <def var="productsXml" value="${productsXml}</products>"/>
+ * &lt;def var="productsXml" value="${productsXml}&lt;/products&gt;"/&gt;
  * 
- * <!-- Convert entire structure to JSON -->
- * <def var="productsJson">
- *   <xml-to-json>${productsXml}</xml-to-json>
- * </def>
+ * &lt;!-- Convert entire structure to JSON --&gt;
+ * &lt;def var="productsJson"&gt;
+ *   &lt;xml-to-json&gt;${productsXml}&lt;/xml-to-json&gt;
+ * &lt;/def&gt;
  * 
- * <file path="products.json" action="write">
+ * &lt;file path="products.json" action="write"&gt;
  *   ${productsJson}
- * </file>
- * </config>
+ * &lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h3>XML to JSON Mapping</h3>
- * <table border="1">
- * <caption>XML to JSON conversion examples</caption>
- *   <tr>
- *     <th>XML Structure</th>
- *     <th>JSON Output</th>
- *   </tr>
- *   <tr>
- *     <td>{@code <name>John</name>}</td>
- *     <td>{@code {"name": "John"}}</td>
- *   </tr>
- *   <tr>
- *     <td>{@code <user><name>John</name></user>}</td>
- *     <td>{@code {"user": {"name": "John"}}}</td>
- *   </tr>
- *   <tr>
- *     <td>{@code <item>1</item><item>2</item>}</td>
- *     <td>{@code {"item": [1, 2]}}</td>
- *   </tr>
- *   <tr>
- *     <td>{@code <count>42</count>}</td>
- *     <td>{@code {"count": 42}}</td>
- *   </tr>
- *   <tr>
- *     <td>{@code <active>true</active>}</td>
- *     <td>{@code {"active": true}}</td>
- *   </tr>
- *   <tr>
- *     <td>{@code <value/>}</td>
- *     <td>{@code {"value": null}}</td>
- *   </tr>
- * </table>
  * 
  * <h3>Type Conversion</h3>
  * <p>
  * The converter attempts to preserve data types:
  * </p>
  * <ul>
- *   <li><strong>Numbers:</strong> {@code <count>42</count>} → {@code 42} (number, not "42")</li>
- *   <li><strong>Booleans:</strong> {@code <active>true</active>} → {@code true} (boolean)</li>
- *   <li><strong>Nulls:</strong> {@code <value/>} → {@code null}</li>
+ *   <li><strong>Numbers:</strong> {@code &lt;count&gt;42&lt;/count&gt;} maps to numeric {@code 42}, not the string {@code "42"}</li>
+ *   <li><strong>Booleans:</strong> {@code &lt;active&gt;true&lt;/active&gt;} maps to boolean {@code true}</li>
+ *   <li><strong>Nulls:</strong> {@code &lt;value/&gt;} maps to {@code null}</li>
  *   <li><strong>Strings:</strong> All other content → string</li>
  * </ul>
  * 
@@ -268,98 +235,193 @@ public class XmlToJsonPlugin extends AbstractPlugin {
      * <p>Standalone plugin - converts XML data to JSON format for APIs and JavaScript.</p>
      */
     public static class XmlToJsonPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "xml-to-json";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "XML to JSON";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Converts XML data into JSON format. Useful when sending scraped data to REST APIs, JavaScript applications, or any system expecting JSON input. It's the reverse operation of json-to-xml. Preserves data types (numbers, booleans, nulls) and converts repeated XML elements to JSON arrays.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = XmlToJsonPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Extraction";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "xml", "json", "converter", "transformation", "api"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return XmlToJsonPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "xml-to-json";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new XmlToJsonPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-exchange-alt";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#60A5FA"; // Light blue for XML/JSON
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "XML & JSON";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 200;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 120;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -367,6 +429,11 @@ public class XmlToJsonPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -374,16 +441,31 @@ public class XmlToJsonPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.STRING;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Converts XML data into JSON format. Useful when sending scraped data to REST APIs, JavaScript applications, or any system expecting JSON input.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -391,6 +473,11 @@ public class XmlToJsonPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -400,16 +487,33 @@ public class XmlToJsonPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         * This implementation returns an empty array; nested body processors are
+         * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         *
+         * @return allowed child plugin ids (empty array here)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins
@@ -420,71 +524,149 @@ public class XmlToJsonPlugin extends AbstractPlugin {
      * Configuration schema for XmlToJsonPlugin.
      */
     public static class XmlToJsonPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[0]; // No attributes
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         * An empty array means any core child processor may appear in the XML body.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[0];
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             // No validation needed - no attributes required
         }
     }
 
+        /**
+         * Returns visual and catalog metadata for this processor.
+         *
+         * @return plugin metadata instance
+         */
     @Override
     public PluginMetadata getMetadata() {
         return new XmlToJsonPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor.
+     *
+     * @return schema from plugin metadata
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new XmlToJsonPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Accepts configuration; no plugin-specific initialization state is required.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Validates configuration using the schema and plugin rules.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         // No validation needed - no attributes required
     }
 
+    /**
+     * Converts XML from the body into a JSON string using {@link org.json.XML#toJSONObject(String)}.
+     *
+     * @param context active execution scope
+     * @return {@link NodeVariable} holding JSON text
+     * @throws InterruptedException when a nested processor is interrupted
+     * @throws PluginException when XML cannot be converted to JSON
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         try {
