@@ -181,13 +181,13 @@ public class BodyProcessorPlugin extends AbstractPlugin {
                 return "http://org.webharvest/schema/2.1/core";
             }
 
-            @Override
             /**
-     * Returns the configuration schema exposed by this plugin's metadata.
-     *
-     * @return the schema describing this plugin's supported configuration
-     */
-    public PluginConfigurationSchema getConfigurationSchema() {
+             * Returns the configuration schema exposed by this plugin's metadata.
+             *
+             * @return the schema describing this plugin's supported configuration
+             */
+            @Override
+            public PluginConfigurationSchema getConfigurationSchema() {
                 return new PluginConfigurationSchema() {
                     @Override
                     public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
