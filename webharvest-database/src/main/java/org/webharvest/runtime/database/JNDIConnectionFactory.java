@@ -80,6 +80,7 @@ public class JNDIConnectionFactory implements ConnectionFactory {
 
     /**
      * {@inheritDoc}
+     * @throws DatabaseException if the JNDI resource cannot be looked up or a JDBC connection cannot be opened
      */
     public Connection getConnection(final String name) {
         try {
