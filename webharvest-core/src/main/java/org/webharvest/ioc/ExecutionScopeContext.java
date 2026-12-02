@@ -127,8 +127,7 @@ public final class ExecutionScopeContext implements AutoCloseable {
      *
      * @param eventBus event bus on which the subscriber receives events
      * @param subscriber subscriber instance to register for this scope
-     * @throws IllegalArgumentException if eventBus or subscriber is null, or the
-     *                                  subscriber has no valid event handler
+     * @throws IllegalArgumentException if eventBus or subscriber is null
      * @throws IllegalStateException if this scope is not active or no longer
      *                               accepts subscribers
      */
