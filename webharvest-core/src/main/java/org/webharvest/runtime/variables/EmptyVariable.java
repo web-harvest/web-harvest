@@ -48,6 +48,7 @@ import java.util.List;
  */
 public class EmptyVariable extends Variable {
 
+    /** Shared singleton instance representing an empty variable value. */
     public static final EmptyVariable INSTANCE = new EmptyVariable();
     private static final byte[] EMPTY_BYTE_ARRAY = new byte[0];
 
