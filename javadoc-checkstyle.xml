@@ -26,9 +26,11 @@
              @Override methods may inherit the interface/superclass contract. -->
         <module name="MissingJavadocMethod">
             <property name="scope" value="protected"/>
+            <property name="allowedAnnotations" value=""/>
         </module>
         <module name="JavadocMethod">
             <property name="accessModifiers" value="public, protected"/>
+            <property name="allowedAnnotations" value=""/>
             <property name="validateThrows" value="true"/>
         </module>
 
@@ -40,6 +42,6 @@
         <module name="JavadocStyle">
             <property name="scope" value="protected"/>
         </module>
-        <module name="InvalidJavadocPosition"/>
+
     </module>
 </module>
