@@ -297,6 +297,14 @@ public class FtpPlugin extends AbstractPlugin {
         return METADATA;
     }
 
+    /**
+     * Returns the schema for the FTP connection and operation container.
+     * It requires host, user, password and action; accepts optional port,
+     * remotePath, localPath and passive attributes; and declares ftp-get,
+     * ftp-put and ftp-list as its allowed child elements.
+     *
+     * @return the FTP container configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return METADATA.getConfigurationSchema();
     }
