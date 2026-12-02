@@ -54,11 +54,14 @@ import org.webharvest.plugin.exceptions.PluginValidationException;
 
 /**
 
- * Empty check processor - tests if a value is empty or executes body without output.
+
+ * Empty-result processor - runs nested body for side effects and returns an empty variable.
  * 
  * <p>
- * The {@code &lt;empty&gt;} processor serves two purposes: (1) Check if a value is empty/null,
- * and (2) Execute processors for their side effects without producing output.
+ * The {@code &lt;empty&gt;} element executes its XML body like a container processor,
+ * then discards the aggregated result and returns {@link EmptyVariable#INSTANCE}.
+ * Emptiness checks in conditions use expression helpers such as {@code empty(...)}, not
+ * this element.
  * </p>
  * 
  * <h2>Usage Examples</h2>
@@ -95,6 +98,7 @@ import org.webharvest.plugin.exceptions.PluginValidationException;
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
+ 
  
  */
 @CorePlugin(
