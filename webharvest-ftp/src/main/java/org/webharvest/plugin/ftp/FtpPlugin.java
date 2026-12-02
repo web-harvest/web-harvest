@@ -295,7 +295,7 @@ public class FtpPlugin extends AbstractPlugin {
     /**
      * Returns the metadata that identifies this FTP operation plugin.
      *
-     * @return immutable metadata for the {@code ftp} element
+     * @return metadata descriptor for the {@code ftp} element
      */
     @Override
     public PluginMetadata getMetadata() {
