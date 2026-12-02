@@ -57,70 +57,64 @@ import org.webharvest.runtime.variables.Variable;
 import org.webharvest.runtime.templaters.BaseTemplater;
 
 /**
- * Constant value processor - defines static, immutable text values.
- * 
+ * Constant value processor - returns a static text value, with optional template interpolation.
+ *
  * <p>
- * The {@code <constant>} processor creates a static, immutable text value. It's primarily used
- * internally by the framework for static configuration values and literal text content.
- * In user configurations, {@code <def>} or direct text content is typically preferred.
+ * The {@code &lt;constant&gt;} element yields a {@link NodeVariable} (or an interpolated
+ * {@link Variable} when the resolved text contains {@code ${...}} and a script engine factory
+ * is available). The {@code value} attribute is the primary source; when it is absent or empty,
+ * {@link AbstractPlugin#getBodyTextContent(org.webharvest.runtime.DynamicScopeContext)} supplies
+ * literal body text. Execution also stores the result in the local variable {@code constantResult}.
  * </p>
- * 
- * <h2>When to Use</h2>
+ *
+ * <p>
+ * In user configurations, {@code &lt;def&gt;} with a {@code value} attribute or nested processors
+ * is usually clearer. The framework uses {@code constant} internally for literal text nodes.
+ * </p>
+ *
+ * <h2>Usage Examples</h2>
+ *
+ * <h3>Example 1: Basic constant value</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="apiKey"&gt;
+ *   &lt;constant value="sk_live_abc123xyz"/&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Example 2: Standalone constant (unusual in user configs)</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;constant value="https://api.example.com/v1"/&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Example 3: Preferred alternative with {@code def}</h3>
+ * <pre>{@code
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="baseUrl" value="https://api.example.com/v1"/&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ *
+ * <h3>Attributes</h3>
  * <ul>
- *   <li>When you need an explicit constant value (rare in user configs)</li>
- *   <li>Framework uses it internally for literal text nodes</li>
- *   <li>For configs that need to explicitly mark static values</li>
+ *   <li><strong>value</strong> (required by schema): Static text; {@code ${...}} segments are evaluated when a script engine is configured</li>
  * </ul>
- * 
- * <h3>Usage Examples</h3>
- * 
- * <h4>Example 1: Basic constant value</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="apiKey">
- *   <constant value="sk_live_abc123xyz"/>
- * </def>
- * </config>
- * }</pre>
- * 
- * <h4>Example 2: Static configuration value</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <constant value="https://api.example.com/v1"/>
- * </config>
- * }</pre>
- * 
- * <h4>Example 3: Preferred alternative - use &lt;def&gt;</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- This is clearer and more common -->
- * <def var="baseUrl" value="https://api.example.com/v1"/>
- * </config>
- * }</pre>
- * 
- * <h3>Parameters</h3>
- * <ul>
- *   <li><strong>value</strong> (required): The static text value to return</li>
- * </ul>
- * 
+ *
  * <h3>Return Value</h3>
- * <p>Returns a NodeVariable containing the constant text value.</p>
- * 
+ * <p>Returns a variable containing the constant text (interpolated when applicable).</p>
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <def>} - Define variables (preferred for most cases)</li>
- *   <li>{@code <text>} - Text content wrapper</li>
- *   <li>{@code <var>} - Variable reference</li>
+ *   <li>{@code &lt;def&gt;} - Define variables (preferred for most cases)</li>
+ *   <li>{@code &lt;text&gt;} - Text content wrapper</li>
+ *   <li>{@code &lt;var&gt;} - Variable reference</li>
  * </ul>
- * 
- * <h3>Note</h3>
- * <p><strong>Rarely used directly in user configurations.</strong> The framework uses it internally
- * for static text nodes. For your own configs, prefer {@code <def>} with a value attribute or
- * direct text content for better readability.</p>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
@@ -137,102 +131,183 @@ public class ConstantPlugin extends AbstractPlugin {
 
     /**
      * Metadata for ConstantPlugin.
-     * 
-     * <p>Standalone plugin - defines static, immutable text values.</p>
+     *
+     * <p>Standalone plugin - exposes catalog and visual designer metadata for {@code constant}.</p>
      */
     public static class ConstantPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "constant";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "Constant";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Creates a static, immutable text value. Primarily used internally by the framework for static configuration values and literal text content. In user configurations, def or direct text content is typically preferred.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = ConstantPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Variables";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "constant", "text", "static", "variable", "immutable"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return ConstantPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "constant";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         * @return attribute and body schema
+         */
         @Override
-        public PluginConfigurationSchema getConfigurationSchema() {
+    /**
+     * Returns the configuration schema for the required {@code value} attribute.
+     *
+     * @return schema from {@link ConstantPluginMetadata}
+     */
+    public PluginConfigurationSchema getConfigurationSchema() {
             return new ConstantPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-lock";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#EC4899"; // Pink for variables
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Variables";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 180;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 100;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         * @return configured input ports
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -240,6 +315,10 @@ public class ConstantPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -247,21 +326,37 @@ public class ConstantPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.STRING;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Creates a static, immutable text value. Primarily used internally by the framework for static configuration values and literal text content. In user configurations, def or direct text content is typically preferred.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[0]; // Rarely used directly
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -271,16 +366,28 @@ public class ConstantPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema)..
+         * @return allowed child plugin ids (empty array here)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // No children
@@ -289,52 +396,94 @@ public class ConstantPlugin extends AbstractPlugin {
     
     /**
      * Configuration schema for ConstantPlugin.
+     *
+     * <p>Declares the required {@code value} attribute; runtime may still read body text when value is empty.</p>
      */
     public static class ConstantPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     * @return attribute name
+                     */
                     @Override
                     public String getName() {
                         return "value";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return true;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a short description of this attribute.
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "The constant text value";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
@@ -343,6 +492,11 @@ public class ConstantPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -353,36 +507,66 @@ public class ConstantPlugin extends AbstractPlugin {
             return null;
         }
         
+        /**
+         * Returns required XML attribute names.
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[]{"value"};
         }
 
+        /**
+         * Returns optional XML attribute names.
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns required nested element names, if any.
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return false;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -391,20 +575,39 @@ public class ConstantPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new ConstantPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for the required {@code value} attribute.
+     *
+     * @return schema from {@link ConstantPluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new ConstantPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Rejects a {@code null} configuration; further attribute rules are enforced by callers and schema consumers.
+     *
+     * @param configuration plugin configuration to validate
+     * @throws PluginValidationException when configuration is {@code null}
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -413,6 +616,14 @@ public class ConstantPlugin extends AbstractPlugin {
         // Additional validation can be added here if needed
     }
 
+    /**
+     * Resolves the constant text from the {@code value} attribute or body text, optionally interpolates
+     * {@code ${...}} expressions, stores {@code constantResult} in the context, and returns the value.
+     *
+     * @param context execution scope
+     * @return constant value as a variable
+     * @throws InterruptedException when body text resolution is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.info("ConstantPlugin.doExecute: START");
