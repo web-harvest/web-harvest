@@ -46,6 +46,7 @@ import org.webharvest.plugin.PluginMetadata;
 import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
+import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
@@ -770,9 +771,16 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 }
                 return result;
             }
+        } catch (ScraperExecutionExitException exit) {
+            throw exit;
         } catch (InterruptedException e) {
             throw e;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
+            InterruptedException interruption = interruptionFrom(e, "Browser operation interrupted");
+            if (interruption != null) {
+                throw interruption;
+            }
             LOGGER.error("Error in webbrowser plugin", e);
             throw new RuntimeException("Error in webbrowser plugin: " + e.getMessage(), e);
         }
@@ -921,7 +929,8 @@ public class WebBrowserPlugin extends AbstractPlugin {
      * 
      * <p>Bug #33 Fix: Returns fully rendered HTML after all dynamic content loaded.</p>
      */
-    private Variable handleGetContent(String pageName, DynamicScopeContext context) throws PluginException {
+    private Variable handleGetContent(String pageName, DynamicScopeContext context)
+            throws PluginException, InterruptedException {
         LOGGER.info("WebBrowser get-content (page: {})", pageName);
         
         PageLease pageLease = getBrowserSessionState(context).acquirePage(pageName);
@@ -935,10 +944,60 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 String content = page.asXml();
                 LOGGER.debug("Retrieved content, length: {} chars", content.length());
                 return new NodeVariable(content);
+            } catch (ScraperExecutionExitException exit) {
+                throw exit;
             } catch (Exception e) {
+                rethrowExecutionExitIfPresent(e);
+                InterruptedException interruption = interruptionFrom(e, "Browser get-content interrupted");
+                if (interruption != null) {
+                    throw interruption;
+                }
                 throw new PluginException("Failed to get content: " + e.getMessage(), e);
             }
         }
+    }
+
+    static void rethrowExecutionExitIfPresent(Throwable failure) {
+        ScraperExecutionExitException exit = findExecutionExitException(failure);
+        if (exit != null) {
+            throw exit;
+        }
+    }
+
+    static ScraperExecutionExitException findExecutionExitException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof ScraperExecutionExitException) {
+                return (ScraperExecutionExitException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    static InterruptedException findInterruptedException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof InterruptedException) {
+                return (InterruptedException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    static InterruptedException interruptionFrom(Throwable failure, String message) {
+        InterruptedException interruption = findInterruptedException(failure);
+        if (interruption != null) {
+            Thread.currentThread().interrupt();
+            return interruption;
+        }
+        if (Thread.currentThread().isInterrupted()) {
+            InterruptedException interrupted = new InterruptedException(message);
+            interrupted.initCause(failure);
+            return interrupted;
+        }
+        return null;
     }
 
     /**
