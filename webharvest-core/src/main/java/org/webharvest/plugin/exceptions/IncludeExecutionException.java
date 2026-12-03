@@ -7,10 +7,21 @@ package org.webharvest.plugin.exceptions;
  * which retain the executor's historical log-and-continue behavior.</p>
  */
 public final class IncludeExecutionException extends RuntimeException {
+    /**
+     * Creates an Include-failure marker with a detail message.
+     *
+     * @param message detail message identifying the failed Include operation
+     */
     public IncludeExecutionException(final String message) {
         super(message);
     }
 
+    /**
+     * Creates an Include-failure marker with a detail message and original failure.
+     *
+     * @param message detail message identifying the failed Include operation
+     * @param cause original failure
+     */
     public IncludeExecutionException(final String message, final Throwable cause) {
         super(message, cause);
     }
@@ -34,10 +45,13 @@ public final class IncludeExecutionException extends RuntimeException {
     }
 
     /**
-     * Re-throws a wrapped Include failure so container plugins cannot handle it
-     * as an ordinary recoverable child failure.
+     * Throws a new Include-failure marker when the supplied failure or its cause chain
+     * contains an {@link IncludeExecutionException}; otherwise this method returns normally.
+     * Container plugins use this guard to avoid handling fatal Include failures as
+     * ordinary recoverable child failures.
      *
      * @param failure failure to inspect
+     * @throws IncludeExecutionException when the failure chain contains an Include marker
      */
     public static void rethrowIfIncludeFailure(final Throwable failure) {
         if (isIncludeFailure(failure)) {
