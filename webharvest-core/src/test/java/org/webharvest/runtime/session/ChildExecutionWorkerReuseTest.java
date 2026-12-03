@@ -1,0 +1,111 @@
+/*
+ Copyright (c) 2006-2026 the original author or authors.
+ All rights reserved.
+ */
+package org.webharvest.runtime.session;
+
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.testng.annotations.Test;
+
+import static org.testng.Assert.*;
+
+/**
+ * Reused-worker regression coverage for child execution ThreadLocal cleanup.
+ */
+public class ChildExecutionWorkerReuseTest {
+
+    @Test
+    public void reusedWorkerClearsScopeAndCaptureAfterSuccessFailureInterruptionAndCancellation()
+            throws Exception {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
+        ChildExecutionAdmission admission = new ChildExecutionAdmission(owner);
+        ExecutionContextToken token = ExecutionContextToken.of(
+            owner, ExecutionDeadline.unbounded(owner), null, admission, ImmutableExecutionInputs.empty());
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            worker.submit(() -> {
+                token.run(scope -> {
+                    assertSame(ChildExecutionScope.current(), scope);
+                    assertNotNull(ActiveExecutionCapture.current());
+                });
+                assertCleanWorkerContext();
+            }).get(5, TimeUnit.SECONDS);
+
+            worker.submit(() -> {
+                try {
+                    token.run(scope -> {
+                        assertSame(ChildExecutionScope.current(), scope);
+                        throw new IllegalStateException("expected child failure");
+                    });
+                    fail("Expected child failure to propagate");
+                } catch (IllegalStateException expected) {
+                    assertEquals(expected.getMessage(), "expected child failure");
+                }
+                assertCleanWorkerContext();
+            }).get(5, TimeUnit.SECONDS);
+
+            worker.submit(() -> {
+                try {
+                    token.wrap(() -> {
+                        assertNotNull(ChildExecutionScope.current());
+                        Thread.currentThread().interrupt();
+                        throw new InterruptedException("expected child interruption");
+                    }).call();
+                    fail("Expected interruption to propagate");
+                } catch (InterruptedException expected) {
+                    assertTrue(Thread.currentThread().isInterrupted(),
+                        "The child interruption signal must remain visible to the caller");
+                    assertCleanWorkerContext();
+                    Thread.interrupted();
+                }
+            }).get(5, TimeUnit.SECONDS);
+
+            CountDownLatch childStarted = new CountDownLatch(1);
+            CountDownLatch childExited = new CountDownLatch(1);
+            AtomicBoolean cancellationInterruptObserved = new AtomicBoolean();
+            Future<?> cancelled = worker.submit(() -> {
+                try {
+                    token.run(scope -> {
+                        childStarted.countDown();
+                        try {
+                            new CountDownLatch(1).await();
+                        } catch (InterruptedException expected) {
+                            cancellationInterruptObserved.set(true);
+                            Thread.currentThread().interrupt();
+                        }
+                    });
+                } finally {
+                    assertCleanWorkerContext();
+                    childExited.countDown();
+                }
+            });
+
+            assertTrue(childStarted.await(5, TimeUnit.SECONDS));
+            assertEquals(admission.getActiveLeaseCount(), 1);
+            assertTrue(cancelled.cancel(true));
+            assertTrue(childExited.await(5, TimeUnit.SECONDS),
+                "Future cancellation must not be confused with physical child exit");
+            assertTrue(cancellationInterruptObserved.get());
+            assertEquals(admission.getActiveLeaseCount(), 0);
+
+            worker.submit(this::assertCleanWorkerContext).get(5, TimeUnit.SECONDS);
+            assertTrue(admission.awaitQuiescence(Duration.ZERO));
+        } finally {
+            worker.shutdownNow();
+            assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS));
+        }
+    }
+
+    private static void assertCleanWorkerContext() {
+        assertNull(ChildExecutionScope.current(), "No child scope may leak to the next task");
+        assertNull(ActiveExecutionCapture.current(), "No capture binding may leak to the next task");
+    }
+}
