@@ -4,16 +4,23 @@ import static org.mockito.Mockito.*;
 import static org.testng.Assert.*;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.aopalliance.intercept.MethodInvocation;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.Harvester;
 import org.webharvest.ScrapingAware;
+import org.webharvest.events.ScraperExecutionContinuedEvent;
+import org.webharvest.events.ScraperExecutionPausedEvent;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.ScraperState;
+import org.webharvest.runtime.StatusHolder;
 
+import com.google.common.eventbus.EventBus;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
+import com.google.inject.OutOfScopeException;
 
 /**
  * Test for ScrapingInterceptor class.
@@ -139,10 +146,87 @@ public class ScrapingInterceptorTest {
         assertEquals(secondAfter.get(), 1);
     }
 
+    @Test
+    public void nestedGuiceRuntimesRestoreOuterScopeAndKeepOuterRuntimeOperational() {
+        Injector outerRuntime = Guice.createInjector(
+                new ScraperModule(System.getProperty("user.dir")));
+        Injector innerRuntime = Guice.createInjector(
+                new ScraperModule(System.getProperty("user.dir")));
+        GuiceManagedHarvester outer = outerRuntime.getInstance(GuiceManagedHarvester.class);
+        GuiceManagedHarvester inner = innerRuntime.getInstance(GuiceManagedHarvester.class);
+
+        AtomicReference<ExecutionScopeContext> innerExecutionScope = new AtomicReference<>();
+        AtomicReference<StatusHolder> innerStatus = new AtomicReference<>();
+
+        outer.setAction(() -> {
+            ScraperScope outerScope = outerRuntime.getInstance(ScraperScope.class);
+            AttributeHolder outerHolder = outerScope.get();
+            ExecutionScopeContext outerExecution = outerRuntime.getInstance(ExecutionScopeContext.class);
+            StatusHolder outerStatus = outerRuntime.getInstance(StatusHolder.class);
+            EventBus outerEventBus = outerRuntime.getInstance(EventBus.class);
+            EventBus innerEventBus = innerRuntime.getInstance(EventBus.class);
+
+            assertSame(outerExecution.getHarvester(), outer);
+            assertNotSame(outerEventBus, innerEventBus);
+
+            inner.setAction(() -> {
+                ScraperScope innerScope = innerRuntime.getInstance(ScraperScope.class);
+                assertNotSame(innerScope.get(), outerHolder,
+                    "Independent Guice runtimes must not share scope holders");
+                innerExecutionScope.set(innerRuntime.getInstance(ExecutionScopeContext.class));
+                innerStatus.set(innerRuntime.getInstance(StatusHolder.class));
+                assertSame(innerExecutionScope.get().getHarvester(), inner);
+            });
+
+            inner.execute(null);
+
+            assertSame(outerScope.get(), outerHolder,
+                "Closing the nested runtime must restore the outer runtime's scope");
+            assertSame(outerExecution.getHarvester(), outer,
+                "The outer execution binding must remain active after the inner scope closes");
+
+            try {
+                innerExecutionScope.get().getHarvester();
+                fail("The inner execution scope must be retired after its interceptor exits");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("not active"));
+            }
+            try {
+                innerRuntime.getInstance(ScraperScope.class).get();
+                fail("The inner Guice scope must be exited after nested execution");
+            } catch (OutOfScopeException expected) {
+                // Expected: the inner runtime has fully left its scope.
+            }
+
+            outerEventBus.post(new ScraperExecutionPausedEvent(inner));
+            assertEquals(outerStatus.getStatus(), ScraperState.RUNNING,
+                "An inner-runtime event must not change the outer runtime's status");
+            outerEventBus.post(new ScraperExecutionPausedEvent(outer));
+            assertEquals(outerStatus.getStatus(), ScraperState.PAUSED,
+                "The outer runtime must still receive its own event after inner close");
+            outerEventBus.post(new ScraperExecutionContinuedEvent(outer));
+            assertEquals(outerStatus.getStatus(), ScraperState.RUNNING);
+            innerEventBus.post(new ScraperExecutionPausedEvent(inner));
+            assertEquals(innerStatus.get().getStatus(), ScraperState.RUNNING,
+                "A retired inner subscriber must not process events after its scope closes");
+        });
+
+        outer.execute(null);
+    }
+
     public static class GuiceManagedHarvester implements Harvester {
+        private Runnable action;
+
+        public void setAction(Runnable action) {
+            this.action = action;
+        }
+
         @Override
         @Scraping
         public DynamicScopeContext execute(ContextInitCallback callback) {
+            if (action != null) {
+                action.run();
+            }
             return null;
         }
     }
