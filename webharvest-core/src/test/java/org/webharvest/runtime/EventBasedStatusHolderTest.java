@@ -173,12 +173,25 @@ public class EventBasedStatusHolderTest {
         EventBus sharedEventBus = new EventBus();
         sharedEventBus.register(currentHolder);
 
-        sharedEventBus.post(new ScraperExecutionStoppedEvent(owner, 1L));
-        assertEquals("A direct shared-bus delivery from the previous generation must be ignored",
+        sharedEventBus.post(new ScraperExecutionPausedEvent(owner, 1L));
+        assertEquals("A stale pause event from the previous generation must be ignored",
+                currentHolder.getStatus(), ScraperState.RUNNING);
+        sharedEventBus.post(new ScraperExecutionPausedEvent(owner, 2L));
+        assertEquals("A pause event captured for the current generation must be accepted",
+                currentHolder.getStatus(), ScraperState.PAUSED);
+
+        sharedEventBus.post(new ScraperExecutionContinuedEvent(owner, 1L));
+        assertEquals("A stale resume event from the previous generation must be ignored",
+                currentHolder.getStatus(), ScraperState.PAUSED);
+        sharedEventBus.post(new ScraperExecutionContinuedEvent(owner, 2L));
+        assertEquals("A resume event captured for the current generation must be accepted",
                 currentHolder.getStatus(), ScraperState.RUNNING);
 
+        sharedEventBus.post(new ScraperExecutionStoppedEvent(owner, 1L));
+        assertEquals("A stale stop event from the previous generation must be ignored",
+                currentHolder.getStatus(), ScraperState.RUNNING);
         sharedEventBus.post(new ScraperExecutionStoppedEvent(owner, 2L));
-        assertEquals("The event captured for the current generation must be accepted",
+        assertEquals("A stop event captured for the current generation must be accepted",
                 currentHolder.getStatus(), ScraperState.STOPPED);
 
         sharedEventBus.unregister(currentHolder);
