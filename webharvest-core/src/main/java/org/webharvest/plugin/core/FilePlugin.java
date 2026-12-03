@@ -98,7 +98,7 @@ import java.util.regex.PatternSyntaxException;
  * <p>
  * The {@code <file>} processor provides complete file system operations for both
  * text and binary files. It supports reading files, writing output, appending data,
- * and listing directory contents with filtering.
+ * and listing directory contents with filtering. Text files can be read; binary support currently covers writes, not reads.
  * </p>
  * 
  * <h2>Supported Operations</h2>
@@ -109,7 +109,7 @@ import java.util.regex.PatternSyntaxException;
  *   <li><strong>list:</strong> List directory contents with optional filtering</li>
  * </ul>
  * 
- * <h3>Binary File Support (Bug #41 - Fixed in v2.2.0)</h3>
+ * <h3>Binary Write Support (Bug #41 - Fixed in v2.2.0)</h3>
  * <p>
  * <strong>Issue:</strong> Binary files (images, PDFs, ZIPs, RAR) were corrupted when
  * saved because content was converted to String and back to bytes, causing encoding issues.
@@ -205,8 +205,8 @@ import java.util.regex.PatternSyntaxException;
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;loop item="url" index="i"&gt;
- *   &lt;def var="urls"&gt;http://example.com/page1&#10;http://example.com/page2&lt;/def&gt;
+ * &lt;def var="urls"&gt;http://example.com/page1,http://example.com/page2&lt;/def&gt;
+ * &lt;loop item="url" items="${urls}" delimiter="," index="i"&gt;
  *   
  *   &lt;def var="page"&gt;
  *     &lt;http url="${url}"/&gt;
@@ -230,9 +230,7 @@ import java.util.regex.PatternSyntaxException;
  * &lt;/def&gt;
  * 
  * &lt;!-- Process each file --&gt;
- * &lt;loop item="filename"&gt;
- *   ${fileList}
- *   
+ * &lt;loop item="filename" items="${fileList}"&gt;
  *   &lt;file path="downloads/${filename}" action="read"/&gt;
  * &lt;/loop&gt;
  * &lt;/config&gt;
@@ -318,8 +316,8 @@ import java.util.regex.PatternSyntaxException;
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;loop item="pageNum" index="i" maxloops="10"&gt;
- *   &lt;def var="urls"&gt;1,2,3,4,5,6,7,8,9,10&lt;/def&gt;
+ * &lt;def var="pageNums"&gt;1,2,3,4,5,6,7,8,9,10&lt;/def&gt;
+ * &lt;loop item="pageNum" items="${pageNums}" index="i" maxloops="10"&gt;
  *   
  *   &lt;def var="html"&gt;
  *     &lt;http url="https://example.com/page/${pageNum}"/&gt;
@@ -344,9 +342,7 @@ import java.util.regex.PatternSyntaxException;
  *   &lt;/xpath&gt;
  * &lt;/def&gt;
  * 
- * &lt;loop item="url" index="i"&gt;
- *   ${imageUrls}
- *   
+ * &lt;loop item="url" items="${imageUrls}" index="i"&gt;
  *   &lt;file path="images/image-${i}.jpg" action="write" type="binary"&gt;
  *     &lt;http url="${url}"/&gt;
  *   &lt;/file&gt;
