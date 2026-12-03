@@ -80,6 +80,12 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
     private final ConcurrentMap<Harvester, HarvesterRoute> routes =
         new ConcurrentHashMap<Harvester, HarvesterRoute>();
 
+    /**
+     * Creates the runtime-wide event dispatcher.
+     *
+     * @param registry registry used to bind each active Harvester to its runtime event bus
+     * @param provider provider of the runtime event bus used for new Harvester routes
+     */
     @Inject
     public DefaultHandlerHolder(final Registry<Harvester, EventBus> registry,
                                  final Provider<EventBus> provider) {
@@ -87,6 +93,12 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         this.provider = provider;
     }
 
+    /**
+     * Registers a runtime-scoped handler and records its subscriber methods.
+     *
+     * @param handler handler whose public subscriber methods receive matching events
+     * @throws IllegalArgumentException if the handler is null or a subscriber method does not declare exactly one parameter
+     */
     @Override
     public void register(final EventHandler<?> handler) {
         if (handler == null) {
@@ -95,6 +107,14 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         handlers.add(new HandlerRegistration(handler, findSubscriberMethods(handler)));
     }
 
+    /**
+     * Opens and binds the runtime event route for a new Harvester execution.
+     *
+     * @param harvester Harvester whose events will be routed to this runtime
+     * @throws IllegalArgumentException if harvester is null
+     * @throws IllegalStateException if the Harvester already has an active or draining route,
+     *                                binding conflicts, or the route closes during binding
+     */
     @Override
     public void onBeforeScraping(final Harvester harvester) {
         if (harvester == null) {
@@ -124,6 +144,15 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         LOG.debug("Bound harvester [{}] to runtime EventBus [{}]", harvester, eventBus);
     }
 
+    /**
+     * Closes event admission, unbinds the Harvester and releases its route after
+     * all previously admitted dispatches have drained.
+     *
+     * @param harvester Harvester whose runtime event route is being retired
+     * @throws IllegalArgumentException if harvester is null
+     * @throws IllegalStateException if the registry route is missing, unowned, or does not
+     *                               match this holder's route
+     */
     @Override
     public void onAfterScraping(final Harvester harvester) {
         if (harvester == null) {
@@ -154,6 +183,13 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
      * Receives runtime-wide bus notifications and dispatches only to handlers
      * for an active Harvester. The bus invokes this method concurrently across
      * independent sessions; no global serialization is imposed.
+     *
+     * @param event event to route; null events, inactive routes and stale execution
+     *              generations are ignored
+     * @throws RuntimeException if a handler throws a runtime exception
+     * @throws IllegalStateException if reflective dispatch fails or a handler throws
+     *                               a checked exception
+     * @throws Error if a handler throws an error
      */
     @Subscribe
     @AllowConcurrentEvents

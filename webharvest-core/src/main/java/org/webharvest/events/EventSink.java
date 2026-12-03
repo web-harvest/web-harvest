@@ -52,6 +52,8 @@ public interface EventSink {
      * successfully after the event has been posted to all handlers, and
      * regardless of any exceptions thrown by handlers.
      *
+     * @param <E>
+     *            concrete HarvesterEvent type being published.
      * @param event
      *            event to post.
      */
