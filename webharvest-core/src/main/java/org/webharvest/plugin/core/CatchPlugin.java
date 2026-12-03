@@ -63,7 +63,7 @@ import java.util.List;
  * Exception catch block processor - handles failures from an associated {@code &lt;try&gt;} block.
  *
  * <p>
- * The {@code &lt;catch&gt;} processor runs recovery logic when an ordinary runtime failure
+ * The {@code &lt;catch&gt;} processor runs recovery logic when an ordinary execution exception
  * occurred in the paired Try body. {@link org.webharvest.plugin.DefaultPluginBodyExecutor}
  * sets {@code ${error}} and {@code ${errorType}} before invoking Catch; this processor
  * executes its body only when {@code error} is present and not empty in the current scope.
@@ -79,7 +79,7 @@ import java.util.List;
  *   &lt;http url="https://unreliable-api.com/data"/&gt;
  *   &lt;catch&gt;
  *     &lt;log message="API request failed: ${error}"/&gt;
- *     &lt;var name="fallback_data"&gt;Default data&lt;/var&gt;
+ *     &lt;def var="fallback_data"&gt;Default data&lt;/def&gt;
  *   &lt;/catch&gt;
  * &lt;/try&gt;
  * &lt;/config&gt;
@@ -123,7 +123,7 @@ import java.util.List;
  * <ul>
  *   <li>{@code &lt;try&gt;} - Try block for exception handling</li>
  *   <li>{@code &lt;log&gt;} - Logging error messages</li>
- *   <li>{@code &lt;var&gt;} - Define fallback variables</li>
+ *   <li>{@code &lt;def&gt;} - Define fallback variables</li>
  * </ul>
  *
  * <p>See {@link TryPlugin} for additional try-catch examples.</p>
@@ -186,7 +186,7 @@ public class CatchPlugin extends AbstractPlugin {
          */
         @Override
         public String getDescription() {
-            return "Executes the Catch child when an ordinary runtime failure occurs in Try. Provides the message through ${error}. Include failures, validation failures and interruption bypass Catch.";
+            return "Executes the Catch child when an ordinary execution exception occurs in Try. Provides the message through ${error}. Include failures, validation failures and interruption bypass Catch.";
         }
 
         /**
@@ -372,7 +372,7 @@ public class CatchPlugin extends AbstractPlugin {
          */
         @Override
         public String getTooltip() {
-            return "Executes the Catch child when an ordinary runtime failure occurs in Try. Provides the message through ${error}. Include failures, validation failures and interruption bypass Catch.";
+            return "Executes the Catch child when an ordinary execution exception occurs in Try. Provides the message through ${error}. Include failures, validation failures and interruption bypass Catch.";
         }
 
         /**
@@ -394,7 +394,7 @@ public class CatchPlugin extends AbstractPlugin {
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "Catch Plugin",
-                "Executes the Catch child when an ordinary runtime failure occurs in Try. Provides the message through ${error}.",
+                "Executes the Catch child when an ordinary execution exception occurs in Try. Provides the message through ${error}.",
                 new String[]{"Tab", "Enter"}
             );
         }
