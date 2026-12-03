@@ -37,22 +37,36 @@
 package org.webharvest.exception;
 
 /**
- * Http exception - occures during http requests.
+ * Raised when an HTTP request or response operation fails.
  */
 public class HttpException extends BaseException {
     
+    /** Creates an HTTP exception without a detail message or cause. */
     public HttpException() {
         super();
     }
 
+    /**
+     * Creates an HTTP exception with a detail message.
+     * @param message detail message
+     */
     public HttpException(String message) {
         super(message);
     }
 
+    /**
+     * Creates an HTTP exception with an underlying cause.
+     * @param cause underlying cause
+     */
     public HttpException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates an HTTP exception with a detail message and underlying cause.
+     * @param message detail message
+     * @param cause underlying cause
+     */
     public HttpException(String message, Throwable cause) {
         super(message, cause);
     }
