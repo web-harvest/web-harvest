@@ -43,6 +43,8 @@ import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ChildExecutionAdmission;
+import org.webharvest.runtime.session.ActiveExecutionCapture;
 import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ResourceDrainTrackedSession;
@@ -112,6 +114,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      *
      * @param eventBus shared runtime EventBus
      * @param registrationCoordinator injector-owned registration lifecycle
+     * @param runtimeResourceManager manager for runtime-scoped provider resources
      */
     @Inject
     public WebHarvestServiceImpl(EventBus eventBus,
@@ -121,14 +124,23 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             new SessionRegistryImpl(), eventBus, registrationCoordinator, runtimeResourceManager);
     }
 
-    /** Compatibility constructor for direct composition without a Guice runtime resource manager. */
+    /**
+     * Compatibility constructor for direct composition without a Guice runtime resource manager.
+     *
+     * @param eventBus shared runtime EventBus
+     * @param registrationCoordinator injector-owned registration lifecycle
+     */
     public WebHarvestServiceImpl(EventBus eventBus,
                                  RuntimeRegistrationCoordinator registrationCoordinator) {
         this(Executors.newCachedThreadPool(new SessionThreadFactory()),
             new SessionRegistryImpl(), eventBus, registrationCoordinator, new RuntimeResourceManager());
     }
 
-    /** Compatibility constructor for direct, non-Guice service composition. */
+    /**
+     * Compatibility constructor for direct, non-Guice service composition.
+     *
+     * @param eventBus shared runtime EventBus
+     */
     public WebHarvestServiceImpl(EventBus eventBus) {
         this(Executors.newCachedThreadPool(new SessionThreadFactory()),
             new SessionRegistryImpl(), eventBus,
@@ -168,6 +180,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
     /**
      * Creates a service with explicit runtime-owned session and registration components.
+     *
+     * @param executorService executor used for session workers
+     * @param sessionRegistry registry owned by this service runtime
+     * @param eventBus shared runtime EventBus
+     * @param registrationCoordinator injector-owned registration lifecycle
      */
     public WebHarvestServiceImpl(ExecutorService executorService,
                                  SessionRegistry sessionRegistry,
@@ -178,6 +195,13 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
     /**
      * Creates a service with explicit runtime-owned session, registration and resource components.
+     *
+     * @param executorService executor used for session workers
+     * @param sessionRegistry registry owned by this service runtime
+     * @param eventBus shared runtime EventBus
+     * @param registrationCoordinator injector-owned registration lifecycle
+     * @param runtimeResourceManager manager for runtime-scoped provider resources
+     * @throws IllegalArgumentException if any required argument is null
      */
     public WebHarvestServiceImpl(ExecutorService executorService,
                                  SessionRegistry sessionRegistry,
@@ -208,6 +232,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this.timeoutScheduler = createTimeoutScheduler();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public ScraperSession executeAsync(Config config, ClientContext client, SessionOptions options) {
         if (config == null) {
@@ -226,7 +253,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             sessionId, clientId, config, eventBus, owner);
         LedgerExecutionResourceCoordinator resourceCoordinator =
             new LedgerExecutionResourceCoordinator(resourceLedger, owner);
-        SessionTask task = new SessionTask(session, opts, resourceCoordinator);
+        ChildExecutionAdmission childExecutionAdmission = new ChildExecutionAdmission(owner);
+        SessionTask task = new SessionTask(session, opts, resourceCoordinator, childExecutionAdmission);
         resourceCoordinator.setDiagnosticListener(task::recordResourceDiagnostics);
         session.attachCancellationHandler(task::requestCancellation);
 
@@ -332,7 +360,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             context.setResourceAccess(task.resourceCoordinator.getAccess());
             context.freezeExecutionBindings();
             // Mutable variable frames are single-thread confined. Plugins that need
-            // parallel work must use independent child contexts or immutable values.
+            // parallel work must capture an ExecutionContextToken and install a distinct
+            // child context; the parent mutable frames never cross executor hops.
             contextConfinement = context.confineVariableAccessToCurrentThread();
 
             if (deadline.isBounded()) {
@@ -352,8 +381,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 throw new InterruptedException("Session cancellation or deadline reached before scraper entry");
             }
 
-            Scraper scraper = new Scraper(eventBus);
-            scraper.execute(context);
+            try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
+                    owner,
+                    deadline,
+                    task.resourceCoordinator.getAccess(),
+                    task.childExecutionAdmission,
+                    session.getConfig(),
+                    eventBus,
+                    session)) {
+                Scraper scraper = new Scraper(eventBus);
+                scraper.execute(context);
+            }
             // The execution engine has stopped using mutable context state. Release
             // before publishing terminal status so observers can inspect final values.
             contextConfinement.close();
@@ -408,6 +446,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Optional<ScraperSession> getSession(String sessionId) {
         if (sessionId == null) {
@@ -416,6 +457,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         return sessionRegistry.getSession(sessionId);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<ScraperSession> listSessions(String clientId) {
         if (clientId == null) {
@@ -424,11 +468,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         return sessionRegistry.getSessionsByClientId(clientId);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<ScraperSession> listAllSessions() {
         return sessionRegistry.getAllSessions();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean cancelSession(String sessionId) {
         if (sessionId == null) {
@@ -438,6 +488,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         return session.map(ScraperSession::cancel).orElse(false);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void shutdown() throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
@@ -491,6 +544,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void shutdownNow() {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
@@ -882,11 +938,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         retirement.start();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public RuntimeResourceManager.CloseResult getRuntimeResourceRetirementResult() {
         return runtimeResourceManager.getCloseResult();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public RuntimeTerminationReport getTerminationReport() {
         List<RuntimeTerminationReport.SessionSnapshot> sessionSnapshots = new ArrayList<>();
@@ -948,6 +1010,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             runtimeClose.isComplete(), runtimeClose.getFailures(), sessionSnapshots, complete, successful);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean isShutdown() {
         return shutdown;
@@ -1046,6 +1111,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         private final ServiceManagedScraperSession session;
         private final SessionOptions options;
         private final LedgerExecutionResourceCoordinator resourceCoordinator;
+        private final ChildExecutionAdmission childExecutionAdmission;
         private final AtomicBoolean submissionResolved = new AtomicBoolean();
         private final CountDownLatch taskCompletion = new CountDownLatch(1);
         private final CountDownLatch workerInvocationExited = new CountDownLatch(1);
@@ -1061,10 +1127,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         private boolean exited;
 
         private SessionTask(ServiceManagedScraperSession session, SessionOptions options,
-                            LedgerExecutionResourceCoordinator resourceCoordinator) {
+                            LedgerExecutionResourceCoordinator resourceCoordinator,
+                            ChildExecutionAdmission childExecutionAdmission) {
             this.session = session;
             this.options = options;
             this.resourceCoordinator = resourceCoordinator;
+            this.childExecutionAdmission = childExecutionAdmission;
         }
 
         @Override
@@ -1362,6 +1430,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
 
         private void requestResourceTermination() {
+            // Close child-execution admission before resource abort so delayed
+            // executor tokens cannot start new child work after termination begins.
+            childExecutionAdmission.closeAdmission();
             try {
                 resourceCoordinator.requestTermination();
             } catch (RuntimeException | Error failure) {
@@ -1471,6 +1542,18 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
 
         private void drainResources(Duration budget) {
+            childExecutionAdmission.closeAdmission();
+            try {
+                if (!childExecutionAdmission.awaitQuiescence(budget)) {
+                    LOG.warn("Child executions remain active for session {} (owner {}, active leases: {})",
+                        session.getSessionId(), session.getExecutionOwner(),
+                        childExecutionAdmission.getActiveLeaseCount());
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                LOG.warn("Interrupted while waiting for child executions of session {} (owner {})",
+                    session.getSessionId(), session.getExecutionOwner(), interrupted);
+            }
             try {
                 List<LedgerExecutionResourceContext.DrainReport> reports =
                     resourceCoordinator.markOwnerQuiescentAndDrain(budget);
