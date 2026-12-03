@@ -4,14 +4,17 @@ import static org.mockito.Mockito.*;
 import static org.testng.Assert.*;
 import static org.webharvest.plugin.core.MetadataTestUtils.expectedCategory;
 
+import java.util.concurrent.Callable;
+
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.webharvest.definition.Config;
+import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
-import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
@@ -194,6 +197,36 @@ public class CallPluginTest {
         
         // Verify
         assertNotNull(result);
+    }
+
+    @Test
+    public void testExecutePropagatesInterruptionFromFunctionBody() throws Exception {
+        PluginConfiguration functionConfiguration = mock(PluginConfiguration.class);
+        when(functionConfiguration.getElementName()).thenReturn("function");
+        when(functionConfiguration.getProperty("name")).thenReturn("testFunction");
+        PluginConfigurationTree tree =
+            new PluginConfigurationTree(functionConfiguration, "function", FunctionPlugin.class);
+        Config config = mock(Config.class);
+        when(config.getConfigurationTree()).thenReturn(tree);
+        when(mockContext.getConfig()).thenReturn(config);
+
+        when(mockConfiguration.getProperty("name")).thenReturn("testFunction");
+        when(mockConfiguration.getProperty("name", "")).thenReturn("testFunction");
+        when(mockConfiguration.hasChildren()).thenReturn(false);
+        when(mockContext.executeWithinNewContext(any(Callable.class)))
+            .thenThrow(new InterruptedException("function body interrupted"));
+        plugin.initialize(mockConfiguration);
+
+        try {
+            plugin.execute(mockContext);
+            fail("Expected interruption from the function body to propagate");
+        } catch (InterruptedException expected) {
+            assertEquals(expected.getMessage(), "function body interrupted");
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "CallPlugin must restore the interrupt flag when propagating interruption");
+        } finally {
+            Thread.interrupted();
+        }
     }
 
     @Test
