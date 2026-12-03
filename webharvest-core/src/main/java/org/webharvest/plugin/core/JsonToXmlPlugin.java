@@ -62,8 +62,9 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <p>
  * The {@code <json-to-xml>} processor converts JSON data (from REST APIs, files, etc.)
- * into well-formed XML. This enables you to use XPath and XQuery to extract data from
- * JSON responses, providing a unified query language for both HTML and JSON sources.
+ * into an XML text representation for XPath and XQuery processing. Object keys are normalized
+ * in the converter, but a custom root tag and keys beginning with digits are not fully validated;
+ * callers should use XML-compatible names.
  * </p>
  * 
  * <h2>Why Convert JSON to XML?</h2>
@@ -205,6 +206,8 @@ import org.webharvest.runtime.variables.Variable;
  *   <li><strong>Top-level arrays:</strong> Each array item uses the {@code tag} attribute as its element name; nested arrays use {@code <item>}</li>
  *   <li><strong>Key preservation:</strong> All JSON keys are preserved (Bug #61 fixed)</li>
  *   <li><strong>Primitive types:</strong> Numbers and booleans are serialized as text; no explicit JSON type annotations are added to XML</li>
+ *   <li><strong>Nulls:</strong> JSON null values become empty elements, so null and empty-string values are not distinguished by the XML representation</li>
+ *   <li><strong>Custom root tag:</strong> The configured {@code tag} is inserted as supplied and should be a valid XML element name</li>
  *   <li><strong>Element names:</strong> Characters outside ASCII letters, digits, underscore, and hyphen in JSON keys are replaced with underscores; names beginning with digits are not otherwise normalized</li>
  *   <li><strong>Invalid JSON:</strong> The current fallback returns an empty CDATA element using the configured root tag; it does not preserve the invalid input text</li>
  * </ul>
@@ -436,7 +439,7 @@ public class JsonToXmlPlugin extends AbstractPlugin {
         public InputPort[] getInputPorts() {
             return new InputPort[]{
                 new InputPort("json", "JSON content to convert (from body content)", PortType.STRING, false),
-                new InputPort("tag", "Root XML tag name (from tag attribute, default: data)", PortType.STRING, false)
+                new InputPort("tag", "Output tag for an object wrapper or top-level array items (from tag attribute, default: data)", PortType.STRING, false)
             };
         }
         
