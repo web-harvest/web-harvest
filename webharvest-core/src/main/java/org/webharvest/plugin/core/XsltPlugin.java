@@ -147,7 +147,7 @@ public class XsltPlugin extends AbstractPlugin {
     /**
      * Metadata for XsltPlugin.
      * 
-     * <p>Master plugin - requires xml and stylesheet as children. Applies XSLT transformations to XML content using XSLT stylesheets. Supports XSLT 1.0 and 2.0 for complex XML transformations.</p>
+     * <p>Master plugin - requires xml and stylesheet as children. Applies a stylesheet to literal XML text using the JAXP TransformerFactory provider selected at runtime.</p>
      */
     public static class XsltPluginMetadata implements VisualPluginMetadata {
         /**
@@ -187,7 +187,7 @@ public class XsltPlugin extends AbstractPlugin {
          */
         @Override
         public String getDescription() {
-            return "XSLT transformation processor that applies XSLT transformations to XML content. Supports XSLT 1.0 and 2.0 for complex XML transformations, XML to HTML conversion, XML restructuring, and data format conversion. XSLT parsing and compilation is cached for performance.";
+            return "Applies a stylesheet to literal XML text using the JAXP TransformerFactory provider selected at runtime. External resource resolution is disabled; external parameter binding and stylesheet compilation caching are not implemented.";
         }
 
         /**
@@ -374,7 +374,7 @@ public class XsltPlugin extends AbstractPlugin {
          */
         @Override
         public String getTooltip() {
-            return "XSLT transformation processor. Applies XSLT transformations to XML content. Supports XSLT 1.0 and 2.0 for complex transformations.";
+            return "Applies a stylesheet to literal XML text using the JAXP TransformerFactory provider selected at runtime.";
         }
         
         /**
@@ -398,7 +398,7 @@ public class XsltPlugin extends AbstractPlugin {
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "XSLT Transformation Plugin",
-                "Applies XSLT transformations to XML content. Supports XSLT 1.0 and 2.0 for complex XML transformations.",
+                "Applies a stylesheet to literal XML text using the JAXP TransformerFactory provider selected at runtime.",
                 new String[]{"Tab", "Enter", "Escape"}
             );
         }
