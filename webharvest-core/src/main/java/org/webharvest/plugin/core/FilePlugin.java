@@ -97,7 +97,7 @@ import java.util.regex.PatternSyntaxException;
  * 
  * <p>
  * The {@code <file>} processor provides complete file system operations for both
- * text and binary files. It supports reading files, writing output, appending data,
+ * text files and writing binary content. It supports reading text files, writing output, appending data,
  * and listing directory contents with filtering. Text files can be read; binary support currently covers writes, not reads.
  * </p>
  * 
@@ -449,7 +449,7 @@ public class FilePlugin extends AbstractPlugin {
                         */
             @Override
             public String getDescription() {
-            return "Provides file system operations: read files, write/append content, and list directories. Supports both text and binary files with full character encoding support. Essential for saving scraped data and loading configuration files.";
+            return "Provides text file reads, writes, appends, and directory listing; binary support is currently limited to writes that preserve raw bytes. Character encoding applies to text operations.";
             }
 
             /**
