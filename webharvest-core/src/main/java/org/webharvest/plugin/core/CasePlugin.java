@@ -35,7 +35,6 @@ package org.webharvest.plugin.core;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -676,10 +675,9 @@ public class CasePlugin extends AbstractPlugin {
      * Accepts configuration; this processor requires no extra initialization state.
      *
      * @param configuration parsed case element configuration
-     * @throws PluginException if initialization fails
-     */
+         */
     @Override
-    protected void doInitialize(PluginConfiguration configuration) throws PluginException {
+    protected void doInitialize(PluginConfiguration configuration) {
         // Initialize plugin with configuration
     }
 
