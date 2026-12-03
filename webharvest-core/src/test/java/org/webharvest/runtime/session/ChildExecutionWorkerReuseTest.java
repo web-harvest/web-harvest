@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 import org.testng.annotations.Test;
 
@@ -27,19 +28,15 @@ public class ChildExecutionWorkerReuseTest {
             throws Exception {
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
         ChildExecutionAdmission admission = new ChildExecutionAdmission(owner);
-        ExecutionContextToken token = ExecutionContextToken.of(
-            owner, ExecutionDeadline.unbounded(owner), null, admission, ImmutableExecutionInputs.empty());
         ExecutorService worker = Executors.newSingleThreadExecutor();
         try {
-            worker.submit(() -> {
+            worker.submit(() -> withCapturedToken(owner, admission, token ->
                 token.run(scope -> {
                     assertSame(ChildExecutionScope.current(), scope);
                     assertNotNull(ActiveExecutionCapture.current());
-                });
-                assertCleanWorkerContext();
-            }).get(5, TimeUnit.SECONDS);
+                }))).get(5, TimeUnit.SECONDS);
 
-            worker.submit(() -> {
+            worker.submit(() -> withCapturedToken(owner, admission, token -> {
                 try {
                     token.run(scope -> {
                         assertSame(ChildExecutionScope.current(), scope);
@@ -49,10 +46,9 @@ public class ChildExecutionWorkerReuseTest {
                 } catch (IllegalStateException expected) {
                     assertEquals(expected.getMessage(), "expected child failure");
                 }
-                assertCleanWorkerContext();
-            }).get(5, TimeUnit.SECONDS);
+            })).get(5, TimeUnit.SECONDS);
 
-            worker.submit(() -> {
+            worker.submit(() -> withCapturedToken(owner, admission, token -> {
                 try {
                     token.wrap(() -> {
                         assertNotNull(ChildExecutionScope.current());
@@ -63,17 +59,16 @@ public class ChildExecutionWorkerReuseTest {
                 } catch (InterruptedException expected) {
                     assertTrue(Thread.currentThread().isInterrupted(),
                         "The child interruption signal must remain visible to the caller");
-                    assertCleanWorkerContext();
                     Thread.interrupted();
                 }
-            }).get(5, TimeUnit.SECONDS);
+            })).get(5, TimeUnit.SECONDS);
 
             CountDownLatch childStarted = new CountDownLatch(1);
             CountDownLatch childExited = new CountDownLatch(1);
             AtomicBoolean cancellationInterruptObserved = new AtomicBoolean();
             Future<?> cancelled = worker.submit(() -> {
                 try {
-                    token.run(scope -> {
+                    withCapturedToken(owner, admission, token -> token.run(scope -> {
                         childStarted.countDown();
                         try {
                             new CountDownLatch(1).await();
@@ -81,7 +76,7 @@ public class ChildExecutionWorkerReuseTest {
                             cancellationInterruptObserved.set(true);
                             Thread.currentThread().interrupt();
                         }
-                    });
+                    }));
                 } finally {
                     assertCleanWorkerContext();
                     childExited.countDown();
@@ -102,6 +97,20 @@ public class ChildExecutionWorkerReuseTest {
             worker.shutdownNow();
             assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS));
         }
+    }
+
+
+    private static void withCapturedToken(ExecutionOwner owner,
+                                          ChildExecutionAdmission admission,
+                                          Consumer<ExecutionContextToken> action) {
+        ExecutionDeadline deadline = ExecutionDeadline.unbounded(owner);
+        try (ActiveExecutionCapture binding = ActiveExecutionCapture.install(
+                owner, deadline, null, admission, null, null, null)) {
+            action.accept(ExecutionContextToken.capture());
+            assertSame(ActiveExecutionCapture.current(), binding,
+                "Child cleanup must restore the enclosing service-worker capture");
+        }
+        assertCleanWorkerContext();
     }
 
     private static void assertCleanWorkerContext() {
