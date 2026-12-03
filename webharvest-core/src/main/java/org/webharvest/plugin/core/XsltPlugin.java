@@ -427,11 +427,11 @@ public class XsltPlugin extends AbstractPlugin {
         }
         
         /**
-         * Returns the visual-metadata child allow-list (not the XML body schema).
-         * This implementation returns an empty array; nested body processors are
-         * governed by {@link PluginConfigurationSchema#getAllowedSubElements()}.
+         * Returns the child plugin identifiers exposed by visual metadata.
+         * The XML body schema independently declares the required {@code xml} and
+         * {@code stylesheet} child elements.
          *
-         * @return allowed child plugin ids (empty array here)
+         * @return allowed child plugin identifiers
          */
         @Override
         public String[] getAllowedChildPlugins() {
@@ -592,10 +592,9 @@ public class XsltPlugin extends AbstractPlugin {
         }
 
         /**
-         * Returns allowed nested element names from the configuration schema.
-         * An empty array means any core child processor may appear in the XML body.
+         * Returns the nested element names accepted by this configuration schema.
          *
-         * @return allowed sub-element names
+         * @return allowed sub-element names ({@code xml} and {@code stylesheet})
          */
         @Override
         public String[] getAllowedSubElements() {
