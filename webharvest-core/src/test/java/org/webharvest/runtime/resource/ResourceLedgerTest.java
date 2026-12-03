@@ -529,6 +529,7 @@ public class ResourceLedgerTest {
         CountDownLatch releaseClose = new CountDownLatch(1);
         CountDownLatch workersStarted = new CountDownLatch(2);
         CountDownLatch acceptedClosesCompleted = new CountDownLatch(130);
+        CountDownLatch acceptedCloseOutcomesCompleted = new CountDownLatch(130);
         List<ResourceLedger.Registration> accepted = new ArrayList<>();
         ResourceLedger.Registration rejected = null;
 
@@ -539,6 +540,9 @@ public class ResourceLedgerTest {
                     releaseClose.await();
                     acceptedClosesCompleted.countDown();
                 });
+            if (i < 130) {
+                registration.setCloseCompletionListener(acceptedCloseOutcomesCompleted::countDown);
+            }
             registration.requestClose();
             registration.markOwnerQuiescent();
             ResourceLedger.DrainResult result = registration.drainAndClose(Duration.ZERO);
@@ -560,6 +564,8 @@ public class ResourceLedgerTest {
         }
 
         assertTrue(acceptedClosesCompleted.await(5, TimeUnit.SECONDS));
+        assertTrue(acceptedCloseOutcomesCompleted.await(5, TimeUnit.SECONDS),
+            "Close completion listeners must observe every terminal state transition");
         for (ResourceLedger.Registration registration : accepted) {
             assertEquals(registration.getState(), ResourceLedger.State.CLOSED);
             registration.close();
