@@ -285,7 +285,7 @@ public class JsonToXmlPlugin extends AbstractPlugin {
          */
         @Override
         public String getDescription() {
-            return "Converts JSON data (from REST APIs, files, etc.) into well-formed XML. Enables unified querying with XPath for both HTML pages and JSON APIs. Essential for processing JSON API responses and extracting nested data structures. All JSON keys are preserved, including 'content' key (Bug #61 fixed in v2.2.0).";
+            return "Converts JSON data into XML text for XPath processing. Object keys are normalized for XML element names; custom root tags must be valid XML names. Preserves the JSON 'content' key (Bug #61).";
         }
 
         /**
@@ -472,7 +472,7 @@ public class JsonToXmlPlugin extends AbstractPlugin {
          */
         @Override
         public String getTooltip() {
-            return "Converts JSON data into well-formed XML. Enables unified querying with XPath for both HTML pages and JSON APIs. Essential for processing JSON API responses and extracting nested data structures.";
+            return "Converts JSON data into XML text for XPath processing, with object keys normalized for XML element names.";
         }
         
         /**
@@ -496,7 +496,7 @@ public class JsonToXmlPlugin extends AbstractPlugin {
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "JSON to XML Plugin",
-                "Converts JSON data into well-formed XML. Enables unified querying with XPath for both HTML pages and JSON APIs.",
+                "Converts JSON data into XML text for XPath processing.",
                 new String[]{"Tab", "Enter", "Escape"}
             );
         }
