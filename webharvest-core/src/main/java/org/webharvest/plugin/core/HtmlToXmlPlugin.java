@@ -92,8 +92,8 @@ import java.io.StringReader;
  * 
  * <p>
  * The {@code <html-to-xml>} processor is one of the most critical processors in WebHarvest.
- * It converts potentially malformed HTML from web pages into well-formed XML that can be
- * processed using XPath and XQuery. This is necessary because most web pages contain
+ * It converts potentially malformed HTML from web pages into best-effort XML output for
+ * XPath and XQuery processing. This is necessary because most web pages contain
  * invalid HTML (unclosed tags, missing quotes, etc.) that XML parsers reject.
  * </p>
  * 
@@ -120,11 +120,15 @@ import java.io.StringReader;
  * <ol>
  *   <li><strong>JSoup.parse():</strong> Primary parser - fast, handles most HTML correctly</li>
  *   <li><strong>JSoup.clean():</strong> Aggressive cleaning with Safelist - for broken structure</li>
- *   <li><strong>TagSoup:</strong> Streaming SAX parser - for low memory/large files</li>
- *   <li><strong>Basic cleaning:</strong> Last resort - regex-based cleaning</li>
+ *   <li><strong>TagSoup:</strong> SAX-based fallback parser</li>
+ * </ol>
+ * <p>If all three registered parser strategies fail, a separate regex-based basic-cleaning fallback
+ * is returned. That final fallback is best-effort and is not guaranteed to preserve structure or
+ * produce well-formed XML.</p>
+ * <p>
  * </ol>
  * <p>
- * This multi-strategy approach ensures that even the worst HTML can be processed.
+ * The strategies are best-effort; the final regex fallback may return a fragment that is not well-formed XML.
  * </p>
  * 
  * <h3>Usage Examples</h3>
@@ -310,17 +314,16 @@ import java.io.StringReader;
  *       <li>Guaranteed well-formed output</li>
  *     </ul>
  *   </li>
- *   <li><strong>TagSoup:</strong> SAX-based streaming parser
+ *   <li><strong>TagSoup:</strong> SAX-based parser fallback
  *     <ul>
- *       <li>Low memory usage for huge files</li>
+ *       <li>Processes the supplied HTML string through a SAX parser</li>
  *       <li>Very lenient with broken HTML</li>
- *       <li>Slower but more robust</li>
  *     </ul>
  *   </li>
  *   <li><strong>Basic cleaning:</strong> Regex-based fallback when parsers fail
  *     <ul>
  *       <li>Used when all structured parsers return empty results</li>
- *       <li>Less precise but still yields a usable XML fragment</li>
+ *       <li>Best-effort output; it is not guaranteed to be well-formed XML</li>
  *     </ul>
  *   </li>
  * </ol>
@@ -329,7 +332,7 @@ import java.io.StringReader;
  * <ul>
  *   <li>Invalid XML characters removed (control characters)</li>
  *   <li>Malformed DOCTYPE declarations fixed or removed</li>
- *   <li>Element names with dots normalized (class.name → class_name)</li>
+ *   <li>Invalid element names are replaced with the generic name {@code element}</li>
  *   <li>Unclosed tags automatically closed</li>
  *   <li>Invalid nesting corrected</li>
  *   <li>Missing quotes added to attributes</li>
@@ -339,10 +342,9 @@ import java.io.StringReader;
  * <ul>
  *   <li><strong>Input and options:</strong> HTML is supplied through body content; boolean attributes are declared in the schema for tooling but are not read by the current conversion implementation</li>
  *   <li><strong>Input source:</strong> Can be from {@code <http>}, {@code <file>}, {@code <def>}, or literal text</li>
- *   <li><strong>Output format:</strong> Always well-formed XML (validates against XML spec)</li>
- *   <li><strong>Memory usage:</strong> Entire HTML is loaded into memory - consider file size</li>
- *   <li><strong>Performance:</strong> JSoup is fast (~50MB/sec), TagSoup is slower but more robust</li>
- *   <li><strong>Charset:</strong> Respects charset from HTTP or uses UTF-8 default</li>
+ *   <li><strong>Output format:</strong> Parser strategies aim to produce XML-compatible output; the regex fallback is not XML-validated</li>
+ *   <li><strong>Memory usage:</strong> The entire HTML input is held as a string in memory, including when the TagSoup fallback is used</li>
+ *   <li><strong>Charset:</strong> Input is already a Java string; decoding is handled by the source processor</li>
  * </ul>
  * 
  * <h3>Troubleshooting</h3>
