@@ -84,7 +84,7 @@ import org.slf4j.LoggerFactory;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"
  *         charset="UTF-8"
  *         scriptlang="groovy"&gt;
- *   &lt;def var="apiKey"&gt;sk_live_abc123&lt;/def&gt;
+ *   &lt;def var="apiKey"&gt;demo-api-key&lt;/def&gt;
  *   &lt;http url="https://api.example.com/data"&gt;
  *     &lt;http-header name="Authorization"&gt;Bearer ${apiKey}&lt;/http-header&gt;
  *   &lt;/http&gt;
