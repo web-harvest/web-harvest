@@ -156,28 +156,23 @@ public class ChildExecutionAdmissionCoverageTest {
         ScraperSession session = mock(ScraperSession.class);
         when(session.getSessionId()).thenReturn("session-a");
 
-        ScraperContext context = new ScraperContext();
-        context.setConfig(config);
-        context.setEventBus(eventBus);
-        context.setSession(session);
-        context.setExecutionOwner(owner);
-        context.setExecutionDeadline(ExecutionDeadline.unbounded(owner));
-        context.setResourceAccess(access);
-        context.setChildExecutionAdmission(admission);
-        context.freezeExecutionBindings();
+        ExecutionDeadline deadline = ExecutionDeadline.unbounded(owner);
+        try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
+                owner, deadline, access, admission, config, eventBus, session)) {
+            ExecutionContextToken emptyCapture = ExecutionContextToken.capture();
+            assertSame(emptyCapture.getOwner(), owner);
+            assertSame(emptyCapture.getDeadline(), deadline);
+            assertSame(emptyCapture.getResourceAccess(), access);
+            assertTrue(emptyCapture.getInputs().isEmpty());
 
-        ExecutionContextToken emptyCapture = ExecutionContextToken.capture(context);
-        assertSame(emptyCapture.getOwner(), owner);
-        assertSame(emptyCapture.getDeadline(), context.getExecutionDeadline());
-        assertSame(emptyCapture.getResourceAccess(), access);
-        assertTrue(emptyCapture.getInputs().isEmpty());
-
-        ExecutionContextToken token = ExecutionContextToken.capture(
-            context, ImmutableExecutionInputs.builder().put("k", "v").build());
-        token.wrap(() -> assertEquals(ChildExecutionScope.current().getContext().getVar("k").toString(), "v")).run();
-        Integer value = token.wrap((Callable<Integer>) () -> 7).call();
-        assertEquals(value.intValue(), 7);
-        assertEquals(token.call(scope -> scope.getLease().getOwner()), owner);
+            ExecutionContextToken token = ExecutionContextToken.capture(
+                ImmutableExecutionInputs.builder().put("k", "v").build());
+            token.wrap(() -> assertEquals(
+                ChildExecutionScope.current().getContext().getVar("k").toString(), "v")).run();
+            Integer value = token.wrap((Callable<Integer>) () -> 7).call();
+            assertEquals(value.intValue(), 7);
+            assertEquals(token.call(scope -> scope.getLease().getOwner()), owner);
+        }
 
         try {
             ExecutionContextToken.of(
@@ -191,20 +186,9 @@ public class ChildExecutionAdmissionCoverageTest {
             assertTrue(expected.getMessage().contains("Resource access owner"));
         }
 
-        ScraperContext incomplete = new ScraperContext();
         try {
-            ExecutionContextToken.capture(incomplete);
-            fail("Capture without owner/deadline must fail");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("owner-bound"));
-        }
-
-        ScraperContext noAdmission = new ScraperContext();
-        noAdmission.setExecutionOwner(owner);
-        noAdmission.setExecutionDeadline(ExecutionDeadline.unbounded(owner));
-        try {
-            ExecutionContextToken.capture(noAdmission);
-            fail("Capture without admission must fail");
+            ExecutionContextToken.capture();
+            fail("Capture without an active binding must fail");
         } catch (ChildExecutionAdmissionException expected) {
             assertEquals(expected.getReason(), ChildExecutionAdmissionException.Reason.MISSING_ADMISSION);
         }
@@ -245,41 +229,30 @@ public class ChildExecutionAdmissionCoverageTest {
         assertTrue(failure.get() instanceof IllegalStateException);
         foreign.close();
 
-        ScraperContext context = new ScraperContext();
         try {
-            context.setChildExecutionAdmission(null);
-            fail("Null admission must be rejected");
-        } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("cannot be null"));
-        }
-        context.setExecutionOwner(owner);
-        try {
-            context.setChildExecutionAdmission(new ChildExecutionAdmission(
-                new ExecutionOwner("runtime-a", "session-a", 2L)));
+            ActiveExecutionCapture.install(
+                owner,
+                ExecutionDeadline.unbounded(owner),
+                null,
+                new ChildExecutionAdmission(new ExecutionOwner("runtime-a", "session-a", 2L)),
+                null,
+                null,
+                null);
             fail("Foreign admission must be rejected");
         } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("does not match"));
-        }
-        context.setChildExecutionAdmission(admission);
-        try {
-            context.setChildExecutionAdmission(admission);
-            fail("Rebinding admission must be rejected");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("already bound"));
+            assertTrue(expected.getMessage().contains("Admission owner"));
         }
 
-        ScraperContext childBindings = new ScraperContext();
-        try {
-            childBindings.freezeChildExecutionBindings();
-            fail("Owner/deadline are required");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("owner and deadline"));
+        try (ActiveExecutionCapture outerCapture = ActiveExecutionCapture.install(
+                owner, ExecutionDeadline.unbounded(owner), null, admission, null, null, null)) {
+            assertSame(ActiveExecutionCapture.current(), outerCapture);
+            try (ActiveExecutionCapture innerCapture = ActiveExecutionCapture.install(
+                    owner, ExecutionDeadline.unbounded(owner), null, admission, null, null, null)) {
+                assertSame(ActiveExecutionCapture.current(), innerCapture);
+            }
+            assertSame(ActiveExecutionCapture.current(), outerCapture);
         }
-        childBindings.setExecutionOwner(owner);
-        childBindings.setExecutionDeadline(ExecutionDeadline.unbounded(owner));
-        childBindings.setChildExecutionAdmission(admission);
-        childBindings.freezeChildExecutionBindings();
-        childBindings.freezeChildExecutionBindings();
+        assertNull(ActiveExecutionCapture.current());
     }
 
     @Test

@@ -264,14 +264,14 @@ public class ChildExecutionAdmissionTest {
         ScraperContext parent = new ScraperContext();
         parent.setExecutionOwner(owner);
         parent.setExecutionDeadline(ExecutionDeadline.unbounded(owner));
-        parent.setChildExecutionAdmission(admission);
-        parent.freezeChildExecutionBindings();
         CountDownLatch childDone = new CountDownLatch(1);
         AtomicReference<Throwable> childFailure = new AtomicReference<>();
-        try (ScraperContext.ThreadConfinement confinement = parent.confineVariableAccessToCurrentThread()) {
+        try (ScraperContext.ThreadConfinement confinement = parent.confineVariableAccessToCurrentThread();
+             ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
+                 owner, ExecutionDeadline.unbounded(owner), null, admission, null, null, null)) {
             parent.setLocalVar("name", "parent-live");
             ExecutionContextToken token = ExecutionContextToken.capture(
-                parent, ImmutableExecutionInputs.builder().put("name", "captured").build());
+                ImmutableExecutionInputs.builder().put("name", "captured").build());
             parent.setLocalVar("name", "parent-mutated");
 
             Thread child = new Thread(() -> {

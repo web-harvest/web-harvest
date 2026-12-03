@@ -27,17 +27,29 @@ public final class ChildExecutionLease implements AutoCloseable {
         this.leaseId = leaseId;
     }
 
-    /** Returns the immutable owner that admitted this child. */
+    /**
+     * Returns the immutable owner that admitted this child.
+     *
+     * @return execution owner for this lease
+     */
     public ExecutionOwner getOwner() {
         return owner;
     }
 
-    /** Returns the admission-scoped lease identifier. */
+    /**
+     * Returns the admission-scoped lease identifier.
+     *
+     * @return unique lease id within the admission coordinator
+     */
     public long getLeaseId() {
         return leaseId;
     }
 
-    /** Returns whether {@link #close()} has already released this lease. */
+    /**
+     * Returns whether {@link #close()} has already released this lease.
+     *
+     * @return {@code true} after the lease has been released
+     */
     public boolean isReleased() {
         return released.get();
     }

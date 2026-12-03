@@ -524,13 +524,6 @@ public class WebHarvestServiceExecutionLifecycleTest {
                     rejectedMutations);
                 assertFrozenMutation(() -> context.setResourceAccess(context.getResourceAccess()),
                     rejectedMutations);
-                assertNotNull(context.getChildExecutionAdmission(),
-                    "Service-managed contexts must publish child-execution admission");
-                assertSame(context.getChildExecutionAdmission().getOwner(), tracked.getExecutionOwner(),
-                    "Child-execution admission must belong to the exact execution generation");
-                assertFrozenMutation(
-                    () -> context.setChildExecutionAdmission(context.getChildExecutionAdmission()),
-                    rejectedMutations);
             }
         });
         WebHarvestServiceImpl service = new WebHarvestServiceImpl(
@@ -538,8 +531,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
         try {
             service.executeAsync(Mockito.mock(Config.class), null, null);
-            assertEquals(rejectedMutations.get(), 7,
-                "All service-managed execution bindings, including child admission, must reject mutation after publication");
+            assertEquals(rejectedMutations.get(), 6,
+                "All service-managed execution bindings, including the deadline, must reject mutation after publication");
         } finally {
             service.shutdown();
         }

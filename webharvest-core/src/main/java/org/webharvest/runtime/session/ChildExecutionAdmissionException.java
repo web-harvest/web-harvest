@@ -42,12 +42,20 @@ public final class ChildExecutionAdmissionException extends IllegalStateExceptio
         this.owner = owner;
     }
 
-    /** Returns the structured rejection reason. */
+    /**
+     * Returns the structured rejection reason.
+     *
+     * @return rejection reason code
+     */
     public Reason getReason() {
         return reason;
     }
 
-    /** Returns the owner that failed admission, when known. */
+    /**
+     * Returns the owner that failed admission, when known.
+     *
+     * @return execution owner, or {@code null} when unknown
+     */
     public ExecutionOwner getOwner() {
         return owner;
     }

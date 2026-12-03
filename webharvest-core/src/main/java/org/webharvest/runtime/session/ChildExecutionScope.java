@@ -25,15 +25,18 @@ public final class ChildExecutionScope implements AutoCloseable {
     private final ChildExecutionLease lease;
     private final ScraperContext context;
     private final ScraperContext.ThreadConfinement confinement;
+    private final ActiveExecutionCapture captureBinding;
     private final Thread ownerThread;
     private boolean closed;
 
     ChildExecutionScope(ChildExecutionLease lease,
                         ScraperContext context,
-                        ScraperContext.ThreadConfinement confinement) {
+                        ScraperContext.ThreadConfinement confinement,
+                        ActiveExecutionCapture captureBinding) {
         this.lease = Objects.requireNonNull(lease, "Lease cannot be null");
         this.context = Objects.requireNonNull(context, "Context cannot be null");
         this.confinement = Objects.requireNonNull(confinement, "Confinement cannot be null");
+        this.captureBinding = Objects.requireNonNull(captureBinding, "Capture binding cannot be null");
         this.ownerThread = Thread.currentThread();
     }
 
@@ -60,7 +63,11 @@ public final class ChildExecutionScope implements AutoCloseable {
         return stack.peek();
     }
 
-    /** Returns the admission lease held until physical exit. */
+    /**
+     * Returns the admission lease held until physical exit.
+     *
+     * @return child execution lease released when this scope closes
+     */
     public ChildExecutionLease getLease() {
         return lease;
     }
@@ -68,6 +75,8 @@ public final class ChildExecutionScope implements AutoCloseable {
     /**
      * Returns the distinct confined child context. The parent mutable
      * {@code ScraperContext} is never exposed through this scope.
+     *
+     * @return confined child scraper context
      */
     public ScraperContext getContext() {
         return context;
@@ -86,6 +95,8 @@ public final class ChildExecutionScope implements AutoCloseable {
     /**
      * Releases confinement and the child lease on the installing thread.
      * Idempotent.
+     *
+     * @throws IllegalStateException when closed off-thread or out of LIFO order
      */
     @Override
     public void close() {
@@ -104,10 +115,14 @@ public final class ChildExecutionScope implements AutoCloseable {
             INSTALLED.remove();
         }
         try {
-            confinement.close();
+            captureBinding.close();
         } finally {
-            closed = true;
-            lease.close();
+            try {
+                confinement.close();
+            } finally {
+                closed = true;
+                lease.close();
+            }
         }
     }
 }

@@ -56,7 +56,6 @@ import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
-import org.webharvest.runtime.session.ChildExecutionAdmission;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.EmptyVariable;
@@ -117,7 +116,6 @@ public class ScraperContext implements DynamicScopeContext {
     private volatile ExecutionOwner executionOwner;
     private volatile ExecutionDeadline executionDeadline;
     private volatile ExecutionResourceAccess resourceAccess;
-    private volatile ChildExecutionAdmission childExecutionAdmission;
 
     public ScraperContext() {
         scopeStack.push(new ScopeFrame());
@@ -417,36 +415,6 @@ public class ScraperContext implements DynamicScopeContext {
         if (!session.getSessionId().equals(executionOwner.getSessionId())) {
             throw new IllegalStateException("Session does not match the execution owner");
         }
-        if (childExecutionAdmission != null && !executionOwner.equals(childExecutionAdmission.getOwner())) {
-            throw new IllegalStateException("Child execution admission does not match the execution owner");
-        }
-        executionBindingsFrozen = true;
-    }
-
-    /**
-     * Freezes owner-bound identity for an async child context that may omit
-     * Config, EventBus, session or resource access when the inert token did not
-     * capture them. Service-managed publication must still use
-     * {@link #freezeExecutionBindings()}.
-     */
-    public synchronized void freezeChildExecutionBindings() {
-        if (executionBindingsFrozen) {
-            return;
-        }
-        if (executionOwner == null || executionDeadline == null) {
-            throw new IllegalStateException(
-                "Child execution contexts require a bound owner and deadline before publication");
-        }
-        executionDeadline.requireOwner(executionOwner);
-        if (childExecutionAdmission != null && !executionOwner.equals(childExecutionAdmission.getOwner())) {
-            throw new IllegalStateException("Child execution admission does not match the execution owner");
-        }
-        if (resourceAccess != null && !executionOwner.equals(resourceAccess.getOwner())) {
-            throw new IllegalStateException("Resource access does not match the execution owner");
-        }
-        if (session != null && !session.getSessionId().equals(executionOwner.getSessionId())) {
-            throw new IllegalStateException("Session does not match the execution owner");
-        }
         executionBindingsFrozen = true;
     }
 
@@ -559,33 +527,7 @@ public class ScraperContext implements DynamicScopeContext {
         }
         this.resourceAccess = resourceAccess;
     }
-
-    /** Returns the host-owned child-execution admission coordinator bound to this context. */
-    @Override
-    public ChildExecutionAdmission getChildExecutionAdmission() {
-        return childExecutionAdmission;
-    }
-
-    /**
-     * Binds one child-execution admission coordinator whose owner must match this context.
-     * Capture remains inert; this binding only makes admission available at install time.
-     */
-    @Override
-    public synchronized void setChildExecutionAdmission(ChildExecutionAdmission admission) {
-        ensureExecutionBindingsMutable();
-        if (admission == null) {
-            throw new IllegalArgumentException("Child execution admission cannot be null");
-        }
-        if (this.childExecutionAdmission != null) {
-            throw new IllegalStateException("Child execution admission is already bound to this context");
-        }
-        if (executionOwner == null || !executionOwner.equals(admission.getOwner())) {
-            throw new IllegalArgumentException(
-                "Child execution admission owner does not match context execution owner");
-        }
-        this.childExecutionAdmission = admission;
-    }
-
+    
     /**
      * {@inheritDoc}
      */

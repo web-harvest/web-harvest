@@ -29,12 +29,20 @@ public final class ImmutableExecutionInputs {
         this.values = values;
     }
 
-    /** Returns an empty input set. */
+    /**
+     * Returns an empty input set.
+     *
+     * @return shared empty immutable inputs
+     */
     public static ImmutableExecutionInputs empty() {
         return EMPTY;
     }
 
-    /** Starts a builder for an immutable input snapshot. */
+    /**
+     * Starts a builder for an immutable input snapshot.
+     *
+     * @return new builder for scalar inputs
+     */
     public static Builder builder() {
         return new Builder();
     }
@@ -42,6 +50,9 @@ public final class ImmutableExecutionInputs {
     /**
      * Copies the supplied map after validating every entry. The returned
      * snapshot is independent of later mutations to {@code values}.
+     *
+     * @param values source map of scalar inputs, or {@code null} for empty
+     * @return immutable validated snapshot
      */
     public static ImmutableExecutionInputs of(Map<String, ?> values) {
         if (values == null || values.isEmpty()) {
@@ -54,12 +65,20 @@ public final class ImmutableExecutionInputs {
         return builder.build();
     }
 
-    /** Returns an unmodifiable view of the captured scalar values. */
+    /**
+     * Returns an unmodifiable view of the captured scalar values.
+     *
+     * @return immutable map of input names to scalar values
+     */
     public Map<String, Object> asMap() {
         return values;
     }
 
-    /** Returns whether any inputs were captured. */
+    /**
+     * Returns whether any inputs were captured.
+     *
+     * @return {@code true} when no inputs are present
+     */
     public boolean isEmpty() {
         return values.isEmpty();
     }
@@ -75,6 +94,11 @@ public final class ImmutableExecutionInputs {
          * Adds one scalar input. Supported types are {@code null},
          * {@link String}, {@link Boolean}, {@link Character} and the standard
          * numeric wrappers including {@link BigInteger} and {@link BigDecimal}.
+         *
+         * @param name non-blank input variable name
+         * @param value scalar value accepted by v1 input rules
+         * @return this builder
+         * @throws IllegalArgumentException when the name or value type is invalid
          */
         public Builder put(String name, Object value) {
             if (name == null || name.trim().isEmpty()) {
@@ -84,7 +108,11 @@ public final class ImmutableExecutionInputs {
             return this;
         }
 
-        /** Builds an immutable snapshot of the accumulated inputs. */
+        /**
+         * Builds an immutable snapshot of the accumulated inputs.
+         *
+         * @return immutable input snapshot
+         */
         public ImmutableExecutionInputs build() {
             if (values.isEmpty()) {
                 return EMPTY;
@@ -113,6 +141,12 @@ public final class ImmutableExecutionInputs {
                 + value.getClass().getName());
     }
 
+    /**
+     * Compares this input snapshot with another by captured values.
+     *
+     * @param other object to compare
+     * @return {@code true} when the other snapshot has the same values
+     */
     @Override
     public boolean equals(Object other) {
         if (this == other) {
@@ -124,6 +158,11 @@ public final class ImmutableExecutionInputs {
         return values.equals(((ImmutableExecutionInputs) other).values);
     }
 
+    /**
+     * Returns a hash code from the captured input values.
+     *
+     * @return hash code for this snapshot
+     */
     @Override
     public int hashCode() {
         return Objects.hash(values);

@@ -46,12 +46,20 @@ public final class ChildExecutionAdmission {
         this.owner = Objects.requireNonNull(owner, "Execution owner cannot be null");
     }
 
-    /** Returns the immutable owner governed by this coordinator. */
+    /**
+     * Returns the immutable owner governed by this coordinator.
+     *
+     * @return execution owner for this admission coordinator
+     */
     public ExecutionOwner getOwner() {
         return owner;
     }
 
-    /** Returns whether new child executions may still be admitted. */
+    /**
+     * Returns whether new child executions may still be admitted.
+     *
+     * @return {@code true} when admission is still open
+     */
     public boolean isAdmissionOpen() {
         lock.lock();
         try {
@@ -61,7 +69,11 @@ public final class ChildExecutionAdmission {
         }
     }
 
-    /** Returns the number of currently admitted, not-yet-exited child leases. */
+    /**
+     * Returns the number of currently admitted, not-yet-exited child leases.
+     *
+     * @return count of outstanding child execution leases
+     */
     public int getActiveLeaseCount() {
         lock.lock();
         try {
@@ -129,6 +141,7 @@ public final class ChildExecutionAdmission {
      *
      * @param timeout maximum wait; {@link Duration#ZERO} polls once without waiting
      * @return {@code true} when quiescent, {@code false} on timeout
+     * @throws IllegalArgumentException if {@code timeout} is null or negative
      * @throws InterruptedException when the waiting thread is interrupted
      */
     public boolean awaitQuiescence(Duration timeout) throws InterruptedException {
