@@ -129,7 +129,7 @@ import org.webharvest.runtime.variables.Variable;
  * {@code Transformer.setParameter}; external WebHarvest-to-XSLT parameter binding is not
  * currently implemented.</p>
  *
- * <h3>Example 4: HTML to structured data</h3>
+ * <h3>Example 3: Transform XML containing product markup</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
@@ -152,7 +152,7 @@ import org.webharvest.runtime.variables.Variable;
  *     &lt;/xsl:stylesheet&gt;
  *     ]]&gt;
  *   &lt;/stylesheet&gt;
- *   &lt;xml&gt;&lt;![CDATA[&lt;products&gt;&lt;product&gt;&lt;name&gt;Widget&lt;/name&gt;&lt;price&gt;25&lt;/price&gt;&lt;/product&gt;&lt;/products&gt;]]&gt;&lt;/xml&gt;
+ *   &lt;xml&gt;&lt;![CDATA[&lt;html&gt;&lt;body&gt;&lt;div class="product"&gt;&lt;h2&gt;Widget&lt;/h2&gt;&lt;span class="price"&gt;25&lt;/span&gt;&lt;p class="description"&gt;A sample product&lt;/p&gt;&lt;img src="widget.png"/&gt;&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;]]&gt;&lt;/xml&gt;
  * &lt;/xslt&gt;
  * &lt;/config&gt;
  * }</pre>
