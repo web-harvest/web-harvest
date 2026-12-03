@@ -52,6 +52,7 @@ import org.webharvest.plugin.LinkedServiceMetadata;
 import org.webharvest.plugin.ParentChildRelationship;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
+import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.variables.EmptyVariable;
@@ -317,10 +318,17 @@ public class RegexpPlugin extends AbstractPlugin {
             LOGGER.debug("RegexpPlugin: Regexp executed successfully, returning ListVariable with {} results", resultList.size());
             return new ListVariable(resultList);
 
+        } catch (ScraperExecutionExitException exit) {
+            throw exit;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
+            InterruptedException interruption = interruptionFrom(e, "Regexp execution interrupted");
+            if (interruption != null) {
+                throw interruption;
+            }
             LOGGER.error("Error executing regexp plugin: " + e.getMessage(), e);
             return new ListVariable();
         }
@@ -358,13 +366,63 @@ public class RegexpPlugin extends AbstractPlugin {
             // Fallback to simple regex processing
             return processSimpleTemplate(template, context);
             
+        } catch (ScraperExecutionExitException exit) {
+            throw exit;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
+            InterruptedException interruption = interruptionFrom(e, "Regexp result template interrupted");
+            if (interruption != null) {
+                throw interruption;
+            }
             LOGGER.warn("Error processing result template: " + e.getMessage(), e);
             return template;
         }
+    }
+
+    static void rethrowExecutionExitIfPresent(Throwable failure) {
+        ScraperExecutionExitException exit = findExecutionExitException(failure);
+        if (exit != null) {
+            throw exit;
+        }
+    }
+
+    static ScraperExecutionExitException findExecutionExitException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof ScraperExecutionExitException) {
+                return (ScraperExecutionExitException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    static InterruptedException findInterruptedException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof InterruptedException) {
+                return (InterruptedException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    static InterruptedException interruptionFrom(Throwable failure, String message) {
+        InterruptedException interruption = findInterruptedException(failure);
+        if (interruption != null) {
+            Thread.currentThread().interrupt();
+            return interruption;
+        }
+        if (Thread.currentThread().isInterrupted()) {
+            InterruptedException interrupted = new InterruptedException(message);
+            interrupted.initCause(failure);
+            return interrupted;
+        }
+        return null;
     }
 
     /**
