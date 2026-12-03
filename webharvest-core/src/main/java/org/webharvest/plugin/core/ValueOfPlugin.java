@@ -169,7 +169,7 @@ import org.slf4j.LoggerFactory;
  * <h3>Note</h3>
  * <p><strong>Rarely needed in modern configurations.</strong> Direct ${} syntax is simpler and preferred
  * for most use cases. Use {@code &lt;value-of&gt;} only when you need explicit expression evaluation
- * or XPath-style extraction.</p>
+ * when explicit template evaluation is useful.</p>
  * 
  * @author WebHarvest Team
  * @version 2.2.0
