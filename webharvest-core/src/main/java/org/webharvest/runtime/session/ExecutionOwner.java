@@ -48,6 +48,14 @@ public final class ExecutionOwner {
     private final String sessionId;
     private final long executionGeneration;
 
+    /**
+     * Creates an execution identity from its runtime, session and generation.
+     *
+     * @param runtimeId non-blank identifier of the owning runtime
+     * @param sessionId non-blank identifier of the session
+     * @param executionGeneration positive generation within the runtime/session identity
+     * @throws IllegalArgumentException if either identifier is null or blank, or the generation is not positive
+     */
     public ExecutionOwner(String runtimeId, String sessionId, long executionGeneration) {
         if (runtimeId == null || runtimeId.trim().isEmpty()) {
             throw new IllegalArgumentException("Runtime ID cannot be null or empty");
@@ -63,18 +71,39 @@ public final class ExecutionOwner {
         this.executionGeneration = executionGeneration;
     }
 
+    /**
+     * Returns the runtime identifier.
+     *
+     * @return the non-blank runtime identifier
+     */
     public String getRuntimeId() {
         return runtimeId;
     }
 
+    /**
+     * Returns the session identifier.
+     *
+     * @return the non-blank session identifier
+     */
     public String getSessionId() {
         return sessionId;
     }
 
+    /**
+     * Returns the positive execution generation.
+     *
+     * @return the generation associated with this execution owner
+     */
     public long getExecutionGeneration() {
         return executionGeneration;
     }
 
+    /**
+     * Compares this owner with another execution owner by runtime, session and generation.
+     *
+     * @param other object to compare
+     * @return {@code true} when the other object has the same execution identity
+     */
     @Override
     public boolean equals(Object other) {
         if (this == other) {
@@ -89,11 +118,21 @@ public final class ExecutionOwner {
             && sessionId.equals(that.sessionId);
     }
 
+    /**
+     * Computes a hash code from the runtime, session and generation identity.
+     *
+     * @return hash code for this execution owner
+     */
     @Override
     public int hashCode() {
         return Objects.hash(runtimeId, sessionId, executionGeneration);
     }
 
+    /**
+     * Returns a diagnostic representation containing this execution identity.
+     *
+     * @return diagnostic representation of this owner
+     */
     @Override
     public String toString() {
         return "ExecutionOwner{runtimeId='" + runtimeId + "', sessionId='"
