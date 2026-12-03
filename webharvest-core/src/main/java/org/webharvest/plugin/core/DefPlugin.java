@@ -65,12 +65,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Variable definition plugin - defines or updates variables in the execution context.
+ * Variable definition plugin - defines or replaces a variable binding in the current execution scope.
  *
  * <p>
  * The {@code &lt;def&gt;} element is one of the most fundamental processors in WebHarvest.
- * It creates or updates variables in the current scope, making data available for
- * subsequent processors through variable references ({@code ${varname}}).
+ * It writes with {@link DynamicScopeContext#setLocalVar(String, Variable)}. A definition in a nested
+ * scope may shadow a parent binding, but it does not update that parent binding. Values are available
+ * to subsequent processors in the same scope through variable references ({@code ${varname}}).
  * </p>
  *
  * <h2>Variable Value Sources</h2>
@@ -90,7 +91,7 @@ import org.slf4j.LoggerFactory;
  *
  * <h3>Variable Scope</h3>
  * <p>
- * Variables are stored in the current execution context and are accessible to:
+ * Variables are stored in the current execution scope and are accessible to:
  * </p>
  * <ul>
  *   <li>All subsequent processors in the same scope</li>
@@ -99,8 +100,9 @@ import org.slf4j.LoggerFactory;
  *   <li>Script processors via context API</li>
  * </ul>
  * <p>
- * Variables defined inside functions or loops are local to that scope unless
- * explicitly made global.
+ * Variables defined inside functions or loop iterations are local to that scope and do not
+ * overwrite a same-named binding in an enclosing scope. Use a value-returning composition to
+ * collect results; the legacy {@code &lt;set-var&gt;} processor is the in-place update operation.
  * </p>
  *
  * <h3>Usage Examples</h3>
@@ -170,20 +172,20 @@ import org.slf4j.LoggerFactory;
  * &lt;/config&gt;
  * }</pre>
  *
- * <h4>Example 6: Updating existing variables</h4>
+ * <h4>Example 6: Scope-local variables inside a loop</h4>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;def var="counter" value="0"/&gt;
+ * &lt;def var="prefix" value="product-"/&gt;
  *
  * &lt;loop item="product" index="i" maxloops="100"&gt;
- *   &lt;http url="https://api.example.com/products"/&gt;
- *
- *   &lt;!-- Update counter (concatenation, not arithmetic) --&gt;
- *   &lt;def var="counter" value="${counter}1"/&gt;
+ *   &lt;def var="label" value="${prefix}${i}"/&gt;
+ *   &lt;file path="labels.txt" action="append"&gt;${label}&lt;/file&gt;
  * &lt;/loop&gt;
  * &lt;/config&gt;
  * }</pre>
+ * <p>The {@code label} binding is local to each loop iteration and is discarded when that
+ * iteration scope ends; the outer {@code prefix} binding remains visible but unchanged.</p>
  *
  * <h3>Common Patterns</h3>
  *
@@ -204,16 +206,11 @@ import org.slf4j.LoggerFactory;
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;def var="allProducts" value=""/&gt;
- *
- * &lt;loop item="page" index="i" maxloops="10"&gt;
- *   &lt;def var="pageData"&gt;
- * &lt;http url="https://api.example.com/products?page=${i}"/&gt;
- *   &lt;/def&gt;
- *
- *   &lt;!-- Accumulate results --&gt;
- *   &lt;def var="allProducts" value="${allProducts}${pageData}"/&gt;
- * &lt;/loop&gt;
+ * &lt;def var="allProducts"&gt;
+ *   &lt;loop item="page" index="i" maxloops="10"&gt;
+ *     &lt;http url="https://api.example.com/products?page=${i}"/&gt;
+ *   &lt;/loop&gt;
+ * &lt;/def&gt;
  * &lt;/config&gt;
  * }</pre>
  *
@@ -230,7 +227,7 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li>{@code &lt;var&gt;} - Alternative syntax for variable definition</li>
  *   <li>{@code &lt;get-var&gt;} - Retrieve variable value</li>
- *   <li>{@code &lt;set-var&gt;} - Update existing variable (deprecated, use def instead)</li>
+ *   <li>{@code &lt;set-var&gt;} - Legacy in-place update of an existing visible variable; deprecated</li>
  * </ul>
  *
  * @author WebHarvest Team
