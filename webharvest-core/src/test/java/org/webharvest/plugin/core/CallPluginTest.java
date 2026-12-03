@@ -13,6 +13,7 @@ import org.webharvest.definition.Config;
 import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.exceptions.PluginException;
+import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
