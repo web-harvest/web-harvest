@@ -75,7 +75,7 @@ import javax.xml.transform.stream.StreamSource;
  * XQuery expression processor - powerful XML querying and transformation using XQuery language.
  * 
  * <p>
- * The {@code <xquery>} processor evaluates XQuery expressions against XML data, providing
+ * The {@code &lt;xquery&gt;} processor evaluates XQuery expressions against XML data, providing
  * advanced querying, filtering, transformation, and aggregation capabilities beyond what
  * XPath offers. XQuery is a full-featured query language (similar to SQL for databases)
  * designed specifically for XML data.
@@ -113,141 +113,141 @@ import javax.xml.transform.stream.StreamSource;
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: FLWOR expression (For-Let-Where-Order-Return)</h4>
+ * <h3>Example 1: FLWOR expression (For-Let-Where-Order-Return)</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="expensiveProducts">
- *   <xquery>
- *     <![CDATA[
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="expensiveProducts"&gt;
+ *   &lt;xquery&gt;
+ *     &lt;![CDATA[
  *       for $product in //product
- *       where $product/price > 100
+ *       where $product/price &gt; 100
  *       order by $product/price descending
  *       return $product/name/text()
- *     ]]>
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xquery>
- * </def>
- * </config>
+ *     ]]&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/products"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xquery&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 2: XML transformation</h4>
+ * <h3>Example 2: XML transformation</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="transformedXml">
- *   <xquery>
- *     <![CDATA[
- *       <products>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="transformedXml"&gt;
+ *   &lt;xquery&gt;
+ *     &lt;![CDATA[
+ *       &lt;products&gt;
  *       {
  *         for $p in //div[@class='product']
  *         return
- *           <product>
- *             <id>{data($p/@id)}</id>
- *             <name>{$p//h3/text()}</name>
- *             <price>{$p//span[@class='price']/text()}</price>
- *           </product>
+ *           &lt;product&gt;
+ *             &lt;id&gt;{data($p/@id)}&lt;/id&gt;
+ *             &lt;name&gt;{$p//h3/text()}&lt;/name&gt;
+ *             &lt;price&gt;{$p//span[@class='price']/text()}&lt;/price&gt;
+ *           &lt;/product&gt;
  *       }
- *       </products>
- *     ]]>
- *     <html-to-xml>
- *       <http url="https://example.com/products"/>
- *     </html-to-xml>
- *   </xquery>
- * </def>
- * </config>
+ *       &lt;/products&gt;
+ *     ]]&gt;
+ *     &lt;html-to-xml&gt;
+ *       &lt;http url="https://example.com/products"/&gt;
+ *     &lt;/html-to-xml&gt;
+ *   &lt;/xquery&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 3: Aggregation (count, sum, avg)</h4>
+ * <h3>Example 3: Aggregation (count, sum, avg)</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="totalPrice">
- *   <xquery>
- *     <![CDATA[
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="totalPrice"&gt;
+ *   &lt;xquery&gt;
+ *     &lt;![CDATA[
  *       sum(//product/price)
- *     ]]>
- *     <json-to-xml>
- *       <http url="https://api.example.com/products"/>
- *     </json-to-xml>
- *   </xquery>
- * </def>
- * </config>
+ *     ]]&gt;
+ *     &lt;json-to-xml&gt;
+ *       &lt;http url="https://api.example.com/products"/&gt;
+ *     &lt;/json-to-xml&gt;
+ *   &lt;/xquery&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 4: XQuery with node() parameter (v2.2.0 - Fixed r825)</h4>
+ * <h3>Example 4: XQuery with node() parameter (v2.2.0 - Fixed r825)</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Create sample XML data -->
- * <def var="productsXml">
- *   <template><![CDATA[
- *     <products>
- *       <product><name>Book A</name><price>25.50</price></product>
- *       <product><name>Book B</name><price>18.99</price></product>
- *     </products>
- *   ]]></template>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Create sample XML data --&gt;
+ * &lt;def var="productsXml"&gt;
+ *   &lt;template&gt;&lt;![CDATA[
+ *     &lt;products&gt;
+ *       &lt;product&gt;&lt;name&gt;Book A&lt;/name&gt;&lt;price&gt;25.50&lt;/price&gt;&lt;/product&gt;
+ *       &lt;product&gt;&lt;name&gt;Book B&lt;/name&gt;&lt;price&gt;18.99&lt;/price&gt;&lt;/product&gt;
+ *     &lt;/products&gt;
+ *   ]]&gt;&lt;/template&gt;
+ * &lt;/def&gt;
  * 
- * <!-- Process with XQuery using node() parameter -->
- * <def var="analysis">
- *   <xquery>
- *     <xq-param name="data" type="node()">
- *       <get var="productsXml"/>
- *     </xq-param>
- *     <xq-expression>
- *       <![CDATA[
+ * &lt;!-- Process with XQuery using node() parameter --&gt;
+ * &lt;def var="analysis"&gt;
+ *   &lt;xquery&gt;
+ *     &lt;xq-param name="data" type="node()"&gt;
+ *       &lt;get var="productsXml"/&gt;
+ *     &lt;/xq-param&gt;
+ *     &lt;xq-expression&gt;
+ *       &lt;![CDATA[
  *       declare variable $data as node() external;
  *       
  *       let $count := count($data//product)
  *       let $total := sum($data//product/price)
  *       
  *       return
- *       <analysis>
- *         <total_products>{$count}</total_products>
- *         <total_value>{$total}</total_value>
- *       </analysis>
- *       ]]>
- *     </xq-expression>
- *   </xquery>
- * </def>
- * </config>
+ *       &lt;analysis&gt;
+ *         &lt;total_products&gt;{$count}&lt;/total_products&gt;
+ *         &lt;total_value&gt;{$total}&lt;/total_value&gt;
+ *       &lt;/analysis&gt;
+ *       ]]&gt;
+ *     &lt;/xq-expression&gt;
+ *   &lt;/xquery&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 5: XQuery with typed parameters</h4>
+ * <h3>Example 5: XQuery with typed parameters</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <xquery>
- *   <xq-param name="a" type="integer">10</xq-param>
- *   <xq-param name="b" type="integer">5</xq-param>
- *   <xq-expression>
- *     <![CDATA[
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;xquery&gt;
+ *   &lt;xq-param name="a" type="integer"&gt;10&lt;/xq-param&gt;
+ *   &lt;xq-param name="b" type="integer"&gt;5&lt;/xq-param&gt;
+ *   &lt;xq-expression&gt;
+ *     &lt;![CDATA[
  *     declare variable $a as xs:integer external;
  *     declare variable $b as xs:integer external;
  *     
- *     <calculations>
- *       <sum>{$a + $b}</sum>
- *       <product>{$a * $b}</product>
- *     </calculations>
- *     ]]>
- *   </xq-expression>
- * </xquery>
- * </config>
+ *     &lt;calculations&gt;
+ *       &lt;sum&gt;{$a + $b}&lt;/sum&gt;
+ *       &lt;product&gt;{$a * $b}&lt;/product&gt;
+ *     &lt;/calculations&gt;
+ *     ]]&gt;
+ *   &lt;/xq-expression&gt;
+ * &lt;/xquery&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Child Elements (v2.2.0)</h3>
  * <ul>
- *   <li><strong>{@code <xq-expression>}:</strong> XQuery expression (required) - Use CDATA for complex queries</li>
- *   <li><strong>{@code <xq-param>}:</strong> XQuery parameter binding (optional, multiple allowed)</li>
+ *   <li><strong>{@code &lt;xq-expression&gt;}:</strong> XQuery expression (required) - Use CDATA for complex queries</li>
+ *   <li><strong>{@code &lt;xq-param&gt;}:</strong> XQuery parameter binding (optional, multiple allowed)</li>
  * </ul>
  * 
  * <h3>Parameter Types</h3>
- * <p>The {@code <xq-param>} element supports the following types:</p>
+ * <p>The {@code &lt;xq-param&gt;} element supports the following types:</p>
  * <ul>
- *   <li><strong>node():</strong> XML node from variable (use {@code <get var="..."/>})</li>
+ *   <li><strong>node():</strong> XML node from variable (use {@code &lt;get var="..."/&gt;})</li>
  *   <li><strong>integer:</strong> Integer value</li>
  *   <li><strong>long:</strong> Long integer value</li>
  *   <li><strong>double/float:</strong> Decimal value</li>
@@ -258,25 +258,25 @@ import javax.xml.transform.stream.StreamSource;
  * <h3>Important Notes</h3>
  * <ul>
  *   <li><strong>Saxon engine:</strong> Uses Saxon XQuery processor</li>
- *   <li><strong>CDATA required:</strong> Wrap XQuery in {@code <![CDATA[...]]>}</li>
- *   <li><strong>Child elements:</strong> v2.2.0 supports {@code <xq-param>} and {@code <xq-expression>}</li>
- *   <li><strong>Node parameters:</strong> Use {@code type="node()"} with {@code <get>} to pass XML variables</li>
+ *   <li><strong>CDATA required:</strong> Wrap XQuery in {@code &lt;![CDATA[...]]&gt;}</li>
+ *   <li><strong>Child elements:</strong> v2.2.0 supports {@code &lt;xq-param&gt;} and {@code &lt;xq-expression&gt;}</li>
+ *   <li><strong>Node parameters:</strong> Use {@code type="node()"} with {@code &lt;get&gt;} to pass XML variables</li>
  *   <li><strong>Returns ListVariable:</strong> Result can be single or multiple items</li>
  * </ul>
  * 
  * <h3>Bug Fixes</h3>
  * <ul>
  *   <li><strong>r825 (Oct 2025):</strong> Fixed XQParamPlugin to execute child elements (node() parameters)</li>
- *   <li><strong>r824 (Oct 2025):</strong> Added executeChildElements() for nested {@code <get>} support</li>
- *   <li><strong>r823 (Oct 2025):</strong> Refactored to parse {@code <xq-param>} and {@code <xq-expression>} children</li>
+ *   <li><strong>r824 (Oct 2025):</strong> Added executeChildElements() for nested {@code &lt;get&gt;} support</li>
+ *   <li><strong>r823 (Oct 2025):</strong> Refactored to parse {@code &lt;xq-param&gt;} and {@code &lt;xq-expression&gt;} children</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <xq-param>} - XQuery parameter definition</li>
- *   <li>{@code <xq-expression>} - XQuery expression definition</li>
- *   <li>{@code <xpath>} - Simpler XML querying</li>
- *   <li>{@code <xslt>} - XSLT transformations</li>
+ *   <li>{@code &lt;xq-param&gt;} - XQuery parameter definition</li>
+ *   <li>{@code &lt;xq-expression&gt;} - XQuery expression definition</li>
+ *   <li>{@code &lt;xpath&gt;} - Simpler XML querying</li>
+ *   <li>{@code &lt;xslt&gt;} - XSLT transformations</li>
  * </ul>
  * 
  * @author WebHarvest Team
@@ -297,98 +297,198 @@ public class XQueryPlugin extends AbstractPlugin {
      * <p>Master plugin - requires xq-expression and allows xq-param as children. Evaluates XQuery expressions against XML data, providing advanced querying, filtering, transformation, and aggregation capabilities beyond what XPath offers.</p>
      */
     public static class XQueryPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "xquery";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "XQuery";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "XQuery expression processor that evaluates XQuery expressions against XML data, providing advanced querying, filtering, transformation, and aggregation capabilities beyond what XPath offers. Supports FLWOR expressions (For-Let-Where-Order-Return), XML transformation, multi-document joins, grouping, and complex aggregations. XQuery is a full-featured query language (similar to SQL for databases) designed specifically for XML data.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = XQueryPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Extraction";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "xquery", "xml", "processing", "query", "expression", "flwor", "extraction", "transformation"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[]{"Saxon"};
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return XQueryPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "xquery";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return schema from metadata
+         */
         @Override
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return schema from metadata
+         */
         public PluginConfigurationSchema getConfigurationSchema() {
             return new XQueryPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-search-plus";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#10B981"; // Green for extraction/query
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Extraction";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 240;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 180;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -397,6 +497,11 @@ public class XQueryPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -404,16 +509,31 @@ public class XQueryPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.XML;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "XQuery expression processor. Evaluates XQuery expressions against XML data, providing advanced querying, filtering, transformation, and aggregation capabilities beyond XPath.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -421,6 +541,11 @@ public class XQueryPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -430,16 +555,31 @@ public class XQueryPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         *
+         * @return allowed child plugin ids
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[]{"xq-expression", "xq-param"};
@@ -450,50 +590,105 @@ public class XQueryPlugin extends AbstractPlugin {
      * Configuration schema for XQueryPlugin.
      */
     public static class XQueryPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the xquery element";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
@@ -502,6 +697,12 @@ public class XQueryPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -512,36 +713,72 @@ public class XQueryPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[]{"xq-expression"};
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[]{"xq-param", "xq-expression"};
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -550,15 +787,31 @@ public class XQueryPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new XQueryPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return schema from metadata
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new XQueryPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates configuration and prepares the processor for execution.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -566,6 +819,12 @@ public class XQueryPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures configuration satisfies the schema contract.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -575,6 +834,14 @@ public class XQueryPlugin extends AbstractPlugin {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.XQueryPlugin");
 
+    /**
+     * Compiles the nested {@code xq-expression} and binds {@code xq-param} values before Saxon evaluation.
+     *
+     * @param context execution scope
+     * @return Saxon result as a {@link ListVariable}, or {@link EmptyVariable} when no expression text
+     * @throws InterruptedException when evaluation is interrupted
+     * @throws ScraperXQueryException when Saxon reports a query error
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.debug("XQueryPlugin.doExecute: START");
