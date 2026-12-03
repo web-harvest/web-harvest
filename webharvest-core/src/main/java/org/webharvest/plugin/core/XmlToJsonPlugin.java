@@ -129,57 +129,18 @@ import org.webharvest.runtime.variables.Variable;
  * &lt;/config&gt;
  * }</pre>
  * 
- * <h3>Example 3: Scrape HTML → Export JSON</h3>
+ * <h3>Example 3: Convert literal XML to JSON</h3>
  * <pre>{@code
- * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
- * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;!-- Scrape product list --&gt;
- * &lt;def var="products"&gt;
- *   &lt;xpath expression="//div[@class='product']"&gt;
- *     &lt;html-to-xml&gt;
- *       &lt;http url="https://example.com/products"/&gt;
- *     &lt;/html-to-xml&gt;
- *   &lt;/xpath&gt;
- * &lt;/def&gt;
- * 
- * &lt;!-- Build XML structure --&gt;
- * &lt;def var="productsXml"&gt;
- *   &lt;template&gt;
- *     &lt;![CDATA[&lt;products&gt;]]&gt;
- *   &lt;/template&gt;
- * &lt;/def&gt;
- * 
- * &lt;loop item="product"&gt;
- *   ${products}
- *   
- *   &lt;def var="name"&gt;&lt;xpath expression=".//h3/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
- *   &lt;def var="price"&gt;&lt;xpath expression=".//span[@class='price']/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
- *   
- *   &lt;def var="productsXml" value="${productsXml}"&gt;
- *     &lt;template&gt;
- *       &lt;![CDATA[
- *       &lt;product&gt;
- *         &lt;name&gt;${name}&lt;/name&gt;
- *         &lt;price&gt;${price}&lt;/price&gt;
- *       &lt;/product&gt;
- *       ]]&gt;
- *     &lt;/template&gt;
- *   &lt;/def&gt;
- * &lt;/loop&gt;
- * 
- * &lt;def var="productsXml" value="${productsXml}&lt;/products&gt;"/&gt;
- * 
- * &lt;!-- Convert entire structure to JSON --&gt;
  * &lt;def var="productsJson"&gt;
- *   &lt;xml-to-json&gt;${productsXml}&lt;/xml-to-json&gt;
+ *   &lt;xml-to-json&gt;&lt;![CDATA[
+ *     &lt;products&gt;
+ *       &lt;product&gt;&lt;name&gt;Widget&lt;/name&gt;&lt;price&gt;25&lt;/price&gt;&lt;/product&gt;
+ *       &lt;product&gt;&lt;name&gt;Mouse&lt;/name&gt;&lt;price&gt;10&lt;/price&gt;&lt;/product&gt;
+ *     &lt;/products&gt;
+ *   ]]&gt;&lt;/xml-to-json&gt;
  * &lt;/def&gt;
- * 
- * &lt;file path="products.json" action="write"&gt;
- *   ${productsJson}
- * &lt;/file&gt;
- * &lt;/config&gt;
  * }</pre>
- * 
+ *
  * <h3>Type Conversion</h3>
  * <p>
  * The converter attempts to preserve data types:
@@ -205,7 +166,7 @@ import org.webharvest.runtime.variables.Variable;
  *   <li><strong>Root element:</strong> XML root element name becomes top-level JSON key</li>
  *   <li><strong>Attributes:</strong> XML attributes are converted to JSON properties with @ prefix</li>
  *   <li><strong>Mixed content:</strong> XML with both text and elements may produce unexpected results</li>
- *   <li><strong>Namespaces:</strong> XML namespaces are stripped (only local names used)</li>
+ *   <li><strong>Namespaces:</strong> Namespace handling follows {@link org.json.XML}; this plugin does not perform a separate namespace-aware mapping</li>
  *   <li><strong>CDATA:</strong> CDATA sections are treated as regular text content</li>
  * </ul>
  * 
