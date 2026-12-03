@@ -41,32 +41,44 @@ import org.webharvest.definition.FileConfigSource.FileLocation;
 import org.webharvest.definition.URLConfigSource.URLLocation;
 import org.webharvest.utils.CommonUtil;
 
-// TODO Missing unit test
-// TODO Missing documentation
+/**
+ * Resolves an Include path relative to the location of the configuration being included.
+ *
+ * <p>Visiting a URL location produces a {@link URLConfigSource}; visiting a file location
+ * produces a {@link FileConfigSource}. The resolved source is available after a visit.</p>
+ */
 public final class IncludeVisitor implements ConfigLocationVisitor {
 
     private final String path;
 
     private ConfigSource configSource;
 
-    // TODO Missing unit test
-    // TODO Missing documentation
+    /**
+     * Creates a visitor for the Include path.
+     *
+     * @param path path or URL reference to resolve relative to the visited location
+     */
     public IncludeVisitor(final String path) {
         // FIXME Moved directly form IncludeProcessor
         this.path = CommonUtil.adaptFilename(path);
     }
 
-    // TODO Missing documentation
-    // TODO Missing unit test
+    /**
+     * Returns the configuration source created by the most recent visit.
+     *
+     * @return resolved source, or {@code null} before a visit has completed
+     */
     public ConfigSource getConfigSource() {
         return configSource;
     }
 
     /**
-     * {@inheritDoc}
+     * Resolves the Include path against the visited URL and stores a URL-backed source.
+     *
+     * @param location URL location of the containing configuration
+     * @throws IOException if the resolved URL cannot be created or opened
      */
     @Override
-    // TODO Missing unit test
     public void visit(final URLLocation location) throws IOException {
         // FIXME Moved directly form IncludeProcessor
         final String newURL = CommonUtil.fullUrl(location.toString(), path);
@@ -75,10 +87,13 @@ public final class IncludeVisitor implements ConfigLocationVisitor {
     }
 
     /**
-     * {@inheritDoc}
+     * Resolves the Include path against the parent directory of the visited file and stores
+     * a file-backed source.
+     *
+     * @param location file location of the containing configuration
+     * @throws IOException if the resolved file source cannot be created
      */
     @Override
-    // TODO Missing unit test
     public void visit(final FileLocation location) throws IOException {
         // FIXME Moved directly form IncludeProcessor
          final String oldPath = CommonUtil.adaptFilename(location.toString());
