@@ -62,7 +62,7 @@ import java.util.List;
  *
  * <p>
  * The {@code &lt;try&gt;} processor executes its non-Catch children under fail-fast body rules.
- * Ordinary runtime failures are handled by {@link org.webharvest.plugin.DefaultPluginBodyExecutor},
+ * Ordinary execution exceptions are handled by {@link org.webharvest.plugin.DefaultPluginBodyExecutor},
  * which sets {@code ${error}} and {@code ${errorType}} and then runs an associated
  * {@link CatchPlugin} when one is configured. This class delegates body execution to that
  * executor via {@link #doExecute(DynamicScopeContext)}; Try/Catch pairing and failure dispatch
@@ -121,7 +121,7 @@ import java.util.List;
  *       the last child; otherwise configuration fails at runtime with {@link IllegalArgumentException}</li>
  *   <li><strong>Catch is optional</strong>: Without Catch, an ordinary failure yields an empty result;
  *       {@code error} may remain set for the enclosing scope when no handler is configured</li>
- *   <li><strong>Failure policy</strong>: Ordinary runtime failures invoke Catch; Include failures,
+ *   <li><strong>Failure policy</strong>: Ordinary checked and unchecked execution exceptions invoke Catch; Include failures,
  *       validation failures, {@link org.webharvest.exception.ScraperExecutionExitException}, and
  *       {@link InterruptedException} bypass Catch</li>
  *   <li><strong>Body failures</strong>: Try opts into fail-fast body execution
