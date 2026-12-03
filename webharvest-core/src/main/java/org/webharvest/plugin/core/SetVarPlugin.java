@@ -51,157 +51,44 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Variable setter processor - updates existing variables (legacy, use {@code <def>} instead).
- * 
+ * Legacy variable assignment processor (prefer {@link DefPlugin}).
+ *
  * <p>
- * The {@code <set-var>} processor updates the value of an existing variable in the
- * execution context. This is a legacy processor maintained for backward compatibility.
+ * The {@code &lt;set-var&gt;} element evaluates a {@code value} attribute or text body
+ * (via {@link BaseTemplater} or a limited {@code +}/{@code -} arithmetic path), then writes
+ * into the execution scope. When the target name already exists in a visible scope,
+ * {@link DynamicScopeContext#replaceExistingVar(String, Variable)} updates it in place
+ * (for example loop counters); otherwise {@link DynamicScopeContext#setLocalVar(String, Variable)}
+ * introduces a name local to the current scope.
  * </p>
- * 
- * <p>
- * <strong>Deprecation Notice:</strong> This processor is maintained for compatibility
- * with configurations written for WebHarvest 1.x. New configurations should use
- * {@code <def>} instead, which provides the same functionality with cleaner syntax.
- * </p>
- * 
- * <h2>Differences: set-var vs def</h2>
- * <table>
- * <caption>set-var and def behavior comparison</caption>
- *   <tr>
- *     <th>Aspect</th>
- *     <th>{@code <set-var>}</th>
- *     <th>{@code <def>}</th>
- *   </tr>
- *   <tr>
- *     <td>Purpose</td>
- *     <td>Update existing variable</td>
- *     <td>Define or update variable</td>
- *   </tr>
- *   <tr>
- *     <td>Syntax</td>
- *     <td>{@code <set-var name="x">}</td>
- *     <td>{@code <def var="x">}</td>
- *   </tr>
- *   <tr>
- *     <td>Arithmetic</td>
- *     <td>Limited support</td>
- *     <td>Via template or script</td>
- *   </tr>
- *   <tr>
- *     <td>Recommended</td>
- *     <td>No (legacy)</td>
- *     <td><strong>Yes</strong></td>
- *   </tr>
- * </table>
- * 
- * <h3>Usage Examples</h3>
- * 
- * <h4>Example 1: Basic variable update (legacy syntax)</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="counter" value="0"/>
- * 
- * <loop maxloops="10">
- *   <!-- Legacy: set-var -->
- *   <set-var name="counter">${counter + 1}</set-var>
- *   
- *   <!-- Modern: use def instead -->
- *   <def var="counter" value="${counter}1"/>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 2: Arithmetic expressions (limited support)</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="count" value="5"/>
- * 
- * <!-- set-var has basic arithmetic -->
- * <set-var name="count">${count + 1}</set-var>
- * <set-var name="count">${count - 1}</set-var>
- * </config>
- * }</pre>
- * 
- * <h4>Example 3: Updating with processor result</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="totalItems" value="0"/>
- * 
- * <loop item="page" maxloops="5">
- *   <def var="pageItems">
- *     <xpath expression="count(//item)">
- *       <http url="https://api.example.com/page/${page}"/>
- *     </xpath>
- *   </def>
- *   
- *   <!-- Add to total (string concatenation, not arithmetic!) -->
- *   <set-var name="totalItems">${totalItems}${pageItems}</set-var>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h3>Migration to {@code <def>}</h3>
- * 
- * <p><strong>Old (set-var):</strong></p>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <set-var name="counter">${counter + 1}</set-var>
- * </config>
- * }</pre>
- * 
- * <p><strong>New (def):</strong></p>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="counter" value="${counter}1"/>
- * </config>
- * }</pre>
- * 
- * <p><strong>Or with script for real arithmetic:</strong></p>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="counter">
- *   <script>
- *     <![CDATA[
- *       var current = parseInt(context.getVar("counter"));
- *       current + 1;
- *     ]]>
- *   </script>
- * </def>
- * </config>
- * }</pre>
- * 
- * <h3>Limitations</h3>
+ *
+ * <h2>Write contract</h2>
  * <ul>
- *   <li><strong>Arithmetic:</strong> Only basic + and - operations, result is string concatenation unless using script</li>
- *   <li><strong>Type conversion:</strong> Limited automatic type conversion</li>
- *   <li><strong>Scope:</strong> Updates an existing visible variable; a newly introduced variable is local to the current scope</li>
+ *   <li><strong>Target name:</strong> {@code var} or legacy {@code name}; if both are set they must match or validation fails</li>
+ *   <li><strong>Value source:</strong> Non-empty {@code value} wins over {@code _textContent} body text</li>
+ *   <li><strong>Existing variable:</strong> {@code replaceExistingVar} when {@code context.containsVar(name)}</li>
+ *   <li><strong>New variable:</strong> {@code setLocalVar} in the current scope</li>
+ *   <li><strong>Return:</strong> The assigned {@link Variable} value</li>
  * </ul>
- * 
+ *
+ * <h2>Usage Example</h2>
+ * <pre>{@code
+ * &lt;def var="counter" value="2"/&gt;
+ * &lt;set-var var="counter"&gt;${counter + 1}&lt;/set-var&gt;
+ * }</pre>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Deprecated:</strong> Use {@code <def>} for new configurations</li>
- *   <li><strong>Attribute compatibility:</strong> WebHarvest 1.0 {@code name="x"} is preserved; {@code var="x"} is also accepted. If both are supplied, they must match.</li>
- *   <li><strong>Arithmetic caveat:</strong> {@code ${x + 1}} is string concat, not math (use script for real math)</li>
- *   <li><strong>Template support:</strong> Variable name supports template interpolation</li>
+ *   <li><strong>Deprecated:</strong> Use {@code &lt;def&gt;} for new configurations</li>
+ *   <li><strong>Arithmetic:</strong> Body {@code +}/{@code -} uses numeric parsing; {@code *}/{@code /} delegates to the script templater</li>
  * </ul>
- * 
- * <h3>Related Processors</h3>
- * <ul>
- *   <li>{@code <def>} - Modern variable definition (recommended)</li>
- *   <li>{@code <get-var>} - Retrieve variable value</li>
- *   <li>{@code <script>} - For complex arithmetic and logic</li>
- * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
- * @deprecated Use {@code <def>} processor instead for cleaner syntax
+ * @deprecated Use {@link DefPlugin} instead
+ * @see DefPlugin
+ * @see GetVarPlugin
  */
 @CorePlugin(
     namespace = "http://org.webharvest/schema/2.1/core",
@@ -250,7 +137,9 @@ public class SetVarPlugin extends AbstractPlugin {
     }
 
     /**
-     * Returns the configuration schema for the set-var plugin.
+     * Returns the configuration schema for the {@code set-var} element.
+     *
+     * @return schema allowing body text and optional {@code name}, {@code var}, {@code value}
      */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new PluginConfigurationSchema() {
@@ -302,7 +191,13 @@ public class SetVarPlugin extends AbstractPlugin {
     }
 
     /**
-     * {@inheritDoc}
+     * Evaluates the assignment expression and writes the result using the scope rules
+     * documented on this class.
+     *
+     * @param context execution scope
+     * @return the value that was stored
+     * @throws InterruptedException when evaluation is interrupted
+     * @throws RuntimeException when the variable name is missing or evaluation fails
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
