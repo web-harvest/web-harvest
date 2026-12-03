@@ -53,6 +53,7 @@ import org.webharvest.runtime.session.TerminationDisposition;
 import org.webharvest.runtime.session.events.SessionCreatedEvent;
 import org.webharvest.runtime.session.events.SessionCompletedEvent;
 import org.webharvest.runtime.session.events.SessionCancelledEvent;
+import org.webharvest.runtime.session.events.SessionFailedEvent;
 import org.webharvest.runtime.session.events.SessionStartedEvent;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
@@ -1646,6 +1647,148 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(tracked.getExecutionState(), ExecutionState.EXITED);
         } finally {
             publishRelease.countDown();
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void timeoutVersusSuccessBarrierYieldsToCommittedSuccess() throws Exception {
+        EventBus eventBus = new EventBus();
+        CountDownLatch successReserved = new CountDownLatch(1);
+        CountDownLatch publishRelease = new CountDownLatch(1);
+        AtomicInteger completedEvents = new AtomicInteger();
+        AtomicInteger failedEvents = new AtomicInteger();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onCompleted(SessionCompletedEvent event) {
+                completedEvents.incrementAndGet();
+            }
+
+            @Subscribe
+            public void onFailed(SessionFailedEvent event) {
+                failedEvents.incrementAndGet();
+            }
+        });
+
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus) {
+            @Override
+            void afterSuccessCommittedBeforeSessionPublish() {
+                successReserved.countDown();
+                boolean waiting = true;
+                while (waiting) {
+                    try {
+                        assertTrue(publishRelease.await(5, TimeUnit.SECONDS));
+                        waiting = false;
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        fail("Success publication barrier must not be interrupted away", interrupted);
+                    }
+                }
+            }
+        };
+
+        try {
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            assertTrue(successReserved.await(5, TimeUnit.SECONDS));
+            assertEquals(session.getStatus(), SessionStatus.RUNNING);
+
+            boolean timeoutAccepted = service.invokeTimeoutForTest(session.getSessionId());
+            assertFalse(timeoutAccepted,
+                "Timeout must not reserve once successful completion has been committed");
+            assertEquals(session.getStatus(), SessionStatus.RUNNING);
+
+            publishRelease.countDown();
+            assertTrue(session.awaitCompletion(5000));
+            assertTrue(tracked.awaitExecutionCompletion(5000));
+
+            assertEquals(session.getStatus(), SessionStatus.COMPLETED);
+            assertEquals(completedEvents.get(), 1);
+            assertEquals(failedEvents.get(), 0);
+            assertEquals(tracked.getExecutionState(), ExecutionState.EXITED);
+        } finally {
+            publishRelease.countDown();
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void cancelWinsOverTimeoutReservationBeforeFailedPublish() throws Exception {
+        EventBus eventBus = new EventBus();
+        BlockingStartedListener holdWorker = new BlockingStartedListener();
+        eventBus.register(holdWorker);
+
+        CountDownLatch timeoutReserved = new CountDownLatch(1);
+        CountDownLatch timeoutRelease = new CountDownLatch(1);
+        AtomicInteger cancelledEvents = new AtomicInteger();
+        AtomicInteger failedEvents = new AtomicInteger();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onCancelled(SessionCancelledEvent event) {
+                cancelledEvents.incrementAndGet();
+            }
+
+            @Subscribe
+            public void onFailed(SessionFailedEvent event) {
+                failedEvents.incrementAndGet();
+            }
+        });
+
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus) {
+            @Override
+            void afterTimeoutReservedBeforeTerminalPublish() {
+                timeoutReserved.countDown();
+                boolean waiting = true;
+                while (waiting) {
+                    try {
+                        assertTrue(timeoutRelease.await(5, TimeUnit.SECONDS));
+                        waiting = false;
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        fail("Timeout reservation barrier must not be interrupted away", interrupted);
+                    }
+                }
+            }
+        };
+
+        try {
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            assertTrue(holdWorker.started.await(5, TimeUnit.SECONDS));
+
+            Thread timeoutDriver = new Thread(new Runnable() {
+                public void run() {
+                    service.invokeTimeoutForTest(session.getSessionId());
+                }
+            }, "timeout-reservation-driver");
+            timeoutDriver.start();
+
+            assertTrue(timeoutReserved.await(5, TimeUnit.SECONDS),
+                "Timeout reservation barrier must be reached");
+            assertEquals(session.getStatus(), SessionStatus.RUNNING,
+                "Timeout reservation alone must not publish a terminal session status");
+
+            boolean cancelAccepted = session.cancel();
+            assertTrue(cancelAccepted,
+                "Ordinary cancel may publish CANCELLED after timeout reservation and before FAILED");
+            assertEquals(session.getStatus(), SessionStatus.CANCELLED);
+
+            timeoutRelease.countDown();
+            holdWorker.release.countDown();
+            timeoutDriver.join(5000);
+            assertTrue(session.awaitCompletion(5000));
+            assertTrue(tracked.awaitExecutionCompletion(5000));
+
+            assertEquals(session.getStatus(), SessionStatus.CANCELLED);
+            assertEquals(cancelledEvents.get(), 1);
+            assertEquals(failedEvents.get(), 0,
+                "markFailed must no-op once cancel already published CANCELLED");
+            assertEquals(tracked.getExecutionState(), ExecutionState.EXITED);
+        } finally {
+            timeoutRelease.countDown();
+            holdWorker.release.countDown();
             service.shutdown();
         }
     }
