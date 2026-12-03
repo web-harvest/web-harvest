@@ -50,6 +50,7 @@ import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ChildExecutionAdmission;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.KeyValuePair;
@@ -306,6 +307,39 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     default void setResourceAccess(ExecutionResourceAccess resourceAccess) {
         if (resourceAccess != null) {
             throw new UnsupportedOperationException("This context does not support resource access");
+        }
+    }
+
+    /**
+     * Returns the host-owned child-execution admission coordinator, if bound.
+     *
+     * <p>Capture of an async token requires this coordinator. The default
+     * compatibility implementation returns {@code null}.</p>
+     *
+     * @return child-execution admission coordinator, or {@code null} when unavailable
+     */
+    default ChildExecutionAdmission getChildExecutionAdmission() {
+        return null;
+    }
+
+    /**
+     * Binds the host-owned child-execution admission coordinator before publication.
+     * The default compatibility implementation treats {@code null} as a no-op; a
+     * service-managed implementation requires a non-null coordinator whose owner
+     * matches this context.
+     *
+     * @param admission per-owner child-execution admission coordinator
+     * @throws UnsupportedOperationException when the compatibility implementation does not
+     *         support a non-null admission coordinator
+     * @throws IllegalArgumentException when a service-managed implementation receives a null
+     *         coordinator, no owner has been bound, or the coordinator belongs to another owner
+     * @throws IllegalStateException when admission is already bound or execution bindings
+     *         are frozen
+     */
+    default void setChildExecutionAdmission(ChildExecutionAdmission admission) {
+        if (admission != null) {
+            throw new UnsupportedOperationException(
+                "This context does not support child-execution admission");
         }
     }
 

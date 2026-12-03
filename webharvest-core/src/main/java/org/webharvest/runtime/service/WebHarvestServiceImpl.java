@@ -43,6 +43,7 @@ import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ChildExecutionAdmission;
 import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ResourceDrainTrackedSession;
@@ -226,7 +227,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             sessionId, clientId, config, eventBus, owner);
         LedgerExecutionResourceCoordinator resourceCoordinator =
             new LedgerExecutionResourceCoordinator(resourceLedger, owner);
-        SessionTask task = new SessionTask(session, opts, resourceCoordinator);
+        ChildExecutionAdmission childExecutionAdmission = new ChildExecutionAdmission(owner);
+        SessionTask task = new SessionTask(session, opts, resourceCoordinator, childExecutionAdmission);
         resourceCoordinator.setDiagnosticListener(task::recordResourceDiagnostics);
         session.attachCancellationHandler(task::requestCancellation);
 
@@ -330,9 +332,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             context.setExecutionOwner(owner);
             context.setExecutionDeadline(deadline);
             context.setResourceAccess(task.resourceCoordinator.getAccess());
+            context.setChildExecutionAdmission(task.childExecutionAdmission);
             context.freezeExecutionBindings();
             // Mutable variable frames are single-thread confined. Plugins that need
-            // parallel work must use independent child contexts or immutable values.
+            // parallel work must capture an ExecutionContextToken and install a distinct
+            // child context; the parent mutable frames never cross executor hops.
             contextConfinement = context.confineVariableAccessToCurrentThread();
 
             if (deadline.isBounded()) {
@@ -1046,6 +1050,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         private final ServiceManagedScraperSession session;
         private final SessionOptions options;
         private final LedgerExecutionResourceCoordinator resourceCoordinator;
+        private final ChildExecutionAdmission childExecutionAdmission;
         private final AtomicBoolean submissionResolved = new AtomicBoolean();
         private final CountDownLatch taskCompletion = new CountDownLatch(1);
         private final CountDownLatch workerInvocationExited = new CountDownLatch(1);
@@ -1061,10 +1066,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         private boolean exited;
 
         private SessionTask(ServiceManagedScraperSession session, SessionOptions options,
-                            LedgerExecutionResourceCoordinator resourceCoordinator) {
+                            LedgerExecutionResourceCoordinator resourceCoordinator,
+                            ChildExecutionAdmission childExecutionAdmission) {
             this.session = session;
             this.options = options;
             this.resourceCoordinator = resourceCoordinator;
+            this.childExecutionAdmission = childExecutionAdmission;
         }
 
         @Override
@@ -1362,6 +1369,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
 
         private void requestResourceTermination() {
+            // Close child-execution admission before resource abort so delayed
+            // executor tokens cannot start new child work after termination begins.
+            childExecutionAdmission.closeAdmission();
             try {
                 resourceCoordinator.requestTermination();
             } catch (RuntimeException | Error failure) {
@@ -1471,6 +1481,18 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
 
         private void drainResources(Duration budget) {
+            childExecutionAdmission.closeAdmission();
+            try {
+                if (!childExecutionAdmission.awaitQuiescence(budget)) {
+                    LOG.warn("Child executions remain active for session {} (owner {}, active leases: {})",
+                        session.getSessionId(), session.getExecutionOwner(),
+                        childExecutionAdmission.getActiveLeaseCount());
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                LOG.warn("Interrupted while waiting for child executions of session {} (owner {})",
+                    session.getSessionId(), session.getExecutionOwner(), interrupted);
+            }
             try {
                 List<LedgerExecutionResourceContext.DrainReport> reports =
                     resourceCoordinator.markOwnerQuiescentAndDrain(budget);
