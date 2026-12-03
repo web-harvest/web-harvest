@@ -42,19 +42,10 @@ package org.webharvest.runtime.session;
  * {@link #EXITED}.</p>
  */
 public enum ExecutionState {
-    /** The task has not been submitted to the worker executor. */
     NOT_SUBMITTED,
-    /** The task was accepted for execution but its worker has not started. */
     QUEUED,
-    /** The worker has started executing the task. */
     RUNNING,
-    /** Interruption has been requested; worker exit has not yet been observed. */
     INTERRUPT_REQUESTED,
-    /**
-     * The interruption grace period elapsed without an observed worker exit.
-     * This state does not mean that the worker was forcibly terminated.
-     */
     UNRESPONSIVE,
-    /** The worker's actual exit has been observed. */
     EXITED
 }
