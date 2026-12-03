@@ -71,9 +71,9 @@ import org.webharvest.runtime.variables.Variable;
  *         
  *         &lt;log&gt;Processing page ${i}: ${url}&lt;/log&gt;
  *         
- *         &lt;var-def name="response"&gt;
+ *         &lt;def var="response"&gt;
  *             &lt;http url="${url}"/&gt;
- *         &lt;/var-def&gt;
+ *         &lt;/def&gt;
  *     &lt;/loop&gt;
  * &lt;/config&gt;
  * }</pre>
@@ -82,9 +82,9 @@ import org.webharvest.runtime.variables.Variable;
  * <pre>{@code
  * &lt;config&gt;
  *     &lt;try&gt;
- *         &lt;var-def name="data"&gt;
+ *         &lt;def var="data"&gt;
  *             &lt;http url="https://api.example.com/data"/&gt;
- *         &lt;/var-def&gt;
+ *         &lt;/def&gt;
  *     &lt;/try&gt;
  *     &lt;catch&gt;
  *         &lt;log dest="err"&gt;ERROR: Failed to fetch data - ${error}&lt;/log&gt;
@@ -98,17 +98,17 @@ import org.webharvest.runtime.variables.Variable;
  * &lt;config&gt;
  *     &lt;log&gt;Starting scraper...&lt;/log&gt;
  *     
- *     &lt;var-def name="page"&gt;
+ *     &lt;def var="page"&gt;
  *         &lt;http url="https://example.com"/&gt;
- *     &lt;/var-def&gt;
+ *     &lt;/def&gt;
  *     
  *     &lt;log&gt;Page fetched: ${sys.length(page)} bytes&lt;/log&gt;
  *     
- *     &lt;var-def name="title"&gt;
+ *     &lt;def var="title"&gt;
  *         &lt;xpath type="css" expression="title"&gt;
  *             &lt;html-to-xml&gt;${page}&lt;/html-to-xml&gt;
  *         &lt;/xpath&gt;
- *     &lt;/var-def&gt;
+ *     &lt;/def&gt;
  *     
  *     &lt;log&gt;Title extracted: ${title}&lt;/log&gt;
  *     &lt;log&gt;Scraper completed successfully!&lt;/log&gt;
@@ -118,11 +118,11 @@ import org.webharvest.runtime.variables.Variable;
  * <h3>Example 4: Conditional Logging</h3>
  * <pre>{@code
  * &lt;config&gt;
- *     &lt;var-def name="count"&gt;
+ *     &lt;def var="count"&gt;
  *         &lt;xpath expression="count(//item)"&gt;
  *             &lt;html-to-xml&gt;${response}&lt;/html-to-xml&gt;
  *         &lt;/xpath&gt;
- *     &lt;/var-def&gt;
+ *     &lt;/def&gt;
  *     
  *     &lt;if condition="${count &gt; 0}">
  *         &lt;log&gt;Found ${count} items to process&lt;/log&gt;
