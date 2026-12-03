@@ -37,21 +37,35 @@
 package org.webharvest.exception;
 
 /**
- * File management exception.
+ * Raised when a file-management operation fails.
  */
 public class FileException extends BaseException {
 
+    /** Creates a file exception without a detail message or cause. */
     public FileException() {
     }
 
+    /**
+     * Creates a file exception with a detail message.
+     * @param message detail message
+     */
     public FileException(String message) {
         super(message);
     }
 
+    /**
+     * Creates a file exception with an underlying cause.
+     * @param cause underlying cause
+     */
     public FileException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates a file exception with a detail message and underlying cause.
+     * @param message detail message
+     * @param cause underlying cause
+     */
     public FileException(String message, Throwable cause) {
         super(message, cause);
     }

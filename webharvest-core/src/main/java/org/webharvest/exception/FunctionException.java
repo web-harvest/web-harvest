@@ -37,21 +37,35 @@
 package org.webharvest.exception;
 
 /**
- * Function processor exception.
+ * Raised when evaluation or execution of a function processor fails.
  */
 public class FunctionException extends BaseException {
 
+    /** Creates a function exception without a detail message or cause. */
     public FunctionException() {
     }
 
+    /**
+     * Creates a function exception with a detail message.
+     * @param message detail message
+     */
     public FunctionException(String message) {
         super(message);
     }
 
+    /**
+     * Creates a function exception with an underlying cause.
+     * @param cause underlying cause
+     */
     public FunctionException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates a function exception with a detail message and underlying cause.
+     * @param message detail message
+     * @param cause underlying cause
+     */
     public FunctionException(String message, Throwable cause) {
         super(message, cause);
     }
