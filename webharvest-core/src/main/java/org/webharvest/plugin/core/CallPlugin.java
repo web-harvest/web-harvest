@@ -658,6 +658,9 @@ public class CallPlugin extends AbstractPlugin {
                         params.put(paramName, paramValue);
                         LOGGER.debug("CallPlugin: Collected parameter '{}' = {} chars", 
                             paramName, paramValue != null ? paramValue.toString().length() : 0);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw interrupted;
                     } catch (ScraperExecutionExitException e) {
                         throw e;
                     } catch (Exception e) {
@@ -801,6 +804,9 @@ public class CallPlugin extends AbstractPlugin {
             
         } catch (ScraperExecutionExitException e) {
             throw e;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
         } catch (Exception e) {
             IncludeExecutionException.rethrowIfIncludeFailure(e);
             LOGGER.error("CallPlugin.doExecute: Error executing function call '{}': {}", 
