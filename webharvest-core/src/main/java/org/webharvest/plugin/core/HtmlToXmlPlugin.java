@@ -88,7 +88,7 @@ import java.io.IOException;
 import java.io.StringReader;
 
 /**
- * HTML to well-formed XML converter - essential for XPath/XQuery processing of web pages.
+ * HTML to XML converter - normalizes common malformed HTML for XPath/XQuery processing.
  * 
  * <p>
  * The {@code <html-to-xml>} processor is one of the most critical processors in WebHarvest.
@@ -108,8 +108,8 @@ import java.io.StringReader;
  *   <li>Missing closing tags: {@code &lt;li&gt;Item 1&lt;li&gt;Item 2}</li>
  * </ul>
  * <p>
- * XPath requires well-formed XML. {@code <html-to-xml>} fixes all these issues,
- * enabling reliable data extraction.
+ * XPath requires well-formed XML. The registered parsers normalize many common HTML errors;
+ * the final regex fallback is best-effort and may still require inspection before XPath processing.
  * </p>
  * 
  * <h3>Multi-Strategy Parsing (Chain of Responsibility)</h3>
@@ -125,11 +125,7 @@ import java.io.StringReader;
  * <p>If all three registered parser strategies fail, a separate regex-based basic-cleaning fallback
  * is returned. That final fallback is best-effort and is not guaranteed to preserve structure or
  * produce well-formed XML.</p>
- * <p>
- * </ol>
- * <p>
- * The strategies are best-effort; the final regex fallback may return a fragment that is not well-formed XML.
- * </p>
+ * <p>The strategies are best-effort; the final regex fallback may return a fragment that is not well-formed XML.</p>
  * 
  * <h3>Usage Examples</h3>
  * 
@@ -311,7 +307,7 @@ import java.io.StringReader;
  *     <ul>
  *       <li>Used when structure is severely broken</li>
  *       <li>Removes dangerous content</li>
- *       <li>Guaranteed well-formed output</li>
+ *       <li>Produces cleaned content for XML serialization; malformed input may still require fallback handling</li>
  *     </ul>
  *   </li>
  *   <li><strong>TagSoup:</strong> SAX-based parser fallback
@@ -322,7 +318,7 @@ import java.io.StringReader;
  *   </li>
  *   <li><strong>Basic cleaning:</strong> Regex-based fallback when parsers fail
  *     <ul>
- *       <li>Used when all structured parsers return empty results</li>
+ *       <li>Used when all registered parser strategies fail or return empty output</li>
  *       <li>Best-effort output; it is not guaranteed to be well-formed XML</li>
  *     </ul>
  *   </li>
