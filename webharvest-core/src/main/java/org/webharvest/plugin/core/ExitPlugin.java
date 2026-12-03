@@ -445,9 +445,9 @@ public class ExitPlugin extends AbstractPlugin {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
                     /**
-                     * Returns the display name shown in tooling.
+                     * Returns the XML attribute name.
                      *
-                     * @return human-readable plugin name
+                     * @return XML attribute name
                      */
                     @Override
                     public String getName() {
@@ -485,9 +485,9 @@ public class ExitPlugin extends AbstractPlugin {
                     }
 
                     /**
-                     * Returns a summary of what this processor does at runtime.
+                     * Returns a description of this XML attribute's purpose.
                      *
-                     * @return plugin description for catalogs
+                     * @return human-readable attribute description
                      */
                     @Override
                     public String getDescription() {
@@ -536,9 +536,9 @@ public class ExitPlugin extends AbstractPlugin {
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
                     /**
-                     * Returns the display name shown in tooling.
+                     * Returns the XML attribute name.
                      *
-                     * @return human-readable plugin name
+                     * @return XML attribute name
                      */
                     @Override
                     public String getName() {
@@ -576,9 +576,9 @@ public class ExitPlugin extends AbstractPlugin {
                     }
 
                     /**
-                     * Returns a summary of what this processor does at runtime.
+                     * Returns a description of this XML attribute's purpose.
                      *
-                     * @return plugin description for catalogs
+                     * @return human-readable attribute description
                      */
                     @Override
                     public String getDescription() {
@@ -627,9 +627,9 @@ public class ExitPlugin extends AbstractPlugin {
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
                     /**
-                     * Returns the display name shown in tooling.
+                     * Returns the XML attribute name.
                      *
-                     * @return human-readable plugin name
+                     * @return XML attribute name
                      */
                     @Override
                     public String getName() {
@@ -667,9 +667,9 @@ public class ExitPlugin extends AbstractPlugin {
                     }
 
                     /**
-                     * Returns a summary of what this processor does at runtime.
+                     * Returns a description of this XML attribute's purpose.
                      *
-                     * @return plugin description for catalogs
+                     * @return human-readable attribute description
                      */
                     @Override
                     public String getDescription() {
