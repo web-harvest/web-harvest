@@ -229,36 +229,20 @@ import org.slf4j.LoggerFactory;
  * &lt;/config&gt;
  * }</pre>
  * 
- * <h3>Example 7: XML document generation</h3>
+ * <h3>Example 7: XML document generation from loop results</h3>
  * <pre>{@code
  * &lt;def var="products"&gt;
- *   &lt;template&gt;
- *     <![CDATA[
- *     &lt;?xml version="1.0" encoding="UTF-8"?&gt;
- *     &lt;products&gt;
- *     ]]>
- *   &lt;/template&gt;
+ *   &lt;template&gt;&lt;![CDATA[&lt;products&gt;]]&gt;&lt;/template&gt;
+ *   &lt;loop item="product"&gt;
+ *     &lt;xpath expression="//product"&gt;...&lt;/xpath&gt;
+ *     &lt;def var="name"&gt;&lt;xpath expression="name/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *     &lt;def var="price"&gt;&lt;xpath expression="price/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *     &lt;template&gt;&lt;![CDATA[
+ *       &lt;product&gt;&lt;name&gt;${name}&lt;/name&gt;&lt;price&gt;${price}&lt;/price&gt;&lt;/product&gt;
+ *     ]]&gt;&lt;/template&gt;
+ *   &lt;/loop&gt;
+ *   &lt;template&gt;&lt;![CDATA[&lt;/products&gt;]]&gt;&lt;/template&gt;
  * &lt;/def&gt;
- * 
- * &lt;loop item="product"&gt;
- *   &lt;xpath expression="//product"&gt;...&lt;/xpath&gt;
- *   
- *   &lt;def var="name"&gt;&lt;xpath expression="name/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
- *   &lt;def var="price"&gt;&lt;xpath expression="price/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
- *   
- *   &lt;def var="products" value="${products}"&gt;
- *     &lt;template&gt;
- *       <![CDATA[
- *       &lt;product&gt;
- *         &lt;name&gt;${name}&lt;/name&gt;
- *         &lt;price&gt;${price}&lt;/price&gt;
- *       &lt;/product&gt;
- *       ]]>
- *     &lt;/template&gt;
- *   &lt;/def&gt;
- * &lt;/loop&gt;
- * 
- * &lt;def var="products" value="${products}&lt;/products&gt;"/>
  * &lt;file path="products.xml" action="write"&gt;${products}&lt;/file&gt;
  * }</pre>
  * 
@@ -328,9 +312,9 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li><strong>CDATA for XML:</strong> Use {@code <![CDATA[...]]>} when template contains XML/HTML tags</li>
  *   <li><strong>Escaping:</strong> Use {@code $${}} to output literal {@code ${}} in text</li>
- *   <li><strong>Language:</strong> Inherits from config default or specify via {@code language} attribute</li>
- *   <li><strong>Error handling:</strong> Invalid expressions return empty string (logged as warning)</li>
- *   <li><strong>Thread safety:</strong> Template evaluation is thread-safe</li>
+ *   <li><strong>Language:</strong> Defaults to BeanShell; select {@code beanshell}, {@code javascript}, or {@code groovy} with the {@code language} attribute</li>
+ *   <li><strong>Error handling:</strong> If template evaluation throws, the plugin logs a warning and returns the raw template text</li>
+ *   <li><strong>Thread safety:</strong> Concurrency and engine reuse depend on the active scripting runtime and execution context</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
