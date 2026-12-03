@@ -56,9 +56,10 @@ import org.webharvest.runtime.variables.Variable;
  * XSLT stylesheet definition - used within {@code <xslt>} to specify transformation.
  * 
  * <p>
- * The {@code <stylesheet>} processor defines the XSLT stylesheet content for XML transformations.
- * Must be used as a child element of {@code <xslt>}. Supports XSLT 1.0 and 2.0 transformations
- * with Saxon engine.
+ * The {@code <stylesheet>} child supplies literal stylesheet text to {@link XsltPlugin}.
+ * The parent reads the child's {@code _textContent}; nested child processors are not executed
+ * to produce stylesheet text. Use CDATA for XSLT markup. The transformation engine and supported
+ * XSLT version are determined by the JAXP {@code TransformerFactory} provider selected at runtime.
  * </p>
  * 
  * <h2>Usage Examples</h2>
@@ -88,7 +89,7 @@ import org.webharvest.runtime.variables.Variable;
  *     &lt;/xsl:stylesheet&gt;
  *     ]]&gt;
  *   &lt;/stylesheet&gt;
- *   &lt;xml&gt;${sourceXml}&lt;/xml&gt;
+ *   &lt;xml&gt;&lt;![CDATA[&lt;products&gt;&lt;product&gt;&lt;name&gt;Widget&lt;/name&gt;&lt;price&gt;19.99&lt;/price&gt;&lt;/product&gt;&lt;/products&gt;]]&gt;&lt;/xml&gt;
  * &lt;/xslt&gt;
  * &lt;/config&gt;
  * }</pre>
@@ -117,49 +118,17 @@ import org.webharvest.runtime.variables.Variable;
  *     &lt;/xsl:stylesheet&gt;
  *     ]]&gt;
  *   &lt;/stylesheet&gt;
- *   &lt;xml&gt;${productCatalog}&lt;/xml&gt;
+ *   &lt;xml&gt;&lt;![CDATA[&lt;products&gt;&lt;product id="1"&gt;&lt;name&gt;Widget&lt;/name&gt;&lt;price&gt;150&lt;/price&gt;&lt;/product&gt;&lt;/products&gt;]]&gt;&lt;/xml&gt;
  * &lt;/xslt&gt;
  * &lt;/config&gt;
  * }</pre>
  * 
- * <h3>Example 3: Complex transformation with parameters</h3>
- * <pre>{@code
- * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
- * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;def var="currency"&gt;USD&lt;/def&gt;
- * &lt;def var="discountRate"&gt;0.1&lt;/def&gt;
- * 
- * &lt;xslt&gt;
- *   &lt;stylesheet&gt;
- *     &lt;![CDATA[
- *     &lt;xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
- *       &lt;xsl:param name="currency"/&gt;
- *       &lt;xsl:param name="discountRate"/&gt;
- *       
- *       &lt;xsl:template match="/"&gt;
- *         &lt;catalog&gt;
- *           &lt;xsl:for-each select="//product"&gt;
- *             &lt;item&gt;
- *               &lt;name&gt;&lt;xsl:value-of select="name"/&gt;&lt;/name&gt;
- *               &lt;originalPrice&gt;&lt;xsl:value-of select="price"/&gt;&lt;/originalPrice&gt;
- *               &lt;discountedPrice&gt;
- *                 &lt;xsl:value-of select="price * (1 - $discountRate)"/&gt;
- *               &lt;/discountedPrice&gt;
- *               &lt;currency&gt;&lt;xsl:value-of select="$currency"/&gt;&lt;/currency&gt;
- *             &lt;/item&gt;
- *           &lt;/xsl:for-each&gt;
- *         &lt;/catalog&gt;
- *       &lt;/xsl:template&gt;
- *     &lt;/xsl:stylesheet&gt;
- *     ]]&gt;
- *   &lt;/stylesheet&gt;
- *   &lt;param name="currency"&gt;${currency}&lt;/param&gt;
- *   &lt;param name="discountRate"&gt;${discountRate}&lt;/param&gt;
- *   &lt;xml&gt;${sourceData}&lt;/xml&gt;
- * &lt;/xslt&gt;
- * &lt;/config&gt;
- * }</pre>
- * 
+ * <h3>Parameter binding limitation</h3>
+ * <p>The current {@link XsltPlugin} reads only the literal {@code xml} and {@code stylesheet}
+ * child text. It does not consume {@code <param>} children or call
+ * {@code Transformer.setParameter}; external WebHarvest-to-XSLT parameter binding is not
+ * currently implemented.</p>
+ *
  * <h3>Example 4: HTML to structured data</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
@@ -183,11 +152,7 @@ import org.webharvest.runtime.variables.Variable;
  *     &lt;/xsl:stylesheet&gt;
  *     ]]&gt;
  *   &lt;/stylesheet&gt;
- *   &lt;xml&gt;
- *     &lt;html-to-xml&gt;
- *       &lt;http url="https://shop.example.com/products"/&gt;
- *     &lt;/html-to-xml&gt;
- *   &lt;/xml&gt;
+ *   &lt;xml&gt;&lt;![CDATA[&lt;products&gt;&lt;product&gt;&lt;name&gt;Widget&lt;/name&gt;&lt;price&gt;25&lt;/price&gt;&lt;/product&gt;&lt;/products&gt;]]&gt;&lt;/xml&gt;
  * &lt;/xslt&gt;
  * &lt;/config&gt;
  * }</pre>
@@ -203,22 +168,21 @@ import org.webharvest.runtime.variables.Variable;
  *   <li><strong>Loops:</strong> xsl:for-each for iteration</li>
  *   <li><strong>Conditionals:</strong> xsl:if and xsl:choose for branching</li>
  *   <li><strong>Sorting:</strong> xsl:sort for ordering results</li>
- *   <li><strong>Parameters:</strong> xsl:param for external values</li>
+ *   <li><strong>Parameters:</strong> XSLT {@code xsl:param} declarations may appear in the stylesheet, but the current plugin does not bind external WebHarvest values</li>
  * </ul>
  * 
  * <h3>Important Notes</h3>
  * <ul>
  *   <li><strong>Parent Element</strong>: Must be used as child of {@code <xslt>} element</li>
- *   <li><strong>XSLT Syntax</strong>: Uses XSLT 1.0/2.0 syntax with Saxon engine</li>
+ *   <li><strong>Transformation engine</strong>: Uses the JAXP {@code TransformerFactory} provider selected at runtime; supported XSLT versions depend on that provider</li>
  *   <li><strong>CDATA Usage</strong>: Use CDATA for stylesheets with special XML characters</li>
  *   <li><strong>Namespace Support</strong>: Supports XML namespaces in transformations</li>
- *   <li><strong>Parameter Binding</strong>: Use {@code <param>} to pass external parameters</li>
+ *   <li><strong>Parameter binding</strong>: External {@code <param>} child values are not currently passed to the transformer</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
  * <ul>
  *   <li>{@code <xslt>} - Main XSLT processor (parent element)</li>
- *   <li>{@code <param>} - XSLT parameter binding</li>
  *   <li>{@code <xml>} - Source XML for transformation</li>
  *   <li>{@code <html-to-xml>} - Convert HTML to XML for transformation</li>
  * </ul>
