@@ -82,6 +82,7 @@ import org.webharvest.runtime.variables.Variable;
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- set-var performs legacy in-place updates of visible loop state --&gt;
  * &lt;def var="retryCount" value="0"/&gt;
  * &lt;def var="success" value="false"/&gt;
  * 
@@ -96,12 +97,10 @@ import org.webharvest.runtime.variables.Variable;
  *       &lt;script&gt;Math.pow(2, parseInt(context.getVar("retryCount"))) * 1000&lt;/script&gt;
  *     &lt;/def&gt;
  *     &lt;sleep milliseconds="${delay}"/&gt;
- *     &lt;def var="retryCount"&gt;
- *       &lt;script&gt;parseInt(context.getVar("retryCount")) + 1&lt;/script&gt;
- *     &lt;/def&gt;
+ *     &lt;set-var var="retryCount" value="${retryCount + 1}"/&gt;
  *   &lt;/if&gt;
  *   &lt;else&gt;
- *     &lt;def var="success" value="true"/&gt;
+ *     &lt;set-var var="success" value="true"/&gt;
  *   &lt;/else&gt;
  * &lt;/while&gt;
  * &lt;/config&gt;
