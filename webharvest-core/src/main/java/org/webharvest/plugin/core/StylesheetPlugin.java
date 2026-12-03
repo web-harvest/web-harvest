@@ -202,7 +202,7 @@ public class StylesheetPlugin extends AbstractPlugin {
     /**
      * Metadata for StylesheetPlugin.
      * 
-     * <p>Detail plugin - requires xslt as parent. Defines the XSLT stylesheet content for XML transformations. Supports XSLT 1.0 and 2.0 transformations with Saxon engine.</p>
+     * <p>Detail plugin - requires xslt as parent. Provides literal XSLT stylesheet text to the parent XsltPlugin. The runtime JAXP TransformerFactory provider determines supported XSLT features; external WebHarvest parameter binding is not implemented.</p>
      */
     public static class StylesheetPluginMetadata implements VisualPluginMetadata {
         /**
@@ -233,7 +233,7 @@ public class StylesheetPlugin extends AbstractPlugin {
          */
         @Override
         public String getDescription() {
-            return "Defines the XSLT stylesheet content for XML transformations. Must be used within xslt element. Supports XSLT 1.0 and 2.0 transformations with Saxon engine. Includes templates (xsl:template), loops (xsl:for-each), conditionals (xsl:if, xsl:choose), sorting (xsl:sort), and parameters (xsl:param). Use CDATA for stylesheets with special XML characters.";
+            return "Provides literal stylesheet text to the parent xslt element. The runtime JAXP provider determines supported XSLT features. Includes templates (xsl:template), loops (xsl:for-each), conditionals (xsl:if, xsl:choose), and sorting (xsl:sort). External WebHarvest parameter binding is not implemented. Use CDATA for XSLT markup.";
         }
         /**
          * Returns the documented author of this processor.
@@ -372,7 +372,7 @@ public class StylesheetPlugin extends AbstractPlugin {
          */
         @Override
         public String getTooltip() {
-            return "Defines the XSLT stylesheet content for XML transformations. Supports XSLT 1.0 and 2.0 transformations.";
+            return "Provides literal XSLT stylesheet text to the parent XsltPlugin; supported features depend on the runtime JAXP provider.";
         }
         /**
          * Returns editor shortcuts associated with this processor.
@@ -390,7 +390,7 @@ public class StylesheetPlugin extends AbstractPlugin {
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "XSLT Stylesheet Plugin",
-                "Defines the XSLT stylesheet content for XML transformations. Supports XSLT 1.0 and 2.0 transformations.",
+                "Provides literal XSLT stylesheet text to the parent XsltPlugin; supported features depend on the runtime JAXP provider.",
                 new String[]{"Tab", "Enter"}
             );
         }
