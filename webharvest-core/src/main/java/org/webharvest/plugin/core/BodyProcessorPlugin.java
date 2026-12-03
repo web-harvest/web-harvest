@@ -63,7 +63,7 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li><strong>Child Execution:</strong> Executes all child processors in sequence</li>
  *   <li><strong>Result Collection:</strong> Collects results from child processors</li>
- *   <li><strong>Variable Management:</strong> Manages variable scope during execution</li>
+ *   <li><strong>Variable Scope:</strong> Executes in the supplied {@link DynamicScopeContext}; child processors manage any nested scopes they require</li>
  *   <li><strong>Error Handling:</strong> Provides consistent error handling for body execution</li>
  * </ul>
  * 
@@ -80,7 +80,7 @@ import org.slf4j.LoggerFactory;
  *   <li><strong>Internal Use:</strong> Primarily used by framework, not user configurations</li>
  *   <li><strong>Body Execution:</strong> Executes child processors and returns results</li>
  *   <li><strong>Variable Scope:</strong> Maintains proper variable scope during execution</li>
- *   <li><strong>Result Format:</strong> Returns results as appropriate variable type</li>
+ *   <li><strong>Result Format:</strong> Returns the body executor's aggregate, which may be an {@link EmptyVariable}, {@link org.webharvest.runtime.variables.NodeVariable}, or another {@link Variable} implementation</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
@@ -102,7 +102,7 @@ import org.slf4j.LoggerFactory;
  */
 @CorePlugin(
     elementName = "body-processor",
-    description = "Plugin which executes only body and returns variables list",
+    description = "Internal processor that executes its child body and returns the aggregated result",
     version = "1.0.0",
     systemComponent = true,
     paletteComponent = false
@@ -150,7 +150,7 @@ public class BodyProcessorPlugin extends AbstractPlugin {
 
             @Override
             public String getDescription() {
-                return "Plugin which executes only body and returns variables list";
+                return "Internal processor that executes its child body and returns the aggregated result.";
             }
 
             @Override
