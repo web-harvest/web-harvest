@@ -79,7 +79,7 @@ import org.webharvest.runtime.templaters.BaseTemplater;
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
  * &lt;def var="apiKey"&gt;
- *   &lt;constant value="sk_live_abc123xyz"/&gt;
+ *   &lt;constant value="demo-api-key"/&gt;
  * &lt;/def&gt;
  * &lt;/config&gt;
  * }</pre>
