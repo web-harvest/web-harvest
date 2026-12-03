@@ -90,7 +90,11 @@ public class ChildExecutionWorkerReuseTest {
             assertTrue(cancellationInterruptObserved.get());
             assertEquals(admission.getActiveLeaseCount(), 0);
 
-            worker.submit(() -> assertCleanWorkerContext()).get(5, TimeUnit.SECONDS);
+            worker.submit(() -> {
+                assertCleanWorkerContext();
+                assertFalse(Thread.currentThread().isInterrupted(),
+                    "A cancelled child must not leak its interrupt flag into the next pooled task");
+            }).get(5, TimeUnit.SECONDS);
             assertTrue(admission.awaitQuiescence(Duration.ZERO));
         } finally {
             worker.shutdownNow();
