@@ -55,6 +55,7 @@ import com.google.inject.Scope;
  *
  * Based on work by Matthias Treydte (waldheinz at gmail.com).
  *
+ * @param <AHT> attribute-holder type used as the backing store for scoped objects
  * @author Robert Bala
  * @author Piotr Dyraga
  * @since 2.1.0-SNAPSHOT
@@ -69,7 +70,12 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
 
     /**
      * Immutable, reusable description of the current nested scope path.
-     * Holder instances are intentionally shared by reference.
+     *
+     * <p>The snapshot owns an unmodifiable copy of the holder list, but retains
+     * each holder instance by reference. It can therefore be installed more
+     * than once, including on different threads, without copying the attributes
+     * stored in those holders. The snapshot is bound to the scope instance that
+     * created it.</p>
      */
     public final class ScopeSnapshot {
         private final AttributeHolderScope<AHT> owner = AttributeHolderScope.this;
@@ -93,6 +99,9 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
      * Captures the current scope path for explicit installation around work
      * submitted to another thread. The snapshot does not capture thread locals
      * other than this scope and does not copy holder state.
+     *
+     * @return an immutable snapshot of the current nested holder path
+     * @throws OutOfScopeException if the current thread is not in this scope
      */
     public final ScopeSnapshot capture() {
         assertInScope();
@@ -101,8 +110,16 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
 
     /**
      * Installs a previously captured scope path on the current thread.
-     * Installation is nest-safe and must be closed in LIFO order on the same
-     * thread. Any scope that was already active on the worker is restored.
+     * A new holder stack is created for the installation, while the holder
+     * instances in that stack remain shared with the snapshot and its source
+     * scope. Installation is nest-safe and must be closed in LIFO order on the
+     * same thread. Any scope that was already active on the worker is restored.
+     * This does not propagate other thread-local state, including
+     * {@code ScraperContext} variable frames.
+     *
+     * @param snapshot non-empty snapshot captured by this scope instance
+     * @return a handle that restores the worker's previous scope when closed
+     * @throws IllegalArgumentException if the snapshot is null, empty, or belongs to another scope
      */
     public final ScopeInstallation install(ScopeSnapshot snapshot) {
         if (snapshot == null || snapshot.owner != this || snapshot.holders.isEmpty()) {
@@ -125,6 +142,9 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
 
     /**
      * A thread-bound installation handle that restores the previous worker scope.
+     * Closing is idempotent and must occur on the installing thread in LIFO
+     * order. A successful close restores the previous worker scope, or removes
+     * the scope thread-local when no previous scope existed.
      */
     public final class ScopeInstallation implements AutoCloseable {
         private final Thread installingThread;
@@ -139,6 +159,15 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
             this.installed = installed;
         }
 
+        /**
+         * Restores the scope that was active on this thread before installation.
+         * A handle that has already closed has no further effect. If the installed
+         * holder stack was replaced, the previous stack is still restored before
+         * the replacement is reported as an error.
+         *
+         * @throws IllegalStateException if called from another thread, closed out
+         *         of LIFO order, or if a different non-null stack replaced the installed stack
+         */
         @Override
         public void close() {
             if (closed) {
@@ -173,6 +202,7 @@ public class AttributeHolderScope<AHT extends AttributeHolder>
      * Lets the current {@code Thread} enter this {@code Scope}.
      *
      * @param holder the {@link AttributeHolder} instance for the {@code Scope}
+     * @throws IllegalArgumentException if {@code holder} is {@code null}
      */
     public void enter(final AHT holder) {
         if (holder == null) {
