@@ -125,7 +125,6 @@ import java.io.StringReader;
  * <p>If all three registered parser strategies fail, a separate regex-based basic-cleaning fallback
  * is returned. That final fallback is best-effort and is not guaranteed to preserve structure or
  * produce well-formed XML.</p>
- * <p>The strategies are best-effort; the final regex fallback may return a fragment that is not well-formed XML.</p>
  * 
  * <h3>Usage Examples</h3>
  * 
@@ -375,7 +374,7 @@ import java.io.StringReader;
 @CorePlugin(
     namespace = "http://org.webharvest/schema/2.1/core",
     elementName = "html-to-xml",
-    description = "HTML to XML plugin that converts HTML content to well-formed XML",
+    description = "Converts HTML content to best-effort XML output",
     version = "2.1.0",
     category = "Extraction"
 )
@@ -394,7 +393,7 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
     /**
      * Metadata for HtmlToXmlPlugin.
      * 
-     * <p>Standalone plugin - converts HTML content to well-formed XML.</p>
+     * <p>Standalone plugin - normalizes HTML into XML-compatible output using parser strategies and a best-effort fallback.</p>
      */
     public static class HtmlToXmlPluginMetadata implements VisualPluginMetadata {
         /**
@@ -434,7 +433,7 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
          */
         @Override
         public String getDescription() {
-            return "Converts potentially malformed HTML from web pages into well-formed XML that can be processed using XPath and XQuery. Essential for web scraping as most web pages contain invalid HTML that XML parsers reject. Uses multiple parsing strategies (JSoup and TagSoup) for maximum compatibility.";
+            return "Normalizes potentially malformed HTML into XML-compatible output for XPath and XQuery. Uses JSoup and TagSoup parser strategies, followed by a best-effort regex fallback that is not guaranteed to produce well-formed XML.";
         }
 
         /**
@@ -620,7 +619,7 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
          */
         @Override
         public String getTooltip() {
-            return "Converts potentially malformed HTML from web pages into well-formed XML that can be processed using XPath and XQuery. Essential for web scraping as most web pages contain invalid HTML that XML parsers reject. Uses multiple parsing strategies for maximum compatibility.";
+            return "Normalizes potentially malformed HTML into XML-compatible output for XPath and XQuery. Uses JSoup and TagSoup parser strategies, followed by a best-effort regex fallback that is not guaranteed to produce well-formed XML.";
         }
         
         /**
@@ -644,7 +643,7 @@ public class HtmlToXmlPlugin extends AbstractPlugin {
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "HTML to XML Plugin",
-                "Converts potentially malformed HTML from web pages into well-formed XML that can be processed using XPath and XQuery.",
+                "Normalizes potentially malformed HTML into XML-compatible output for XPath and XQuery; the regex fallback is best-effort and not XML-validated.",
                 new String[]{"Tab", "Enter", "Escape"}
             );
         }
