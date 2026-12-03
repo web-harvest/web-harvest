@@ -641,7 +641,7 @@ public class FilePlugin extends AbstractPlugin {
                 */
         @Override
         public String getTooltip() {
-            return "Provides file system operations: read files, write/append content, and list directories. Supports both text and binary files with full character encoding support. Essential for saving scraped data and loading configuration files.";
+            return "Provides text file reads, writes, appends, and directory listing; binary support is currently limited to writes that preserve raw bytes. Character encoding applies to text operations.";
         }
         
         /**
@@ -665,7 +665,7 @@ public class FilePlugin extends AbstractPlugin {
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "File Plugin",
-                "Provides file system operations: read files, write/append content, and list directories. Supports both text and binary files.",
+                "Provides text file reads, writes, appends, directory listing, and binary writes; binary reads are not implemented.",
                 new String[]{"Tab", "Enter", "Escape"}
             );
         }
