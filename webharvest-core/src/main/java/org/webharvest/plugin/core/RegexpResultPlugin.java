@@ -58,9 +58,11 @@ import org.webharvest.runtime.variables.Variable;
  * <p>
  * The optional {@code &lt;regexp-result&gt;} child defines how each match is formatted.
  * {@link RegexpPlugin} reads the template from child {@code _textContent} or evaluates nested
- * body processors when building each list item. In {@code replace="true"} mode the same template
- * is passed to {@code Matcher.appendReplacement}. This plugin's {@link #doExecute} is a
- * placeholder returning {@link EmptyVariable}.
+ * body processors when building each list item in match mode. In {@code replace="true"} mode,
+ * the raw text is passed directly to {@code Matcher.appendReplacement} and must use Java regular
+ * expression replacement syntax (for example {@code $1}); match-mode markers such as
+ * {@code ${group1}} are not interpolated in replacement mode. This plugin's {@link #doExecute}
+ * is a placeholder returning {@link EmptyVariable}.
  * </p>
  *
  * <h2>Usage Examples</h2>
@@ -84,7 +86,7 @@ import org.webharvest.runtime.variables.Variable;
  * &lt;regexp replace="true"&gt;
  *   &lt;regexp-pattern&gt;\d+&lt;/regexp-pattern&gt;
  *   &lt;regexp-source&gt;a12b34&lt;/regexp-source&gt;
- *   &lt;regexp-result&gt;#&lt;/regexp-result&gt;
+ *   &lt;regexp-result&gt;[$1]&lt;/regexp-result&gt;
  * &lt;/regexp&gt;
  * &lt;/config&gt;
  * }</pre>
@@ -92,7 +94,8 @@ import org.webharvest.runtime.variables.Variable;
  * <h3>Parameters</h3>
  * <ul>
  *   <li><strong>Optional {@code id}</strong>: Element identifier for tooling</li>
- *   <li><strong>Body</strong>: Template text; may include {@code ${groupN}} or legacy {@code &lt;var name='groupN'/&gt;} markers</li>
+ *   <li><strong>Body in match mode</strong>: Template text; may include {@code ${groupN}} or legacy {@code &lt;var name='groupN'/&gt;} markers</li>
+ *   <li><strong>Body in replace mode</strong>: Raw Java {@code Matcher.appendReplacement} replacement text; use {@code $1}, {@code $2}, etc. for capture groups (for example {@code [$1]})</li>
  * </ul>
  *
  * <h3>Return Value</h3>
