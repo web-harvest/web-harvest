@@ -123,6 +123,13 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     private volatile TerminationDisposition terminationDisposition = TerminationDisposition.NOT_REQUESTED;
     private volatile List<SessionResourceDiagnostic> resourceDiagnostics = Collections.emptyList();
     private volatile Runnable cancellationHandler;
+    /**
+     * Optional probe consulted under the session monitor before ordinary cancel
+     * commits {@link SessionStatus#CANCELLED}. Used so a worker that has already
+     * committed successful completion wins the terminal race without nested
+     * task/session locking.
+     */
+    private volatile java.util.function.BooleanSupplier successCommittedProbe;
     
     /**
      * Creates a new session instance.
@@ -282,6 +289,28 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         }
     }
 
+    /**
+     * Attaches a probe that reports whether the owning task has already committed
+     * successful completion. Ordinary {@link #cancel()} consults the probe under
+     * the session monitor and refuses to publish {@code CANCELLED} when success
+     * has already been reserved.
+     *
+     * @param probe returns {@code true} when successful completion is committed
+     * @throws IllegalArgumentException when {@code probe} is {@code null}
+     * @throws IllegalStateException when a probe is already attached
+     */
+    public void attachSuccessCommittedProbe(java.util.function.BooleanSupplier probe) {
+        if (probe == null) {
+            throw new IllegalArgumentException("Success-committed probe cannot be null");
+        }
+        synchronized (this) {
+            if (successCommittedProbe != null) {
+                throw new IllegalStateException("Success-committed probe already attached");
+            }
+            successCommittedProbe = probe;
+        }
+    }
+
     /** Marks the service-owned task as accepted by the execution coordinator. */
     public synchronized void markExecutionQueued() {
         if (executionState != ExecutionState.NOT_SUBMITTED) {
@@ -426,6 +455,12 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         Runnable handler;
         synchronized (this) {
             if (status.isTerminal()) {
+                return false;
+            }
+            // Observe the worker's success reservation under the same monitor that
+            // publishes CANCELLED so cancel-versus-success has one terminal winner.
+            java.util.function.BooleanSupplier probe = successCommittedProbe;
+            if (probe != null && probe.getAsBoolean()) {
                 return false;
             }
             status = SessionStatus.CANCELLED;

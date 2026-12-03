@@ -52,6 +52,7 @@ import org.webharvest.runtime.session.SessionStatus;
 import org.webharvest.runtime.session.TerminationDisposition;
 import org.webharvest.runtime.session.events.SessionCreatedEvent;
 import org.webharvest.runtime.session.events.SessionCompletedEvent;
+import org.webharvest.runtime.session.events.SessionCancelledEvent;
 import org.webharvest.runtime.session.events.SessionStartedEvent;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
@@ -1582,6 +1583,69 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertEquals(tracked.getExecutionState(), ExecutionState.EXITED);
         } finally {
             listener.release.countDown();
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void cancelVersusSuccessBarrierPublishesOneAgreedTerminalOutcome() throws Exception {
+        EventBus eventBus = new EventBus();
+        CountDownLatch successReserved = new CountDownLatch(1);
+        CountDownLatch publishRelease = new CountDownLatch(1);
+        AtomicInteger completedEvents = new AtomicInteger();
+        AtomicInteger cancelledEvents = new AtomicInteger();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onCompleted(SessionCompletedEvent event) {
+                completedEvents.incrementAndGet();
+            }
+
+            @Subscribe
+            public void onCancelled(SessionCancelledEvent event) {
+                cancelledEvents.incrementAndGet();
+            }
+        });
+
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus) {
+            @Override
+            void afterSuccessCommittedBeforeSessionPublish() {
+                successReserved.countDown();
+                boolean waiting = true;
+                while (waiting) {
+                    try {
+                        assertTrue(publishRelease.await(5, TimeUnit.SECONDS));
+                        waiting = false;
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        fail("Success publication barrier must not be interrupted away", interrupted);
+                    }
+                }
+            }
+        };
+
+        try {
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
+            assertTrue(successReserved.await(5, TimeUnit.SECONDS));
+            assertEquals(session.getStatus(), SessionStatus.RUNNING,
+                "Session must still be RUNNING after task-local success commit and before publication");
+
+            boolean cancelAccepted = session.cancel();
+            assertFalse(cancelAccepted,
+                "Ordinary cancel must yield once successful completion has been reserved");
+            assertEquals(session.getStatus(), SessionStatus.RUNNING);
+
+            publishRelease.countDown();
+            assertTrue(session.awaitCompletion(5000));
+            assertTrue(tracked.awaitExecutionCompletion(5000));
+
+            assertEquals(session.getStatus(), SessionStatus.COMPLETED);
+            assertEquals(completedEvents.get(), 1);
+            assertEquals(cancelledEvents.get(), 0);
+            assertEquals(tracked.getExecutionState(), ExecutionState.EXITED);
+        } finally {
+            publishRelease.countDown();
             service.shutdown();
         }
     }

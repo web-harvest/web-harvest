@@ -257,6 +257,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         SessionTask task = new SessionTask(session, opts, resourceCoordinator, childExecutionAdmission);
         resourceCoordinator.setDiagnosticListener(task::recordResourceDiagnostics);
         session.attachCancellationHandler(task::requestCancellation);
+        session.attachSuccessCommittedProbe(task::isCompletionCommitted);
 
         RuntimeException admissionFailure = null;
         boolean registered = false;
@@ -333,6 +334,14 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      * detached resource-drain coordinator. Production services leave it empty.
      */
     void beforeResourceDrain() {
+        // No-op in production.
+    }
+
+    /**
+     * Package-private seam between task-local success commitment and session
+     * terminal publication. Deterministic cancel-versus-success tests pause here.
+     */
+    void afterSuccessCommittedBeforeSessionPublish() {
         // No-op in production.
     }
 
@@ -1123,7 +1132,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         private boolean started;
         private boolean cancellationRequested;
         private boolean timedOut;
-        private boolean completionCommitted;
+        /**
+         * Written under the task monitor; read by the session cancel probe without
+         * acquiring the task monitor so cancel never nests session→task locks.
+         */
+        private volatile boolean completionCommitted;
         private boolean exited;
 
         private SessionTask(ServiceManagedScraperSession session, SessionOptions options,
@@ -1266,7 +1279,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             return started;
         }
 
-        private synchronized boolean isCompletionCommitted() {
+        private boolean isCompletionCommitted() {
             return completionCommitted;
         }
 
@@ -1299,7 +1312,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             boolean startedExecution;
             boolean finishBeforeStart = false;
             synchronized (this) {
-                if (exited || cancellationRequested) {
+                // Ordinary cancel must not interrupt or abort after the worker has
+                // already committed successful completion for session publication.
+                if (exited || cancellationRequested || completionCommitted) {
                     return;
                 }
                 cancellationRequested = true;
@@ -1453,6 +1468,12 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
          * Commits successful business completion while holding the same gate
          * used by the timeout callback. A deadline cannot interrupt a worker
          * after success has been committed.
+         *
+         * <p>The task-local {@code completionCommitted} reservation is published
+         * before the session terminal transition. Ordinary {@code cancel()}
+         * observes that reservation under the session monitor and yields when
+         * success has already been reserved, so session status, terminal events
+         * and the worker outcome stay aligned.</p>
          */
         private boolean completeSuccessfully(ExecutionDeadline deadline) {
             synchronized (this) {
@@ -1462,9 +1483,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 if (timedOut || cancellationRequested || exited || session.getStatus().isTerminal()) {
                     return false;
                 }
-                // Commit against the timeout gate before publishing SessionCompletedEvent.
+                // Commit against the timeout/cancel gate before publishing SessionCompletedEvent.
                 completionCommitted = true;
             }
+
+            afterSuccessCommittedBeforeSessionPublish();
 
             try {
                 // EventBus subscribers must not run while the SessionTask monitor is held.

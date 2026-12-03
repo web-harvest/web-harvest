@@ -230,6 +230,29 @@ public class ScraperSessionExecutionTrackingTest {
         session.attachCancellationHandler(() -> { });
     }
 
+    @Test(groups = {"unit", "session"}, expectedExceptions = IllegalArgumentException.class)
+    public void testAttachNullSuccessCommittedProbeRejected() {
+        createSession().attachSuccessCommittedProbe(null);
+    }
+
+    @Test(groups = {"unit", "session"}, expectedExceptions = IllegalStateException.class)
+    public void testDuplicateSuccessCommittedProbeRejected() {
+        ScraperSessionImpl session = createSession();
+        session.attachSuccessCommittedProbe(() -> false);
+        session.attachSuccessCommittedProbe(() -> false);
+    }
+
+    @Test(groups = {"unit", "session"})
+    public void testCancelYieldsWhenSuccessCommittedProbeIsTrue() {
+        ScraperSessionImpl session = createSession();
+        session.attachSuccessCommittedProbe(() -> true);
+        session.markExecutionQueued();
+        session.markExecutionStarted();
+        assertFalse(session.cancel(),
+            "Cancel must refuse to publish CANCELLED after success has been reserved");
+        assertEquals(session.getStatus(), SessionStatus.PENDING);
+    }
+
     @Test(groups = {"unit", "session"}, expectedExceptions = IllegalStateException.class)
     public void testDuplicateExecutionQueueRejected() {
         ScraperSessionImpl session = createSession();
