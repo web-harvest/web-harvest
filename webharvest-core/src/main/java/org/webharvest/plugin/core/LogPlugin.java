@@ -87,8 +87,8 @@ import org.webharvest.runtime.variables.Variable;
  *         &lt;/var-def&gt;
  *     &lt;/try&gt;
  *     &lt;catch&gt;
- *         &lt;log dest="err"&gt;ERROR: Failed to fetch data - ${sys.exception}&lt;/log&gt;
- *         &lt;log dest="err"&gt;Timestamp: ${sys.currentTime()}&lt;/log&gt;
+ *         &lt;log dest="err"&gt;ERROR: Failed to fetch data - ${error}&lt;/log&gt;
+ *         &lt;log dest="err"&gt;Timestamp: ${_date}&lt;/log&gt;
  *     &lt;/catch&gt;
  * &lt;/config&gt;
  * }</pre>
@@ -190,24 +190,15 @@ import org.webharvest.runtime.variables.Variable;
  * </table>
  * 
  * <h3>Return Value</h3>
- * <p>
- * The plugin returns the logged message as a {@link Variable}, allowing it to be
- * used in variable assignments or passed to other processors.
- * </p>
- * 
+ * <p>Writes the evaluated body to {@code System.out} or {@code System.err} based on
+ * {@code dest} (default {@code out}). Returns a {@link NodeVariable} containing the
+ * message when body content is non-empty; otherwise returns {@link EmptyVariable}.</p>
+ *
  * <pre>{@code
- * &lt;!-- Log AND store the message --&gt;
- * &lt;var-def name="status"&gt;
- *     &lt;log&gt;Processing completed at ${sys.currentTime()}&lt;/log&gt;
- * &lt;/var-def&gt;
+ * &lt;def var="status"&gt;
+ *   &lt;log&gt;Processing completed at ${_date}&lt;/log&gt;
+ * &lt;/def&gt;
  * }</pre>
- * 
- * <h3>Return Value</h3>
- * <p>
- * Writes the evaluated body to {@code System.out} or {@code System.err} based on {@code dest}
- * (default {@code out}). Returns a {@link NodeVariable} holding the message when body content
- * is non-empty; otherwise {@link EmptyVariable}.
- * </p>
  *
  * @author WebHarvest Team
  * @version 2.2.0
