@@ -39,8 +39,11 @@ package org.webharvest.utils;
 import org.apache.commons.collections.keyvalue.DefaultKeyValue;
 
 /**
- * @author Vladimir Nikic
- * Date: Jul 2, 2007
+ * A key/value pair with a string key and a value exposed through its generic type.
+ *
+ * <p>The pair retains the mutability inherited from {@link DefaultKeyValue}.</p>
+ *
+ * @param <T> type of the value stored in the pair
  */
 public class KeyValuePair<T> extends DefaultKeyValue {
 
@@ -64,12 +67,12 @@ public class KeyValuePair<T> extends DefaultKeyValue {
         return (String) super.getKey();
     }
 
-    @SuppressWarnings({"unchecked"})
     /**
      * Returns the associated value using this pair's generic type.
      *
      * @return associated value
      */
+    @SuppressWarnings({"unchecked"})
     @Override
     public T getValue() {
         return (T) super.getValue();
