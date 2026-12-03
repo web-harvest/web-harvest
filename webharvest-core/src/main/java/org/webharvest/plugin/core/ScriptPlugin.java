@@ -69,9 +69,10 @@ import org.slf4j.LoggerFactory;
  * API calls, conditional logic, and any processing that's difficult to express in pure XML.
  * </p>
  * 
+ * <p>When {@code language} is absent, the plugin inherits the active language from {@link DynamicScopeContext#getScriptingLanguage()}.</p>
  * <h2>Supported Languages</h2>
  * <ul>
- *   <li><strong>JavaScript (default):</strong> Rhino engine, ECMAScript 5 compatible</li>
+ *   <li><strong>JavaScript:</strong> Rhino engine, ECMAScript 5 compatible</li>
  *   <li><strong>Groovy:</strong> Full Groovy language support with Java interop</li>
  *   <li><strong>BeanShell:</strong> Lightweight Java-like scripting</li>
  * </ul>
@@ -93,50 +94,50 @@ import org.slf4j.LoggerFactory;
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: Arithmetic operations (real math, not string concat)</h4>
+ * <h3>Example 1: Arithmetic operations (real math, not string concat)</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="price" value="99.99"/>
- * <def var="quantity" value="5"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="price" value="99.99"/&gt;
+ * &lt;def var="quantity" value="5"/&gt;
  * 
- * <def var="total">
- *   <script language="javascript">
+ * &lt;def var="total"&gt;
+ *   &lt;script language="javascript"&gt;
  *     <![CDATA[
  *       var price = parseFloat(context.getVar("price").toString());
  *       var qty = parseInt(context.getVar("quantity").toString());
  *       price * qty;  // Returns: 499.95
  *     ]]>
- *   </script>
- * </def>
- * </config>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 2: String manipulation</h4>
+ * <h3>Example 2: String manipulation</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="email" value="USER@EXAMPLE.COM"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="email" value="USER@EXAMPLE.COM"/&gt;
  * 
- * <def var="normalizedEmail">
- *   <script>
+ * &lt;def var="normalizedEmail"&gt;
+ *   &lt;script&gt;
  *     <![CDATA[
  *       var email = context.getVar("email").toString();
  *       email.toLowerCase();  // Returns: user@example.com
  *     ]]>
- *   </script>
- * </def>
- * </config>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 3: Conditional logic</h4>
+ * <h3>Example 3: Conditional logic</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="httpStatus" value="404"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="httpStatus" value="404"/&gt;
  * 
- * <def var="shouldRetry">
- *   <script>
+ * &lt;def var="shouldRetry"&gt;
+ *   &lt;script&gt;
  *     <![CDATA[
  *       var status = parseInt(context.getVar("httpStatus").toString());
  *       
@@ -148,65 +149,65 @@ import org.slf4j.LoggerFactory;
  *         "false";  // Don't retry
  *       }
  *     ]]>
- *   </script>
- * </def>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
  * 
- * <if condition="${shouldRetry}">
- *   <sleep time="5000"/>
- *   <http url="${url}"/>
- * </if>
- * </config>
+ * &lt;if condition="${shouldRetry}"&gt;
+ *   &lt;sleep time="5000"/&gt;
+ *   &lt;http url="${url}"/&gt;
+ * &lt;/if&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 4: JSON parsing and manipulation</h4>
+ * <h3>Example 4: JSON parsing and manipulation</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="jsonData">
- *   <http url="https://api.example.com/data"/>
- * </def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="jsonData"&gt;
+ *   &lt;http url="https://api.example.com/data"/&gt;
+ * &lt;/def&gt;
  * 
- * <def var="extractedValue">
- *   <script>
+ * &lt;def var="extractedValue"&gt;
+ *   &lt;script&gt;
  *     <![CDATA[
  *       var json = context.getVar("jsonData").toString();
  *       var obj = JSON.parse(json);
  *       obj.users[0].name;  // Extract nested value
  *     ]]>
- *   </script>
- * </def>
- * </config>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 5: Date formatting</h4>
+ * <h3>Example 5: Date formatting</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="timestamp" value="1609459200000"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="timestamp" value="1609459200000"/&gt;
  * 
- * <def var="formattedDate">
- *   <script>
+ * &lt;def var="formattedDate"&gt;
+ *   &lt;script&gt;
  *     <![CDATA[
  *       var ts = parseInt(context.getVar("timestamp").toString());
  *       var date = new Date(ts);
  *       date.toISOString();  // Returns: 2021-01-01T00:00:00.000Z
  *     ]]>
- *   </script>
- * </def>
- * </config>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 6: Complex URL building</h4>
+ * <h3>Example 6: Complex URL building</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="baseUrl" value="https://api.example.com"/>
- * <def var="endpoint" value="users"/>
- * <def var="userId" value="123"/>
- * <def var="fields">name,email,age</def>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="baseUrl" value="https://api.example.com"/&gt;
+ * &lt;def var="endpoint" value="users"/&gt;
+ * &lt;def var="userId" value="123"/&gt;
+ * &lt;def var="fields"&gt;name,email,age&lt;/def&gt;
  * 
- * <def var="fullUrl">
- *   <script>
+ * &lt;def var="fullUrl"&gt;
+ *   &lt;script&gt;
  *     <![CDATA[
  *       var base = context.getVar("baseUrl").toString();
  *       var ep = context.getVar("endpoint").toString();
@@ -216,69 +217,63 @@ import org.slf4j.LoggerFactory;
  *       base + "/" + ep + "/" + id + "?fields=" + encodeURIComponent(fields);
  *       // Returns: https://api.example.com/users/123?fields=name%2Cemail%2Cage
  *     ]]>
- *   </script>
- * </def>
- * </config>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 7: Groovy for Java library access</h4>
+ * <h3>Example 7: Groovy for Java library access</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="uuid">
- *   <script language="groovy">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="uuid"&gt;
+ *   &lt;script language="groovy"&gt;
  *     <![CDATA[
  *       import java.util.UUID
  *       UUID.randomUUID().toString()
  *     ]]>
- *   </script>
- * </def>
- * </config>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 8: Counter with real increment</h4>
+ * <h3>Example 8: Compute and return an incremented value</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="counter" value="0"/>
- * 
- * <loop maxloops="10">
- *   <!-- Real arithmetic increment -->
- *   <def var="counter">
- *     <script>
- *       <![CDATA[
- *         var current = parseInt(context.getVar("counter").toString());
- *         current + 1;
- *       ]]>
- *     </script>
- *   </def>
- *   
- *   <http url="https://example.com/page/${counter}"/>
- * </loop>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="counter" value="4"/&gt;
+ * &lt;def var="nextCounter"&gt;
+ *   &lt;script&gt;
+ *     <![CDATA[
+ *       var current = parseInt(context.getVar("counter").toString());
+ *       current + 1;
+ *     ]]>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Language Selection</h3>
  * 
  * <p>Set language via attribute or config default:</p>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- JavaScript (default) -->
- * <script>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Explicit JavaScript selection --&gt;
+ * &lt;script language="javascript"&gt;
  *   var x = 42;
- * </script>
+ * &lt;/script&gt;
  * 
- * <!-- Groovy -->
- * <script language="groovy">
+ * &lt;!-- Groovy --&gt;
+ * &lt;script language="groovy"&gt;
  *   def x = 42
- * </script>
+ * &lt;/script&gt;
  * 
- * <!-- BeanShell -->
- * <script language="beanshell">
+ * &lt;!-- BeanShell --&gt;
+ * &lt;script language="beanshell"&gt;
  *   int x = 42;
- * </script>
- * </config>
+ * &lt;/script&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Return Values</h3>
@@ -315,7 +310,7 @@ import org.slf4j.LoggerFactory;
  * 
  * <h3>Performance Considerations</h3>
  * <ul>
- *   <li><strong>Script compilation:</strong> Scripts are compiled once per execution (cached)</li>
+ *   <li><strong>Engine lifecycle:</strong> The injected {@link ScriptEngineFactory} is asked for an engine on each execution; caching and reuse are factory-specific</li>
  *   <li><strong>Engine initialization:</strong> First script execution may be slower</li>
  *   <li><strong>Groovy overhead:</strong> Groovy is slower than JavaScript but more powerful</li>
  *   <li><strong>Avoid in loops:</strong> Extract logic outside loop when possible</li>
@@ -327,7 +322,7 @@ import org.slf4j.LoggerFactory;
  *   <li><strong>Context access:</strong> {@code context} object is always available</li>
  *   <li><strong>Last expression:</strong> The final evaluated expression is returned</li>
  *   <li><strong>No side effects:</strong> Prefer returning values over context.setVar()</li>
- *   <li><strong>Thread safety:</strong> Each execution has isolated script context</li>
+ *   <li><strong>Thread safety:</strong> Engine reuse and isolation are determined by the injected {@link ScriptEngineFactory} and scripting engine</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
@@ -360,98 +355,198 @@ public class ScriptPlugin extends AbstractPlugin {
      * <p>Standalone plugin - executes script code in various scripting languages (JavaScript, Groovy, BeanShell).</p>
      */
     public static class ScriptPluginMetadata implements VisualPluginMetadata {
+        /**
+                * Returns the catalog identifier for this processor.
+                *
+                * @return stable plugin id
+                */
         @Override
         public String getId() {
             return "script";
         }
 
+        /**
+                * Returns the display name shown in tooling.
+                *
+                * @return human-readable plugin name
+                */
         @Override
         public String getName() {
             return "Script";
         }
 
+        /**
+                * Returns the metadata schema version string.
+                *
+                * @return metadata version
+                */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+                * Returns a summary of what this processor does at runtime.
+                *
+                * @return plugin description for catalogs
+                */
         @Override
         public String getDescription() {
             return "Executes script code in various scripting languages (JavaScript, Groovy, BeanShell). Enables complex data transformations, arithmetic operations, string manipulations, and custom logic that cannot be expressed in XML. Essential for advanced data processing scenarios.";
         }
 
+        /**
+                * Returns the documented author of this processor.
+                *
+                * @return author name
+                */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+                * Returns the palette category from the {@link CorePlugin} annotation when present..
+                *
+                * @return category label
+                */
         @Override
         public String getCategory() {
             CorePlugin annotation = ScriptPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Processing";
         }
 
+        /**
+                * Returns search tags associated with this processor.
+                *
+                * @return tag array (never {@code null})
+                */
         @Override
         public String[] getTags() {
             return new String[]{"core", "script", "javascript", "groovy", "beanshell", "processing"};
         }
 
+        /**
+                * Returns plugin dependency identifiers required before use.
+                *
+                * @return dependency ids (empty when none)
+                */
         @Override
         public String[] getDependencies() {
             return new String[]{"ScriptEngineFactory"};
         }
 
+        /**
+                * Returns the fully qualified implementation class name.
+                *
+                * @return plugin class name
+                */
         @Override
         public String getClassName() {
             return ScriptPlugin.class.getName();
         }
 
+        /**
+                * Reports whether this processor belongs to the core schema.
+                *
+                * @return {@code true} for core plugins
+                */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+                * Returns the local XML element name for this processor.
+                *
+                * @return element name
+                */
         @Override
         public String getElementName() {
             return "script";
         }
 
+        /**
+                * Returns the XML namespace URI for this core element.
+                *
+                * @return core schema namespace
+                */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+                * Returns the configuration schema for this processor element.
+                *
+                * @return attribute and body schema
+                */
         @Override
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return configuration schema
+     */
         public PluginConfigurationSchema getConfigurationSchema() {
             return new ScriptPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+                * Returns the Font Awesome icon class for visual tooling.
+                *
+                * @return icon css classes
+                */
         @Override
         public String getIcon() {
             return "fas fa-code";
         }
         
+        /**
+                * Returns the accent color used when rendering this node.
+                *
+                * @return hex color value
+                */
         @Override
         public String getColor() {
             return "#F59E0B"; // Amber for scripting
         }
         
+        /**
+                * Returns the palette group label for this processor.
+                *
+                * @return UI group name
+                */
         @Override
         public String getGroup() {
             return "Functions & Scripting";
         }
         
+        /**
+                * Returns the default diagram width for this processor.
+                *
+                * @return width in pixels
+                */
         @Override
         public int getDefaultWidth() {
             return 240;
         }
         
+        /**
+                * Returns the default diagram height for this processor.
+                *
+                * @return height in pixels
+                */
         @Override
         public int getDefaultHeight() {
             return 180;
         }
         
+        /**
+                * Describes optional input ports for visual metadata consumers.
+                *
+                * @return configured input ports (may be empty)
+                */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -460,6 +555,11 @@ public class ScriptPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Describes output ports exposed by this processor in tooling.
+                *
+                * @return configured output ports
+                */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -467,16 +567,31 @@ public class ScriptPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Returns the primary port type for this processor node.
+                *
+                * @return port type constant
+                */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+                * Returns hover text for design surfaces.
+                *
+                * @return tooltip summary
+                */
         @Override
         public String getTooltip() {
             return "Executes script code in various scripting languages (JavaScript, Groovy, BeanShell). Enables complex data transformations, arithmetic operations, string manipulations, and custom logic. Essential for advanced data processing scenarios.";
         }
         
+        /**
+                * Returns editor shortcuts associated with this processor.
+                *
+                * @return shortcut definitions (may be empty)
+                */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -484,6 +599,11 @@ public class ScriptPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Returns accessibility hints for assistive tooling.
+                *
+                * @return accessibility metadata
+                */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -493,16 +613,31 @@ public class ScriptPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+                * Returns external service links for integration metadata.
+                *
+                * @return linked service entries (empty when none)
+                */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+                * Returns parent element requirements for detail plugins.
+                *
+                * @return parent relationship, or {@code null} when standalone
+                */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+                * Returns the visual-metadata child allow-list (not the XML body schema).
+                *
+                * @return allowed child plugin ids (empty array here)
+                */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins
@@ -513,142 +648,282 @@ public class ScriptPlugin extends AbstractPlugin {
      * Configuration schema for ScriptPlugin.
      */
     public static class ScriptPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+                * Returns attribute definitions supported by this element.
+                *
+                * @return attribute definition array
+                */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the XML attribute name.
+                                        *
+                                        * @return XML attribute name
+                                        */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a description of this XML attribute's purpose.
+                                        *
+                                        * @return human-readable attribute description
+                                        */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the script element";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the XML attribute name.
+                                        *
+                                        * @return XML attribute name
+                                        */
                     @Override
                     public String getName() {
                         return "language";
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.ENUM;
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a description of this XML attribute's purpose.
+                                        *
+                                        * @return human-readable attribute description
+                                        */
                     @Override
                     public String getDescription() {
                         return "Scripting language to use (beanshell, javascript, groovy)";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"beanshell", "javascript", "groovy"};
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                                        * Returns the XML attribute name.
+                                        *
+                                        * @return XML attribute name
+                                        */
                     @Override
                     public String getName() {
                         return "return";
                     }
 
+                    /**
+                                        * Returns the attribute value type.
+                                        *
+                                        * @return attribute type
+                                        */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                                        * Reports whether the attribute must be present on the element.
+                                        *
+                                        * @return {@code true} when required
+                                        */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                                        * Returns the default attribute value when omitted.
+                                        *
+                                        * @return default value or {@code null} when none
+                                        */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a description of this XML attribute's purpose.
+                                        *
+                                        * @return human-readable attribute description
+                                        */
                     @Override
                     public String getDescription() {
                         return "Return expression for backward compatibility with ver.2b1";
                     }
 
+                    /**
+                                        * Returns enumerated allowed values when the attribute is restricted.
+                                        *
+                                        * @return allowed values or {@code null} when unrestricted
+                                        */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the minimum numeric constraint, if applicable.
+                                        *
+                                        * @return min value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns the maximum numeric constraint, if applicable.
+                                        *
+                                        * @return max value or {@code null} when not constrained
+                                        */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                                        * Returns a validation pattern for string attributes, if any.
+                                        *
+                                        * @return pattern or {@code null} when not used
+                                        */
                     @Override
                     public String getPattern() {
                         return null;
@@ -657,6 +932,12 @@ public class ScriptPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -667,36 +948,72 @@ public class ScriptPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+                * Returns the metadata schema version string.
+                *
+                * @return metadata version
+                */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+                * Reports whether this element may contain nested body processors or text.
+                *
+                * @return {@code true} when a body is allowed
+                */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+                * Returns required nested element names, if any.
+                *
+                * @return required sub-element names (may be empty)
+                */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+                * Returns allowed nested element names from the configuration schema.
+                *
+                * @return allowed sub-element names
+                */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins
         }
 
+        /**
+                * Returns optional XML attribute names.
+                *
+                * @return optional attribute names
+                */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id", "language", "return"};
         }
 
+        /**
+                * Returns required XML attribute names.
+                *
+                * @return required attribute names
+                */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -706,20 +1023,42 @@ public class ScriptPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new ScriptPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new ScriptPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Initializes runtime state from configuration.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Validates configuration; rejects null configuration and invalid attribute values.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -736,6 +1075,13 @@ public class ScriptPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Executes the processor against the current scope.
+     *
+     * @param context execution scope
+     * @return processor result variable
+     * @throws InterruptedException when execution is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         // Execute body content to get script source code

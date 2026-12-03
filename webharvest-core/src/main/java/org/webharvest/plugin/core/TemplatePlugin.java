@@ -87,79 +87,79 @@ import org.slf4j.LoggerFactory;
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: Simple variable interpolation</h4>
+ * <h3>Example 1: Simple variable interpolation</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="username" value="john_doe"/>
- * <def var="apiKey" value="abc123"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="username" value="john_doe"/&gt;
+ * &lt;def var="apiKey" value="abc123"/&gt;
  * 
- * <!-- Automatic template interpolation in attributes -->
- * <http url="https://api.example.com/user/${username}?key=${apiKey}"/>
+ * &lt;!-- Automatic template interpolation in attributes --&gt;
+ * &lt;http url="https://api.example.com/user/${username}?key=${apiKey}"/&gt;
  * 
- * <!-- Explicit template processor (same result) -->
- * <def var="url">
- *   <template>https://api.example.com/user/${username}?key=${apiKey}</template>
- * </def>
- * <http url="${url}"/>
- * </config>
+ * &lt;!-- Explicit template processor (same result) --&gt;
+ * &lt;def var="url"&gt;
+ *   &lt;template&gt;https://api.example.com/user/${username}?key=${apiKey}&lt;/template&gt;
+ * &lt;/def&gt;
+ * &lt;http url="${url}"/&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 2: Building complex strings</h4>
+ * <h3>Example 2: Building complex strings</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="firstName" value="John"/>
- * <def var="lastName" value="Doe"/>
- * <def var="age" value="30"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="firstName" value="John"/&gt;
+ * &lt;def var="lastName" value="Doe"/&gt;
+ * &lt;def var="age" value="30"/&gt;
  * 
- * <def var="greeting">
- *   <template>
+ * &lt;def var="greeting"&gt;
+ *   &lt;template&gt;
  *     Hello, ${firstName} ${lastName}!
  *     You are ${age} years old.
  *     Next year you will be ${parseInt(age) + 1}.
- *   </template>
- * </def>
- * </config>
+ *   &lt;/template&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 3: HTML generation</h4>
+ * <h3>Example 3: HTML generation</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="product" index="i">
- *   <xpath expression="//product">...</xpath>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;loop item="product" index="i"&gt;
+ *   &lt;xpath expression="//product"&gt;...&lt;/xpath&gt;
  *   
- *   <def var="name"><xpath expression=".//name/text()">${product}</xpath></def>
- *   <def var="price"><xpath expression=".//price/text()">${product}</xpath></def>
+ *   &lt;def var="name"&gt;&lt;xpath expression=".//name/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *   &lt;def var="price"&gt;&lt;xpath expression=".//price/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
  *   
- *   <def var="html">
- *     <template>
+ *   &lt;def var="html"&gt;
+ *     &lt;template&gt;
  *       <![CDATA[
- *         <div class="product" id="product-${i}">
- *           <h3>${name}</h3>
- *           <p class="price">$${price}</p>
- *           <a href="/product/${i}">View Details</a>
- *         </div>
+ *         &lt;div class="product" id="product-${i}"&gt;
+ *           &lt;h3&gt;${name}&lt;/h3&gt;
+ *           &lt;p class="price"&gt;$${price}&lt;/p&gt;
+ *           &lt;a href="/product/${i}"&gt;View Details&lt;/a&gt;
+ *         &lt;/div&gt;
  *       ]]>
- *     </template>
- *   </def>
+ *     &lt;/template&gt;
+ *   &lt;/def&gt;
  *   
- *   <file path="products.html" action="append">${html}</file>
- * </loop>
- * </config>
+ *   &lt;file path="products.html" action="append"&gt;${html}&lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 4: JSON generation</h4>
+ * <h3>Example 4: JSON generation</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="userId" value="123"/>
- * <def var="userName" value="John Doe"/>
- * <def var="userEmail" value="john@example.com"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="userId" value="123"/&gt;
+ * &lt;def var="userName" value="John Doe"/&gt;
+ * &lt;def var="userEmail" value="john@example.com"/&gt;
  * 
- * <def var="jsonOutput">
- *   <template>
+ * &lt;def var="jsonOutput"&gt;
+ *   &lt;template&gt;
  *     <![CDATA[
  *     {
  *       "id": ${userId},
@@ -169,46 +169,46 @@ import org.slf4j.LoggerFactory;
  *       "source": "WebHarvest"
  *     }
  *     ]]>
- *   </template>
- * </def>
+ *   &lt;/template&gt;
+ * &lt;/def&gt;
  * 
- * <file path="user-${userId}.json" action="write">${jsonOutput}</file>
- * </config>
+ * &lt;file path="user-${userId}.json" action="write"&gt;${jsonOutput}&lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 5: CSV generation</h4>
+ * <h3>Example 5: CSV generation</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- CSV header -->
- * <file path="products.csv" action="write">ID,Name,Price,Stock</file>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- CSV header --&gt;
+ * &lt;file path="products.csv" action="write"&gt;ID,Name,Price,Stock&lt;/file&gt;
  * 
- * <!-- CSV rows with template -->
- * <loop item="product">
- *   <xpath expression="//product">...</xpath>
+ * &lt;!-- CSV rows with template --&gt;
+ * &lt;loop item="product"&gt;
+ *   &lt;xpath expression="//product"&gt;...&lt;/xpath&gt;
  *   
- *   <def var="id"><xpath expression="@id">${product}</xpath></def>
- *   <def var="name"><xpath expression="name/text()">${product}</xpath></def>
- *   <def var="price"><xpath expression="price/text()">${product}</xpath></def>
- *   <def var="stock"><xpath expression="stock/text()">${product}</xpath></def>
+ *   &lt;def var="id"&gt;&lt;xpath expression="@id"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *   &lt;def var="name"&gt;&lt;xpath expression="name/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *   &lt;def var="price"&gt;&lt;xpath expression="price/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *   &lt;def var="stock"&gt;&lt;xpath expression="stock/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
  *   
- *   <file path="products.csv" action="append">
- *     <template>${id},"${name}",${price},${stock}</template>
- *   </file>
- * </loop>
- * </config>
+ *   &lt;file path="products.csv" action="append"&gt;
+ *     &lt;template&gt;${id},"${name}",${price},${stock}&lt;/template&gt;
+ *   &lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 6: Email body generation</h4>
+ * <h3>Example 6: Email body generation</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="customerName" value="Jane Smith"/>
- * <def var="orderTotal" value="299.99"/>
- * <def var="orderId" value="ORD-98765"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="customerName" value="Jane Smith"/&gt;
+ * &lt;def var="orderTotal" value="299.99"/&gt;
+ * &lt;def var="orderId" value="ORD-98765"/&gt;
  * 
- * <def var="emailBody">
- *   <template>
+ * &lt;def var="emailBody"&gt;
+ *   &lt;template&gt;
  *     <![CDATA[
  *     Dear ${customerName},
  *     
@@ -224,42 +224,26 @@ import org.slf4j.LoggerFactory;
  *     Best regards,
  *     The Team
  *     ]]>
- *   </template>
- * </def>
- * </config>
+ *   &lt;/template&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h4>Example 7: XML document generation</h4>
+ * <h3>Example 7: XML document generation from loop results</h3>
  * <pre>{@code
- * <def var="products">
- *   <template>
- *     <![CDATA[
- *     <?xml version="1.0" encoding="UTF-8"?>
- *     <products>
- *     ]]>
- *   </template>
- * </def>
- * 
- * <loop item="product">
- *   <xpath expression="//product">...</xpath>
- *   
- *   <def var="name"><xpath expression="name/text()">${product}</xpath></def>
- *   <def var="price"><xpath expression="price/text()">${product}</xpath></def>
- *   
- *   <def var="products" value="${products}">
- *     <template>
- *       <![CDATA[
- *       <product>
- *         <name>${name}</name>
- *         <price>${price}</price>
- *       </product>
- *       ]]>
- *     </template>
- *   </def>
- * </loop>
- * 
- * <def var="products" value="${products}</products>"/>
- * <file path="products.xml" action="write">${products}</file>
+ * &lt;def var="products"&gt;
+ *   &lt;template&gt;&lt;![CDATA[&lt;products&gt;]]&gt;&lt;/template&gt;
+ *   &lt;loop item="product"&gt;
+ *     &lt;xpath expression="//product"&gt;...&lt;/xpath&gt;
+ *     &lt;def var="name"&gt;&lt;xpath expression="name/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *     &lt;def var="price"&gt;&lt;xpath expression="price/text()"&gt;${product}&lt;/xpath&gt;&lt;/def&gt;
+ *     &lt;template&gt;&lt;![CDATA[
+ *       &lt;product&gt;&lt;name&gt;${name}&lt;/name&gt;&lt;price&gt;${price}&lt;/price&gt;&lt;/product&gt;
+ *     ]]&gt;&lt;/template&gt;
+ *   &lt;/loop&gt;
+ *   &lt;template&gt;&lt;![CDATA[&lt;/products&gt;]]&gt;&lt;/template&gt;
+ * &lt;/def&gt;
+ * &lt;file path="products.xml" action="write"&gt;${products}&lt;/file&gt;
  * }</pre>
  * 
  * <h3>Built-in Variables</h3>
@@ -274,14 +258,14 @@ import org.slf4j.LoggerFactory;
  * 
  * <p><strong>Automatic (most common):</strong></p>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <!-- Templates work automatically in text and attributes -->
- * <http url="https://example.com/user/${userId}"/>
- * <file path="output-${timestamp}.txt" action="write">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;!-- Templates work automatically in text and attributes --&gt;
+ * &lt;http url="https://example.com/user/${userId}"/&gt;
+ * &lt;file path="output-${timestamp}.txt" action="write"&gt;
  *   User: ${userName}
- * </file>
- * </config>
+ * &lt;/file&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <p><strong>Explicit {@code <template>} when:</strong></p>
@@ -295,24 +279,24 @@ import org.slf4j.LoggerFactory;
  * <h3>Expression Examples</h3>
  * 
  * <pre>{@code
- * <!-- Variable access -->
+ * &lt;!-- Variable access --&gt;
  * ${username}
  * 
- * <!-- Arithmetic -->
- * ${price * 1.23}  <!-- Add 23% tax -->
+ * &lt;!-- Arithmetic --&gt;
+ * ${price * 1.23}  &lt;!-- Add 23% tax --&gt;
  * ${count + 1}
  * ${total / itemCount}
  * 
- * <!-- String operations -->
+ * &lt;!-- String operations --&gt;
  * ${name.toUpperCase()}
  * ${email.substring(0, email.indexOf('@'))}
  * ${url.replace('http:', 'https:')}
  * 
- * <!-- Conditional -->
+ * &lt;!-- Conditional --&gt;
  * ${stock > 0 ? 'In Stock' : 'Out of Stock'}
  * ${price > 100 ? 'Premium' : 'Standard'}
  * 
- * <!-- Function calls (if defined) -->
+ * &lt;!-- Function calls (if defined) --&gt;
  * ${formatDate(timestamp)}
  * ${calculateDiscount(price, 0.15)}
  * }</pre>
@@ -328,9 +312,9 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li><strong>CDATA for XML:</strong> Use {@code <![CDATA[...]]>} when template contains XML/HTML tags</li>
  *   <li><strong>Escaping:</strong> Use {@code $${}} to output literal {@code ${}} in text</li>
- *   <li><strong>Language:</strong> Inherits from config default or specify via {@code language} attribute</li>
- *   <li><strong>Error handling:</strong> Invalid expressions return empty string (logged as warning)</li>
- *   <li><strong>Thread safety:</strong> Template evaluation is thread-safe</li>
+ *   <li><strong>Language:</strong> Defaults to BeanShell; select {@code beanshell}, {@code javascript}, or {@code groovy} with the {@code language} attribute</li>
+ *   <li><strong>Error handling:</strong> If template evaluation throws, the plugin logs a warning and returns the raw template text</li>
+ *   <li><strong>Thread safety:</strong> Concurrency and engine reuse depend on the active scripting runtime and execution context</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
@@ -360,78 +344,158 @@ public class TemplatePlugin extends AbstractPlugin {
      * <p>Standalone plugin - provides template evaluation and variable interpolation.</p>
      */
     public static class TemplatePluginMetadata implements VisualPluginMetadata {
+        /**
+                * Returns the catalog identifier for this processor.
+                *
+                * @return stable plugin id
+                */
         @Override
         public String getId() {
             return "template";
         }
 
+        /**
+                * Returns the display name shown in tooling.
+                *
+                * @return human-readable plugin name
+                */
         @Override
         public String getName() {
             return "Template";
         }
 
+        /**
+                * Returns the metadata schema version string.
+                *
+                * @return metadata version
+                */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+                * Returns a summary of what this processor does at runtime.
+                *
+                * @return plugin description for catalogs
+                */
         @Override
         public String getDescription() {
             return "Evaluates ${expression} syntax for variable interpolation and dynamic content generation. Supports multiple scripting languages (BeanShell, JavaScript, Groovy) for expressions. Essential for building dynamic URLs, string concatenation, and computed values.";
         }
 
+        /**
+                * Returns the documented author of this processor.
+                *
+                * @return author name
+                */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+                * Returns the palette category from the {@link CorePlugin} annotation when present..
+                *
+                * @return category label
+                */
         @Override
         public String getCategory() {
             CorePlugin annotation = TemplatePlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Processing";
         }
 
+        /**
+                * Returns search tags associated with this processor.
+                *
+                * @return tag array (never {@code null})
+                */
         @Override
         public String[] getTags() {
             return new String[]{"core", "template", "scripting", "beanshell", "javascript", "groovy", "interpolation", "text-processing"};
         }
 
+        /**
+                * Returns plugin dependency identifiers required before use.
+                *
+                * @return dependency ids (empty when none)
+                */
         @Override
         public String[] getDependencies() {
             return new String[]{"BaseTemplater"};
         }
 
+        /**
+                * Returns the configuration schema for this processor element.
+                *
+                * @return attribute and body schema
+                */
         @Override
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return configuration schema
+     */
         public PluginConfigurationSchema getConfigurationSchema() {
             return new TemplatePluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+                * Returns the Font Awesome icon class for visual tooling.
+                *
+                * @return icon css classes
+                */
         @Override
         public String getIcon() {
             return "fas fa-code";
         }
         
+        /**
+                * Returns the accent color used when rendering this node.
+                *
+                * @return hex color value
+                */
         @Override
         public String getColor() {
             return "#8B5CF6"; // Purple for text processing
         }
         
+        /**
+                * Returns the palette group label for this processor.
+                *
+                * @return UI group name
+                */
         @Override
         public String getGroup() {
             return "Text Processing";
         }
         
+        /**
+                * Returns the default diagram width for this processor.
+                *
+                * @return width in pixels
+                */
         @Override
         public int getDefaultWidth() {
             return 220;
         }
         
+        /**
+                * Returns the default diagram height for this processor.
+                *
+                * @return height in pixels
+                */
         @Override
         public int getDefaultHeight() {
             return 120;
         }
         
+        /**
+                * Describes optional input ports for visual metadata consumers.
+                *
+                * @return configured input ports (may be empty)
+                */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -439,6 +503,11 @@ public class TemplatePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Describes output ports exposed by this processor in tooling.
+                *
+                * @return configured output ports
+                */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -446,16 +515,31 @@ public class TemplatePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Returns the primary port type for this processor node.
+                *
+                * @return port type constant
+                */
         @Override
         public PortType getPortType() {
             return PortType.STRING;
         }
         
+        /**
+                * Returns hover text for design surfaces.
+                *
+                * @return tooltip summary
+                */
         @Override
         public String getTooltip() {
             return "Evaluates ${expression} syntax for variable interpolation and dynamic content generation. Supports multiple scripting languages (BeanShell, JavaScript, Groovy) for expressions. Essential for building dynamic URLs, string concatenation, and computed values.";
         }
         
+        /**
+                * Returns editor shortcuts associated with this processor.
+                *
+                * @return shortcut definitions (may be empty)
+                */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -463,6 +547,11 @@ public class TemplatePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+                * Returns accessibility hints for assistive tooling.
+                *
+                * @return accessibility metadata
+                */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -472,36 +561,71 @@ public class TemplatePlugin extends AbstractPlugin {
             );
         }
         
+        /**
+                * Returns external service links for integration metadata.
+                *
+                * @return linked service entries (empty when none)
+                */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+                * Returns parent element requirements for detail plugins.
+                *
+                * @return parent relationship, or {@code null} when standalone
+                */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+                * Returns the visual-metadata child allow-list (not the XML body schema).
+                *
+                * @return allowed child plugin ids (empty array here)
+                */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins for content generation
         }
         
+        /**
+                * Returns the XML namespace URI for this core element.
+                *
+                * @return core schema namespace
+                */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+                * Returns the local XML element name for this processor.
+                *
+                * @return element name
+                */
         @Override
         public String getElementName() {
             return "template";
         }
 
+        /**
+                * Reports whether this processor belongs to the core schema.
+                *
+                * @return {@code true} for core plugins
+                */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+                * Returns the fully qualified implementation class name.
+                *
+                * @return plugin class name
+                */
         @Override
         public String getClassName() {
             return TemplatePlugin.class.getName();
@@ -512,96 +636,191 @@ public class TemplatePlugin extends AbstractPlugin {
      * Configuration schema for TemplatePlugin.
      */
     public static class TemplatePluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+                * Returns attribute definitions supported by this element.
+                *
+                * @return attribute definition array
+                */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                            /**
+                                                        * Returns the XML attribute name.
+                                                        *
+                                                        * @return XML attribute name
+                                                        */
                             @Override
                             public String getName() {
                                 return "id";
                             }
 
+                            /**
+                                                        * Returns the attribute value type.
+                                                        *
+                                                        * @return attribute type
+                                                        */
                             @Override
                             public AttributeType getType() {
                                 return AttributeType.STRING;
                             }
 
+                            /**
+                                                        * Reports whether the attribute must be present on the element.
+                                                        *
+                                                        * @return {@code true} when required
+                                                        */
                             @Override
                             public boolean isRequired() {
                                 return false;
                             }
 
+                            /**
+                                                        * Returns the default attribute value when omitted.
+                                                        *
+                                                        * @return default value or {@code null} when none
+                                                        */
                             @Override
                             public String getDefaultValue() {
                                 return null;
                             }
 
+                            /**
+                                                        * Returns a description of this XML attribute's purpose.
+                                                        *
+                                                        * @return human-readable attribute description
+                                                        */
                             @Override
                             public String getDescription() {
                                 return "Optional identifier for the template element";
                             }
 
+                            /**
+                                                        * Returns enumerated allowed values when the attribute is restricted.
+                                                        *
+                                                        * @return allowed values or {@code null} when unrestricted
+                                                        */
                             @Override
                             public String[] getAllowedValues() {
                                 return null;
                             }
 
+                            /**
+                                                        * Returns the minimum numeric constraint, if applicable.
+                                                        *
+                                                        * @return min value or {@code null} when not constrained
+                                                        */
                             @Override
                             public Number getMinValue() {
                                 return null;
                             }
 
+                            /**
+                                                        * Returns the maximum numeric constraint, if applicable.
+                                                        *
+                                                        * @return max value or {@code null} when not constrained
+                                                        */
                             @Override
                             public Number getMaxValue() {
                                 return null;
                             }
 
+                            /**
+                                                        * Returns a validation pattern for string attributes, if any.
+                                                        *
+                                                        * @return pattern or {@code null} when not used
+                                                        */
                             @Override
                             public String getPattern() {
                                 return null;
                             }
                         },
                         new AttributeDefinition() {
+                            /**
+                                                        * Returns the XML attribute name.
+                                                        *
+                                                        * @return XML attribute name
+                                                        */
                             @Override
                             public String getName() {
                                 return "language";
                             }
 
+                            /**
+                                                        * Returns the attribute value type.
+                                                        *
+                                                        * @return attribute type
+                                                        */
                             @Override
                             public AttributeType getType() {
                                 return AttributeType.ENUM;
                             }
 
+                            /**
+                                                        * Reports whether the attribute must be present on the element.
+                                                        *
+                                                        * @return {@code true} when required
+                                                        */
                             @Override
                             public boolean isRequired() {
                                 return false;
                             }
 
+                            /**
+                                                        * Returns the default attribute value when omitted.
+                                                        *
+                                                        * @return default value or {@code null} when none
+                                                        */
                             @Override
                             public String getDefaultValue() {
                                 return "beanshell";
                             }
 
+                            /**
+                                                        * Returns a description of this XML attribute's purpose.
+                                                        *
+                                                        * @return human-readable attribute description
+                                                        */
                             @Override
                             public String getDescription() {
                                 return "Scripting language to use for template evaluation";
                             }
 
+                            /**
+                                                        * Returns enumerated allowed values when the attribute is restricted.
+                                                        *
+                                                        * @return allowed values or {@code null} when unrestricted
+                                                        */
                             @Override
                             public String[] getAllowedValues() {
                                 return new String[]{"beanshell", "javascript", "groovy"};
                             }
 
+                            /**
+                                                        * Returns the minimum numeric constraint, if applicable.
+                                                        *
+                                                        * @return min value or {@code null} when not constrained
+                                                        */
                             @Override
                             public Number getMinValue() {
                                 return null;
                             }
 
+                            /**
+                                                        * Returns the maximum numeric constraint, if applicable.
+                                                        *
+                                                        * @return max value or {@code null} when not constrained
+                                                        */
                             @Override
                             public Number getMaxValue() {
                                 return null;
                             }
 
+                            /**
+                                                        * Returns a validation pattern for string attributes, if any.
+                                                        *
+                                                        * @return pattern or {@code null} when not used
+                                                        */
                             @Override
                             public String getPattern() {
                                 return null;
@@ -610,6 +829,12 @@ public class TemplatePlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -620,36 +845,72 @@ public class TemplatePlugin extends AbstractPlugin {
             return null;
         }
         
+        /**
+                * Returns required XML attribute names.
+                *
+                * @return required attribute names
+                */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+                * Returns optional XML attribute names.
+                *
+                * @return optional attribute names
+                */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id", "language"};
         }
 
+        /**
+                * Returns allowed nested element names from the configuration schema.
+                *
+                * @return allowed sub-element names
+                */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins for content generation
         }
 
+        /**
+                * Returns required nested element names, if any.
+                *
+                * @return required sub-element names (may be empty)
+                */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+                * Reports whether this element may contain nested body processors or text.
+                *
+                * @return {@code true} when a body is allowed
+                */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+                * Returns the metadata schema version string.
+                *
+                * @return metadata version
+                */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             String language = configuration.getProperty("language");
@@ -661,11 +922,21 @@ public class TemplatePlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new TemplatePluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return configuration schema
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new TemplatePluginMetadata().getConfigurationSchema();
     }
