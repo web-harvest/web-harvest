@@ -37,22 +37,36 @@
 package org.webharvest.exception;
 
 /**
- * General parsing exception.
+ * Raised when parsing of a WebHarvest definition or processor input fails.
  */
 public class ParserException extends BaseException {
     
+    /** Creates a parser exception without a detail message or cause. */
     public ParserException() {
         super();
     }
 
+    /**
+     * Creates a parser exception with a detail message.
+     * @param message detail message
+     */
     public ParserException(String message) {
         super(message);
     }
 
+    /**
+     * Creates a parser exception with an underlying cause.
+     * @param cause underlying cause
+     */
     public ParserException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates a parser exception with a detail message and underlying cause.
+     * @param message detail message
+     * @param cause underlying cause
+     */
     public ParserException(String message, Throwable cause) {
         super(message, cause);
     }
