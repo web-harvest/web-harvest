@@ -8,9 +8,9 @@ import java.util.concurrent.Callable;
 
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.definition.Config;
 import org.webharvest.definition.PluginConfigurationTree;
+import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
