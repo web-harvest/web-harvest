@@ -8,6 +8,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
+import org.webharvest.plugin.PluginMetadata;
 import org.webharvest.definition.Config;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.PluginConfigurationTree;
@@ -240,6 +241,11 @@ public class CallPluginTest {
     }
 
     public static final class InterruptingPlugin extends AbstractPlugin {
+        @Override
+        public PluginMetadata getMetadata() {
+            return mock(PluginMetadata.class);
+        }
+
         @Override
         protected void doInitialize(PluginConfiguration configuration) throws PluginException {
             // No initialization is required for this test plugin.
