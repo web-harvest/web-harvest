@@ -128,14 +128,15 @@ import java.util.concurrent.Callable;
  * {@link ReturnPlugin} sets the per-call return flag; otherwise the last body expression result.
  * List and bracket-heavy values are normalized to simpler {@link NodeVariable} strings. When the
  * function name is missing after templating, the configuration tree is unavailable, the function
- * is not found, or a non-exit execution error occurs, returns {@link EmptyVariable}.
- * {@link org.webharvest.exception.ScraperExecutionExitException} propagates.
+ * is not found, or an ordinary non-interruption execution exception occurs, returns {@link EmptyVariable}.
+ * {@link org.webharvest.exception.ScraperExecutionExitException}, {@link InterruptedException}, and
+ * {@link IncludeExecutionException} propagate; interruption restores the thread interrupt flag.
  * </p>
  *
  * <h3>Important Notes</h3>
  * <ul>
  *   <li><strong>Lookup:</strong> Functions are matched by {@code name} anywhere under the root configuration tree</li>
- *   <li><strong>Parameter failures:</strong> A failing {@code call-param} (except exit/include failures) logs a warning and binds {@link EmptyVariable} for that name</li>
+ *   <li><strong>Parameter failures:</strong> Ordinary parameter-evaluation failures log a warning and bind {@link EmptyVariable}; exit, include, and interruption failures propagate</li>
  *   <li><strong>Scope:</strong> The function body runs inside {@link DynamicScopeContext#executeWithinNewContext}; caller locals are not visible unless passed as parameters</li>
  *   <li><strong>Validation:</strong> {@code name} must be non-empty at initialize and schema validation time</li>
  * </ul>
