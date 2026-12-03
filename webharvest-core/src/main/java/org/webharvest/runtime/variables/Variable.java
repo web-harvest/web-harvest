@@ -102,9 +102,11 @@ public abstract class Variable {
     abstract public Object getWrappedObject();
 
     /**
-     * Safely converts this variable to boolean value.
+     * Converts this variable to a boolean. Boolean values are returned unchanged;
+     * null becomes {@code false}; textual values are true only for
+     * {@code "true"}, {@code "yes"}, or {@code "1"} (case-insensitive).
      *
-     * @return boolean value
+     * @return {@code true} for a true Boolean or one of the accepted textual values; {@code false} otherwise
      */
     public boolean toBoolean() {
         Object wrappedObject = getWrappedObject();
