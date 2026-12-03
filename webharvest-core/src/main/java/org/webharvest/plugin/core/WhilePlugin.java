@@ -132,21 +132,20 @@ import java.util.List;
  *
  * <h2>Usage Examples</h2>
  *
- * <h3>Example 1: Pagination until a flag becomes false</h3>
+ * <h3>Example 1: Bounded pagination with the loop index</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;def var="hasNextPage" value="true"/&gt;
- * &lt;while test="${hasNextPage}" maxloops="20"&gt;
- *   ...
+ * &lt;while test="${i < 5}" maxloops="20" index="i"&gt;
+ *   &lt;http url="https://example.com/page/${i + 1}"/&gt;
  * &lt;/while&gt;
  * &lt;/config&gt;
  * }</pre>
  *
  * <h3>Example 2: Legacy {@code condition} attribute</h3>
  * <pre>{@code
- * &lt;while condition="${retryCount &lt; 3}" maxloops="3" index="i"&gt;
- *   ...
+ * &lt;while condition="${i < 3}" maxloops="3" index="i"&gt;
+ *   &lt;log&gt;Attempt ${i + 1}&lt;/log&gt;
  * &lt;/while&gt;
  * }</pre>
  *
