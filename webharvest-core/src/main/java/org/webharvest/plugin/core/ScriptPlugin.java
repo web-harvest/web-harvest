@@ -69,9 +69,10 @@ import org.slf4j.LoggerFactory;
  * API calls, conditional logic, and any processing that's difficult to express in pure XML.
  * </p>
  * 
+ * <p>When {@code language} is absent, the plugin inherits the active language from {@link DynamicScopeContext#getScriptingLanguage()}.</p>
  * <h2>Supported Languages</h2>
  * <ul>
- *   <li><strong>JavaScript (default):</strong> Rhino engine, ECMAScript 5 compatible</li>
+ *   <li><strong>JavaScript:</strong> Rhino engine, ECMAScript 5 compatible</li>
  *   <li><strong>Groovy:</strong> Full Groovy language support with Java interop</li>
  *   <li><strong>BeanShell:</strong> Lightweight Java-like scripting</li>
  * </ul>
@@ -236,25 +237,19 @@ import org.slf4j.LoggerFactory;
  * &lt;/config&gt;
  * }</pre>
  * 
- * <h3>Example 8: Counter with real increment</h3>
+ * <h3>Example 8: Compute and return an incremented value</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;def var="counter" value="0"/&gt;
- * 
- * &lt;loop maxloops="10"&gt;
- *   &lt;!-- Real arithmetic increment --&gt;
- *   &lt;def var="counter"&gt;
- *     &lt;script&gt;
- *       <![CDATA[
- *         var current = parseInt(context.getVar("counter").toString());
- *         current + 1;
- *       ]]>
- *     &lt;/script&gt;
- *   &lt;/def&gt;
- *   
- *   &lt;http url="https://example.com/page/${counter}"/&gt;
- * &lt;/loop&gt;
+ * &lt;def var="counter" value="4"/&gt;
+ * &lt;def var="nextCounter"&gt;
+ *   &lt;script&gt;
+ *     <![CDATA[
+ *       var current = parseInt(context.getVar("counter").toString());
+ *       current + 1;
+ *     ]]>
+ *   &lt;/script&gt;
+ * &lt;/def&gt;
  * &lt;/config&gt;
  * }</pre>
  * 
@@ -264,8 +259,8 @@ import org.slf4j.LoggerFactory;
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;!-- JavaScript (default) --&gt;
- * &lt;script&gt;
+ * &lt;!-- Explicit JavaScript selection --&gt;
+ * &lt;script language="javascript"&gt;
  *   var x = 42;
  * &lt;/script&gt;
  * 
@@ -315,7 +310,7 @@ import org.slf4j.LoggerFactory;
  * 
  * <h3>Performance Considerations</h3>
  * <ul>
- *   <li><strong>Script compilation:</strong> Scripts are compiled once per execution (cached)</li>
+ *   <li><strong>Engine lifecycle:</strong> The injected {@link ScriptEngineFactory} is asked for an engine on each execution; caching and reuse are factory-specific</li>
  *   <li><strong>Engine initialization:</strong> First script execution may be slower</li>
  *   <li><strong>Groovy overhead:</strong> Groovy is slower than JavaScript but more powerful</li>
  *   <li><strong>Avoid in loops:</strong> Extract logic outside loop when possible</li>
@@ -327,7 +322,7 @@ import org.slf4j.LoggerFactory;
  *   <li><strong>Context access:</strong> {@code context} object is always available</li>
  *   <li><strong>Last expression:</strong> The final evaluated expression is returned</li>
  *   <li><strong>No side effects:</strong> Prefer returning values over context.setVar()</li>
- *   <li><strong>Thread safety:</strong> Each execution has isolated script context</li>
+ *   <li><strong>Thread safety:</strong> Engine reuse and isolation are determined by the injected {@link ScriptEngineFactory} and scripting engine</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
