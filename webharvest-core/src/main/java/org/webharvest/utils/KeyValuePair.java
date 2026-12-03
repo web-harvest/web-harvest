@@ -44,15 +44,33 @@ import org.apache.commons.collections.keyvalue.DefaultKeyValue;
  */
 public class KeyValuePair<T> extends DefaultKeyValue {
 
+    /**
+     * Creates a key/value pair.
+     *
+     * @param key string key
+     * @param value associated value
+     */
     public KeyValuePair(String key, T value) {
         super(key, value);
     }
 
+    /**
+     * Returns the key as a string.
+     *
+     * @return pair key
+     */
+    @Override
     public String getKey() {
         return (String) super.getKey();
     }
 
     @SuppressWarnings({"unchecked"})
+    /**
+     * Returns the associated value using this pair's generic type.
+     *
+     * @return associated value
+     */
+    @Override
     public T getValue() {
         return (T) super.getValue();
     }
