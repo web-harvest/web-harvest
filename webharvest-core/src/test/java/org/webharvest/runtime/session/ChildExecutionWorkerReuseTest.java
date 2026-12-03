@@ -97,6 +97,7 @@ public class ChildExecutionWorkerReuseTest {
                 assertFalse(Thread.currentThread().isInterrupted(),
                     "A cancelled child must not leak its interrupt flag into the next pooled task");
             }).get(5, TimeUnit.SECONDS);
+            admission.closeAdmission();
             assertTrue(admission.awaitQuiescence(Duration.ZERO));
         } finally {
             worker.shutdownNow();
