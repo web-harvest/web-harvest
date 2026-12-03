@@ -35,15 +35,25 @@ package org.webharvest.plugin.mail;
 
 import org.apache.commons.mail.HtmlEmail;
 import org.apache.commons.mail.SimpleEmail;
+import org.mockito.Mockito;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.scripting.ScriptEngine;
+import org.webharvest.runtime.scripting.ScriptEngineFactory;
+import org.webharvest.runtime.scripting.ScriptSource;
+import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
+import java.lang.reflect.Field;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.testng.Assert.*;
 
 /**
@@ -111,6 +121,43 @@ public class MailPluginTest {
             fail("Expected the nested body interruption to propagate");
         } catch (InterruptedException actual) {
             assertSame(actual, interruption, "The original interruption must be preserved");
+            assertTrue(Thread.currentThread().isInterrupted(), "The interrupt flag must be restored");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void wrappedTemplateInterruptionPropagatesBeforeSmtpSetup() throws Exception {
+        ScraperContext templateContext = new ScraperContext();
+        templateContext.setScriptingLanguage(ScriptingLanguage.BEANSHELL);
+
+        InterruptedException interruption = new InterruptedException("mail template interrupted");
+        ScriptEngine engine = Mockito.mock(ScriptEngine.class);
+        when(engine.evaluate(any(DynamicScopeContext.class), any(ScriptSource.class)))
+            .thenThrow(new IllegalStateException("script wrapper", interruption));
+        ScriptEngineFactory factory = Mockito.mock(ScriptEngineFactory.class);
+        when(factory.getEngine(any(ScriptSource.class))).thenReturn(engine);
+
+        Field factoryField = ScraperContext.class.getDeclaredField("scriptEngineFactory");
+        factoryField.setAccessible(true);
+        factoryField.set(templateContext, factory);
+
+        MailPlugin templatePlugin = new MailPlugin();
+        DefaultPluginConfiguration config = new DefaultPluginConfiguration(
+                "mail", "http://org.webharvest/schema/2.1/core", "mail");
+        config.setProperty("smtp-host", "${interrupted}");
+        config.setProperty("smtp-port", "25");
+        config.setProperty("from", "sender@example.com");
+        config.setProperty("to", "recipient@example.com");
+        config.setProperty("subject", "Interrupted template");
+        templatePlugin.initialize(config);
+
+        try {
+            templatePlugin.execute(templateContext);
+            fail("A wrapped interruption during template evaluation must not fall back to the original template");
+        } catch (InterruptedException actual) {
+            assertSame(actual, interruption, "The original nested interruption must be preserved");
             assertTrue(Thread.currentThread().isInterrupted(), "The interrupt flag must be restored");
         } finally {
             Thread.interrupted();
