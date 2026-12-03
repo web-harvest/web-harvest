@@ -1755,8 +1755,10 @@ public class FilePlugin extends AbstractPlugin {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (FileException fileFailure) {
+            rethrowExecutionExitIfPresent(fileFailure);
             throw fileFailure;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
             LOGGER.error("Error during file operation", e);
             return EmptyVariable.INSTANCE;
         }
@@ -1786,6 +1788,7 @@ public class FilePlugin extends AbstractPlugin {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
             LOGGER.error("Error reading file: " + path, e);
             return EmptyVariable.INSTANCE;
         }
@@ -1848,6 +1851,7 @@ public class FilePlugin extends AbstractPlugin {
                 Thread.currentThread().interrupt();
                 throw interrupted;
             } catch (Exception e) {
+                rethrowExecutionExitIfPresent(e);
                 throw new FileException("Failed to generate file content for: " + path, e);
             }
             
@@ -1888,6 +1892,7 @@ public class FilePlugin extends AbstractPlugin {
                         content = processedContent.toString(charset);
                         LOGGER.debug("FilePlugin.handleFileWrite: processed template content=" + content);
                     } catch (Exception e) {
+                        rethrowExecutionExitIfPresent(e);
                         InterruptedException interruption = findInterruptedException(e);
                         if (interruption != null) {
                             Thread.currentThread().interrupt();
@@ -1915,11 +1920,31 @@ public class FilePlugin extends AbstractPlugin {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (FileException fileFailure) {
+            rethrowExecutionExitIfPresent(fileFailure);
             throw fileFailure;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
             LOGGER.error("Error writing file: " + path, e);
             throw new FileException("Failed to write file: " + path, e);
         }
+    }
+
+    static void rethrowExecutionExitIfPresent(Throwable failure) {
+        ScraperExecutionExitException exit = findExecutionExitException(failure);
+        if (exit != null) {
+            throw exit;
+        }
+    }
+
+    static ScraperExecutionExitException findExecutionExitException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof ScraperExecutionExitException) {
+                return (ScraperExecutionExitException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     /**
@@ -2088,6 +2113,7 @@ public class FilePlugin extends AbstractPlugin {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
             LOGGER.error("Error listing files: " + path, e);
             return EmptyVariable.INSTANCE;
         }

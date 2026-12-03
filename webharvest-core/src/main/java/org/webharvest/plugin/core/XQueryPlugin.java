@@ -62,6 +62,7 @@ import net.sf.saxon.query.XQueryExpression;
 import net.sf.saxon.trans.XPathException;
 import org.webharvest.utils.XmlUtil;
 import org.webharvest.exception.ScraperXQueryException;
+import org.webharvest.exception.ScraperExecutionExitException;
 // import org.webharvest.runtime.RuntimeConfig; // Removed - will be handled via dependency injection
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -950,8 +951,11 @@ public class XQueryPlugin extends AbstractPlugin {
                         dynamicContext.setParameter(paramName, contextItem);
                         LOGGER.debug("XQueryPlugin: Bound node() parameter: " + paramName);
                     } catch (Exception e) {
-                        if (Thread.currentThread().isInterrupted()) {
-                            throw new InterruptedException("XQuery node parameter binding interrupted");
+                        rethrowExecutionExitIfPresent(e);
+                        InterruptedException interruption = interruptionFrom(
+                            e, "XQuery node parameter binding interrupted");
+                        if (interruption != null) {
+                            throw interruption;
                         }
                         LOGGER.warn("XQueryPlugin: Failed to bind node() parameter " + paramName + ": " + e.getMessage());
                         // Fallback to string
@@ -1005,6 +1009,11 @@ public class XQueryPlugin extends AbstractPlugin {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
+            InterruptedException interruption = interruptionFrom(e, "XQuery evaluation interrupted");
+            if (interruption != null) {
+                throw interruption;
+            }
             LOGGER.error("Failed to evaluate XQuery expression: {}", e.getMessage(), e);
             throw new ScraperXQueryException("Error executing XQuery expression (XQuery = [" + xqExpression + "])!", e);
         }
@@ -1014,6 +1023,49 @@ public class XQueryPlugin extends AbstractPlugin {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("XQuery execution interrupted");
         }
+    }
+
+    static void rethrowExecutionExitIfPresent(Throwable failure) {
+        ScraperExecutionExitException exit = findExecutionExitException(failure);
+        if (exit != null) {
+            throw exit;
+        }
+    }
+
+    static ScraperExecutionExitException findExecutionExitException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof ScraperExecutionExitException) {
+                return (ScraperExecutionExitException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    static InterruptedException findInterruptedException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof InterruptedException) {
+                return (InterruptedException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    static InterruptedException interruptionFrom(Throwable failure, String message) {
+        InterruptedException interruption = findInterruptedException(failure);
+        if (interruption != null) {
+            Thread.currentThread().interrupt();
+            return interruption;
+        }
+        if (Thread.currentThread().isInterrupted()) {
+            InterruptedException interrupted = new InterruptedException(message);
+            interrupted.initCause(failure);
+            return interrupted;
+        }
+        return null;
     }
 
     /**
@@ -1055,6 +1107,11 @@ public class XQueryPlugin extends AbstractPlugin {
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (Exception e) {
+            rethrowExecutionExitIfPresent(e);
+            InterruptedException interruption = interruptionFrom(e, "XQuery child execution interrupted");
+            if (interruption != null) {
+                throw interruption;
+            }
             LOGGER.warn("XQueryPlugin: Failed to execute child elements: " + e.getMessage());
             return EmptyVariable.INSTANCE;
         }
