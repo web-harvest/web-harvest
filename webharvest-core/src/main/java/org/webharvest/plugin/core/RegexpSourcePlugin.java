@@ -53,102 +53,67 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * Regexp source text definition - used within {@code <regexp>} to specify input text.
- * 
+ * Source text for a parent {@code &lt;regexp&gt;} match.
+ *
  * <p>
- * The {@code <regexp-source>} processor defines the text content to match against using regular expressions.
- * Must be used as a child element of {@code <regexp>}. Supports variable substitution and complex text sources.
+ * The {@code &lt;regexp-source&gt;} element supplies the haystack text for
+ * {@link RegexpPlugin}. The parent evaluates body content (plain text, variables, or nested
+ * processors) via {@link RegexpPlugin}'s child extraction helpers. This plugin's
+ * {@link #doExecute(DynamicScopeContext)} returns {@link EmptyVariable} when run in isolation.
  * </p>
- * 
+ *
  * <h2>Usage Examples</h2>
- * 
- * <h3>Example 1: Simple text matching</h3>
+ *
+ * <h3>Example 1: Inline source text</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <regexp>
- *   <regexp-pattern><![CDATA[\\d{3}-\\d{3}-\\d{4}]]></regexp-pattern>
- *   <regexp-source>Call us at 555-123-4567 or 800-555-0199</regexp-source>
- * </regexp>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;regexp&gt;
+ *   &lt;regexp-pattern&gt;&lt;![CDATA[\d{3}-\d{3}-\d{4}]]&gt;&lt;/regexp-pattern&gt;
+ *   &lt;regexp-source&gt;Call us at 555-123-4567&lt;/regexp-source&gt;
+ * &lt;/regexp&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h3>Example 2: Variable substitution</h3>
+ *
+ * <h3>Example 2: Variable or HTTP body as source</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="htmlContent">
- *   <http url="https://example.com"/>
- * </def>
- * 
- * <regexp>
- *   <regexp-pattern><![CDATA[<a href="([^"]+)">]]></regexp-pattern>
- *   <regexp-source>${htmlContent}</regexp-source>
- * </regexp>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="page"&gt;&lt;http url="https://example.com"/&gt;&lt;/def&gt;
+ * &lt;regexp&gt;
+ *   &lt;regexp-pattern&gt;&lt;![CDATA[&lt;a href="([^"]+)"&gt;]]&gt;&lt;/regexp-pattern&gt;
+ *   &lt;regexp-source&gt;${page}&lt;/regexp-source&gt;
+ * &lt;/regexp&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h3>Example 3: Complex text processing</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="rawText">
- *   <file path="data.txt" action="read"/>
- * </def>
- * 
- * <regexp>
- *   <regexp-pattern><![CDATA[Email: ([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})]]></regexp-pattern>
- *   <regexp-source>${rawText}</regexp-source>
- * </regexp>
- * </config>
- * }</pre>
- * 
- * <h3>Example 4: Multi-line text with HTML</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <regexp>
- *   <regexp-pattern><![CDATA[<div class="price">\\$([\\d,]+\\.[\\d]{2})</div>]]></regexp-pattern>
- *   <regexp-source>
- *     <html-to-xml>
- *       <http url="https://shop.example.com/product/123"/>
- *     </html-to-xml>
- *   </regexp-source>
- * </regexp>
- * </config>
- * }</pre>
- * 
+ *
  * <h3>Parameters</h3>
  * <ul>
- *   <li><strong>Content (body)</strong>: The text content to match against</li>
+ *   <li><strong>Optional {@code id}</strong>: Element identifier for tooling</li>
+ *   <li><strong>Body</strong>: Text or nested processors that yield the match input</li>
  * </ul>
- * 
- * <h3>Source Types</h3>
- * <p>Can contain various types of content:</p>
- * <ul>
- *   <li><strong>Plain text:</strong> Direct text content</li>
- *   <li><strong>Variables:</strong> ${varName} for dynamic content</li>
- *   <li><strong>Processors:</strong> Results from other processors</li>
- *   <li><strong>File content:</strong> Text from file operations</li>
- *   <li><strong>HTTP responses:</strong> Web page content</li>
- * </ul>
- * 
+ *
+ * <h3>Return Value</h3>
+ * <p>
+ * Standalone execution returns {@link EmptyVariable}. The parent {@link RegexpPlugin} returns
+ * an empty {@link org.webharvest.runtime.variables.ListVariable} when no source text resolves.
+ * </p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Parent Element</strong>: Must be used as child of {@code <regexp>} element</li>
- *   <li><strong>Text Input</strong>: Provides the text content for pattern matching</li>
- *   <li><strong>Variable Substitution</strong>: Supports ${var} syntax for dynamic content</li>
- *   <li><strong>Multiple Matches</strong>: Can match multiple occurrences in source text</li>
- *   <li><strong>Encoding</strong>: Text encoding handled automatically</li>
+ *   <li><strong>Parent:</strong> Must appear under {@code &lt;regexp&gt;}; required by {@link RegexpPlugin#getConfigurationSchema()}</li>
+ *   <li><strong>Evaluation:</strong> {@link RegexpPlugin} prefers {@code _textContent}, otherwise evaluates the child body</li>
+ *   <li><strong>Fallback:</strong> Parent may use {@code pattern}/{@code source} configuration properties in tests when children are absent</li>
+ *   <li><strong>Placeholder runtime:</strong> Source resolution is owned by the parent processor</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <regexp>} - Main regexp processor (parent element)</li>
- *   <li>{@code <regexp-pattern>} - Regular expression pattern</li>
- *   <li>{@code <regexp-result>} - Access to matched groups</li>
+ *   <li>{@code &lt;regexp&gt;} - Parent matcher ({@link RegexpPlugin})</li>
+ *   <li>{@code &lt;regexp-pattern&gt;} - Pattern ({@link RegexpPatternPlugin})</li>
+ *   <li>{@code &lt;regexp-result&gt;} - Output template ({@link RegexpResultPlugin})</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
@@ -165,71 +130,248 @@ public class RegexpSourcePlugin extends AbstractPlugin {
 
     /**
      * Metadata for RegexpSourcePlugin.
-     * 
-     * <p>Detail plugin - requires regexp as parent. Defines the text content to match against using regular expressions. Supports variable substitution and complex text sources.</p>
+     *
+     * <p>Detail plugin - requires {@code regexp} as parent. Defines source text consumed by {@link RegexpPlugin}.</p>
      */
     public static class RegexpSourcePluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
-        public String getId() { return "regexp-source"; }
+        public String getId() {
+            return "regexp-source";
+        }
+
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
-        public String getName() { return "Regexp Source"; }
+        public String getName() {
+            return "Regexp Source";
+        }
+
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
-        public String getVersion() { return "2.3.0"; }
+        public String getVersion() {
+            return "2.3.0";
+        }
+
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Defines the text content to match against using regular expressions. Must be used within regexp element. Supports variable substitution (${var}) and complex text sources from processors, files, and HTTP responses.";
         }
+
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
-        public String getAuthor() { return "Web-Harvest Team"; }
+        public String getAuthor() {
+            return "Web-Harvest Team";
+        }
+
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = RegexpSourcePlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Extraction";
         }
+
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "regexp", "source", "regex", "text", "extraction"};
         }
+
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
-        public String[] getDependencies() { return new String[0]; }
+        public String[] getDependencies() {
+            return new String[0];
+        }
+
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
-        public String getClassName() { return RegexpSourcePlugin.class.getName(); }
+        public String getClassName() {
+            return RegexpSourcePlugin.class.getName();
+        }
+
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
-        public boolean isCorePlugin() { return true; }
+        public boolean isCorePlugin() {
+            return true;
+        }
+
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
-        public String getElementName() { return "regexp-source"; }
+        public String getElementName() {
+            return "regexp-source";
+        }
+
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
-        public String getNamespace() { return "http://org.webharvest/schema/2.1/core"; }
+        public String getNamespace() {
+            return "http://org.webharvest/schema/2.1/core";
+        }
+
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new RegexpSourcePluginConfigurationSchema();
         }
+
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
-        public String getIcon() { return "fas fa-file-alt"; }
+        public String getIcon() {
+            return "fas fa-file-alt";
+        }
+
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
-        public String getColor() { return "#10B981"; }
+        public String getColor() {
+            return "#10B981";
+        }
+
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
-        public String getGroup() { return "Extraction"; }
+        public String getGroup() {
+            return "Extraction";
+        }
+
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
-        public int getDefaultWidth() { return 200; }
+        public int getDefaultWidth() {
+            return 200;
+        }
+
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
-        public int getDefaultHeight() { return 100; }
+        public int getDefaultHeight() {
+            return 100;
+        }
+
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
                 new InputPort("source", "Text content to match against (from body content)", PortType.STRING, true)
             };
         }
+
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports (empty for detail placeholder)
+         */
         @Override
-        public OutputPort[] getOutputPorts() { return new OutputPort[0]; }
+        public OutputPort[] getOutputPorts() {
+            return new OutputPort[0];
+        }
+
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
-        public PortType getPortType() { return PortType.STRING; }
+        public PortType getPortType() {
+            return PortType.STRING;
+        }
+
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Defines the text content to match against using regular expressions. Supports variable substitution and complex text sources.";
         }
+
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
-        public KeyboardShortcut[] getKeyboardShortcuts() { return new KeyboardShortcut[0]; }
+        public KeyboardShortcut[] getKeyboardShortcuts() {
+            return new KeyboardShortcut[0];
+        }
+
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -238,68 +380,226 @@ public class RegexpSourcePlugin extends AbstractPlugin {
                 new String[]{"Tab", "Enter"}
             );
         }
+
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
-        public LinkedServiceMetadata[] getLinkedServices() { return new LinkedServiceMetadata[0]; }
+        public LinkedServiceMetadata[] getLinkedServices() {
+            return new LinkedServiceMetadata[0];
+        }
+
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship requiring {@code regexp}
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return new ParentChildRelationship("regexp", true, "Regular Expression");
         }
+
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         *
+         * @return allowed child plugin ids (empty array here)
+         */
         @Override
-        public String[] getAllowedChildPlugins() { return new String[0]; }
+        public String[] getAllowedChildPlugins() {
+            return new String[0];
+        }
     }
-    
+
     /**
      * Configuration schema for RegexpSourcePlugin.
      */
     public static class RegexpSourcePluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
-                    public String getName() { return "id"; }
+                    public String getName() {
+                        return "id";
+                    }
+
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
+
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
-                    public boolean isRequired() { return false; }
+                    public boolean isRequired() {
+                        return false;
+                    }
+
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
-                    public String getDefaultValue() { return null; }
+                    public String getDefaultValue() {
+                        return null;
+                    }
+
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the regexp-source element";
                     }
+
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
-                    public String[] getAllowedValues() { return null; }
+                    public String[] getAllowedValues() {
+                        return null;
+                    }
+
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
-                    public Number getMinValue() { return null; }
+                    public Number getMinValue() {
+                        return null;
+                    }
+
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
-                    public Number getMaxValue() { return null; }
+                    public Number getMaxValue() {
+                        return null;
+                    }
+
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
-                    public String getPattern() { return null; }
+                    public String getPattern() {
+                        return null;
+                    }
                 }
             };
         }
+
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
-                if (attr.getName().equals(name)) return attr;
+                if (attr.getName().equals(name)) {
+                    return attr;
+                }
             }
             return null;
         }
+
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
-        public String getVersion() { return "2.3.0"; }
+        public String getVersion() {
+            return "2.3.0";
+        }
+
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
-        public boolean allowsBody() { return true; }
+        public boolean allowsBody() {
+            return true;
+        }
+
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
-        public String[] getRequiredSubElements() { return new String[0]; }
+        public String[] getRequiredSubElements() {
+            return new String[0];
+        }
+
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         *
+         * @return allowed sub-element names
+         */
         @Override
-        public String[] getAllowedSubElements() { return new String[0]; }
+        public String[] getAllowedSubElements() {
+            return new String[0];
+        }
+
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
-        public String[] getOptionalAttributes() { return new String[]{"id"}; }
+        public String[] getOptionalAttributes() {
+            return new String[]{"id"};
+        }
+
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
-        public String[] getRequiredAttributes() { return new String[0]; }
+        public String[] getRequiredAttributes() {
+            return new String[0];
+        }
+
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -308,51 +608,59 @@ public class RegexpSourcePlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new RegexpSourcePluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for optional {@code id} and source body content.
+     *
+     * @return schema from {@link RegexpSourcePluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new RegexpSourcePluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates configuration before execution.
+     *
+     * @param configuration parsed regexp-source element configuration
+     * @throws PluginException when validation fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
-        // Validate configuration first
         doValidateConfiguration(configuration);
-        // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures configuration is non-null before execution.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is {@code null}
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
             throw new PluginValidationException("Configuration cannot be null");
         }
-        // Validate using schema
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Placeholder execution; {@link RegexpPlugin} reads source content from configuration.
+     *
+     * @param context execution scope (unused)
+     * @return {@link EmptyVariable}
+     * @throws InterruptedException when nested evaluation is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
-        // Do nothing - this is a placeholder plugin
         return EmptyVariable.INSTANCE;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
