@@ -144,6 +144,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                 // Cancellation is not an application failure and must bypass Catch.
                 throw e;
             } catch (Exception e) {
+                AbstractPlugin.rethrowControlFlowIfPresent(e);
                 if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e)) {
                     throw e;
                 }
@@ -264,11 +265,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                     results.add(childResult);
                 }
             } catch (IllegalArgumentException e) {
-                InterruptedException interruption = findInterruptedException(e);
-                if (interruption != null) {
-                    Thread.currentThread().interrupt();
-                    throw interruption;
-                }
+                AbstractPlugin.rethrowControlFlowIfPresent(e);
                 if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e) || failFast) {
                     throw e;
                 }
@@ -280,11 +277,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                 // Cancellation aborts the current body; later siblings must not run.
                 throw e;
             } catch (Exception e) {
-                InterruptedException interruption = findInterruptedException(e);
-                if (interruption != null) {
-                    Thread.currentThread().interrupt();
-                    throw interruption;
-                }
+                AbstractPlugin.rethrowControlFlowIfPresent(e);
                 if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e) || failFast) {
                     throw e;
                 }
@@ -319,21 +312,6 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
             restoreVariable(context, "error", previousError);
             restoreVariable(context, "errorType", previousErrorType);
         }
-    }
-
-    private InterruptedException findInterruptedException(Throwable failure) {
-        Throwable current = failure;
-        while (current != null) {
-            if (current instanceof InterruptedException) {
-                return (InterruptedException) current;
-            }
-            Throwable cause = current.getCause();
-            if (cause == current) {
-                break;
-            }
-            current = cause;
-        }
-        return null;
     }
 
     private Throwable getRootCause(Throwable failure) {
