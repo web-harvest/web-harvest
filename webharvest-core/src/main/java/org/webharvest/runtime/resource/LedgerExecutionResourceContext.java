@@ -54,6 +54,9 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
      * Installs a host observer for immutable resource-drain snapshots. The
      * observer is called again when a late lease/abort/close completion changes
      * the resource state, not only when the initial bounded drain returns.
+     *
+     * @param listener host observer; receives immutable snapshots and must not be {@code null}
+     * @throws NullPointerException if {@code listener} is {@code null}
      */
     public void setDiagnosticListener(Consumer<List<DrainReport>> listener) {
         diagnosticListener = Objects.requireNonNull(listener, "Diagnostic listener cannot be null");
@@ -257,6 +260,11 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             this.reports = Collections.unmodifiableList(new ArrayList<>(reports));
         }
 
+        /**
+         * Returns the immutable per-resource reports collected before interruption.
+         *
+         * @return immutable snapshot of partial drain results
+         */
         public List<DrainReport> getReports() {
             return reports;
         }
@@ -277,6 +285,12 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
         }
     }
 
+    /**
+     * Immutable snapshot of one resource's state and cleanup outcomes at drain time.
+     *
+     * <p>The outstanding-lease collection is copied and exposed as an unmodifiable list.
+     * Failure values are the original throwable instances reported by the ledger.</p>
+     */
     public static final class DrainReport {
         private final String resourceId;
         private final ResourceState state;
@@ -299,12 +313,47 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
             this.outstandingLeases = Collections.unmodifiableList(new ArrayList<>(outstandingLeases));
         }
 
+        /**
+         * Returns the resource identifier.
+         *
+         * @return resource identifier
+         */
         public String getResourceId() { return resourceId; }
+        /**
+         * Returns the resource state captured in this report.
+         *
+         * @return captured resource state
+         */
         public ResourceState getState() { return state; }
+        /**
+         * Returns the number of active leases at snapshot time.
+         *
+         * @return active lease count
+         */
         public int getActiveLeases() { return activeLeases; }
+        /**
+         * Returns the abort-action state captured in this report.
+         *
+         * @return captured abort state
+         */
         public ResourceLedger.AbortState getAbortState() { return abortState; }
+        /**
+         * Returns the abort-action failure, if one was recorded.
+         *
+         * @return abort failure, or {@code null} when no abort failure was recorded
+         */
         public Throwable getAbortFailure() { return abortFailure; }
+        /**
+         * Returns the close-action failure, if one was recorded.
+         *
+         * @return close failure, or {@code null} when no close failure was recorded
+         */
         public Throwable getCloseFailure() { return closeFailure; }
+        /**
+         * Returns the immutable snapshot of outstanding leases.
+         *
+         * @return unmodifiable outstanding-lease snapshot
+         */
         public List<ResourceLedger.OutstandingLease> getOutstandingLeases() { return outstandingLeases; }
     }
 
