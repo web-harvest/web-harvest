@@ -60,89 +60,74 @@ import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.CommonUtil;
 
 /**
- * Exit/termination processor - stops scraper execution conditionally or unconditionally.
- * 
+ * Conditional scraper exit processor - terminates execution when a boolean condition is true.
+ *
  * <p>
- * The {@code <exit>} processor immediately terminates scraper execution, optionally
- * with a custom message. It's useful for early termination on errors, completion conditions,
- * or when specific data is found.
+ * The {@code &lt;exit&gt;} processor evaluates the optional {@code condition} attribute (default
+ * {@code true}), and when the result is boolean-true publishes a {@link org.webharvest.events.ScraperExecutionExitEvent}
+ * on the injected {@link EventBus} and throws {@link ScraperExecutionExitException}. When
+ * {@link ExecutionScopeContext} is present, the exit event is addressed to the owning
+ * {@link org.webharvest.Harvester}; otherwise a scope-neutral event is posted for legacy instances.
  * </p>
- * 
+ *
  * <h2>Usage Examples</h2>
- * 
- * <h3>Example 1: Exit on error</h3>
+ *
+ * <h3>Example 1: Exit on empty response</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="response">
- *   <http url="https://api.example.com/data"/>
- * </def>
- * 
- * <if condition="${empty(response)}">
- *   <exit message="API returned empty response - terminating"/>
- * </if>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ *   &lt;if condition="${empty(response)}"&gt;
+ *     &lt;exit message="API returned empty response - terminating"/&gt;
+ *   &lt;/if&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h3>Example 2: Exit when target found</h3>
+ *
+ * <h3>Example 2: Exit when quota reached</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="item" maxloops="1000">
- *   <xpath expression="//item">...</xpath>
- *   
- *   <if condition="${item == 'TARGET'}">
- *     <file path="found.txt" action="write">Found target: ${item}</file>
- *     <exit message="Target item found, stopping search"/>
- *   </if>
- * </loop>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ *   &lt;if condition="${requestCount >= 100}"&gt;
+ *     &lt;exit message="Request quota reached (100 requests)"/&gt;
+ *   &lt;/if&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h3>Example 3: Conditional exit based on quota</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="requestCount" value="0"/>
- * 
- * <while condition="${hasMore}">
- *   <http url="https://api.example.com/data"/>
- *   
- *   <def var="requestCount">
- *     <script>parseInt(context.getVar("requestCount")) + 1</script>
- *   </def>
- *   
- *   <if condition="${requestCount >= 100}">
- *     <exit message="Request quota reached (100 requests)"/>
- *   </if>
- * </while>
- * </config>
- * }</pre>
- * 
+ *
  * <h3>Parameters</h3>
  * <ul>
- *   <li><strong>message:</strong> Optional exit message (logged and included in event)</li>
- *   <li><strong>condition:</strong> Optional boolean condition (exits only if true)</li>
+ *   <li><strong>Optional {@code condition}</strong>: Evaluated with {@link BaseTemplater}; empty or null defaults to {@code true}</li>
+ *   <li><strong>Optional {@code message}</strong>: Evaluated when exit triggers; included in the event and exception (defaults to empty)</li>
+ *   <li><strong>Optional {@code id}</strong>: Element identifier for tooling</li>
  * </ul>
- * 
+ *
+ * <h3>Return Value</h3>
+ * <p>
+ * Returns {@link EmptyVariable} when the condition is not boolean-true; otherwise throws
+ * {@link ScraperExecutionExitException} and never returns normally.
+ * </p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Immediate termination:</strong> Stops execution immediately (no cleanup)</li>
- *   <li><strong>Exit event:</strong> Fires ScraperExecutionExitEvent via EventBus</li>
- *   <li><strong>No return value:</strong> Execution never continues past exit</li>
- *   <li><strong>Use with care:</strong> May leave resources open (files, connections)</li>
+ *   <li><strong>Condition evaluation</strong>: Uses {@link BaseTemplater#evaluateToString(String, org.webharvest.runtime.scripting.ScriptingLanguage, DynamicScopeContext)} with a {@code null} scripting language parameter</li>
+ *   <li><strong>Boolean parsing</strong>: {@link org.webharvest.utils.CommonUtil#isBooleanTrue(String)} decides whether exit triggers</li>
+ *   <li><strong>Message evaluation</strong>: The message attribute is templated when exit triggers; null becomes empty</li>
+ *   <li><strong>Event publication</strong>: Posts {@link org.webharvest.events.ScraperExecutionExitEvent} before throwing</li>
+ *   <li><strong>Execution scope ownership</strong>: When {@link ExecutionScopeContext} is injected, the event targets {@link ExecutionScopeContext#getHarvester()}; concurrent harvesters do not observe foreign exit events</li>
+ *   <li><strong>Legacy instances</strong>: When {@code executionScope} is {@code null}, posts an unscoped exit event (for manually created plugin instances)</li>
+ *   <li><strong>No continuation</strong>: Successful exit prevents subsequent siblings from running in the same execution path</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <if>} - Conditional exit logic</li>
- *   <li>{@code <return>} - Exit from function (not entire scraper)</li>
- *   <li>{@code <try>} - Exception handling instead of exit</li>
+ *   <li>{@code &lt;if&gt;} - Conditional exit logic</li>
+ *   <li>{@code &lt;return&gt;} - Exit from a function body only</li>
+ *   <li>{@code &lt;try&gt;} - Ordinary failure handling (does not intercept {@link ScraperExecutionExitException})</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
+ * @see ScraperExecutionExitException
+ * @see ExecutionScopeContext
  */
 @CorePlugin(
     elementName = "exit",
@@ -161,101 +146,196 @@ public class ExitPlugin extends AbstractPlugin {
     /**
      * Metadata for ExitPlugin.
      * 
-     * <p>Standalone plugin - terminates scraper execution immediately, optionally with condition and message.</p>
+     * <p>Standalone plugin - publishes a scoped exit event and throws {@link ScraperExecutionExitException} when the condition is true.</p>
      */
     public static class ExitPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "exit";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "Exit";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Immediately terminates scraper execution, optionally with a custom message. Supports conditional exit based on boolean expression. Useful for early termination on errors, completion conditions, or when specific data is found.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = ExitPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Utilities";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "exit", "condition", "control-flow", "termination", "utility"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return ExitPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "exit";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new ExitPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-stop-circle";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#EF4444"; // Red for termination/exit
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Utility";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 180;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 100;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -264,26 +344,51 @@ public class ExitPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[0]; // No output - terminates execution
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.STRING;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Immediately terminates scraper execution, optionally with a custom message. Supports conditional exit based on boolean expression. Useful for early termination on errors or completion conditions.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[0]; // Rarely used directly
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -293,16 +398,31 @@ public class ExitPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         *
+         * @return allowed child plugin ids (empty array here)
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // No children
@@ -311,144 +431,286 @@ public class ExitPlugin extends AbstractPlugin {
     
     /**
      * Configuration schema for ExitPlugin.
+     *
+     * <p>Declares optional {@code condition} (default {@code true}), {@code message}, and {@code id}; no XML body.</p>
      */
     public static class ExitPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the XML attribute name.
+                     *
+                     * @return XML attribute name
+                     */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a description of this XML attribute's purpose.
+                     *
+                     * @return human-readable attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the exit element";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the XML attribute name.
+                     *
+                     * @return XML attribute name
+                     */
                     @Override
                     public String getName() {
                         return "condition";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return "true";
                     }
 
+                    /**
+                     * Returns a description of this XML attribute's purpose.
+                     *
+                     * @return human-readable attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Condition to evaluate for exit. If true, exit will be triggered";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the XML attribute name.
+                     *
+                     * @return XML attribute name
+                     */
                     @Override
                     public String getName() {
                         return "message";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return "";
                     }
 
+                    /**
+                     * Returns a description of this XML attribute's purpose.
+                     *
+                     * @return human-readable attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional message to include in the exit event";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
@@ -457,6 +719,12 @@ public class ExitPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -467,36 +735,72 @@ public class ExitPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return false;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id", "condition", "message"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -505,20 +809,42 @@ public class ExitPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new ExitPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for optional {@code condition}, {@code message}, and {@code id}.
+     *
+     * @return schema from {@link ExitPluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new ExitPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Accepts configuration; this processor requires no extra initialization state.
+     *
+     * @param configuration parsed exit element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures configuration is non-null before execution.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is {@code null}
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -527,6 +853,15 @@ public class ExitPlugin extends AbstractPlugin {
         // Additional validation can be added here if needed
     }
 
+    /**
+     * Evaluates {@code condition} and, when boolean-true, posts {@link org.webharvest.events.ScraperExecutionExitEvent}
+     * and throws {@link ScraperExecutionExitException}; otherwise returns {@link EmptyVariable}.
+     *
+     * @param context execution scope for templating condition and message
+     * @return {@link EmptyVariable} when the condition is not true
+     * @throws InterruptedException when templating is interrupted
+     * @throws ScraperExecutionExitException when the condition evaluates to boolean-true
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         String condition = super.getConfiguration().getProperty("condition");
