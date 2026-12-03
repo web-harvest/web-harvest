@@ -119,9 +119,11 @@ public abstract class Variable {
     }
 
     /**
-     * Safely converts this variable to integer value.
+     * Converts this variable to an integer value. A null wrapped value becomes {@code 0};
+     * numbers and booleans are converted directly, while other values are parsed from trimmed text.
      *
-     * @return int value
+     * @return integer value
+     * @throws NumberFormatException if the textual representation is not a valid integer
      */
     public int toInt() {
         Object wrappedObject = getWrappedObject();
@@ -137,9 +139,11 @@ public abstract class Variable {
     }
 
     /**
-     * Safely converts this variable to long value.
+     * Converts this variable to a long value. A null wrapped value becomes {@code 0L};
+     * numbers and booleans are converted directly, while other values are parsed from trimmed text.
      *
      * @return long value
+     * @throws NumberFormatException if the textual representation is not a valid long
      */
     public long toLong() {
         Object wrappedObject = getWrappedObject();
@@ -155,9 +159,11 @@ public abstract class Variable {
     }
 
     /**
-     * Safely converts this variable to double value.
+     * Converts this variable to a double value. A null wrapped value becomes {@code 0.0};
+     * numbers and booleans are converted directly, while other values are parsed from trimmed text.
      *
      * @return double value
+     * @throws NumberFormatException if the textual representation is not a valid double
      */
     public double toDouble() {
         Object wrappedObject = getWrappedObject();
@@ -173,9 +179,11 @@ public abstract class Variable {
     }
 
     /**
-     * Safely converts this variable to array of objects.
+     * Converts the wrapped value to an object array. Null becomes an empty array, an existing
+     * {@code Object[]} is returned unchanged, a {@link Collection} is copied to an array, and
+     * any other wrapped object becomes a single-element array.
      *
-     * @return array of objects
+     * @return array representation of the wrapped value
      */
     public Object[] toArray() {
         Object wrappedObject = getWrappedObject();
