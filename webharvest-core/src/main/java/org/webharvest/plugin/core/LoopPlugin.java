@@ -97,8 +97,8 @@ import org.webharvest.runtime.variables.Variable;
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;loop item="url" delimiter="," maxloops="50"&gt;
- *   &lt;!-- items may be an attribute instead of body text --&gt;
+ * &lt;loop item="url" items="https://example.com/a,https://example.com/b" delimiter="," maxloops="50"&gt;
+ *   &lt;http url="${url}"/&gt;
  * &lt;/loop&gt;
  * &lt;/config&gt;
  * }</pre>
