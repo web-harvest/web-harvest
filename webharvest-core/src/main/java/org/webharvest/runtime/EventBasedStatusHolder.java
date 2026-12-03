@@ -97,14 +97,6 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
         this(monitor, null, -1L);
     }
 
-    /**
-     * Creates a status holder bound to the execution captured by the supplied scope.
-     *
-     * @param monitor monitor used to coordinate status transitions
-     * @param executionScope execution owner and generation to which incoming events are matched;
-     *                       may be null for legacy unowned operation
-     * @throws IllegalArgumentException if monitor is null
-     */
     @Inject
     public EventBasedStatusHolder(final Monitor monitor,
                                   final ExecutionScopeContext executionScope) {
@@ -143,8 +135,6 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
      *
      * @param event
      *            an instance of {@link ScraperExecutionPausedEvent}
-     * @throws InterruptedException if waiting to enter the pause guard is interrupted;
-     *                              the thread's interrupt status is restored
      */
     @Subscribe
     public void pause(final ScraperExecutionPausedEvent event)
@@ -186,8 +176,6 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
      *
      * @param event
      *            an instance of {@link ScraperExecutionContinuedEvent}
-     * @throws InterruptedException if waiting to enter the continue guard is interrupted;
-     *                              the thread's interrupt status is restored
      */
     @Subscribe
     public void resume(final ScraperExecutionContinuedEvent event)
@@ -329,13 +317,6 @@ public class EventBasedStatusHolder implements StatusHolder, ExecutionScopeConte
                     : event.getExecutionGeneration() == executionGeneration)));
     }
 
-    /**
-     * Stops admitting status callbacks, retires the execution binding and waits
-     * for callbacks already in flight to finish.
-     *
-     * @throws IllegalStateException if callbacks do not quiesce within the bounded
-     *                               wait or the waiting thread is interrupted
-     */
     @Override
     public void onScopeClosed() {
         synchronized (callbackLifecycleMonitor) {
