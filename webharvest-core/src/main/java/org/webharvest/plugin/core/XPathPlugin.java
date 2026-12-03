@@ -84,8 +84,10 @@ import org.xml.sax.InputSource;
  * This is a core plugin migrated from the original XPathProcessor.
  * 
  * <p>
- * The {@code &lt;xpath&gt;} element evaluates an {@code expression} attribute (or {@code v:...} variable
- * attributes accepted by validation) against XML/HTML produced by the nested body.
+ * The {@code &lt;xpath&gt;} element requires an {@code expression} attribute and evaluates it
+ * against XML/HTML produced by the nested body. Although configuration validation currently
+ * accepts {@code v:...} attributes, the runtime does not yet evaluate them; they cannot replace
+ * the required {@code expression} attribute.
  * </p>
  * 
  * <h2>Bug #13 Enhancement: CSS Selector Support (v2.2.0)</h2>
@@ -157,7 +159,7 @@ import org.xml.sax.InputSource;
  * 
  * <h3>Parameters</h3>
  * <ul>
- *   <li><strong>{@code expression}</strong> (optional attribute): XPath or CSS selector; required unless a {@code v:...} attribute supplies it</li>
+ *   <li><strong>{@code expression}</strong> (required attribute): XPath or CSS selector expression</li>
  *   <li><strong>{@code type}</strong> (optional): {@code xpath} (default) or {@code css}</li>
  *   <li><strong>Body</strong>: Processors that yield the XML/HTML source to query</li>
  * </ul>
@@ -177,6 +179,7 @@ import org.xml.sax.InputSource;
  *   <li><strong>XML Input Required</strong>: The plugin requires valid XML content as input</li>
  *   <li><strong>Saxon</strong>: XPath mode compiles the expression through Saxon's XQuery/XPath engine against a document built from the body</li>
  *   <li><strong>Namespace Support</strong>: Supports XML namespaces in XPath expressions</li>
+ *   <li><strong>Variable attributes</strong>: {@code v:...} attributes pass configuration validation but are not currently evaluated by the runtime; an {@code expression} attribute remains required</li>
  *   <li><strong>Errors</strong>: Invalid expressions throw {@link ScraperXPathException}; missing expression/body yields {@link EmptyVariable} with a warning</li>
  * </ul>
  * 
