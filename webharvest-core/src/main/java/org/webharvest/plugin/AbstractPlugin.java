@@ -136,10 +136,21 @@ public abstract class AbstractPlugin implements Plugin {
             executionError = e;
             throw e;
         } catch (Exception e) {
-            executionError = e;
-            if (e instanceof InterruptedException) {
-                throw (InterruptedException) e;
+            ScraperExecutionExitException executionExit = findExecutionExitException(e);
+            if (executionExit != null) {
+                executionError = executionExit;
+                throw executionExit;
             }
+            InterruptedException interruption = findInterruptedException(e);
+            if (interruption != null || Thread.currentThread().isInterrupted()) {
+                if (interruption == null) {
+                    interruption = new InterruptedException("Plugin execution interrupted");
+                }
+                executionError = interruption;
+                Thread.currentThread().interrupt();
+                throw interruption;
+            }
+            executionError = e;
             throw new RuntimeException("Plugin execution failed: " + e.getMessage(), e);
         } catch (Error e) {
             executionError = e;
@@ -357,6 +368,7 @@ public abstract class AbstractPlugin implements Plugin {
             } catch (InterruptedException e) {
                 throw e;
             } catch (Exception e) {
+                rethrowControlFlowIfPresent(e);
                 if (isIncludeExecutionFailure(e) || shouldPropagateBodyExecutionFailures()) {
                     throw e;
                 }
@@ -377,6 +389,60 @@ public abstract class AbstractPlugin implements Plugin {
      */
     protected boolean shouldPropagateBodyExecutionFailures() {
         return false;
+    }
+
+    /**
+     * Rethrows cancellation and scraper-exit control flow even when a plugin or
+     * provider has wrapped the original signal in one or more exception causes.
+     *
+     * @param failure failure caught at a plugin/body boundary
+     * @throws InterruptedException when interruption is present in the cause chain
+     */
+    protected static void rethrowControlFlowIfPresent(Throwable failure) throws InterruptedException {
+        ScraperExecutionExitException executionExit = findExecutionExitException(failure);
+        if (executionExit != null) {
+            throw executionExit;
+        }
+        InterruptedException interruption = findInterruptedException(failure);
+        if (interruption != null) {
+            Thread.currentThread().interrupt();
+            throw interruption;
+        }
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Plugin execution interrupted");
+        }
+    }
+
+    /** Finds the original scraper-exit signal anywhere in a wrapped cause chain. */
+    protected static ScraperExecutionExitException findExecutionExitException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof ScraperExecutionExitException) {
+                return (ScraperExecutionExitException) current;
+            }
+            Throwable cause = current.getCause();
+            if (cause == current) {
+                break;
+            }
+            current = cause;
+        }
+        return null;
+    }
+
+    /** Finds the original interruption anywhere in a wrapped cause chain. */
+    protected static InterruptedException findInterruptedException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof InterruptedException) {
+                return (InterruptedException) current;
+            }
+            Throwable cause = current.getCause();
+            if (cause == current) {
+                break;
+            }
+            current = cause;
+        }
+        return null;
     }
 
     private boolean isIncludeExecutionFailure(Throwable failure) {
@@ -436,6 +502,7 @@ public abstract class AbstractPlugin implements Plugin {
             } catch (InterruptedException e) {
                 throw e;
             } catch (Exception e) {
+                rethrowControlFlowIfPresent(e);
                 if (isIncludeExecutionFailure(e)) {
                     throw e;
                 }
