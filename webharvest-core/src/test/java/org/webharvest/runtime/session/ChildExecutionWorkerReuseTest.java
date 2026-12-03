@@ -96,7 +96,7 @@ public class ChildExecutionWorkerReuseTest {
             assertTrue(cancellationInterruptObserved.get());
             assertEquals(admission.getActiveLeaseCount(), 0);
 
-            worker.submit(this::assertCleanWorkerContext).get(5, TimeUnit.SECONDS);
+            worker.submit(() -> assertCleanWorkerContext()).get(5, TimeUnit.SECONDS);
             assertTrue(admission.awaitQuiescence(Duration.ZERO));
         } finally {
             worker.shutdownNow();
