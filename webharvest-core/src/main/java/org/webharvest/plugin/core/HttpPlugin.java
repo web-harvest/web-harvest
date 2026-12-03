@@ -134,10 +134,10 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
  *
  * <h3>Failure behavior</h3>
  * <ul>
- *   <li>Missing or blank {@code url} → {@link IllegalArgumentException} / {@link RuntimeException} during execution</li>
- *   <li>Unsupported method or non-positive {@code timeout} → {@link IllegalArgumentException}</li>
- *   <li>Uninjected {@link HttpService}, expired execution deadline, or transport errors →
- *       {@link IllegalStateException} with message {@code HTTP request failed: ...}</li>
+ *   <li>Missing or blank {@code url}, unsupported method, or invalid {@code timeout} → {@link IllegalStateException}
+ *       (the request execution wrapper retains the original cause)</li>
+ *   <li>Missing {@link HttpService}, unsupported execution-aware service, expired deadline, or transport errors →
+ *       {@link IllegalStateException}</li>
  *   <li>{@link InterruptedException} is rethrown with the interrupt flag set</li>
  * </ul>
  *
