@@ -53,7 +53,7 @@ public class BodyProcessorPluginTest {
         String desc = plugin.getMetadata().getDescription();
         assertNotNull(desc);
         assertTrue(desc.contains("body"));
-        assertTrue(desc.contains("variables"));
+        assertTrue(desc.contains("aggregated result"));
     }
 
     @Test
