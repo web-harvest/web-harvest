@@ -485,12 +485,12 @@ public class MailPlugin extends AbstractPlugin {
     private static void rethrowControlFlowWithDisposition(
             Throwable failure, MailPluginException disposition) throws InterruptedException {
         org.webharvest.exception.ScraperExecutionExitException executionExit =
-            findExecutionExitException(failure);
+            findExecutionExitSignal(failure);
         if (executionExit != null) {
             executionExit.addSuppressed(disposition);
             throw executionExit;
         }
-        InterruptedException interruption = findInterruptedException(failure);
+        InterruptedException interruption = findInterruptionCause(failure);
         if (interruption != null || Thread.currentThread().isInterrupted()) {
             if (interruption == null) {
                 interruption = new InterruptedException("SMTP operation interrupted");
