@@ -10,6 +10,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import com.google.common.eventbus.EventBus;
 import org.webharvest.definition.Config;
+import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.runtime.DynamicScopeContext;
@@ -117,6 +118,60 @@ public class WebBrowserPluginLifecycleTest {
     @AfterMethod(alwaysRun = true)
     public void tearDown() {
         WebBrowserPlugin.closeAllPages();
+    }
+
+    @Test
+    public void interruptionArbitrationRestoresAndPreservesThreadCancellation() {
+        InterruptedException original = new InterruptedException("wrapped cancellation");
+        RuntimeException wrapper = new RuntimeException("provider wrapper",
+            new IllegalStateException("nested wrapper", original));
+
+        try {
+            assertSame(WebBrowserPlugin.interruptionFrom(wrapper, "fallback"), original);
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+
+        Thread.currentThread().interrupt();
+        try {
+            InterruptedException synthesized = WebBrowserPlugin.interruptionFrom(
+                new IllegalStateException("provider observed interrupt"), "flag-only cancellation");
+            assertNotNull(synthesized);
+            assertEquals(synthesized.getMessage(), "flag-only cancellation");
+            assertNotNull(synthesized.getCause());
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertNull(WebBrowserPlugin.interruptionFrom(
+            new IllegalStateException("ordinary failure"), "unused fallback"));
+    }
+
+    @Test
+    public void wrappedInterruptionIsRecoveredFromNestedBrowserFailure() {
+        InterruptedException interruption = new InterruptedException("cancelled");
+        RuntimeException failure = new RuntimeException(
+            "browser wrapper", new IllegalStateException("page access failed", interruption));
+
+        assertSame(WebBrowserPlugin.findInterruptedException(failure), interruption);
+    }
+
+    @Test
+    public void wrappedExecutionExitIsRecoveredFromNestedFailure() {
+        ScraperExecutionExitException exit = new ScraperExecutionExitException("requested exit");
+        RuntimeException failure = new RuntimeException("browser wrapper", exit);
+
+        assertSame(WebBrowserPlugin.findExecutionExitException(failure), exit);
+        assertNull(WebBrowserPlugin.findExecutionExitException(new IllegalStateException("ordinary failure")));
+        WebBrowserPlugin.rethrowExecutionExitIfPresent(new IllegalStateException("ordinary failure"));
+        try {
+            WebBrowserPlugin.rethrowExecutionExitIfPresent(failure);
+            org.testng.Assert.fail("Expected execution exit to propagate");
+        } catch (ScraperExecutionExitException actual) {
+            assertSame(actual, exit);
+        }
     }
 
     @Test
