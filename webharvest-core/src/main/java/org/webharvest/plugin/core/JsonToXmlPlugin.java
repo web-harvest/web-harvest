@@ -186,7 +186,9 @@ import org.webharvest.runtime.variables.Variable;
   * 
  * <h3>Array Handling</h3>
  * <p>
- * JSON arrays are converted to repeated {@code <item>} elements:
+ * Nested JSON arrays are converted to repeated {@code <item>} elements. A top-level JSON array
+ * is converted to repeated elements named by the {@code tag} attribute (default {@code data}), without
+ * an additional wrapper:
  * </p>
  * <pre>
  * JSON: [{"id": 1}, {"id": 2}]
@@ -199,11 +201,12 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Root element:</strong> Output is wrapped using the {@code tag} attribute (default: {@code data})</li>
- *   <li><strong>Array items:</strong> Array elements use {@code <item>} tag name</li>
+ *   <li><strong>Object root:</strong> A JSON object is wrapped using the {@code tag} attribute (default {@code data})</li>
+ *   <li><strong>Top-level arrays:</strong> Each array item uses the {@code tag} attribute as its element name; nested arrays use {@code <item>}</li>
  *   <li><strong>Key preservation:</strong> All JSON keys are preserved (Bug #61 fixed)</li>
- *   <li><strong>Type information:</strong> JSON types are preserved in element structure</li>
- *   <li><strong>Invalid XML chars:</strong> JSON keys with spaces/special chars are escaped</li>
+ *   <li><strong>Primitive types:</strong> Numbers and booleans are serialized as text; no explicit JSON type annotations are added to XML</li>
+ *   <li><strong>Element names:</strong> Characters outside ASCII letters, digits, underscore, and hyphen in JSON keys are replaced with underscores; names beginning with digits are not otherwise normalized</li>
+ *   <li><strong>Invalid JSON:</strong> The current fallback returns an empty CDATA element using the configured root tag; it does not preserve the invalid input text</li>
  * </ul>
  * 
  * <h3>Performance</h3>
