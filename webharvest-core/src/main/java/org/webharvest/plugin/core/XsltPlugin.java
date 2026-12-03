@@ -79,8 +79,10 @@ import java.io.StringWriter;
  * XSLT transformation processor - transforms XML using XSLT stylesheets.
  * 
  * <p>
- * The {@code <xslt>} processor applies XSLT transformations to XML content.
- * Supports XSLT 1.0 and 2.0 for complex XML transformations.
+ * The {@code <xslt>} processor applies a stylesheet to literal XML text supplied in its
+ * {@code xml} child. It creates a JAXP {@code TransformerFactory} and {@code Transformer}
+ * for each execution; supported XSLT versions depend on the provider selected by
+ * {@code TransformerFactory.newInstance()}.
  * </p>
  * 
  * <h2>Usage Examples</h2>
@@ -106,30 +108,25 @@ import java.io.StringWriter;
  *       &lt;/xsl:stylesheet&gt;
  *       ]]&gt;
  *     &lt;/stylesheet&gt;
- *     &lt;xml&gt;${productXml}&lt;/xml&gt;
+ *     &lt;xml&gt;&lt;![CDATA[&lt;products&gt;&lt;product&gt;&lt;name&gt;Widget&lt;/name&gt;&lt;/product&gt;&lt;/products&gt;]]&gt;&lt;/xml&gt;
  *   &lt;/xslt&gt;
  * &lt;/def&gt;
  * &lt;/config&gt;
  * }</pre>
  * 
- * <h3>Example 2: XML to JSON-like structure</h3>
- * <pre>{@code
- * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
- * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;xslt&gt;
- *   &lt;stylesheet&gt;
- *     &lt;file path="transform.xsl" action="read"/&gt;
- *   &lt;/stylesheet&gt;
- *   &lt;xml&gt;${xmlData}&lt;/xml&gt;
- * &lt;/xslt&gt;
- * &lt;/config&gt;
- * }</pre>
- * 
+ * <h3>Input and stylesheet content</h3>
+ * <p>The {@code xml} and {@code stylesheet} children must contain literal text (normally
+ * CDATA). The implementation reads their {@code _textContent} properties directly; it does
+ * not execute nested child processors, interpolate variables, load stylesheet files, or bind
+ * {@code <param>} child elements.</p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>XSLT version:</strong> Supports 1.0 and 2.0 (depends on Java version)</li>
- *   <li><strong>Performance:</strong> XSLT parsing/compilation is cached</li>
- *   <li><strong>Alternative:</strong> Consider {@code <xquery>} for simpler transformations</li>
+ *   <li><strong>XSLT version:</strong> Depends on the JAXP provider selected at runtime</li>
+ *   <li><strong>Performance:</strong> A new factory and transformer are created for each execution; stylesheet compilation is not cached</li>
+ *   <li><strong>Security:</strong> External stylesheet and document resource resolution is disabled</li>
+ *   <li><strong>Parameters:</strong> External WebHarvest parameter binding is not currently implemented</li>
+ *   <li><strong>Alternative:</strong> Consider {@code <xquery>} for query-oriented transformations</li>
  * </ul>
  * 
  * @author WebHarvest Team
