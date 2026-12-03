@@ -79,57 +79,54 @@ import java.io.StringWriter;
  * XSLT transformation processor - transforms XML using XSLT stylesheets.
  * 
  * <p>
- * The {@code <xslt>} processor applies XSLT transformations to XML content.
- * Supports XSLT 1.0 and 2.0 for complex XML transformations.
+ * The {@code <xslt>} processor applies a stylesheet to literal XML text supplied in its
+ * {@code xml} child. It creates a JAXP {@code TransformerFactory} and {@code Transformer}
+ * for each execution; supported XSLT versions depend on the provider selected by
+ * {@code TransformerFactory.newInstance()}.
  * </p>
  * 
  * <h2>Usage Examples</h2>
  * 
  * <h3>Example 1: Transform XML to HTML</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="html">
- *   <xslt>
- *     <stylesheet>
- *       <![CDATA[
- *       <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
- *         <xsl:template match="/products">
- *           <html>
- *             <body>
- *               <xsl:for-each select="product">
- *                 <p><xsl:value-of select="name"/></p>
- *               </xsl:for-each>
- *             </body>
- *           </html>
- *         </xsl:template>
- *       </xsl:stylesheet>
- *       ]]>
- *     </stylesheet>
- *     <xml>${productXml}</xml>
- *   </xslt>
- * </def>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="html"&gt;
+ *   &lt;xslt&gt;
+ *     &lt;stylesheet&gt;
+ *       &lt;![CDATA[
+ *       &lt;xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+ *         &lt;xsl:template match="/products"&gt;
+ *           &lt;html&gt;
+ *             &lt;body&gt;
+ *               &lt;xsl:for-each select="product"&gt;
+ *                 &lt;p&gt;&lt;xsl:value-of select="name"/&gt;&lt;/p&gt;
+ *               &lt;/xsl:for-each&gt;
+ *             &lt;/body&gt;
+ *           &lt;/html&gt;
+ *         &lt;/xsl:template&gt;
+ *       &lt;/xsl:stylesheet&gt;
+ *       ]]&gt;
+ *     &lt;/stylesheet&gt;
+ *     &lt;xml&gt;&lt;![CDATA[&lt;products&gt;&lt;product&gt;&lt;name&gt;Widget&lt;/name&gt;&lt;/product&gt;&lt;/products&gt;]]&gt;&lt;/xml&gt;
+ *   &lt;/xslt&gt;
+ * &lt;/def&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
- * <h3>Example 2: XML to JSON-like structure</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <xslt>
- *   <stylesheet>
- *     <file path="transform.xsl" action="read"/>
- *   </stylesheet>
- *   <xml>${xmlData}</xml>
- * </xslt>
- * </config>
- * }</pre>
- * 
+ * <h3>Input and stylesheet content</h3>
+ * <p>The {@code xml} and {@code stylesheet} children must contain literal text (normally
+ * CDATA). The implementation reads their {@code _textContent} properties directly; it does
+ * not execute nested child processors, interpolate variables, load stylesheet files, or bind
+ * {@code <param>} child elements.</p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>XSLT version:</strong> Supports 1.0 and 2.0 (depends on Java version)</li>
- *   <li><strong>Performance:</strong> XSLT parsing/compilation is cached</li>
- *   <li><strong>Alternative:</strong> Consider {@code <xquery>} for simpler transformations</li>
+ *   <li><strong>XSLT version:</strong> Depends on the JAXP provider selected at runtime</li>
+ *   <li><strong>Performance:</strong> A new factory and transformer are created for each execution; stylesheet compilation is not cached</li>
+ *   <li><strong>Security:</strong> External stylesheet and document resource resolution is disabled</li>
+ *   <li><strong>Parameters:</strong> External WebHarvest parameter binding is not currently implemented</li>
+ *   <li><strong>Alternative:</strong> Consider {@code <xquery>} for query-oriented transformations</li>
  * </ul>
  * 
  * @author WebHarvest Team
@@ -150,101 +147,196 @@ public class XsltPlugin extends AbstractPlugin {
     /**
      * Metadata for XsltPlugin.
      * 
-     * <p>Master plugin - requires xml and stylesheet as children. Applies XSLT transformations to XML content using XSLT stylesheets. Supports XSLT 1.0 and 2.0 for complex XML transformations.</p>
+     * <p>Master plugin - requires xml and stylesheet as children. Applies a stylesheet to literal XML text using the JAXP TransformerFactory provider selected at runtime.</p>
      */
     public static class XsltPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "xslt";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "XSLT Transformation";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
-            return "XSLT transformation processor that applies XSLT transformations to XML content. Supports XSLT 1.0 and 2.0 for complex XML transformations, XML to HTML conversion, XML restructuring, and data format conversion. XSLT parsing and compilation is cached for performance.";
+            return "Applies a stylesheet to literal XML text using the JAXP TransformerFactory provider selected at runtime. External resource resolution is disabled; external parameter binding and stylesheet compilation caching are not implemented.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = XsltPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Processing";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "xslt", "xml", "transformation", "stylesheet", "processing", "xml-processing"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[]{"TransformerFactory"};
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return XsltPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "xslt";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new XsltPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-code";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#8B5CF6"; // Purple for processing/transformation
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Processing";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 220;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 160;
         }
         
+        /**
+         * Describes optional input ports for visual metadata consumers.
+         *
+         * @return configured input ports (may be empty)
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -253,6 +345,11 @@ public class XsltPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -260,16 +357,31 @@ public class XsltPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.XML;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
-            return "XSLT transformation processor. Applies XSLT transformations to XML content. Supports XSLT 1.0 and 2.0 for complex transformations.";
+            return "Applies a stylesheet to literal XML text using the JAXP TransformerFactory provider selected at runtime.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -277,25 +389,47 @@ public class XsltPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "XSLT Transformation Plugin",
-                "Applies XSLT transformations to XML content. Supports XSLT 1.0 and 2.0 for complex XML transformations.",
+                "Applies a stylesheet to literal XML text using the JAXP TransformerFactory provider selected at runtime.",
                 new String[]{"Tab", "Enter", "Escape"}
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the child plugin identifiers exposed by visual metadata.
+         * The XML body schema independently declares the required {@code xml} and
+         * {@code stylesheet} child elements.
+         *
+         * @return allowed child plugin identifiers
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[]{"xml", "stylesheet"};
@@ -306,50 +440,100 @@ public class XsltPlugin extends AbstractPlugin {
      * Configuration schema for XsltPlugin.
      */
     public static class XsltPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+        /**
+         * Returns the attribute name.
+         *
+         * @return attribute local name
+         */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+        /**
+         * Returns the attribute value type.
+         *
+         * @return attribute type
+         */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+        /**
+         * Reports whether the attribute must be present on the element.
+         *
+         * @return {@code true} when required
+         */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+        /**
+         * Returns the default attribute value when omitted.
+         *
+         * @return default value or {@code null} when none
+         */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+        /**
+         * Returns human-readable documentation for this attribute.
+         *
+         * @return attribute description
+         */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the xslt element";
                     }
 
+        /**
+         * Returns enumerated allowed values when the attribute is restricted.
+         *
+         * @return allowed values or {@code null} when unrestricted
+         */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+        /**
+         * Returns the minimum numeric constraint, if applicable.
+         *
+         * @return min value or {@code null} when not constrained
+         */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+        /**
+         * Returns the maximum numeric constraint, if applicable.
+         *
+         * @return max value or {@code null} when not constrained
+         */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+        /**
+         * Returns a validation pattern for string attributes, if any.
+         *
+         * @return pattern or {@code null} when not used
+         */
                     @Override
                     public String getPattern() {
                         return null;
@@ -358,6 +542,12 @@ public class XsltPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -368,36 +558,72 @@ public class XsltPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[]{"xml", "stylesheet"};
         }
 
+        /**
+         * Returns the nested element names accepted by this configuration schema.
+         *
+         * @return allowed sub-element names ({@code xml} and {@code stylesheet})
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[]{"xml", "stylesheet"};
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -406,15 +632,31 @@ public class XsltPlugin extends AbstractPlugin {
         }
     }
 
+        /**
+         * Returns visual and catalog metadata for this processor.
+         *
+         * @return plugin metadata instance
+         */
     @Override
     public PluginMetadata getMetadata() {
         return new XsltPluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema for this processor.
+     *
+     * @return schema from plugin metadata
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new XsltPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Accepts configuration; no plugin-specific initialization state is required.
+     *
+     * @param configuration parsed element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -422,6 +664,12 @@ public class XsltPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Validates configuration using the schema and plugin rules.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -431,6 +679,15 @@ public class XsltPlugin extends AbstractPlugin {
         getConfigurationSchema().validate(configuration);
     }
 
+    /**
+     * Applies the required {@code xml} and {@code stylesheet} child payloads with external
+     * entities and XSLT imports disabled.
+     *
+     * @param context active execution scope
+     * @return transformed XML or HTML text
+     * @throws InterruptedException when a nested processor is interrupted
+     * @throws XsltException when required children are missing or transformation fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         final String xmlContent = getRequiredChildContent("xml");
