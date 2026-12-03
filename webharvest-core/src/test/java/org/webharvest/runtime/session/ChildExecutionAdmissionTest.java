@@ -140,6 +140,35 @@ public class ChildExecutionAdmissionTest {
     }
 
     @Test
+    public void nestedChildCapturesReuseOneOwnerBoundDeadlineBudget() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, Duration.ofSeconds(30));
+        ChildExecutionAdmission admission = new ChildExecutionAdmission(owner);
+
+        try (ActiveExecutionCapture rootCapture = ActiveExecutionCapture.install(
+                owner, deadline, null, admission, null, null, null)) {
+            ExecutionContextToken firstChild = ExecutionContextToken.capture();
+            assertSame(firstChild.getDeadline(), deadline);
+
+            firstChild.run(childScope -> {
+                assertSame(childScope.getContext().getExecutionDeadline(), deadline,
+                    "The first child must retain the original monotonic deadline instance");
+
+                ExecutionContextToken nestedChild = ExecutionContextToken.capture();
+                assertSame(nestedChild.getDeadline(), deadline,
+                    "Nested capture must not create or reset a deadline");
+
+                nestedChild.run(grandchildScope ->
+                    assertSame(grandchildScope.getContext().getExecutionDeadline(), deadline,
+                        "Every nested child must consume the same owner-bound time budget"));
+            });
+        }
+
+        assertEquals(admission.getActiveLeaseCount(), 0,
+            "Nested child leases must all retire after physical completion");
+    }
+
+    @Test
     public void logicalCancelWithoutPhysicalExitKeepsLeaseUntilFinally() throws Exception {
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1L);
         ChildExecutionAdmission admission = new ChildExecutionAdmission(owner);
