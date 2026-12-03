@@ -41,28 +41,72 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Variables Interface.
+ * Base abstraction for values exposed by WebHarvest runtime expressions and plugins.
+ *
+ * <p>Concrete variables define how their wrapped value is represented as text, bytes,
+ * a list, or an iterator, and whether that value is empty. The conversion methods
+ * below provide the common contract used by runtime consumers.</p>
  */
 public abstract class Variable {
 
+    /**
+     * Converts this variable to bytes using the concrete implementation's default character encoding.
+     *
+     * @return the byte representation of this variable
+     */
     abstract public byte[] toBinary();
 
+    /**
+     * Converts this variable to bytes using the requested character encoding where applicable.
+     *
+     * @param charset character encoding name, or {@code null} to use the implementation default
+     * @return the byte representation of this variable
+     */
     abstract public byte[] toBinary(String charset);
 
+    /**
+     * Converts this variable to its textual representation.
+     *
+     * @return the textual representation of this variable
+     */
+    @Override
     abstract public String toString();
 
+    /**
+     * Converts this variable to text, using the requested character encoding for binary-backed values.
+     *
+     * @param charset character encoding name, or {@code null} to use the implementation default
+     * @return the textual representation of this variable
+     */
     abstract public String toString(String charset);
 
+    /**
+     * Exposes this variable as a list of variables according to the concrete implementation's conversion rules.
+     *
+     * @return the list representation of this variable
+     */
     abstract public List<Variable> toList();
 
+    /**
+     * Determines whether this variable represents an empty value.
+     *
+     * @return {@code true} when the concrete implementation considers the value empty
+     */
     abstract public boolean isEmpty();
 
+    /**
+     * Returns the object represented by this variable without converting it to text or bytes.
+     *
+     * @return the wrapped value; may be {@code null} when the implementation represents no value
+     */
     abstract public Object getWrappedObject();
 
     /**
-     * Safely converts this variable to boolean value.
+     * Converts this variable to a boolean. Boolean values are returned unchanged;
+     * null becomes {@code false}; textual values are true only for
+     * {@code "true"}, {@code "yes"}, or {@code "1"} (case-insensitive).
      *
-     * @return boolean value
+     * @return {@code true} for a true Boolean or one of the accepted textual values; {@code false} otherwise
      */
     public boolean toBoolean() {
         Object wrappedObject = getWrappedObject();
@@ -77,9 +121,11 @@ public abstract class Variable {
     }
 
     /**
-     * Safely converts this variable to integer value.
+     * Converts this variable to an integer value. A null wrapped value becomes {@code 0};
+     * numbers and booleans are converted directly, while other values are parsed from trimmed text.
      *
-     * @return int value
+     * @return integer value
+     * @throws NumberFormatException if the textual representation is not a valid integer
      */
     public int toInt() {
         Object wrappedObject = getWrappedObject();
@@ -95,9 +141,11 @@ public abstract class Variable {
     }
 
     /**
-     * Safely converts this variable to long value.
+     * Converts this variable to a long value. A null wrapped value becomes {@code 0L};
+     * numbers and booleans are converted directly, while other values are parsed from trimmed text.
      *
      * @return long value
+     * @throws NumberFormatException if the textual representation is not a valid long
      */
     public long toLong() {
         Object wrappedObject = getWrappedObject();
@@ -113,9 +161,11 @@ public abstract class Variable {
     }
 
     /**
-     * Safely converts this variable to double value.
+     * Converts this variable to a double value. A null wrapped value becomes {@code 0.0};
+     * numbers and booleans are converted directly, while other values are parsed from trimmed text.
      *
      * @return double value
+     * @throws NumberFormatException if the textual representation is not a valid double
      */
     public double toDouble() {
         Object wrappedObject = getWrappedObject();
@@ -131,9 +181,11 @@ public abstract class Variable {
     }
 
     /**
-     * Safely converts this variable to array of objects.
+     * Converts the wrapped value to an object array. Null becomes an empty array, an existing
+     * {@code Object[]} is returned unchanged, a {@link Collection} is copied to an array, and
+     * any other wrapped object becomes a single-element array.
      *
-     * @return array of objects
+     * @return array representation of the wrapped value
      */
     public Object[] toArray() {
         Object wrappedObject = getWrappedObject();
@@ -149,5 +201,10 @@ public abstract class Variable {
         }
     }
 
+    /**
+     * Exposes this variable as an iterator over its variable elements.
+     *
+     * @return an iterator over the elements represented by this variable
+     */
     public abstract Iterator toIterator();
 }
