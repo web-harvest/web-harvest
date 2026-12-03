@@ -59,160 +59,92 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Conditional execution processor - execute body content only if condition is true.
- * 
+ * Conditional execution processor - runs the true or false branch from a {@code condition} attribute.
+ *
  * <p>
- * The {@code <if>} processor evaluates a boolean condition and executes its body content
- * only when the condition is true. It's essential for implementing conditional logic,
- * error handling, data validation, and dynamic behavior in scrapers.
+ * The {@code &lt;if&gt;} processor evaluates its {@code condition} and executes non-Else body children
+ * when the condition is truthy, or the owned {@code &lt;else&gt;} branch when it is falsy.
+ * {@link org.webharvest.plugin.DefaultPluginBodyExecutor} may attach a synthetic sibling Else
+ * ({@linkplain org.webharvest.plugin.DefaultPluginBodyExecutor#SYNTHETIC_SIBLING_ELSE_PROPERTY});
+ * nested {@code &lt;else&gt;} immediately after a nested {@code &lt;if&gt;} belongs to that inner If, not the outer one.
  * </p>
- * 
- * <h2>Condition Expressions</h2>
- * <p>The {@code condition} attribute accepts:</p>
+ *
+ * <h2>Condition Evaluation</h2>
+ * <p>
+ * The {@code condition} attribute is required by the configuration schema. At runtime, a {@code null} or
+ * blank condition evaluates to {@code false}; {@link #doValidateConfiguration} does not reject a missing
+ * condition attribute by itself.
+ * </p>
  * <ul>
- *   <li><strong>Boolean literals:</strong> {@code "true"}, {@code "false"}</li>
- *   <li><strong>Comparisons:</strong> {@code "${count > 10}"}, {@code "${status == 'OK'}"}</li>
- *   <li><strong>Empty checks:</strong> {@code "${empty(varname)}"}</li>
- *   <li><strong>Script expressions:</strong> Any JavaScript expression returning boolean</li>
+ *   <li><strong>Scripting language configured</strong>: the trimmed condition is evaluated with
+ *       {@link BaseTemplater#evaluateToVariable(String, org.webharvest.runtime.scripting.ScriptingLanguage, DynamicScopeContext)}, then
+ *       standard If truthiness (boolean as-is; nonzero non-NaN numbers; falsy text for
+ *       empty, {@code false}, {@code null}, {@code 0}, and {@code NaN}).</li>
+ *   <li><strong>No scripting language</strong>: legacy {@code ==} / {@code !=} variable comparison,
+ *       boolean/numeric/text literals, and variable truthiness; other operators throw
+ *       {@link IllegalArgumentException}.</li>
+ *   <li><strong>Evaluation failures</strong>: {@link RuntimeException} from condition evaluation
+ *       propagates (not treated as a false condition).</li>
  * </ul>
- * 
+ *
  * <h3>Usage Examples</h3>
- * 
- * <h4>Example 1: Basic conditional execution</h4>
+ *
+ * <h3>Example 1: Basic conditional execution</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="httpStatus" value="200"/>
- * 
- * <if condition="${httpStatus == '200'}">
- *   <file path="success.log" action="append">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="httpStatus" value="200"/&gt;
+ *
+ * &lt;if condition="${httpStatus == '200'}"&gt;
+ *   &lt;file path="success.log" action="append"&gt;
  *     Request succeeded at ${_date}
- *   </file>
- * </if>
- * </config>
+ *   &lt;/file&gt;
+ * &lt;/if&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h4>Example 2: Error handling</h4>
+ *
+ * <h3>Example 2: If-else pattern</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="response">
- *   <http url="https://api.example.com/data"/>
- * </def>
- * 
- * <if condition="${empty(response)}">
- *   <file path="errors.log" action="append">
- *     Failed to fetch data from API
- *   </file>
- *   <exit/>
- * </if>
- * 
- * <!-- Continue with non-empty response -->
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="stock" value="5"/&gt;
+ *
+ * &lt;if condition="${stock &gt; 0}"&gt;
+ *   &lt;def var="status" value="In Stock"/&gt;
+ * &lt;/if&gt;
+ * &lt;else&gt;
+ *   &lt;def var="status" value="Out of Stock"/&gt;
+ * &lt;/else&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h4>Example 3: If-else pattern with {@code <else>}</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="stock" value="5"/>
- * 
- * <if condition="${stock > 0}">
- *   <def var="status" value="In Stock"/>
- * </if>
- * <else>
- *   <def var="status" value="Out of Stock"/>
- * </else>
- * </config>
- * }</pre>
- * 
- * <h4>Example 4: Numeric comparison</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <loop item="product" index="i" maxloops="100">
- *   <xpath expression="//product">...</xpath>
- *   
- *   <def var="price">
- *     <xpath expression=".//price/text()">${product}</xpath>
- *   </def>
- *   
- *   <!-- Only save expensive products -->
- *   <if condition="${price > 100}">
- *     <file path="expensive-products.txt" action="append">
- *       Product ${i}: $${price}
- *     </file>
- *   </if>
- * </loop>
- * </config>
- * }</pre>
- * 
- * <h4>Example 5: String matching</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="category" value="electronics"/>
- * 
- * <if condition="${category == 'electronics'}">
- *   <http url="https://example.com/electronics"/>
- * </if>
- * </config>
- * }</pre>
- * 
- * <h4>Example 6: Variable existence check</h4>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <if condition="${empty(apiKey)}">
- *   <def var="apiKey" value="default-key"/>
- * </if>
- * 
- * <http url="https://api.example.com?key=${apiKey}"/>
- * </config>
- * }</pre>
- * 
- * <h3>Condition Evaluation</h3>
- * <p>Conditions are evaluated using the configured scripting language (JavaScript by default):</p>
- * <ul>
- *   <li><strong>Truthy values:</strong> {@code "true"}, {@code "1"}, non-empty strings</li>
- *   <li><strong>Falsy values:</strong> {@code "false"}, {@code "0"}, {@code ""}, {@code "null"}</li>
- *   <li><strong>Operators:</strong> {@code ==, !=, <, >, <=, >=, &&, ||, !}</li>
- * </ul>
- * 
- * <h3>Common Patterns</h3>
- * <pre>{@code
- * <!-- Check if variable exists -->
- * <if condition="${!empty(varname)}">...</if>
- * 
- * <!-- Numeric comparison -->
- * <if condition="${count >= 10}">...</if>
- * 
- * <!-- String equality -->
- * <if condition="${status == 'success'}">...</if>
- * 
- * <!-- Complex boolean logic -->
- * <if condition="${(count > 0) && (status == 'OK')}">...</if>
- * }</pre>
- * 
+ *
+ * <h3>Return Value</h3>
+ * <p>
+ * Returns the aggregated {@link Variable} from the selected branch: non-Else children when the condition
+ * matches, owned Else children when it does not, or {@link EmptyVariable} when the selected branch has
+ * no executable children.
+ * </p>
+ *
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Required attribute:</strong> {@code condition} is mandatory</li>
- *   <li><strong>Body execution:</strong> Body is only executed if condition is true</li>
- *   <li><strong>No return value:</strong> {@code <if>} doesn't return a value (use {@code <def>} inside)</li>
- *   <li><strong>Else support:</strong> Use {@code <else>} processor for alternative branch</li>
+ *   <li><strong>Else ownership</strong>: At most one Else may belong to this If; multiple unpaired Else
+ *       elements cause {@link IllegalArgumentException} during validation before evaluation.</li>
+ *   <li><strong>True branch</strong>: Owned Else elements are skipped on the true path; when this If has
+ *       no owned Else, the full body may run via {@link AbstractPlugin#executeBody(DynamicScopeContext)}.</li>
+ *   <li><strong>{@link #matchesCondition(DynamicScopeContext)}</strong>: Used by {@code Case} to pre-evaluate
+ *       and cache the condition for a subsequent {@link #doExecute(DynamicScopeContext)}.</li>
  * </ul>
- * 
+ *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code <else>} - Alternative execution path</li>
- *   <li>{@code <while>} - Conditional looping</li>
- *   <li>{@code <empty>} - Check for empty values</li>
- *   <li>{@code <script>} - Complex conditional logic</li>
+ *   <li>{@code &lt;else&gt;} - Alternative branch when the condition is falsy</li>
+ *   <li>{@code &lt;while&gt;} - Condition-driven looping</li>
  * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
+ * @see ElsePlugin
  */
 @CorePlugin(
     elementName = "if",
@@ -248,102 +180,197 @@ public class IfPlugin extends AbstractPlugin {
 
     /**
      * Metadata for IfPlugin.
-     * 
-     * <p>Master plugin - allows else as child. Conditional execution based on boolean condition.</p>
+     *
+     * <p>Master plugin: conditional execution with optional owned {@code else} child in tooling metadata.</p>
      */
     public static class IfPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "if";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "If";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Executes body content only if condition is true. Essential for conditional logic, error handling, and data validation. Supports boolean expressions, comparisons, and empty checks.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = IfPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "Control";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "if", "conditional", "control", "master"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "if";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return IfPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new IfPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-question-circle";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#10B981"; // Green for control flow
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "Control Flow";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 220;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 160;
         }
         
+        /**
+         * Describes the condition expression input for visual metadata consumers.
+         *
+         * @return configured input ports
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -351,6 +378,11 @@ public class IfPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Describes output ports exposed by this processor in tooling.
+         *
+         * @return configured output ports
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -358,16 +390,31 @@ public class IfPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor node.
+         *
+         * @return port type constant
+         */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /**
+         * Returns hover text for design surfaces.
+         *
+         * @return tooltip summary
+         */
         @Override
         public String getTooltip() {
             return "Executes body content only if condition is true. Essential for conditional logic, error handling, and data validation. Supports boolean expressions, comparisons, and empty checks. Allows else as child.";
         }
         
+        /**
+         * Returns editor shortcuts associated with this processor.
+         *
+         * @return shortcut definitions
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -375,6 +422,11 @@ public class IfPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns accessibility hints for assistive tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -384,21 +436,41 @@ public class IfPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements; this processor is standalone at the metadata level.
+         *
+         * @return {@code null} when no parent is required in tooling metadata
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /**
+         * Returns the visual-metadata detail child allow-list for the Else branch.
+         *
+         * @return allowed detail child plugin id
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[]{"else"}; // Master plugin - allows else child
         }
 
+        /**
+         * Reports whether arbitrary nested processors may appear in the XML body beyond the detail Else slot.
+         *
+         * @return {@code true}; non-Else body children are allowed
+         */
         @Override
         public boolean acceptsArbitraryChildren() {
             return true;
@@ -409,96 +481,191 @@ public class IfPlugin extends AbstractPlugin {
      * Configuration schema for IfPlugin.
      */
     public static class IfPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public AttributeDefinition[] getAttributeDefinitions() {
             return new AttributeDefinition[]{
                 new AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "condition";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public AttributeType getType() {
                         return AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element for valid configuration.
+                     *
+                     * @return {@code true}; {@code condition} is required by schema
+                     */
                     @Override
                     public boolean isRequired() {
                         return true;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return {@code null}; no default is defined
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Condition expression to evaluate";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public AttributeType getType() {
                         return AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code false}
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the if element";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
@@ -507,6 +674,12 @@ public class IfPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public AttributeDefinition getAttribute(String name) {
             for (AttributeDefinition attr : getAttributeDefinitions()) {
@@ -517,36 +690,72 @@ public class IfPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the configuration schema version string.
+         *
+         * @return schema version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true}
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return empty array; Else is optional
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested element names from the configuration schema.
+         *
+         * @return {@code else} as the only named sub-element
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[]{"else"}; // Allows else child
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[]{"condition"};
         }
 
+        /**
+         * Ensures configuration is non-null before execution; defers attribute rules to schema metadata.
+         *
+         * @param configuration configuration to validate
+         * @throws PluginValidationException when configuration is {@code null}
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -556,20 +765,43 @@ public class IfPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new IfPluginMetadata();
     }
     
+    /**
+     * Returns the configuration schema for required {@code condition}, optional {@code id}, and body content.
+     *
+     * @return schema from {@link IfPluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new IfPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Accepts configuration; this processor requires no extra initialization state.
+     *
+     * @param configuration parsed if element configuration
+     * @throws PluginException if initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures configuration is non-null before execution.
+     * Does not verify that {@code condition} is present; an empty condition is treated as false at runtime.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is {@code null}
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -578,6 +810,16 @@ public class IfPlugin extends AbstractPlugin {
         // Additional validation can be added here if needed
     }
 
+    /**
+     * Validates Else ownership, evaluates the condition, and runs the true or false branch.
+     * Reuses {@link #preEvaluatedCondition} when {@link #matchesCondition(DynamicScopeContext)} ran first.
+     *
+     * @param context execution scope and scripting language
+     * @return branch execution result, or {@link EmptyVariable} when the selected branch is empty
+     * @throws InterruptedException when a nested processor is interrupted
+     * @throws IllegalArgumentException when Else ownership rules are violated
+     * @throws RuntimeException when condition evaluation fails
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         LOGGER.debug("IfPlugin.doExecute: START");
@@ -598,8 +840,12 @@ public class IfPlugin extends AbstractPlugin {
     }
 
     /**
-     * Evaluates this If condition using the configured expression engine or
-     * the legacy compatibility evaluator for contexts without a language.
+     * Validates Else ownership, evaluates the condition, caches the result for {@link #doExecute}, and reports match.
+     *
+     * @param context execution scope and scripting language
+     * @return {@code true} when the condition is truthy under If rules
+     * @throws IllegalArgumentException when Else ownership rules are violated
+     * @throws RuntimeException when condition evaluation fails
      */
     boolean matchesCondition(DynamicScopeContext context) {
         validateElseOwnership();
@@ -609,7 +855,12 @@ public class IfPlugin extends AbstractPlugin {
     }
 
     /**
-     * Executes only the non-Else children of this If branch.
+     * Runs the true branch: non-Else children, keeping nested If/Else pairs intact and skipping owned Else.
+     * When this If has no owned Else, delegates to {@link AbstractPlugin#executeBody(DynamicScopeContext)}.
+     *
+     * @param context execution scope
+     * @return aggregated true-branch result
+     * @throws InterruptedException when a nested processor is interrupted
      */
     Variable executeMatchedBranch(DynamicScopeContext context) throws InterruptedException {
         // An Else immediately following a nested If belongs to that nested If.
