@@ -6,7 +6,11 @@ import static org.webharvest.plugin.core.MetadataTestUtils.expectedCategory;
 
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
+import org.webharvest.definition.Config;
+import org.webharvest.definition.CorePluginRegistry;
+import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
@@ -194,6 +198,65 @@ public class CallPluginTest {
         
         // Verify
         assertNotNull(result);
+    }
+
+    @Test
+    public void testExecutePropagatesInterruptionFromCallParamBody() throws Exception {
+        CorePluginRegistry.getInstance().registerMapping(null, InterruptingPlugin.class, "interrupt-test");
+
+        PluginConfiguration functionConfiguration = mock(PluginConfiguration.class);
+        when(functionConfiguration.getElementName()).thenReturn("function");
+        when(functionConfiguration.getProperty("name")).thenReturn("testFunction");
+        PluginConfigurationTree tree =
+            new PluginConfigurationTree(functionConfiguration, "function", FunctionPlugin.class);
+        Config config = mock(Config.class);
+        when(config.getConfigurationTree()).thenReturn(tree);
+        when(mockContext.getConfig()).thenReturn(config);
+
+        PluginConfiguration callParam = mock(PluginConfiguration.class);
+        when(callParam.getElementName()).thenReturn("call-param");
+        when(callParam.getProperty("name")).thenReturn("value");
+        when(callParam.hasChildren()).thenReturn(true);
+        PluginConfiguration interruptingChild = mock(PluginConfiguration.class);
+        when(interruptingChild.getElementName()).thenReturn("interrupt-test");
+        when(interruptingChild.hasChildren()).thenReturn(false);
+        when(callParam.getChildren()).thenReturn(java.util.Collections.singletonList(interruptingChild));
+
+        when(mockConfiguration.getProperty("name")).thenReturn("testFunction");
+        when(mockConfiguration.getProperty("name", "")).thenReturn("testFunction");
+        when(mockConfiguration.hasChildren()).thenReturn(true);
+        when(mockConfiguration.getChildren()).thenReturn(java.util.Collections.singletonList(callParam));
+        plugin.initialize(mockConfiguration);
+
+        try {
+            plugin.execute(mockContext);
+            fail("Expected interruption from the call-param body to propagate");
+        } catch (InterruptedException expected) {
+            assertTrue(Thread.currentThread().isInterrupted(),
+                "CallPlugin must restore the interrupt flag when propagating interruption");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    public static final class InterruptingPlugin extends AbstractPlugin {
+        @Override
+        protected void doInitialize(PluginConfiguration configuration) throws PluginException {
+            // No initialization is required for this test plugin.
+        }
+
+        @Override
+        protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
+            Thread.currentThread().interrupt();
+            Thread.sleep(1L);
+            return EmptyVariable.INSTANCE;
+        }
+
+        @Override
+        protected void doValidateConfiguration(PluginConfiguration configuration)
+                throws PluginValidationException {
+            // No configuration is required for this test plugin.
+        }
     }
 
     @Test
