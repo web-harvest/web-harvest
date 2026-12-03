@@ -59,6 +59,8 @@ public class ChildExecutionWorkerReuseTest {
                     assertTrue(Thread.currentThread().isInterrupted(),
                         "The child interruption signal must remain visible to the caller");
                     Thread.interrupted();
+                } catch (Exception unexpected) {
+                    throw new AssertionError("Unexpected checked child failure", unexpected);
                 }
             })).get(5, TimeUnit.SECONDS);
 
