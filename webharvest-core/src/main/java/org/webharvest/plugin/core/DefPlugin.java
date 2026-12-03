@@ -217,7 +217,7 @@ import org.slf4j.LoggerFactory;
  * <h3>Important Notes</h3>
  * <ul>
  *   <li><strong>Variable names:</strong> Must be valid identifiers (alphanumeric + underscore)</li>
- *   <li><strong>Overwriting:</strong> Defining a variable with existing name updates its value</li>
+ *   <li><strong>Within-scope overwrite:</strong> Defining an existing name replaces that binding in the current scope; a nested-scope definition does not replace a parent binding</li>
  *   <li><strong>Empty values:</strong> If no value is provided (no attribute, no body), variable is set to empty string</li>
  *   <li><strong>Type preservation:</strong> Variables store the actual Variable type (NodeVariable, ListVariable, etc.)</li>
  *   <li><strong>Performance:</strong> Variable lookup is O(1), safe to use extensively</li>
@@ -282,7 +282,7 @@ public class DefPlugin extends AbstractPlugin {
     /**
      * Metadata for DefPlugin.
      *
-     * <p>Standalone plugin - defines or updates variables in the execution context.</p>
+     * <p>Standalone plugin - defines or replaces a variable binding in the current execution scope.</p>
      */
     public static class DefPluginMetadata implements VisualPluginMetadata {
         /**
@@ -316,7 +316,7 @@ public class DefPlugin extends AbstractPlugin {
          */
         @Override
         public String getDescription() { 
-            return "Defines or updates variables in the execution context. Variable value can come from value attribute, child processors, or text content. Supports template interpolation with ${var} syntax.";
+            return "Defines a variable binding in the current execution scope. A nested-scope definition shadows rather than updates an enclosing binding. Values can come from the value attribute, child processors, or text content, with template interpolation.";
         }
         
         /**
