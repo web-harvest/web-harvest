@@ -84,6 +84,8 @@ public class BaseTemplater {
      * @param language scripting language to use, or {@code null} to use the context language
      * @param context runtime context used for expression evaluation and character conversion
      * @return the evaluated text, or {@code null} when the resulting variable is empty
+     * @throws IllegalStateException if an expression requires evaluation but no script engine factory is available
+     * @throws RuntimeException if expression evaluation fails
      */
     public static String evaluateToString(String source, ScriptingLanguage language, DynamicScopeContext context) {
         LOGGER.debug("evaluateToString: source length={}, language={}", source == null ? -1 : source.length(), language);
@@ -105,6 +107,8 @@ public class BaseTemplater {
      * @param language scripting language to use, or {@code null} to use the context language
      * @param context runtime context supplying language, engine factory and evaluation state
      * @return the evaluated value, or {@link EmptyVariable#INSTANCE} for a null source
+     * @throws IllegalStateException if an expression requires evaluation but no script engine factory is available
+     * @throws RuntimeException if expression evaluation fails
      */
     public static Variable evaluateToVariable(final String source,
             final ScriptingLanguage language,
