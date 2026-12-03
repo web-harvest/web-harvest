@@ -55,105 +55,48 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * HTTP request header definition - used within {@code <http>} to set custom headers.
- * 
+ * HTTP request-header detail element — must be nested under {@code &lt;http&gt;}.
+ *
  * <p>
- * The {@code <http-header>} processor defines HTTP request headers for authentication,
- * content type negotiation, custom headers, and API requirements. Must be used as a child element of {@code <http>}.
+ * {@link HttpPlugin} reads each {@code http-header} child from configuration ({@code name} and {@code _textContent})
+ * when building the outbound request. Header names are matched case-insensitively; duplicate names are merged with
+ * {@code ", "} in the parent collector. This processor's {@link #doExecute(DynamicScopeContext)} returns
+ * {@link EmptyVariable} after optionally evaluating nested body content.
  * </p>
- * 
+ *
  * <h2>Usage Examples</h2>
- * 
- * <h3>Example 1: API Authentication with Bearer Token</h3>
+ *
+ * <h3>Example 1: Authorization and Accept</h3>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="apiKey">sk_live_abc123xyz</def>
- * 
- * <http url="https://api.example.com/data">
- *   <http-header name="Authorization">Bearer ${apiKey}</http-header>
- *   <http-header name="Accept">application/json</http-header>
- * </http>
- * </config>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;http url="https://api.example.com/data"&gt;
+ *   &lt;http-header name="Authorization"&gt;Bearer ${apiKey}&lt;/http-header&gt;
+ *   &lt;http-header name="Accept"&gt;application/json&lt;/http-header&gt;
+ * &lt;/http&gt;
+ * &lt;/config&gt;
  * }</pre>
- * 
- * <h3>Example 2: Custom User-Agent</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <http url="https://example.com/page">
- *   <http-header name="User-Agent">Mozilla/5.0 (compatible; MyBot/1.0)</http-header>
- *   <http-header name="Accept-Language">en-US,en;q=0.9</http-header>
- * </http>
- * </config>
- * }</pre>
- * 
- * <h3>Example 3: Content-Type for POST requests</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <http url="https://api.example.com/users" method="POST">
- *   <http-header name="Content-Type">application/json</http-header>
- *   <http-header name="Authorization">Bearer ${apiKey}</http-header>
- *   {"name": "John", "email": "john@example.com"}
- * </http>
- * </config>
- * }</pre>
- * 
- * <h3>Example 4: Multiple custom headers</h3>
- * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <http url="https://api.example.com/v1/data">
- *   <http-header name="X-API-Key">${apiKey}</http-header>
- *   <http-header name="X-Request-ID">${requestId}</http-header>
- *   <http-header name="X-Client-Version">2.2.0</http-header>
- *   <http-header name="Accept">application/json</http-header>
- *   <http-header name="Accept-Encoding">gzip, deflate</http-header>
- * </http>
- * </config>
- * }</pre>
- * 
- * <h3>Parameters</h3>
+ *
+ * <h3>Attributes</h3>
  * <ul>
- *   <li><strong>name</strong> (required): The HTTP header name (e.g., Authorization, Content-Type, User-Agent)</li>
- *   <li><strong>Content (body)</strong>: The HTTP header value</li>
+ *   <li><strong>{@code name}</strong> (required): Header field name; must match {@code ^[a-zA-Z0-9\\-_]+$}</li>
+ *   <li><strong>Element body</strong>: Header value (stored as {@code _textContent} for {@link HttpPlugin})</li>
  * </ul>
- * 
+ *
  * <h3>Return Value</h3>
- * <p>Does not return a value. Headers are collected by parent {@code <http>} element.</p>
- * 
- * <h3>Common Headers</h3>
+ * <p>{@link EmptyVariable}; the parent {@code http} element sends collected headers.</p>
+ *
+ * <h3>Validation and failures</h3>
  * <ul>
- *   <li><strong>Authorization:</strong> Bearer tokens, API keys, basic auth</li>
- *   <li><strong>Content-Type:</strong> application/json, application/xml, multipart/form-data</li>
- *   <li><strong>Accept:</strong> application/json, text/html, any type</li>
- *   <li><strong>User-Agent:</strong> Custom bot identification</li>
- *   <li><strong>Referer:</strong> Previous page URL</li>
- *   <li><strong>Cookie:</strong> Session cookies (use with caution - prefer session management)</li>
+ *   <li>Missing or invalid {@code name} → {@link PluginValidationException} at validate/initialize time</li>
+ *   <li>Empty {@code name} at execute time → warning and {@link EmptyVariable}</li>
+ *   <li>Body execution errors are logged; execution returns {@link EmptyVariable} unless interrupted</li>
  * </ul>
- * 
- * <h3>Important Notes</h3>
- * <ul>
- *   <li><strong>Parent Element</strong>: Must be used as child of {@code <http>} element</li>
- *   <li><strong>Header Names</strong>: Standard HTTP header names (case-insensitive per HTTP spec)</li>
- *   <li><strong>Dynamic Values</strong>: Header values support variable substitution with ${var}</li>
- *   <li><strong>Multiple Headers</strong>: Can define multiple headers in single HTTP request</li>
- *   <li><strong>Overwriting</strong>: If same header name used twice, last value wins</li>
- * </ul>
- * 
- * <h3>Related Processors</h3>
- * <ul>
- *   <li>{@code <http>} - Main HTTP request processor (parent element)</li>
- *   <li>{@code <http-param>} - HTTP query/body parameters</li>
- *   <li>{@code <def>} - Variable definition for dynamic header values</li>
- * </ul>
- * 
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 1.0
  * @see HttpPlugin
- * @see HttpParamPlugin
  */
 @CorePlugin(
     namespace = "http://org.webharvest/schema/2.1/core",
@@ -171,98 +114,193 @@ public class HttpHeaderPlugin extends AbstractPlugin {
      * <p>Detail plugin - requires http as parent. Defines HTTP request headers.</p>
      */
     public static class HttpHeaderPluginMetadata implements VisualPluginMetadata {
+        /**
+         * Returns the catalog identifier for this processor.
+         *
+         * @return stable plugin id
+         */
         @Override
         public String getId() {
             return "http-header";
         }
 
+        /**
+         * Returns the display name shown in tooling.
+         *
+         * @return human-readable plugin name
+         */
         @Override
         public String getName() {
             return "HTTP Header";
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Returns a summary of what this processor does at runtime.
+         *
+         * @return plugin description for catalogs
+         */
         @Override
         public String getDescription() {
             return "Defines HTTP request headers for authentication, content type negotiation, and custom headers. Must be used within &lt;http&gt; element.";
         }
 
+        /**
+         * Returns the documented author of this processor.
+         *
+         * @return author name
+         */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /**
+         * Returns the palette category from the {@link CorePlugin} annotation when present.
+         *
+         * @return category label
+         */
         @Override
         public String getCategory() {
             CorePlugin annotation = HttpHeaderPlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "core";
         }
 
+        /**
+         * Returns search tags associated with this processor.
+         *
+         * @return tag array (never {@code null})
+         */
         @Override
         public String[] getTags() {
             return new String[]{"core", "http", "header", "request", "web", "detail"};
         }
 
+        /**
+         * Returns plugin dependency identifiers required before use.
+         *
+         * @return dependency ids (empty when none)
+         */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /**
+         * Returns the fully qualified implementation class name.
+         *
+         * @return plugin class name
+         */
         @Override
         public String getClassName() {
             return HttpHeaderPlugin.class.getName();
         }
 
+        /**
+         * Reports whether this processor belongs to the core schema.
+         *
+         * @return {@code true} for core plugins
+         */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /**
+         * Returns the local XML element name for this processor.
+         *
+         * @return element name
+         */
         @Override
         public String getElementName() {
             return "http-header";
         }
 
+        /**
+         * Returns the XML namespace URI for this core element.
+         *
+         * @return core schema namespace
+         */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /**
+         * Returns the configuration schema for this processor element.
+         *
+         * @return attribute and body schema
+         */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new HttpHeaderPluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /**
+         * Returns the Font Awesome icon class for visual tooling.
+         *
+         * @return icon css classes
+         */
         @Override
         public String getIcon() {
             return "fas fa-heading";
         }
         
+        /**
+         * Returns the accent color used when rendering this node.
+         *
+         * @return hex color value
+         */
         @Override
         public String getColor() {
             return "#818CF8"; // Light indigo for detail plugins
         }
         
+        /**
+         * Returns the palette group label for this processor.
+         *
+         * @return UI group name
+         */
         @Override
         public String getGroup() {
             return "HTTP & Network";
         }
         
+        /**
+         * Returns the default diagram width for this processor.
+         *
+         * @return width in pixels
+         */
         @Override
         public int getDefaultWidth() {
             return 180;
         }
         
+        /**
+         * Returns the default diagram height for this processor.
+         *
+         * @return height in pixels
+         */
         @Override
         public int getDefaultHeight() {
             return 100;
         }
         
+        /**
+         * Returns input port metadata for visual tooling.
+         *
+         * @return input port descriptors
+         */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -271,6 +309,11 @@ public class HttpHeaderPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns output port metadata for visual tooling.
+         *
+         * @return output port descriptors
+         */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -278,21 +321,41 @@ public class HttpHeaderPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Returns the primary port type for this processor.
+         *
+         * @return port type
+         */
         @Override
         public PortType getPortType() {
             return PortType.STRING;
         }
         
+        /**
+         * Returns extended tooltip text for the visual editor.
+         *
+         * @return tooltip text
+         */
         @Override
         public String getTooltip() {
             return "Defines HTTP request headers for authentication, content type negotiation, and custom headers. Must be used within http element. Supports dynamic values with ${var} syntax.";
         }
         
+        /**
+         * Returns keyboard shortcuts registered for this processor.
+         *
+         * @return shortcut definitions (may be empty)
+         */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[0]; // Detail plugin - no shortcuts
         }
         
+        /**
+         * Returns accessibility metadata for screen readers and tooling.
+         *
+         * @return accessibility metadata
+         */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -302,16 +365,31 @@ public class HttpHeaderPlugin extends AbstractPlugin {
             );
         }
         
+        /**
+         * Returns external service links for integration metadata.
+         *
+         * @return linked service entries (empty when none)
+         */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /**
+         * Returns parent element requirements for detail plugins.
+         *
+         * @return parent relationship, or {@code null} when standalone
+         */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return new ParentChildRelationship("http", true, "HTTP Request"); // Required parent
         }
         
+        /**
+         * Returns the visual-metadata child allow-list (not the XML body schema).
+         *
+         * @return allowed child plugin ids
+         */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // No children
@@ -322,96 +400,191 @@ public class HttpHeaderPlugin extends AbstractPlugin {
      * Configuration schema for HttpHeaderPlugin.
      */
     public static class HttpHeaderPluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns attribute definitions supported by this element.
+         *
+         * @return attribute definition array
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "id";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return false;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Optional identifier for the http-header element";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return null;
                     }
                 },
                 new PluginConfigurationSchema.AttributeDefinition() {
+                    /**
+                     * Returns the attribute name.
+                     *
+                     * @return attribute local name
+                     */
                     @Override
                     public String getName() {
                         return "name";
                     }
 
+                    /**
+                     * Returns the attribute value type.
+                     *
+                     * @return attribute type
+                     */
                     @Override
                     public PluginConfigurationSchema.AttributeType getType() {
                         return PluginConfigurationSchema.AttributeType.STRING;
                     }
 
+                    /**
+                     * Reports whether the attribute must be present on the element.
+                     *
+                     * @return {@code true} when required
+                     */
                     @Override
                     public boolean isRequired() {
                         return true;
                     }
 
+                    /**
+                     * Returns the default attribute value when omitted.
+                     *
+                     * @return default value or {@code null} when none
+                     */
                     @Override
                     public String getDefaultValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns human-readable documentation for this attribute.
+                     *
+                     * @return attribute description
+                     */
                     @Override
                     public String getDescription() {
                         return "Name of the HTTP header";
                     }
 
+                    /**
+                     * Returns enumerated allowed values when the attribute is restricted.
+                     *
+                     * @return allowed values or {@code null} when unrestricted
+                     */
                     @Override
                     public String[] getAllowedValues() {
                         return null;
                     }
 
+                    /**
+                     * Returns the minimum numeric constraint, if applicable.
+                     *
+                     * @return min value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns the maximum numeric constraint, if applicable.
+                     *
+                     * @return max value or {@code null} when not constrained
+                     */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /**
+                     * Returns a validation pattern for string attributes, if any.
+                     *
+                     * @return pattern or {@code null} when not used
+                     */
                     @Override
                     public String getPattern() {
                         return "^[a-zA-Z0-9\\-_]+$";
@@ -420,6 +593,12 @@ public class HttpHeaderPlugin extends AbstractPlugin {
             };
         }
         
+        /**
+         * Looks up a single attribute definition by name.
+         *
+         * @param name attribute name
+         * @return matching definition, or {@code null} when unknown
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -430,41 +609,82 @@ public class HttpHeaderPlugin extends AbstractPlugin {
             return null;
         }
 
+        /**
+         * Returns the metadata schema version string.
+         *
+         * @return metadata version
+         */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /**
+         * Reports whether this element may contain nested body processors or text.
+         *
+         * @return {@code true} when a body is allowed
+         */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /**
+         * Returns required nested element names, if any.
+         *
+         * @return required sub-element names (may be empty)
+         */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns allowed nested child element names from the configuration schema.
+         *
+         * @return allowed sub-element names
+         */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0];
         }
 
+        /**
+         * Returns optional XML attribute names.
+         *
+         * @return optional attribute names
+         */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{"id", "value"};
         }
 
+        /**
+         * Returns required XML attribute names.
+         *
+         * @return required attribute names
+         */
         @Override
         public String[] getRequiredAttributes() {
             return new String[]{"name"};
         }
 
+        /**
+         * Returns parent element names required by the configuration schema.
+         *
+         * @return required parent element names
+         */
         @Override
         public String[] getRequiredParents() {
             return new String[]{"http"};
         }
 
+        /**
+         * Performs schema-level validation before execution.
+         *
+         * @param configuration configuration to validate
+         * @throws org.webharvest.plugin.exceptions.PluginValidationException when configuration is invalid
+         */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             if (configuration == null) {
@@ -482,15 +702,31 @@ public class HttpHeaderPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Returns visual and catalog metadata for this processor.
+     *
+     * @return plugin metadata instance
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new HttpHeaderPluginMetadata();
     }
     
+    /**
+     * Returns the configuration schema for this processor element.
+     *
+     * @return schema from {@link HttpHeaderPluginMetadata}
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new HttpHeaderPluginMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates configuration then stores it for execution.
+     *
+     * @param configuration parsed {@code http-header} configuration
+     * @throws PluginException when validation fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -498,6 +734,12 @@ public class HttpHeaderPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Ensures {@code name} is present and matches the header-name pattern.
+     *
+     * @param configuration configuration to validate
+     * @throws PluginValidationException when configuration is invalid
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         if (configuration == null) {
@@ -514,6 +756,13 @@ public class HttpHeaderPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * Evaluates optional body content for tooling compatibility; headers are applied by {@link HttpPlugin}.
+     *
+     * @param context execution scope
+     * @return {@link EmptyVariable}
+     * @throws InterruptedException when body evaluation is interrupted
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
