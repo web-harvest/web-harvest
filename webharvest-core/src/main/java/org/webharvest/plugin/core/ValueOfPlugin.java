@@ -59,7 +59,8 @@ import org.slf4j.LoggerFactory;
  * 
  * <p>
  * The {@code &lt;value-of&gt;} processor explicitly evaluates template expressions and returns their values.
- * Mostly used for XPath-style value extraction and when you need explicit expression evaluation.
+ * It delegates to {@link BaseTemplater#evaluateToVariable(String, org.webharvest.runtime.scripting.ScriptingLanguage, DynamicScopeContext)}.
+ * It does not evaluate XPath against an XML/HTML document; use {@link XPathPlugin} for document selection.
  * In most cases, direct ${} syntax is simpler and preferred.
  * </p>
  * 
@@ -82,7 +83,7 @@ import org.slf4j.LoggerFactory;
  * &lt;/config&gt;
  * }</pre>
  * 
- * <h3>Example 2: XPath-style value extraction</h3>
+ * <h3>Example 2: Use XPathPlugin for XML/HTML extraction</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
  * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
@@ -91,13 +92,10 @@ import org.slf4j.LoggerFactory;
  *     &lt;http url="https://example.com/product"/&gt;
  *   &lt;/html-to-xml&gt;
  * &lt;/def&gt;
- * 
  * &lt;def var="productTitle"&gt;
- *   &lt;value-of expr="//h1[@class='product-title']/text()"/&gt;
- * &lt;/def&gt;
- * 
- * &lt;def var="productPrice"&gt;
- *   &lt;value-of expr="//span[@class='price']/text()"/&gt;
+ *   &lt;xpath expression="//h1[@class='product-title']/text()"&gt;
+ *     ${xmlData}
+ *   &lt;/xpath&gt;
  * &lt;/def&gt;
  * &lt;/config&gt;
  * }</pre>
@@ -142,13 +140,12 @@ import org.slf4j.LoggerFactory;
  * <p>
  * Returns the {@link org.webharvest.runtime.variables.Variable} produced by
  * {@link BaseTemplater#evaluateToVariable(String, org.webharvest.runtime.scripting.ScriptingLanguage, DynamicScopeContext)}
- * with a {@code null} scripting language (template/XPath evaluation for the {@code expr} string).
+ * with a {@code null} scripting language (template evaluation for the {@code expr} string).
  * Evaluation failures surface as {@link RuntimeException}.
  * </p>
  * 
  * <h3>When to Use</h3>
  * <ul>
- *   <li><strong>XPath expressions:</strong> When extracting values from XML/HTML</li>
  *   <li><strong>Explicit evaluation:</strong> When you need to ensure expression is evaluated</li>
  *   <li><strong>Debugging:</strong> To see exactly what expression is being processed</li>
  *   <li><strong>Complex expressions:</strong> For multi-part expressions that need explicit handling</li>
@@ -159,7 +156,7 @@ import org.slf4j.LoggerFactory;
  *   <li><strong>Expression Required:</strong> The expr attribute is mandatory</li>
  *   <li><strong>Template Syntax:</strong> Uses ${} template syntax</li>
  *   <li><strong>Variable Access:</strong> Can access all variables in current scope</li>
- *   <li><strong>XPath Support:</strong> Supports XPath expressions for XML/HTML data</li>
+ *   <li><strong>Document selection:</strong> Use {@link XPathPlugin} for XPath expressions against XML/HTML data; {@code value-of} evaluates templates only</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
