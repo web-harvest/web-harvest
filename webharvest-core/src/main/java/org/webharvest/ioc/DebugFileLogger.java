@@ -40,18 +40,24 @@ import java.lang.annotation.Target;
 
 import com.google.inject.BindingAnnotation;
 
+/**
+ * Guice binding qualifier for fields that receive the debug file logger.
+ *
+ * <p>The annotation identifies an existing Guice binding; it does not create
+ * or configure a logger. It is retained at runtime and may be applied to fields.</p>
+ */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.FIELD})
 @BindingAnnotation
 public @interface DebugFileLogger {
 
     /**
-     * Logger's name
+     * Logger's name.
      */
     String NAME = "debugFileLogger";
 
     /**
-     * Logger's layout
+     * Logger's layout.
      */
     String LAYOUT = "%m\n";
 }

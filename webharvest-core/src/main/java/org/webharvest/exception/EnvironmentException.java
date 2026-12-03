@@ -39,15 +39,17 @@
 package org.webharvest.exception;
 
 /**
- * Thrown when current JVM does not support a specific required feature.
- * E.g. character set, cryptographic algorithm, etc.
- * Created by IntelliJ IDEA.
- * User: awajda
- * Date: Sep 26, 2010
- * Time: 6:39:53 PM
+ * Signals that the current JVM cannot provide an environment capability
+ * required by WebHarvest, such as a character set or cryptographic algorithm.
  */
 public class EnvironmentException extends BaseException {
 
+    /**
+     * Creates an environment exception with the failure that prevented a
+     * required JVM capability from being used.
+     *
+     * @param e exception describing the unsupported environment condition
+     */
     public EnvironmentException(Exception e) {
         super(e);
     }
