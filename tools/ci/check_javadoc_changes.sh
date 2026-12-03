@@ -107,6 +107,12 @@ JAVA
         exit 1
     fi
 
+    if [[ ! -s "$probe_report" ]]; then
+        echo "Strict Javadoc negative probe failed before producing its Checkstyle report; Maven output follows:" >&2
+        cat "$probe_log" >&2
+        exit 1
+    fi
+
     rm -rf "$probe_dir"
     trap - EXIT
 
