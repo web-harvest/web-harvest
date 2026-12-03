@@ -123,6 +123,8 @@ public final class CorePluginRegistry {
      * @param processorClass the processor class (unused; retained for 2.2.0 API)
      * @param pluginClass the plugin class
      * @param elementName the element name
+     * @throws IllegalArgumentException when {@code elementName} is null/blank or
+     *         {@code pluginClass} is {@code null}
      */
     public void registerMapping(Class processorClass,
                                Class<? extends Plugin> pluginClass,
