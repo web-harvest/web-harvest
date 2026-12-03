@@ -123,6 +123,13 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     private volatile TerminationDisposition terminationDisposition = TerminationDisposition.NOT_REQUESTED;
     private volatile List<SessionResourceDiagnostic> resourceDiagnostics = Collections.emptyList();
     private volatile Runnable cancellationHandler;
+    /**
+     * Optional probe consulted under the session monitor before ordinary cancel
+     * commits {@link SessionStatus#CANCELLED}. Used so a worker that has already
+     * committed successful completion wins the terminal race without nested
+     * task/session locking.
+     */
+    private volatile java.util.function.BooleanSupplier successCommittedProbe;
     
     /**
      * Creates a new session instance.
@@ -175,6 +182,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
      * @param eventBus shared runtime EventBus
      * @param executionOwner immutable runtime/session/generation identity
      * @param publishCreatedEvent whether to publish the creation event during construction
+     * @throws IllegalArgumentException if any required argument is invalid
      */
     public ScraperSessionImpl(String sessionId, String clientId, Config config,
                               EventBus eventBus, ExecutionOwner executionOwner,
@@ -219,42 +227,50 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             eventBus.post(new SessionCreatedEvent(this));
         }
     }
-    
+
+    /** {@inheritDoc} */
     @Override
     public ExecutionOwner getExecutionOwner() {
         return executionOwner;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getSessionId() {
         return sessionId;
     }
-    
+
+    /** {@inheritDoc} */
     @Override
     public String getClientId() {
         return clientId;
     }
-    
+
+    /** {@inheritDoc} */
     @Override
     public SessionStatus getStatus() {
         return status;
     }
-    
+
+    /** {@inheritDoc} */
     @Override
     public SessionMetrics getMetrics() {
         return metrics;
     }
-    
+
+    /** {@inheritDoc} */
     @Override
     public Config getConfig() {
         return config;
     }
-    
+
+    /** {@inheritDoc} */
     @Override
     public DynamicScopeContext getContext() {
         return context;
     }
-    
+
+    /** {@inheritDoc} */
     @Override
     public Throwable getError() {
         return error;
@@ -264,6 +280,10 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
      * Attaches the service-owned task cancellation callback. If cancellation
      * happened during session-created event delivery, the callback is invoked
      * immediately after attachment.
+     *
+     * @param handler runnable invoked when cancellation is committed
+     * @throws IllegalArgumentException when {@code handler} is {@code null}
+     * @throws IllegalStateException when a handler is already attached
      */
     public void attachCancellationHandler(Runnable handler) {
         if (handler == null) {
@@ -282,7 +302,33 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         }
     }
 
-    /** Marks the service-owned task as accepted by the execution coordinator. */
+    /**
+     * Attaches a probe that reports whether the owning task has already committed
+     * successful completion. Ordinary {@link #cancel()} consults the probe under
+     * the session monitor and refuses to publish {@code CANCELLED} when success
+     * has already been reserved.
+     *
+     * @param probe returns {@code true} when successful completion is committed
+     * @throws IllegalArgumentException when {@code probe} is {@code null}
+     * @throws IllegalStateException when a probe is already attached
+     */
+    public void attachSuccessCommittedProbe(java.util.function.BooleanSupplier probe) {
+        if (probe == null) {
+            throw new IllegalArgumentException("Success-committed probe cannot be null");
+        }
+        synchronized (this) {
+            if (successCommittedProbe != null) {
+                throw new IllegalStateException("Success-committed probe already attached");
+            }
+            successCommittedProbe = probe;
+        }
+    }
+
+    /**
+     * Marks the service-owned task as accepted by the execution coordinator.
+     *
+     * @throws IllegalStateException when execution was already submitted
+     */
     public synchronized void markExecutionQueued() {
         if (executionState != ExecutionState.NOT_SUBMITTED) {
             throw new IllegalStateException("Execution was already submitted");
@@ -290,7 +336,12 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         executionState = ExecutionState.QUEUED;
     }
 
-    /** Returns true only when the queued task may enter its execution body. */
+    /**
+     * Returns true only when the queued task may enter its execution body.
+     *
+     * @return {@code true} when the task transitions from queued to running;
+     *         {@code false} when not queued or already terminal
+     */
     public synchronized boolean markExecutionStarted() {
         if (executionState != ExecutionState.QUEUED || status.isTerminal()) {
             return false;
@@ -339,6 +390,8 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     /**
      * Atomically publishes the unresponsive worker state and, when requested,
      * the completed kill-escalation disposition before releasing waiters.
+     *
+     * @param killRequested when {@code true}, also records kill escalation as unresponsive
      */
     public synchronized void markExecutionUnresponsive(boolean killRequested) {
         if (executionState != ExecutionState.EXITED) {
@@ -370,22 +423,30 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         executionUnresponsive.countDown();
     }
 
+    /** {@inheritDoc} */
     @Override
     public ExecutionState getExecutionState() {
         return executionState;
     }
 
+    /** {@inheritDoc} */
     @Override
     public TerminationDisposition getTerminationDisposition() {
         return terminationDisposition;
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<SessionResourceDiagnostic> getResourceDiagnostics() {
         return resourceDiagnostics;
     }
 
-    /** Publishes an immutable snapshot after the service-owned resource drain attempt. */
+    /**
+     * Publishes an immutable snapshot after the service-owned resource drain attempt.
+     *
+     * @param diagnostics resource-drain observations to publish
+     * @throws IllegalArgumentException when {@code diagnostics} is {@code null}
+     */
     public void recordResourceDiagnostics(List<SessionResourceDiagnostic> diagnostics) {
         if (diagnostics == null) {
             throw new IllegalArgumentException("Resource diagnostics cannot be null");
@@ -394,6 +455,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             new ArrayList<SessionResourceDiagnostic>(diagnostics));
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean awaitExecutionUnresponsive(long timeoutMillis) throws InterruptedException {
         if (timeoutMillis < 0) {
@@ -403,6 +465,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             && executionState == ExecutionState.UNRESPONSIVE;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void awaitExecutionCompletion() throws InterruptedException {
         if (executionState != ExecutionState.NOT_SUBMITTED) {
@@ -410,6 +473,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean awaitExecutionCompletion(long timeoutMillis) throws InterruptedException {
         if (timeoutMillis < 0) {
@@ -421,11 +485,18 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         return executionCompletion.await(timeoutMillis, TimeUnit.MILLISECONDS);
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean cancel() {
         Runnable handler;
         synchronized (this) {
             if (status.isTerminal()) {
+                return false;
+            }
+            // Observe the worker's success reservation under the same monitor that
+            // publishes CANCELLED so cancel-versus-success has one terminal winner.
+            java.util.function.BooleanSupplier probe = successCommittedProbe;
+            if (probe != null && probe.getAsBoolean()) {
                 return false;
             }
             status = SessionStatus.CANCELLED;
@@ -463,6 +534,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         return true;
     }
     
+    /** {@inheritDoc} */
     @Override
     public void awaitCompletion() throws InterruptedException {
         completionLock.lock();
@@ -475,6 +547,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         }
     }
     
+    /** {@inheritDoc} */
     @Override
     public boolean awaitCompletion(long timeoutMillis) throws InterruptedException {
         if (timeoutMillis < 0) {
@@ -631,6 +704,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         }
     }
     
+    /** {@inheritDoc} */
     @Override
     public String toString() {
         return "ScraperSession{" +
