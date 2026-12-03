@@ -345,6 +345,33 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         // No-op in production.
     }
 
+    /**
+     * Package-private seam after a timeout reservation is recorded and before
+     * resource abort / worker interrupt. Deterministic timeout-versus-cancel
+     * tests pause here.
+     */
+    void afterTimeoutReservedBeforeTerminalPublish() {
+        // No-op in production.
+    }
+
+    /**
+     * Test seam that invokes the session timeout path without waiting for the
+     * scheduler. Returns {@code true} when the task accepted the timeout
+     * reservation ({@code timedOut} became true).
+     *
+     * @param sessionId session whose timeout path should run
+     * @return {@code true} when timeout was reserved; {@code false} when the
+     *         task was absent, already exited, not started, or success-committed
+     */
+    boolean invokeTimeoutForTest(String sessionId) {
+        SessionTask task = executionTasks.get(sessionId);
+        if (task == null) {
+            return false;
+        }
+        task.requestTimeout();
+        return task.isTimedOut();
+    }
+
     private void executeSession(SessionTask task) {
         ScraperSessionImpl session = task.session;
         ScheduledFuture<?> timeoutFuture = null;
@@ -1425,6 +1452,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
         private void requestTimeout() {
             synchronized (this) {
+                // Timeout must not override a worker that has already reserved
+                // successful completion for session publication.
                 if (exited || !started || completionCommitted) {
                     return;
                 }
@@ -1432,9 +1461,20 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 session.markGracefulTerminationRequested();
             }
 
+            afterTimeoutReservedBeforeTerminalPublish();
+
+            // Re-check after the test seam: success may have committed, or the
+            // session may already be terminal (e.g. ordinary cancel won).
+            synchronized (this) {
+                if (exited || completionCommitted || session.getStatus().isTerminal()) {
+                    return;
+                }
+            }
+
             requestResourceTermination();
             synchronized (this) {
-                if (!exited && started && !completionCommitted) {
+                if (!exited && started && !completionCommitted
+                        && !session.getStatus().isTerminal()) {
                     session.markExecutionInterruptRequested();
                     if (worker != null) {
                         worker.interrupt();
