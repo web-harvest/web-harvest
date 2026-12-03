@@ -4,6 +4,7 @@ import static org.mockito.Mockito.*;
 import static org.testng.Assert.*;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.aopalliance.intercept.MethodInvocation;
 import org.testng.annotations.BeforeMethod;
