@@ -41,6 +41,12 @@ package org.webharvest.utils;
 import java.io.File;
 import java.util.Iterator;
 
+/**
+ * Iterates over the entries of a directory, optionally descending into child directories.
+ *
+ * <p>When recursive traversal is enabled, each directory entry is returned before its
+ * descendants are visited. The iterator is read-only.</p>
+ */
 public class FileListIterator implements Iterator<File> {
 
     private final boolean recursive;
@@ -50,6 +56,12 @@ public class FileListIterator implements Iterator<File> {
     private File curr;
     private File next;
 
+    /**
+     * Creates an iterator over the entries in {@code dir}.
+     *
+     * @param dir directory whose entries are traversed
+     * @param recursive whether to descend into directories encountered during traversal
+     */
     public FileListIterator(File dir, boolean recursive) {
         this.recursive = recursive;
         this.traverser = new FileTraverser(dir);
@@ -65,15 +77,34 @@ public class FileListIterator implements Iterator<File> {
         }
     }
 
+    /**
+     * Returns whether another directory entry is available.
+     *
+     * @return {@code true} when another entry can be returned; {@code false} when exhausted
+     */
     @Override public boolean hasNext() {
         if (next == curr) step();
         return next != null;
     }
 
+    /**
+     * Returns the next directory entry.
+     *
+     * <p>For compatibility with the historical implementation, this method returns
+     * {@code null} when the iterator is exhausted rather than throwing
+     * {@link java.util.NoSuchElementException}.</p>
+     *
+     * @return next entry, or {@code null} when exhausted
+     */
     @Override public File next() {
         return hasNext() ? (curr = next) : null;
     }
 
+    /**
+     * Removal is not supported by this read-only directory iterator.
+     *
+     * @throws UnsupportedOperationException always
+     */
     @Override public void remove() {
         throw new UnsupportedOperationException();
     }
