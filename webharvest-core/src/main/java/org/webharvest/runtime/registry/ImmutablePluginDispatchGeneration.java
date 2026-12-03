@@ -1,0 +1,202 @@
+/*
+ Copyright (c) 2006-2026 the original author or authors.
+ All rights reserved.
+ */
+package org.webharvest.runtime.registry;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+
+import org.webharvest.plugin.Plugin;
+
+/**
+ * Immutable snapshot of XML element-name → plugin-class dispatch mappings.
+ *
+ * <p>One generation is published atomically to the core dispatch facade. Readers
+ * observe a stable mapping set for the lifetime of the generation reference.
+ * This is the first step toward a unified authoritative plugin registry; it does
+ * not yet reconcile metadata catalogs or managed extension artifacts.</p>
+ */
+public final class ImmutablePluginDispatchGeneration {
+
+    private static final String BOOTSTRAP_RUNTIME_ID = "core-dispatch";
+
+    private final RegistryGenerationId generationId;
+    private final Map<String, Class<? extends Plugin>> mappings;
+
+    private ImmutablePluginDispatchGeneration(RegistryGenerationId generationId,
+                                              Map<String, Class<? extends Plugin>> mappings) {
+        this.generationId = Objects.requireNonNull(generationId, "Generation id cannot be null");
+        this.mappings = Collections.unmodifiableMap(
+            new LinkedHashMap<String, Class<? extends Plugin>>(
+                Objects.requireNonNull(mappings, "Mappings cannot be null")));
+    }
+
+    /**
+     * Returns an empty generation for an uninitialized dispatch facade.
+     *
+     * @return empty immutable generation
+     */
+    public static ImmutablePluginDispatchGeneration empty() {
+        return new ImmutablePluginDispatchGeneration(
+            new RegistryGenerationId(BOOTSTRAP_RUNTIME_ID, "empty"),
+            Collections.<String, Class<? extends Plugin>>emptyMap());
+    }
+
+    /**
+     * Starts a builder for a new dispatch generation.
+     *
+     * @return empty builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Starts a builder seeded from an existing generation.
+     *
+     * @param previous generation to copy, or {@code null} for empty
+     * @return builder containing previous mappings
+     */
+    public static Builder builderFrom(ImmutablePluginDispatchGeneration previous) {
+        Builder builder = builder();
+        if (previous != null) {
+            for (Map.Entry<String, Class<? extends Plugin>> entry : previous.mappings.entrySet()) {
+                builder.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return builder;
+    }
+
+    /**
+     * Returns the immutable generation identity.
+     *
+     * @return generation id
+     */
+    public RegistryGenerationId getGenerationId() {
+        return generationId;
+    }
+
+    /**
+     * Returns whether {@code elementName} is mapped in this generation.
+     *
+     * @param elementName XML local element name
+     * @return {@code true} when mapped
+     */
+    public boolean contains(String elementName) {
+        return elementName != null && mappings.containsKey(elementName);
+    }
+
+    /**
+     * Returns the plugin class for {@code elementName}, or {@code null}.
+     *
+     * @param elementName XML local element name
+     * @return plugin class, or {@code null} when absent
+     */
+    public Class<? extends Plugin> getPluginClass(String elementName) {
+        return elementName == null ? null : mappings.get(elementName);
+    }
+
+    /**
+     * Returns an unmodifiable view of registered element names.
+     *
+     * @return element names in this generation
+     */
+    public Set<String> getElementNames() {
+        return mappings.keySet();
+    }
+
+    /**
+     * Returns an unmodifiable copy of the dispatch map.
+     *
+     * @return element-name to plugin-class mappings
+     */
+    public Map<String, Class<? extends Plugin>> asMap() {
+        return mappings;
+    }
+
+    /**
+     * Returns the number of mapped elements.
+     *
+     * @return mapping count
+     */
+    public int size() {
+        return mappings.size();
+    }
+
+    /**
+     * Builder for {@link ImmutablePluginDispatchGeneration}.
+     */
+    public static final class Builder {
+        private final Map<String, Class<? extends Plugin>> mappings =
+            new LinkedHashMap<String, Class<? extends Plugin>>();
+
+        private Builder() {
+        }
+
+        /**
+         * Adds or replaces one element-name mapping.
+         *
+         * @param elementName XML local element name
+         * @param pluginClass plugin implementation class
+         * @return this builder
+         * @throws IllegalArgumentException when either argument is null/blank
+         */
+        public Builder put(String elementName, Class<? extends Plugin> pluginClass) {
+            if (elementName == null || elementName.trim().isEmpty()) {
+                throw new IllegalArgumentException("Element name cannot be null or empty");
+            }
+            if (pluginClass == null) {
+                throw new IllegalArgumentException("Plugin class cannot be null");
+            }
+            mappings.put(elementName, pluginClass);
+            return this;
+        }
+
+        /**
+         * Builds an immutable generation whose id digests the sorted mapping set.
+         *
+         * @return immutable dispatch generation
+         */
+        public ImmutablePluginDispatchGeneration build() {
+            Map<String, Class<? extends Plugin>> snapshot =
+                new LinkedHashMap<String, Class<? extends Plugin>>(mappings);
+            String digest = digestMappings(snapshot);
+            return new ImmutablePluginDispatchGeneration(
+                new RegistryGenerationId(BOOTSTRAP_RUNTIME_ID, digest),
+                snapshot);
+        }
+    }
+
+    private static String digestMappings(Map<String, Class<? extends Plugin>> mappings) {
+        if (mappings.isEmpty()) {
+            return "empty";
+        }
+        TreeMap<String, String> ordered = new TreeMap<String, String>();
+        for (Map.Entry<String, Class<? extends Plugin>> entry : mappings.entrySet()) {
+            ordered.put(entry.getKey(), entry.getValue().getName());
+        }
+        StringBuilder canonical = new StringBuilder();
+        for (Map.Entry<String, String> entry : ordered.entrySet()) {
+            canonical.append(entry.getKey()).append('=').append(entry.getValue()).append('\n');
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(canonical.toString().getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(16);
+            for (int i = 0; i < 8; i++) {
+                hex.append(String.format("%02x", hash[i]));
+            }
+            return "sha256:" + hex + ":n=" + mappings.size();
+        } catch (NoSuchAlgorithmException missingSha) {
+            return "hashcode:" + Integer.toHexString(ordered.hashCode()) + ":n=" + mappings.size();
+        }
+    }
+}

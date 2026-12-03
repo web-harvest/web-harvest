@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2006-2025 the original author or authors.
+ * Copyright (c) 2006-2026 the original author or authors.
  *
  * Redistribution and use of this software in source and binary forms,
  * with or without modification, are permitted provided that the following
@@ -9,8 +9,8 @@
  *   copyright notice, this list of conditions and the following disclaimer.
  *
  * * Redistributions in binary form must reproduce the above
- *   copyright notice, this list of conditions and the following disclaimer
- *   in the documentation and/or other materials provided with the distribution.
+ *   copyright notice, this list of conditions and the
+ *   following disclaimer in the documentation and/or other materials provided with the distribution.
  *
  * * The name of Web-Harvest may not be used to endorse or promote
  *   products derived from this software without specific prior written permission.
@@ -32,14 +32,21 @@ package org.webharvest.definition;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.Map;
 
 import org.webharvest.plugin.Plugin;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.registry.RegistryGenerationId;
 
 /**
- * Registry that maps processor classes to their corresponding plugin classes.
- * This allows the system to know which plugin to instantiate for a given processor.
+ * Facade over the published immutable core plugin dispatch generation.
+ *
+ * <p>Bootstrap registration should publish one complete generation atomically
+ * via {@link #publish(ImmutablePluginDispatchGeneration)}. Late
+ * {@link #registerMapping(Class, Class, String)} calls (optional modules and
+ * tests) publish a new generation via copy-on-write so concurrent readers never
+ * observe a partially mutated map. This remains the 2.2.0-compatible entry point
+ * for core XML element dispatch; it is not yet the unified authoritative registry
+ * across metadata catalogs and managed extension artifacts.</p>
  *
  * @author Robert Bala
  * @since 2.1.0
@@ -51,8 +58,10 @@ public final class CorePluginRegistry {
 
     private static final CorePluginRegistry INSTANCE = new CorePluginRegistry();
 
-    private final Map<String, Class<? extends Plugin>> elementNameToPluginMap =
-        new ConcurrentHashMap<>();
+    private final Object publishLock = new Object();
+
+    private volatile ImmutablePluginDispatchGeneration published =
+        ImmutablePluginDispatchGeneration.empty();
 
     /**
      * Private constructor for singleton.
@@ -71,17 +80,67 @@ public final class CorePluginRegistry {
     }
 
     /**
+     * Publishes a complete dispatch generation, replacing the previous one.
+     *
+     * @param generation immutable generation to publish; must not be {@code null}
+     * @throws IllegalArgumentException when {@code generation} is {@code null}
+     */
+    public void publish(ImmutablePluginDispatchGeneration generation) {
+        if (generation == null) {
+            throw new IllegalArgumentException("Generation cannot be null");
+        }
+        synchronized (publishLock) {
+            published = generation;
+        }
+        LOGGER.debug("Published core dispatch generation {}", generation.getGenerationId());
+    }
+
+    /**
+     * Returns the currently published immutable dispatch generation.
+     *
+     * @return published generation (never {@code null})
+     */
+    public ImmutablePluginDispatchGeneration getPublishedGeneration() {
+        return published;
+    }
+
+    /**
+     * Returns the generation id of the currently published dispatch snapshot.
+     *
+     * @return published generation id
+     */
+    public RegistryGenerationId getPublishedGenerationId() {
+        return published.getGenerationId();
+    }
+
+    /**
      * Registers a mapping between a processor class and a plugin class.
      *
-     * @param processorClass the processor class
+     * <p>Publishes a new immutable generation that includes previous mappings
+     * plus this entry. Prefer {@link #publish(ImmutablePluginDispatchGeneration)}
+     * for bulk bootstrap so readers observe one atomic snapshot.</p>
+     *
+     * @param processorClass the processor class (unused; retained for 2.2.0 API)
      * @param pluginClass the plugin class
      * @param elementName the element name
+     * @throws IllegalArgumentException when {@code elementName} is null/blank or
+     *         {@code pluginClass} is {@code null}
      */
     public void registerMapping(Class processorClass,
                                Class<? extends Plugin> pluginClass,
                                String elementName) {
+        if (elementName == null || elementName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Element name cannot be null or empty");
+        }
+        if (pluginClass == null) {
+            throw new IllegalArgumentException("Plugin class cannot be null");
+        }
         LOGGER.debug("CorePluginRegistry.registerMapping: " + elementName + " -> " + pluginClass.getName());
-        elementNameToPluginMap.put(elementName, pluginClass);
+        synchronized (publishLock) {
+            published = ImmutablePluginDispatchGeneration.builderFrom(published)
+                .put(elementName, pluginClass)
+                .build();
+        }
     }
 
     /**
@@ -91,7 +150,7 @@ public final class CorePluginRegistry {
      * @return true if registered, false otherwise
      */
     public boolean isPluginRegistered(String elementName) {
-        return elementNameToPluginMap.containsKey(elementName);
+        return published.contains(elementName);
     }
 
     /**
@@ -101,7 +160,7 @@ public final class CorePluginRegistry {
      * @return the plugin class, or null if not found
      */
     public Class<? extends Plugin> getPluginClass(String elementName) {
-        return elementNameToPluginMap.get(elementName);
+        return published.getPluginClass(elementName);
     }
 
     /**
@@ -113,14 +172,18 @@ public final class CorePluginRegistry {
      * @return an immutable snapshot of registered element names
      */
     java.util.Set<String> getRegisteredElementNames() {
-        return java.util.Collections.unmodifiableSet(
-                new java.util.HashSet<>(elementNameToPluginMap.keySet()));
+        return published.getElementNames();
     }
 
     /**
-     * Clears all mappings.
+     * Clears all mappings by publishing an empty generation.
+     *
+     * <p>Does not reset {@link CorePluginsRegistrar} idempotency. Production and
+     * tests that need re-bootstrap should call {@link CorePluginsRegistrar#reset()}.</p>
      */
     public void clear() {
-        elementNameToPluginMap.clear();
+        synchronized (publishLock) {
+            published = ImmutablePluginDispatchGeneration.empty();
+        }
     }
 }
