@@ -664,7 +664,7 @@ public class TemplatePlugin extends AbstractPlugin {
                             /**
                                                         * Returns the XML attribute name.
                                                         *
-                                                        * @return XML attribute name (for example, {@code id})
+                                                        * @return XML attribute name
                                                         */
                             @Override
                             public String getName() {
@@ -755,7 +755,7 @@ public class TemplatePlugin extends AbstractPlugin {
                             /**
                                                         * Returns the XML attribute name.
                                                         *
-                                                        * @return XML attribute name (for example, {@code id})
+                                                        * @return XML attribute name
                                                         */
                             @Override
                             public String getName() {
