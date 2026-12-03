@@ -399,11 +399,11 @@ public abstract class AbstractPlugin implements Plugin {
      * @throws InterruptedException when interruption is present in the cause chain
      */
     protected static void rethrowControlFlowIfPresent(Throwable failure) throws InterruptedException {
-        ScraperExecutionExitException executionExit = findExecutionExitException(failure);
+        ScraperExecutionExitException executionExit = findExecutionExitSignal(failure);
         if (executionExit != null) {
             throw executionExit;
         }
-        InterruptedException interruption = findInterruptedException(failure);
+        InterruptedException interruption = findInterruptionCause(failure);
         if (interruption != null) {
             Thread.currentThread().interrupt();
             throw interruption;
@@ -413,8 +413,13 @@ public abstract class AbstractPlugin implements Plugin {
         }
     }
 
-    /** Finds the original scraper-exit signal anywhere in a wrapped cause chain. */
-    protected static ScraperExecutionExitException findExecutionExitException(Throwable failure) {
+    /**
+     * Finds the original scraper-exit signal anywhere in a wrapped cause chain.
+     *
+     * @param failure failure whose cause chain is inspected
+     * @return the original scraper-exit signal, or {@code null} when absent
+     */
+    protected static ScraperExecutionExitException findExecutionExitSignal(Throwable failure) {
         Throwable current = failure;
         while (current != null) {
             if (current instanceof ScraperExecutionExitException) {
@@ -429,8 +434,13 @@ public abstract class AbstractPlugin implements Plugin {
         return null;
     }
 
-    /** Finds the original interruption anywhere in a wrapped cause chain. */
-    protected static InterruptedException findInterruptedException(Throwable failure) {
+    /**
+     * Finds the original interruption anywhere in a wrapped cause chain.
+     *
+     * @param failure failure whose cause chain is inspected
+     * @return the original interruption, or {@code null} when absent
+     */
+    protected static InterruptedException findInterruptionCause(Throwable failure) {
         Throwable current = failure;
         while (current != null) {
             if (current instanceof InterruptedException) {
