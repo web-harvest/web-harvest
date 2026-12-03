@@ -63,7 +63,7 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li><strong>Child Execution:</strong> Executes all child processors in sequence</li>
  *   <li><strong>Result Collection:</strong> Collects results from child processors</li>
- *   <li><strong>Variable Management:</strong> Manages variable scope during execution</li>
+ *   <li><strong>Variable Scope:</strong> Executes in the supplied {@link DynamicScopeContext}; child processors manage any nested scopes they require</li>
  *   <li><strong>Error Handling:</strong> Provides consistent error handling for body execution</li>
  * </ul>
  * 
@@ -80,7 +80,7 @@ import org.slf4j.LoggerFactory;
  *   <li><strong>Internal Use:</strong> Primarily used by framework, not user configurations</li>
  *   <li><strong>Body Execution:</strong> Executes child processors and returns results</li>
  *   <li><strong>Variable Scope:</strong> Maintains proper variable scope during execution</li>
- *   <li><strong>Result Format:</strong> Returns results as appropriate variable type</li>
+ *   <li><strong>Result Format:</strong> Returns the body executor's aggregate, which may be an {@link EmptyVariable}, {@link org.webharvest.runtime.variables.NodeVariable}, or another {@link Variable} implementation</li>
  * </ul>
  * 
  * <h3>Related Processors</h3>
@@ -102,7 +102,7 @@ import org.slf4j.LoggerFactory;
  */
 @CorePlugin(
     elementName = "body-processor",
-    description = "Plugin which executes only body and returns variables list",
+    description = "Internal processor that executes its child body and returns the aggregated result",
     version = "1.0.0",
     systemComponent = true,
     paletteComponent = false
@@ -111,6 +111,13 @@ public class BodyProcessorPlugin extends AbstractPlugin {
     
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.BodyProcessorPlugin");
 
+    /**
+     * Executes the configured body in the current dynamic scope.
+     *
+     * @param context dynamic scope containing the body, variables and execution bindings
+     * @return result produced by the child processors
+     * @throws InterruptedException if execution is interrupted while a child processor runs
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         // Execute body content using new architecture
@@ -118,6 +125,11 @@ public class BodyProcessorPlugin extends AbstractPlugin {
         return super.executeBody(context);
     }
 
+    /**
+     * Returns the fixed metadata and configuration schema for this internal processor.
+     *
+     * @return metadata identifying the body-processor element and its empty attribute schema
+     */
     @Override
     public PluginMetadata getMetadata() {
         return new PluginMetadata() {
@@ -138,7 +150,7 @@ public class BodyProcessorPlugin extends AbstractPlugin {
 
             @Override
             public String getDescription() {
-                return "Plugin which executes only body and returns variables list";
+                return "Internal processor that executes its child body and returns the aggregated result.";
             }
 
             @Override
@@ -181,6 +193,11 @@ public class BodyProcessorPlugin extends AbstractPlugin {
                 return "http://org.webharvest/schema/2.1/core";
             }
 
+            /**
+             * Returns the configuration schema exposed by this plugin's metadata.
+             *
+             * @return the schema describing this plugin's supported configuration
+             */
             @Override
             public PluginConfigurationSchema getConfigurationSchema() {
                 return new PluginConfigurationSchema() {
@@ -235,10 +252,21 @@ public class BodyProcessorPlugin extends AbstractPlugin {
         };
     }
 
+    /**
+     * Returns the configuration schema supplied by this plugin's metadata.
+     *
+     * @return schema with no attributes or required child elements and with body content allowed
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return getMetadata().getConfigurationSchema();
     }
 
+    /**
+     * Validates the supplied configuration before completing initialization.
+     *
+     * @param configuration plugin configuration to initialize
+     * @throws PluginException if plugin initialization fails
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Validate configuration first
@@ -246,6 +274,14 @@ public class BodyProcessorPlugin extends AbstractPlugin {
         // Initialize plugin with configuration
     }
 
+    /**
+     * Performs the body processor's plugin-specific configuration validation.
+     *
+     * <p>This processor has no additional configuration constraints; the base
+     * lifecycle performs the non-null check before invoking this method.</p>
+     *
+     * @param configuration configuration to validate
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
         // No specific validation needed for body processor
