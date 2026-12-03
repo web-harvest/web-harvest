@@ -452,6 +452,12 @@ public class MailPlugin extends AbstractPlugin {
             }
             
         } catch (InterruptedException interrupted) {
+            MailPluginException.DeliveryDisposition disposition = sendConfirmed
+                ? MailPluginException.DeliveryDisposition.CONFIRMED
+                : sendStarted ? MailPluginException.DeliveryDisposition.UNKNOWN
+                    : MailPluginException.DeliveryDisposition.NOT_STARTED;
+            interrupted.addSuppressed(new MailPluginException(
+                "SMTP delivery disposition: " + disposition, disposition, null));
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (EmailException e) {
@@ -461,6 +467,7 @@ public class MailPlugin extends AbstractPlugin {
                 : MailPluginException.DeliveryDisposition.NOT_STARTED;
             MailPluginException failure = new MailPluginException(
                 "SMTP delivery disposition: " + disposition, disposition, e);
+            rethrowControlFlowWithDisposition(e, failure);
             throw new RuntimeException("Failed to send email: " + e.getMessage(), failure);
         } catch (Exception e) {
             LOGGER.error("Unexpected error in mail plugin", e);
@@ -470,7 +477,27 @@ public class MailPlugin extends AbstractPlugin {
                     : MailPluginException.DeliveryDisposition.NOT_STARTED;
             MailPluginException failure = new MailPluginException(
                 "SMTP delivery disposition: " + disposition, disposition, e);
+            rethrowControlFlowWithDisposition(e, failure);
             throw new RuntimeException("Unexpected error in mail plugin: " + e.getMessage(), failure);
+        }
+    }
+
+    private static void rethrowControlFlowWithDisposition(
+            Throwable failure, MailPluginException disposition) throws InterruptedException {
+        org.webharvest.exception.ScraperExecutionExitException executionExit =
+            findExecutionExitException(failure);
+        if (executionExit != null) {
+            executionExit.addSuppressed(disposition);
+            throw executionExit;
+        }
+        InterruptedException interruption = findInterruptedException(failure);
+        if (interruption != null || Thread.currentThread().isInterrupted()) {
+            if (interruption == null) {
+                interruption = new InterruptedException("SMTP operation interrupted");
+            }
+            interruption.addSuppressed(disposition);
+            Thread.currentThread().interrupt();
+            throw interruption;
         }
     }
 
@@ -512,7 +539,7 @@ public class MailPlugin extends AbstractPlugin {
         return null;
     }
     
-    private String evaluateTemplate(String template, DynamicScopeContext context) {
+    private String evaluateTemplate(String template, DynamicScopeContext context) throws InterruptedException {
         if (template == null || template.isEmpty()) {
             return template;
         }
@@ -520,8 +547,9 @@ public class MailPlugin extends AbstractPlugin {
         try {
             return org.webharvest.runtime.templaters.BaseTemplater.evaluateToString(template, context.getScriptingLanguage(), context);
         } catch (Exception e) {
+            rethrowControlFlowIfPresent(e);
             LOGGER.warn("Failed to evaluate template '{}': {}", template, e.getMessage());
-            return template; // Return original if evaluation fails
+            return template; // Return original for ordinary template failures
         }
     }
 }
