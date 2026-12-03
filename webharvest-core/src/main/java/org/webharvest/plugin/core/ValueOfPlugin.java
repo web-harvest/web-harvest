@@ -62,7 +62,7 @@ import org.slf4j.LoggerFactory;
  * It delegates to {@link BaseTemplater#evaluateToVariable(String, org.webharvest.runtime.scripting.ScriptingLanguage, DynamicScopeContext)}.
  * It does not evaluate XPath against an XML/HTML document; use {@link XPathPlugin} for document selection.
  * Evaluation failures propagate as {@link RuntimeException}; the processor does not convert them to
- * {@link EmptyVariable}. In most cases, direct ${} syntax is simpler and preferred.
+ * {@link org.webharvest.runtime.variables.EmptyVariable}. In most cases, direct ${} syntax is simpler and preferred.
  * </p>
  * 
  * <h2>Usage Examples</h2>
