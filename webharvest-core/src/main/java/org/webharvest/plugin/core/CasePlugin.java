@@ -35,6 +35,7 @@ package org.webharvest.plugin.core;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.webharvest.exception.PluginException;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -302,7 +303,7 @@ public class CasePlugin extends AbstractPlugin {
      *
      * @return schema from {@link CasePluginMetadata}
      */
-    public PluginConfigurationSchema getConfigurationSchema() {
+        public PluginConfigurationSchema getConfigurationSchema() {
             return new CasePluginConfigurationSchema();
         }
         
@@ -667,7 +668,7 @@ public class CasePlugin extends AbstractPlugin {
      *
      * @return schema from {@link CasePluginMetadata}
      */
-    public PluginConfigurationSchema getConfigurationSchema() {
+        public PluginConfigurationSchema getConfigurationSchema() {
         return new CasePluginMetadata().getConfigurationSchema();
     }
 
@@ -675,9 +676,10 @@ public class CasePlugin extends AbstractPlugin {
      * Accepts configuration; this processor requires no extra initialization state.
      *
      * @param configuration parsed case element configuration
-         */
+     * @throws PluginException if initialization fails
+     */
     @Override
-    protected void doInitialize(PluginConfiguration configuration) {
+    protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
