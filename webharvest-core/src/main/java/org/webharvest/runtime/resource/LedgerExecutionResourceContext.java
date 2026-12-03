@@ -45,6 +45,9 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public ExecutionOwner getOwner() {
         return owner;
@@ -83,6 +86,12 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Registration is admitted only while this facade is still open for
+     * new resources.</p>
+     */
     @Override
     public ResourceHandle registerSessionResource(String resourceId,
                                                   AbortAction abortAction,
@@ -90,6 +99,12 @@ public final class LedgerExecutionResourceContext implements ExecutionResourceAc
         return register(resourceId, ResourceLedger.Scope.SESSION, abortAction, closeAction);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Registration is admitted only while this facade is still open for
+     * new resources.</p>
+     */
     @Override
     public OperationResource registerOperationResource(String resourceId,
                                                         AbortAction abortAction,
