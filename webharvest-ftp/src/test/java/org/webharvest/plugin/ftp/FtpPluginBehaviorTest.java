@@ -297,13 +297,21 @@ public class FtpPluginBehaviorTest {
     }
 
     @Test
-    public void containerRejectsFailedServerOperations() throws Exception {
-        assertTrue(causeMessages(executeContainerExpectingFailure("mkdir", "/data", PASSWORD))
-                .contains("Cannot create directory"));
-        assertTrue(causeMessages(executeContainerExpectingFailure("rmdir", "/data", PASSWORD))
-                .contains("Cannot remove directory"));
-        assertTrue(causeMessages(executeContainerExpectingFailure("del", "/data/missing.txt", PASSWORD))
-                .contains("Cannot delete file"));
+    public void containerRejectsFailedServerOperationsWithFailedDisposition() throws Exception {
+        RuntimeException mkdirFailure = executeContainerExpectingFailure("mkdir", "/data", PASSWORD);
+        assertTrue(causeMessages(mkdirFailure).contains("Cannot create directory"));
+        assertEquals(findFtpPluginException(mkdirFailure).getExternalEffectDisposition(),
+            ExternalEffectDisposition.FAILED);
+
+        RuntimeException rmdirFailure = executeContainerExpectingFailure("rmdir", "/data", PASSWORD);
+        assertTrue(causeMessages(rmdirFailure).contains("Cannot remove directory"));
+        assertEquals(findFtpPluginException(rmdirFailure).getExternalEffectDisposition(),
+            ExternalEffectDisposition.FAILED);
+
+        RuntimeException deleteFailure = executeContainerExpectingFailure("del", "/data/missing.txt", PASSWORD);
+        assertTrue(causeMessages(deleteFailure).contains("Cannot delete file"));
+        assertEquals(findFtpPluginException(deleteFailure).getExternalEffectDisposition(),
+            ExternalEffectDisposition.FAILED);
 
         FtpPlugin plugin = new BodyFtpPlugin(new NodeVariable(UPLOAD_CONTENT));
         plugin.initialize(configuration(containerProperties("put", "/missing/upload.txt", PASSWORD, true), "ftp"));
@@ -351,6 +359,21 @@ public class FtpPluginBehaviorTest {
         FtpPluginException ftpFailure = findFtpPluginException(failure);
         assertNotNull(ftpFailure, "A container connection failure must expose that upload was not started");
         assertEquals(ftpFailure.getTransferDisposition(), FtpPluginException.TransferDisposition.NOT_STARTED);
+    }
+
+    @Test
+    public void containerMutationConnectionFailureReportsNotStarted() throws Exception {
+        Map<String, String> properties = containerProperties("del", "/data/delete.txt", PASSWORD, true);
+        properties.put("port", Integer.toString(stopServerAndGetClosedPort()));
+        FtpPlugin plugin = new FtpPlugin();
+        plugin.initialize(configuration(properties, "ftp"));
+
+        RuntimeException failure = executeExpectingFailureAfterInitialization(plugin);
+
+        assertTrue(hasCause(failure, ConnectException.class), causeMessages(failure));
+        FtpPluginException evidence = findFtpPluginException(failure);
+        assertNotNull(evidence, "A connection failure before command dispatch must expose NOT_STARTED");
+        assertEquals(evidence.getExternalEffectDisposition(), ExternalEffectDisposition.NOT_STARTED);
     }
 
     @Test
