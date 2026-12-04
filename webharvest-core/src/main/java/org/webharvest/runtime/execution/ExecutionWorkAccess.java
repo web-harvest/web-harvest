@@ -43,9 +43,9 @@ public interface ExecutionWorkAccess {
      * @throws NullPointerException when plan, policy or task is {@code null}
      */
     <P, R> WorkExecution<R> submit(
-        WorkPlan<P> plan,
-        WorkExecutionPolicy policy,
-        PartitionTask<P, R> task);
+        final WorkPlan<P> plan,
+        final WorkExecutionPolicy policy,
+        final PartitionTask<P, R> task);
 
     /**
      * Atomically admits a finite streaming plan or rejects it before any partition starts.
@@ -69,8 +69,8 @@ public interface ExecutionWorkAccess {
      * @throws NullPointerException when any argument is {@code null}
      */
     <P, T, R> WorkExecution<R> submitStreaming(
-        WorkPlan<P> plan,
-        WorkExecutionPolicy policy,
-        StreamingPartitionTask<P, T, R> task,
-        PartitionOutputHandler<T> outputHandler);
+        final WorkPlan<P> plan,
+        final WorkExecutionPolicy policy,
+        final StreamingPartitionTask<P, T, R> task,
+        final PartitionOutputHandler<T> outputHandler);
 }
