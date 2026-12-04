@@ -363,6 +363,7 @@ public class FtpPlugin extends AbstractPlugin {
         String remotePath = config.getProperty(REMOTE_PATH_ATT_NAME, "");
         String localPath = config.getProperty(LOCAL_PATH_ATT_NAME, "");
         boolean passive = getConfiguration().getBooleanProperty(PASSIVE_ATT_NAME, true);
+        FtpPutTransferState putTransferState = new FtpPutTransferState();
         
         // Evaluate template expressions
         host = evaluateTemplate(host, context);
@@ -400,28 +401,79 @@ public class FtpPlugin extends AbstractPlugin {
             ftpClient.setFileType(FTP.BINARY_FILE_TYPE);
             
             // Execute action
-            Variable result = executeAction(ftpClient, action, remotePath, localPath, context);
+            Variable result = executeAction(ftpClient, action, remotePath, localPath, context, putTransferState);
             
             return result;
             
         } catch (InterruptedException interrupted) {
+            if ("put".equalsIgnoreCase(action)) {
+                FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
+                interrupted.addSuppressed(new FtpPluginException(
+                    "FTP PUT transfer disposition: " + disposition, disposition, null));
+            }
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (IOException e) {
             LOGGER.error("FTP operation failed", e);
+            if ("put".equalsIgnoreCase(action)) {
+                FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
+                rethrowControlFlowWithDisposition(e, disposition);
+                throw new RuntimeException("FTP operation failed: " + e.getMessage(),
+                    new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
+            }
             throw new RuntimeException("FTP operation failed: " + e.getMessage(), e);
         } catch (Exception e) {
             LOGGER.error("Unexpected error in FTP plugin", e);
+            if ("put".equalsIgnoreCase(action)) {
+                FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
+                rethrowControlFlowWithDisposition(e, disposition);
+                if (e instanceof FtpPluginException) {
+                    throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
+                }
+                throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(),
+                    new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
+            }
             throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
         }
     }
 
-    private Variable executeAction(FTPClient ftpClient, String action, String remotePath, String localPath, DynamicScopeContext context) throws IOException, InterruptedException, PluginException {
+    /**
+     * Preserves FTP effect evidence when a transport exception wraps cancellation.
+     *
+     * @param failure provider or transport failure
+     * @param disposition best-known outcome of the remote upload
+     * @throws InterruptedException when cancellation is present in the cause chain or thread state
+     */
+    static void rethrowControlFlowWithDisposition(final Throwable failure,
+            final FtpPluginException.TransferDisposition disposition) throws InterruptedException {
+        FtpPluginException evidence = new FtpPluginException(
+                "FTP PUT transfer disposition: " + disposition, disposition, null);
+        org.webharvest.exception.ScraperExecutionExitException executionExit =
+                findExecutionExitSignal(failure);
+        if (executionExit != null) {
+            executionExit.addSuppressed(evidence);
+            throw executionExit;
+        }
+        InterruptedException interruption = findInterruptionCause(failure);
+        if (interruption != null || Thread.currentThread().isInterrupted()) {
+            if (interruption == null) {
+                interruption = new InterruptedException("FTP operation interrupted");
+            }
+            interruption.addSuppressed(evidence);
+            Thread.currentThread().interrupt();
+            throw interruption;
+        }
+    }
+
+    private Variable executeAction(final FTPClient ftpClient, final String action, final String remotePath,
+            final String localPath, final DynamicScopeContext context,
+            final FtpPutTransferState putTransferState)
+            throws IOException, InterruptedException, PluginException {
         switch (action.toLowerCase(Locale.ROOT)) {
             case "get":
                 return handleFtpGet(ftpClient, remotePath, localPath, context);
             case "put":
-                return handleFtpPut(ftpClient, remotePath, localPath, context);
+                return handleFtpPut(ftpClient, remotePath, localPath, context, putTransferState);
             case "list":
                 return handleFtpList(ftpClient, remotePath, context);
             case "mkdir":
@@ -460,7 +512,9 @@ public class FtpPlugin extends AbstractPlugin {
         }
     }
 
-    private Variable handleFtpPut(FTPClient ftpClient, String remotePath, String localPath, DynamicScopeContext context) throws IOException, InterruptedException, PluginException {
+    private Variable handleFtpPut(final FTPClient ftpClient, final String remotePath, final String localPath,
+            final DynamicScopeContext context, final FtpPutTransferState transferState)
+            throws IOException, InterruptedException, PluginException {
         LOGGER.debug("FTP PUT - Remote: {}, Local: {}", remotePath, localPath);
         
         if (remotePath == null || remotePath.trim().isEmpty()) {
@@ -479,18 +533,23 @@ public class FtpPlugin extends AbstractPlugin {
             byte[] fileData = bodyContent.getBytes("UTF-8");
             ByteArrayInputStream stream = new ByteArrayInputStream(fileData);
             
+            transferState.markStarted();
             boolean success = ftpClient.storeFile(remotePath, stream);
             stream.close();
-            
+
             if (!success) {
-                throw new PluginException("Cannot store file \"" + remotePath + "\" to FTP server");
+                transferState.markFailed();
+                throw new FtpPluginException("Cannot store file \"" + remotePath + "\" to FTP server",
+                    FtpPluginException.TransferDisposition.FAILED, null);
             }
-            
+
+            transferState.markConfirmed();
             return EmptyVariable.INSTANCE;
-            
+
         } catch (IOException e) {
             LOGGER.error("FTP PUT operation failed", e);
-            throw new PluginException("FTP PUT operation failed: " + e.getMessage(), e);
+            FtpPluginException.TransferDisposition disposition = transferState.getDisposition();
+            throw new FtpPluginException("FTP PUT operation failed: " + e.getMessage(), disposition, e);
         }
     }
 
@@ -593,4 +652,31 @@ public class FtpPlugin extends AbstractPlugin {
             return template; // Return original if evaluation fails
         }
     }
+    /**
+     * Tracks the remote-effect state of the container PUT operation across
+     * connection setup, transfer execution and resource teardown.
+     */
+    private static final class FtpPutTransferState {
+        private boolean started;
+        private boolean confirmed;
+        private boolean failed;
+
+        private void markStarted() {
+            started = true;
+        }
+
+        private void markConfirmed() {
+            confirmed = true;
+        }
+
+        private void markFailed() {
+            failed = true;
+        }
+
+        private FtpPluginException.TransferDisposition getDisposition() {
+            return FtpPluginException.disposition(started, confirmed, failed);
+        }
+    }
+
+
 }

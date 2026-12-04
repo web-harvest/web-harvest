@@ -33,23 +33,65 @@
 
 package org.webharvest.plugin.ftp;
 
+import java.util.Objects;
 import org.webharvest.plugin.exceptions.PluginException;
 
 /**
  * Exception for FTP plugin operations.
- * 
+ *
  * @author Robert Bala
  * @since 2.1.0
  */
 public class FtpPluginException extends PluginException {
+
+    /** Preserves the serialized form of the legacy exception class. */
+    private static final long serialVersionUID = 8430032180204508113L;
+
+    /**
+     * Describes what is known about the remote effect of an FTP upload.
+     */
+    public enum TransferDisposition {
+        /** The upload command was not started. */
+        NOT_STARTED,
+        /** The upload command is currently in progress. */
+        IN_PROGRESS,
+        /**
+         * The server returned a successful transfer-completion reply. This confirms
+         * protocol completion, not any stronger storage durability guarantee.
+         */
+        CONFIRMED,
+        /**
+         * The server returned a negative transfer result. Partial remote content may
+         * still exist; this value does not imply rollback or retry safety.
+         */
+        FAILED,
+        /**
+         * The transfer started but no conclusive completion result was observed.
+         * The remote effect may or may not have been committed.
+         */
+        UNKNOWN
+    }
+
+    private final TransferDisposition transferDisposition;
+
+    static TransferDisposition disposition(final boolean started, final boolean confirmed, final boolean failed) {
+        if (confirmed) {
+            return TransferDisposition.CONFIRMED;
+        }
+        if (failed) {
+            return TransferDisposition.FAILED;
+        }
+        return started ? TransferDisposition.UNKNOWN : TransferDisposition.NOT_STARTED;
+    }
 
     /**
      * Creates an FTP plugin exception with a detail message.
      *
      * @param message description of the FTP operation failure
      */
-    public FtpPluginException(String message) {
+    public FtpPluginException(final String message) {
         super(message);
+        this.transferDisposition = null;
     }
 
     /**
@@ -57,8 +99,9 @@ public class FtpPluginException extends PluginException {
      *
      * @param cause underlying cause of the FTP operation failure
      */
-    public FtpPluginException(Throwable cause) {
+    public FtpPluginException(final Throwable cause) {
         super(cause);
+        this.transferDisposition = null;
     }
 
     /**
@@ -67,8 +110,31 @@ public class FtpPluginException extends PluginException {
      * @param message description of the FTP operation failure
      * @param cause underlying cause of the FTP operation failure
      */
-    public FtpPluginException(String message, Throwable cause) {
+    public FtpPluginException(final String message, final Throwable cause) {
         super(message, cause);
+        this.transferDisposition = null;
+    }
+
+    /**
+     * Creates an FTP plugin exception with an explicit upload outcome.
+     *
+     * @param message description of the FTP operation failure
+     * @param disposition known or uncertain remote upload disposition
+     * @param cause underlying transport or plugin failure, or {@code null}
+     * @throws NullPointerException if {@code disposition} is {@code null}
+     */
+    public FtpPluginException(final String message, final TransferDisposition disposition, final Throwable cause) {
+        super(message, cause);
+        this.transferDisposition = Objects.requireNonNull(disposition, "disposition");
+    }
+
+    /**
+     * Returns the remote upload disposition when this exception describes an upload.
+     *
+     * @return the upload disposition, or {@code null} for legacy non-upload exceptions
+     */
+    public TransferDisposition getTransferDisposition() {
+        return transferDisposition;
     }
 }
 

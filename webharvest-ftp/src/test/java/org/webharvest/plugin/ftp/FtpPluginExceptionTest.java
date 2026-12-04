@@ -41,6 +41,52 @@ public class FtpPluginExceptionTest {
     }
 
     @Test
+    public void testConstructorWithTransferDisposition() {
+        RuntimeException cause = new RuntimeException("Remote completion reply lost");
+        FtpPluginException exception = new FtpPluginException(
+            "FTP PUT outcome is unknown", FtpPluginException.TransferDisposition.UNKNOWN, cause);
+
+        assertEquals(exception.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+        assertSame(exception.getCause(), cause);
+    }
+
+    @Test
+    public void testSerialVersionUidRemainsCompatibleWithLegacyExceptionForm() {
+        assertEquals(java.io.ObjectStreamClass.lookup(FtpPluginException.class).getSerialVersionUID(),
+            8430032180204508113L);
+    }
+
+    @Test(expectedExceptions = NullPointerException.class)
+    public void testConstructorRejectsNullTransferDisposition() {
+        new FtpPluginException("FTP PUT outcome", null, null);
+    }
+
+    @Test
+    public void testTransferDispositionClassificationIsConservative() {
+        assertEquals(FtpPluginException.disposition(false, false, false),
+            FtpPluginException.TransferDisposition.NOT_STARTED);
+        assertEquals(FtpPluginException.disposition(true, false, false),
+            FtpPluginException.TransferDisposition.UNKNOWN);
+        assertEquals(FtpPluginException.disposition(false, true, false),
+            FtpPluginException.TransferDisposition.CONFIRMED);
+        assertEquals(FtpPluginException.disposition(true, false, true),
+            FtpPluginException.TransferDisposition.FAILED);
+        assertEquals(FtpPluginException.disposition(true, true, true),
+            FtpPluginException.TransferDisposition.CONFIRMED,
+            "A confirmed server completion remains authoritative after later cleanup failure");
+    }
+
+    @Test
+    public void testLegacyConstructorsHaveNoTransferDisposition() {
+        assertNull(new FtpPluginException("FTP failed").getTransferDisposition());
+        RuntimeException cause = new RuntimeException("FTP failed");
+        FtpPluginException wrapped = new FtpPluginException(cause);
+        assertNull(wrapped.getTransferDisposition());
+        assertEquals(wrapped.getMessage(), cause.toString(),
+            "The legacy cause constructor must retain Throwable's original message semantics");
+    }
+
+    @Test
     public void testConstructorWithNullMessage() {
         FtpPluginException exception = new FtpPluginException((String) null);
         

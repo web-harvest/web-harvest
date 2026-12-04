@@ -134,6 +134,12 @@ public class FtpPluginBehaviorTest {
         } catch (InterruptedException actual) {
             assertTrue(actual == interruption, "The original interruption must be preserved");
             assertTrue(Thread.currentThread().isInterrupted(), "The interrupt flag must be restored");
+            assertEquals(actual.getSuppressed().length, 1);
+            assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
+            assertEquals(((FtpPluginException) actual.getSuppressed()[0]).getTransferDisposition(),
+                FtpPluginException.TransferDisposition.NOT_STARTED);
+            assertNull(actual.getSuppressed()[0].getCause(),
+                "Suppressed disposition evidence must not create a circular cause reference");
         } finally {
             Thread.interrupted();
         }
@@ -152,6 +158,50 @@ public class FtpPluginBehaviorTest {
         } catch (InterruptedException actual) {
             assertTrue(actual == interruption, "The original interruption must be preserved");
             assertTrue(Thread.currentThread().isInterrupted(), "The interrupt flag must be restored");
+            assertEquals(actual.getSuppressed().length, 1);
+            assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
+            assertEquals(((FtpPluginException) actual.getSuppressed()[0]).getTransferDisposition(),
+                FtpPluginException.TransferDisposition.NOT_STARTED);
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void preservesDispositionWhenIOExceptionWrapsInterruption() throws Exception {
+        InterruptedException original = new InterruptedException("socket worker interrupted");
+        java.io.IOException transportFailure = new java.io.IOException("FTP data socket closed", original);
+
+        try {
+            FtpPlugin.rethrowControlFlowWithDisposition(
+                    transportFailure, FtpPluginException.TransferDisposition.UNKNOWN);
+            fail("Expected the wrapped interruption to propagate");
+        } catch (InterruptedException actual) {
+            assertTrue(actual == original, "The original interruption must be preserved");
+            assertTrue(Thread.currentThread().isInterrupted(), "The interrupt flag must be restored");
+            assertEquals(actual.getSuppressed().length, 1);
+            assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
+            FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
+            assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+            assertNull(evidence.getCause(), "Disposition evidence must not create a circular cause reference");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void preservesDispositionWhenOnlyThreadInterruptFlagIsSet() throws Exception {
+        Thread.currentThread().interrupt();
+        try {
+            FtpPlugin.rethrowControlFlowWithDisposition(
+                    new java.io.IOException("FTP data socket closed"),
+                    FtpPluginException.TransferDisposition.UNKNOWN);
+            fail("Expected the thread interruption to propagate");
+        } catch (InterruptedException actual) {
+            assertTrue(actual.getMessage().contains("FTP operation interrupted"));
+            assertEquals(actual.getSuppressed().length, 1);
+            FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
+            assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
         } finally {
             Thread.interrupted();
         }
@@ -254,6 +304,9 @@ public class FtpPluginBehaviorTest {
         plugin.initialize(configuration(containerProperties("put", "/missing/upload.txt", PASSWORD, true), "ftp"));
         RuntimeException failure = executeExpectingFailureAfterInitialization(plugin);
         assertTrue(causeMessages(failure).contains("Cannot store file"));
+        FtpPluginException ftpFailure = findFtpPluginException(failure);
+        assertNotNull(ftpFailure, "The FTP upload failure must expose its remote disposition");
+        assertEquals(ftpFailure.getTransferDisposition(), FtpPluginException.TransferDisposition.FAILED);
     }
 
     @Test
@@ -278,6 +331,21 @@ public class FtpPluginBehaviorTest {
         RuntimeException failure = executeExpectingFailure(plugin, configuration(properties, "ftp"));
 
         assertTrue(causeMessages(failure).contains("FTP operation failed"));
+    }
+
+    @Test
+    public void containerPutReportsConnectionFailureBeforeTransfer() throws Exception {
+        Map<String, String> properties = containerProperties("put", "/data/connection-failure.txt", PASSWORD, true);
+        properties.put("port", Integer.toString(stopServerAndGetClosedPort()));
+        FtpPlugin plugin = new BodyFtpPlugin(new NodeVariable(UPLOAD_CONTENT));
+        plugin.initialize(configuration(properties, "ftp"));
+
+        RuntimeException failure = executeExpectingFailureAfterInitialization(plugin);
+
+        assertTrue(hasCause(failure, ConnectException.class), causeMessages(failure));
+        FtpPluginException ftpFailure = findFtpPluginException(failure);
+        assertNotNull(ftpFailure, "A container connection failure must expose that upload was not started");
+        assertEquals(ftpFailure.getTransferDisposition(), FtpPluginException.TransferDisposition.NOT_STARTED);
     }
 
     @Test
@@ -446,6 +514,9 @@ public class FtpPluginBehaviorTest {
         RuntimeException failure = executeExpectingFailureAfterInitialization(plugin);
 
         assertTrue(hasCause(failure, ConnectException.class), causeMessages(failure));
+        FtpPluginException ftpFailure = findFtpPluginException(failure);
+        assertNotNull(ftpFailure, "A connection failure must expose that upload was not started");
+        assertEquals(ftpFailure.getTransferDisposition(), FtpPluginException.TransferDisposition.NOT_STARTED);
     }
 
     @Test
@@ -466,6 +537,9 @@ public class FtpPluginBehaviorTest {
         RuntimeException failure = executeExpectingFailureAfterInitialization(plugin);
 
         assertTrue(causeMessages(failure).contains("Failed to upload file"));
+        FtpPluginException ftpFailure = findFtpPluginException(failure);
+        assertNotNull(ftpFailure, "The standalone FTP upload failure must expose its remote disposition");
+        assertEquals(ftpFailure.getTransferDisposition(), FtpPluginException.TransferDisposition.FAILED);
     }
 
     private Variable executeContainer(String action, String remotePath, String password,
@@ -555,6 +629,17 @@ public class FtpPluginBehaviorTest {
         try (InputStream input = entry.createInputStream()) {
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    private FtpPluginException findFtpPluginException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof FtpPluginException) {
+                return (FtpPluginException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     private boolean hasCause(Throwable failure, Class<? extends Throwable> expectedType) {
