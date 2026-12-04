@@ -80,6 +80,14 @@ public class FtpPluginExceptionTest {
             FtpPluginException.TransferDisposition.NOT_STARTED);
         assertEquals(FtpPluginException.disposition(true, false, false),
             FtpPluginException.TransferDisposition.UNKNOWN);
+        assertEquals(FtpPluginException.externalDisposition(false, false, false),
+            ExternalEffectDisposition.NOT_STARTED);
+        assertEquals(FtpPluginException.externalDisposition(true, false, false),
+            ExternalEffectDisposition.UNKNOWN);
+        assertEquals(FtpPluginException.externalDisposition(true, true, false),
+            ExternalEffectDisposition.CONFIRMED);
+        assertEquals(FtpPluginException.externalDisposition(true, false, true),
+            ExternalEffectDisposition.FAILED);
         assertEquals(FtpPluginException.disposition(false, true, false),
             FtpPluginException.TransferDisposition.CONFIRMED);
         assertEquals(FtpPluginException.disposition(true, false, true),
