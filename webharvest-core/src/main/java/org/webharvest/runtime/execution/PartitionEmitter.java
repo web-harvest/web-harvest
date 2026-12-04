@@ -23,5 +23,5 @@ public interface PartitionEmitter<T> {
      * @param item output item to deliver
      * @throws Exception when the output handler fails or the emission is cancelled
      */
-    void emit(T item) throws Exception;
+    void emit(final T item) throws Exception;
 }
