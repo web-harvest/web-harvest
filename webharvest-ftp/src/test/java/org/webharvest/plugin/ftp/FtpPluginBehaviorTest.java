@@ -294,6 +294,21 @@ public class FtpPluginBehaviorTest {
     }
 
     @Test
+    public void containerPutReportsConnectionFailureBeforeTransfer() throws Exception {
+        Map<String, String> properties = containerProperties("put", "/data/connection-failure.txt", PASSWORD, true);
+        properties.put("port", Integer.toString(stopServerAndGetClosedPort()));
+        FtpPlugin plugin = new BodyFtpPlugin(new NodeVariable(UPLOAD_CONTENT));
+        plugin.initialize(configuration(properties, "ftp"));
+
+        RuntimeException failure = executeExpectingFailureAfterInitialization(plugin);
+
+        assertTrue(hasCause(failure, ConnectException.class), causeMessages(failure));
+        FtpPluginException ftpFailure = findFtpPluginException(failure);
+        assertNotNull(ftpFailure, "A container connection failure must expose that upload was not started");
+        assertEquals(ftpFailure.getTransferDisposition(), FtpPluginException.TransferDisposition.NOT_STARTED);
+    }
+
+    @Test
     public void containerRejectsUploadWithoutBody() throws Exception {
         RuntimeException failure = executeContainerExpectingFailure("put", "/data/empty.txt", PASSWORD);
 
