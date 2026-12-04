@@ -318,6 +318,82 @@ public class FilePluginWriteSafetyTest {
     }
 
     @Test
+    public void pluginReportsNotStartedWhenParentDirectoryIsMissing() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-not-started-");
+        Path target = directory.resolve("missing").resolve("result.bin");
+
+        try {
+            DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
+                    "file", "http://org.webharvest/schema/2.1/core", "file");
+            configuration.setProperty("path", target.toString());
+            configuration.setProperty("action", "write");
+            configuration.setProperty("type", "binary");
+
+            FilePlugin plugin = new FilePlugin();
+            plugin.initialize(configuration);
+
+            try {
+                plugin.execute(new ScraperContext());
+                fail("A write with a missing parent directory must fail");
+            } catch (RuntimeException expected) {
+                assertTrue(expected.getCause() instanceof ExternalEffectDispositionAware,
+                        "Preflight file failures must expose the shared disposition");
+                assertTrue(((ExternalEffectDispositionAware) expected.getCause())
+                                .getExternalEffectDisposition() == ExternalEffectDisposition.NOT_STARTED,
+                        "A preflight failure must report that the target write was not started");
+            }
+            assertTrue(!Files.exists(target.getParent()),
+                    "A preflight failure must not create missing parent directories");
+        } finally {
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    public void interruptedPluginReplacementReportsNotStarted() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-interrupted-plugin-");
+        Path target = directory.resolve("result.bin");
+        byte[] original = new byte[] {5, 4, 3};
+        Files.write(target, original);
+
+        try {
+            DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
+                    "file", "http://org.webharvest/schema/2.1/core", "file");
+            configuration.setProperty("path", target.toString());
+            configuration.setProperty("action", "write");
+            configuration.setProperty("type", "binary");
+
+            FilePlugin plugin = new FilePlugin();
+            plugin.initialize(configuration);
+
+            Thread.currentThread().interrupt();
+            try {
+                plugin.execute(new ScraperContext());
+                fail("An interrupted replacement must propagate cancellation");
+            } catch (InterruptedException expected) {
+                assertTrue(Thread.currentThread().isInterrupted(),
+                        "The interrupt flag must be restored by the plugin boundary");
+                assertTrue(expected.getSuppressed().length == 1,
+                        "Cancellation must carry one authoritative file-effect disposition");
+                assertTrue(expected.getSuppressed()[0] instanceof ExternalEffectDispositionAware,
+                        "Cancellation evidence must implement the shared disposition contract");
+                assertTrue(((ExternalEffectDispositionAware) expected.getSuppressed()[0])
+                                .getExternalEffectDisposition() == ExternalEffectDisposition.NOT_STARTED,
+                        "Cancellation before publication must report NOT_STARTED");
+            } finally {
+                Thread.interrupted();
+            }
+
+            assertTrue(Arrays.equals(original, Files.readAllBytes(target)),
+                    "Cancellation before publication must preserve the previous target");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     public void failedAtomicPublicationLeavesExistingDirectoryIntact() throws Exception {
         Path directory = Files.createTempDirectory("file-plugin-publish-failure-");
         Path targetDirectory = directory.resolve("target");
