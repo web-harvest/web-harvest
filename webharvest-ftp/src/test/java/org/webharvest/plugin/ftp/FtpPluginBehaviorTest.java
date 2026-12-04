@@ -459,6 +459,9 @@ public class FtpPluginBehaviorTest {
         RuntimeException failure = executeExpectingFailureAfterInitialization(plugin);
 
         assertTrue(hasCause(failure, ConnectException.class), causeMessages(failure));
+        FtpPluginException ftpFailure = findFtpPluginException(failure);
+        assertNotNull(ftpFailure, "A connection failure must expose that upload was not started");
+        assertEquals(ftpFailure.getTransferDisposition(), FtpPluginException.TransferDisposition.NOT_STARTED);
     }
 
     @Test
