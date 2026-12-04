@@ -72,7 +72,10 @@ The implementation must document:
 - whether an existing local binding with the same name is replaced;
 - whether a parent-scope binding is shadowed;
 - whether the value remains available after the HTTP processor completes;
-- how invalid or empty variable names are rejected.
+- how invalid or empty variable names are rejected;
+- what happens when the request fails before an HTTP response is received.
+
+Avoid stale metadata. If the configured name already contains metadata from an earlier request in the same scope, a later transport failure must not leave that earlier response looking like the result of the current request. The preferred behavior is to place an `EmptyVariable` in the current scope before starting the request, then replace it with immutable metadata only after an HTTP response is received. A transport failure therefore leaves the metadata binding empty. This behavior must be confirmed against the context's scope/exception semantics and covered by tests.
 
 No implicit global variable names are permitted.
 
@@ -142,6 +145,7 @@ Use the existing loopback `HttpServer` test pattern. No public Internet dependen
 - Binary response: metadata is available and the original binary body result remains byte-for-byte unchanged.
 - Cancellation during an in-flight request: existing interruption and resource-ownership behavior remains intact.
 - No `metadata-var`: existing body-only workflow behavior remains unchanged.
+- Reused metadata variable followed by a transport failure: stale prior response metadata is not visible as the current request's result.
 
 ## 8. Non-goals
 
