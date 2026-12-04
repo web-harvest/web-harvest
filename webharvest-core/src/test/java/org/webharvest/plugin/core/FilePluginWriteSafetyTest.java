@@ -302,8 +302,7 @@ public class FilePluginWriteSafetyTest {
                 FilePlugin.writeFileContent(target, replacement, false,
                         path -> Files.newOutputStream(path),
                         (temporary, destination) -> {
-                            Files.move(temporary, destination, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            Files.move(temporary, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                             throw new IOException("injected failure after atomic move committed");
                         });
                 fail("A post-publication transport-style failure must be surfaced");
