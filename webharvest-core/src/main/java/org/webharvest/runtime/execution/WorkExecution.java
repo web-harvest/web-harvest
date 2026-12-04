@@ -6,25 +6,36 @@ package org.webharvest.runtime.execution;
 
 import java.util.concurrent.CompletionStage;
 
-/** Handle for an admitted plan; cancellation request is distinct from worker exit. */
+/**
+ * Handle for an admitted plan. A cancellation request is distinct from physical
+ * worker exit and from resource cleanup.
+ */
 public interface WorkExecution<R> {
 
     /**
      * Requests cancellation of this plan.
      *
-     * @return true if this call initiated cancellation; false if already terminal or cancelling
+     * @return {@code true} when this call initiated cancellation; {@code false}
+     *         when already terminal or cancellation is already in progress
      */
     boolean requestCancellation();
 
     /**
-     * Returns the admitted concurrency ceiling after runtime/session limits are applied.
-     * The number of workers actively running may be lower at any moment.
+     * Returns the admitted concurrency ceiling after runtime and session limits are applied.
+     *
+     * @return effective maximum concurrent partition count; active workers may be fewer
      */
     int getEffectiveMaxConcurrentPartitions();
 
     /**
-     * Completes only after every admitted worker has exited or queued work has
-     * been positively removed before start. It does not mean resource close succeeded.
+     * Returns the terminal result stage.
+     *
+     * <p>The stage completes only after every admitted worker has physically exited
+     * and every queued partition has either started or been positively removed before
+     * start. Partition-scoped worker leases are released only after worker exit.
+     * Completion does not imply that owner/session resource close succeeded.</p>
+     *
+     * @return stage completed with exactly one terminal outcome per plan partition
      */
     CompletionStage<WorkResult<R>> completion();
 }
