@@ -34,6 +34,8 @@
 package org.webharvest.plugin.ftp;
 
 import java.util.Objects;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 import org.webharvest.plugin.exceptions.PluginException;
 
 /**
@@ -42,7 +44,7 @@ import org.webharvest.plugin.exceptions.PluginException;
  * @author Robert Bala
  * @since 2.1.0
  */
-public class FtpPluginException extends PluginException {
+public class FtpPluginException extends PluginException implements ExternalEffectDispositionAware {
 
     /** Preserves the serialized form of the legacy exception class. */
     private static final long serialVersionUID = 8430032180204508113L;
@@ -50,6 +52,7 @@ public class FtpPluginException extends PluginException {
     /**
      * Describes what is known about the remote effect of an FTP upload.
      */
+    @Deprecated
     public enum TransferDisposition {
         /** The upload command was not started. */
         NOT_STARTED,
@@ -73,6 +76,7 @@ public class FtpPluginException extends PluginException {
     }
 
     private final TransferDisposition transferDisposition;
+    private final ExternalEffectDisposition externalEffectDisposition;
 
     static TransferDisposition disposition(final boolean started, final boolean confirmed, final boolean failed) {
         if (confirmed) {
@@ -84,6 +88,11 @@ public class FtpPluginException extends PluginException {
         return started ? TransferDisposition.UNKNOWN : TransferDisposition.NOT_STARTED;
     }
 
+    static ExternalEffectDisposition externalDisposition(final boolean started,
+            final boolean confirmed, final boolean failed) {
+        return ExternalEffectDisposition.valueOf(disposition(started, confirmed, failed).name());
+    }
+
     /**
      * Creates an FTP plugin exception with a detail message.
      *
@@ -92,6 +101,7 @@ public class FtpPluginException extends PluginException {
     public FtpPluginException(final String message) {
         super(message);
         this.transferDisposition = null;
+        this.externalEffectDisposition = null;
     }
 
     /**
@@ -123,9 +133,34 @@ public class FtpPluginException extends PluginException {
      * @param cause underlying transport or plugin failure, or {@code null}
      * @throws NullPointerException if {@code disposition} is {@code null}
      */
+    @Deprecated
     public FtpPluginException(final String message, final TransferDisposition disposition, final Throwable cause) {
+        this(message, toExternalDisposition(disposition), cause, true);
+    }
+
+    private FtpPluginException(final String message, final ExternalEffectDisposition disposition,
+            final Throwable cause, final boolean sharedContract) {
         super(message, cause);
-        this.transferDisposition = Objects.requireNonNull(disposition, "disposition");
+        this.externalEffectDisposition = Objects.requireNonNull(disposition, "disposition");
+        this.transferDisposition = TransferDisposition.valueOf(disposition.name());
+    }
+
+    /**
+     * Creates an FTP plugin exception carrying the shared external-effect outcome.
+     *
+     * @param message description of the FTP operation failure
+     * @param disposition best-known outcome of the remote operation
+     * @param cause underlying transport or plugin failure, or {@code null}
+     * @return an exception exposing the shared disposition contract
+     * @throws NullPointerException if {@code disposition} is {@code null}
+     */
+    public static FtpPluginException withDisposition(final String message,
+            final ExternalEffectDisposition disposition, final Throwable cause) {
+        return new FtpPluginException(message, disposition, cause, true);
+    }
+
+    private static ExternalEffectDisposition toExternalDisposition(final TransferDisposition disposition) {
+        return ExternalEffectDisposition.valueOf(Objects.requireNonNull(disposition, "disposition").name());
     }
 
     /**
@@ -133,8 +168,22 @@ public class FtpPluginException extends PluginException {
      *
      * @return the upload disposition, or {@code null} for legacy non-upload exceptions
      */
+    @Deprecated
     public TransferDisposition getTransferDisposition() {
-        return transferDisposition;
+        return transferDisposition != null ? transferDisposition
+            : externalEffectDisposition == null ? null : TransferDisposition.valueOf(externalEffectDisposition.name());
+    }
+
+    /**
+     * Returns the shared external-effect outcome when this exception describes
+     * an externally visible operation.
+     *
+     * @return the shared disposition, or {@code null} when no disposition was recorded
+     */
+    @Override
+    public ExternalEffectDisposition getExternalEffectDisposition() {
+        return externalEffectDisposition != null ? externalEffectDisposition
+            : transferDisposition == null ? null : ExternalEffectDisposition.valueOf(transferDisposition.name());
     }
 }
 
