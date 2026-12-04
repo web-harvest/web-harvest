@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Immutable descriptor that combines a plugin's catalog identity and descriptive metadata
+ * Catalog descriptor that combines a plugin's identity and descriptive metadata
  * with its semantic constraints, UI hints, dependencies, and extension data.
  *
  * <p>Scalar and object fields are retained as supplied. Dependency and extension
