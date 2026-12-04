@@ -136,12 +136,12 @@ public abstract class AbstractPlugin implements Plugin {
             executionError = e;
             throw e;
         } catch (Exception e) {
-            ScraperExecutionExitException executionExit = findExecutionExitException(e);
+            ScraperExecutionExitException executionExit = findExecutionExitSignal(e);
             if (executionExit != null) {
                 executionError = executionExit;
                 throw executionExit;
             }
-            InterruptedException interruption = findInterruptedException(e);
+            InterruptedException interruption = findInterruptionCause(e);
             if (interruption != null || Thread.currentThread().isInterrupted()) {
                 if (interruption == null) {
                     interruption = new InterruptedException("Plugin execution interrupted");
