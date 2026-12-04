@@ -33,13 +33,33 @@
 
 package org.webharvest.runtime;
 
-
-// TODO Missing documentation
+/**
+ * Contract for executing a configured scraping flow within a per-execution
+ * {@link DynamicScopeContext}.
+ *
+ * <p>Implementations receive the dynamic context prepared by the harvester and
+ * perform the configured scraping work using that context. Execution failures
+ * may be propagated to the caller as unchecked exceptions.</p>
+ *
+ * @see ScrapingHarvester
+ * @see DynamicScopeContext
+ */
 public interface WebScraper {
 
-    // TODO Missing documentation
+    /**
+     * Executes the configured scraping flow in the supplied dynamic context.
+     *
+     * @param context dynamic scope context for this scraper execution
+     */
     void execute(DynamicScopeContext context);
 
+    /**
+     * Notifies legacy error listeners that scraper execution failed.
+     *
+     * @param e exception describing the execution failure
+     * @deprecated Retained for compatibility with legacy integrations. New code should use
+     *             the normal execution failure and exception-propagation path instead.
+     */
     @Deprecated
     void informListenersAboutError(Exception e);
 
