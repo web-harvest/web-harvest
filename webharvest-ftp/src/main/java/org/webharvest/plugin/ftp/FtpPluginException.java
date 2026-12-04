@@ -43,6 +43,9 @@ import org.webharvest.plugin.exceptions.PluginException;
  */
 public class FtpPluginException extends PluginException {
 
+    /** Preserves the serialized form of the legacy exception class. */
+    private static final long serialVersionUID = 8430032180204508113L;
+
     /**
      * Describes what is known about the remote effect of an FTP upload.
      */
