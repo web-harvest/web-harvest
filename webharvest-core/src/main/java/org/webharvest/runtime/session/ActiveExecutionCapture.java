@@ -9,8 +9,8 @@ import java.util.Deque;
 import java.util.Objects;
 
 import org.webharvest.definition.Config;
-import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.execution.ExecutionWorkAccess;
+import org.webharvest.runtime.resource.ExecutionResourceAccess;
 
 import com.google.common.eventbus.EventBus;
 
@@ -38,14 +38,14 @@ public final class ActiveExecutionCapture implements AutoCloseable {
     private final Thread ownerThread;
     private boolean closed;
 
-    private ActiveExecutionCapture(ExecutionOwner owner,
-                                   ExecutionDeadline deadline,
-                                   ExecutionResourceAccess resourceAccess,
-                                   ExecutionWorkAccess workAccess,
-                                   ChildExecutionAdmission admission,
-                                   Config config,
-                                   EventBus eventBus,
-                                   ScraperSession session) {
+    private ActiveExecutionCapture(final ExecutionOwner owner,
+                                   final ExecutionDeadline deadline,
+                                   final ExecutionResourceAccess resourceAccess,
+                                   final ExecutionWorkAccess workAccess,
+                                   final ChildExecutionAdmission admission,
+                                   final Config config,
+                                   final EventBus eventBus,
+                                   final ScraperSession session) {
         this.owner = Objects.requireNonNull(owner, "Owner cannot be null");
         this.deadline = Objects.requireNonNull(deadline, "Deadline cannot be null");
         this.resourceAccess = resourceAccess;
@@ -79,13 +79,13 @@ public final class ActiveExecutionCapture implements AutoCloseable {
      * @param session optional session for child contexts
      * @return installed binding that must be closed on the same thread
      */
-    public static ActiveExecutionCapture install(ExecutionOwner owner,
-                                                 ExecutionDeadline deadline,
-                                                 ExecutionResourceAccess resourceAccess,
-                                                 ChildExecutionAdmission admission,
-                                                 Config config,
-                                                 EventBus eventBus,
-                                                 ScraperSession session) {
+    public static ActiveExecutionCapture install(final ExecutionOwner owner,
+                                                 final ExecutionDeadline deadline,
+                                                 final ExecutionResourceAccess resourceAccess,
+                                                 final ChildExecutionAdmission admission,
+                                                 final Config config,
+                                                 final EventBus eventBus,
+                                                 final ScraperSession session) {
         return install(owner, deadline, resourceAccess, null, admission, config, eventBus, session);
     }
 
@@ -102,14 +102,14 @@ public final class ActiveExecutionCapture implements AutoCloseable {
      * @param session optional session for child contexts
      * @return installed binding that must be closed on the same thread
      */
-    public static ActiveExecutionCapture install(ExecutionOwner owner,
-                                                 ExecutionDeadline deadline,
-                                                 ExecutionResourceAccess resourceAccess,
-                                                 ExecutionWorkAccess workAccess,
-                                                 ChildExecutionAdmission admission,
-                                                 Config config,
-                                                 EventBus eventBus,
-                                                 ScraperSession session) {
+    public static ActiveExecutionCapture install(final ExecutionOwner owner,
+                                                 final ExecutionDeadline deadline,
+                                                 final ExecutionResourceAccess resourceAccess,
+                                                 final ExecutionWorkAccess workAccess,
+                                                 final ChildExecutionAdmission admission,
+                                                 final Config config,
+                                                 final EventBus eventBus,
+                                                 final ScraperSession session) {
         ActiveExecutionCapture binding = new ActiveExecutionCapture(
             owner, deadline, resourceAccess, workAccess, admission, config, eventBus, session);
         Deque<ActiveExecutionCapture> stack = CURRENT.get();
