@@ -222,7 +222,11 @@ public final class Stage1PluginDescriptor {
         return className;
     }
 
-    /** {@code true} only when catalog {@code extensions.schema} was present. */
+    /**
+     * Reports whether the catalog supplied {@code extensions.schema} as a map.
+     *
+     * @return {@code true} when a schema extension was present; otherwise {@code false}
+     */
     public boolean hasReliableSchema() {
         return reliableSchema;
     }
@@ -246,8 +250,10 @@ public final class Stage1PluginDescriptor {
     }
 
     /**
-     * Union of required and optional attribute names, plus names from
-     * {@link #getAttributeDefinitions()} when lists alone are incomplete.
+     * Returns the union of required and optional attribute names, plus names from
+     * {@link #getAttributeDefinitions()} when the lists alone are incomplete.
+     *
+     * @return unmodifiable set of known attribute names, preserving first-seen order
      */
     public Set<String> getKnownAttributeNames() {
         LinkedHashSet<String> names = new LinkedHashSet<>();
@@ -268,27 +274,53 @@ public final class Stage1PluginDescriptor {
         return attributeDefinitions;
     }
 
-    /** Local names as declared; namespace-unaware in today's catalog schema. */
+    /**
+     * Returns allowed child element names as namespace-unaware local names.
+     *
+     * <p>The list may combine schema-declared names with names supplied by catalog
+     * semantics; it is not a set of namespace-qualified identities.
+     *
+     * @return immutable allowed-child local-name list
+     */
     public List<String> getAllowedSubElements() {
         return allowedSubElements;
     }
 
-    /** Local names as declared; namespace-unaware in today's catalog schema. */
+    /**
+     * Returns required child element names as namespace-unaware local names.
+     *
+     * @return immutable required-child local-name list
+     */
     public List<String> getRequiredSubElements() {
         return requiredSubElements;
     }
 
-    /** Empty when schema is missing — do not invent. */
+    /**
+     * Returns the schema's body-content flag when one was supplied.
+     *
+     * @return body-content flag, or empty when the schema did not provide it
+     */
     public Optional<Boolean> getAllowsBody() {
         return allowsBody;
     }
 
-    /** Empty when schema is missing — do not invent. */
+    /**
+     * Returns the root-placement flag supplied by the schema or catalog semantics.
+     *
+     * @return root-placement flag, or empty when neither source supplied a value
+     */
     public Optional<Boolean> getCanAppearAtRoot() {
         return canAppearAtRoot;
     }
 
-    /** Local names as declared; namespace-unaware in today's catalog schema. */
+    /**
+     * Returns required parent names as namespace-unaware local names.
+     *
+     * <p>The list may be supplied by catalog semantics even when a schema extension
+     * is absent.
+     *
+     * @return immutable required-parent local-name list
+     */
     public List<String> getRequiredParents() {
         return requiredParents;
     }
