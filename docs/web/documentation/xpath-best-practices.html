@@ -6,9 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>XPath Best Practices - WebHarvest</title>
     <meta name="description"
-        content="Learn XPath best practices in WebHarvest: text extraction vs element selection, common pitfalls, and solutions with practical examples." />
+        content="Learn XPath best practices in WebHarvest, including text extraction, namespace-aware XML, RSS 2.0 and Atom feed examples." />
     <meta name="keywords"
-        content="xpath best practices, xpath text extraction, xpath tutorial, webharvest xpath, xpath /text(), xpath string()" />
+        content="xpath best practices, xpath text extraction, xpath tutorial, webharvest xpath, RSS 2.0, Atom feed, XML namespaces" />
     <link rel="stylesheet" href="../css/enterprise.css" />
     <link rel="stylesheet" href="../css/prism.css" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -373,6 +373,98 @@
     &lt;/body&gt;
 &lt;/loop&gt;</code></pre>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- RSS and Atom Feeds -->
+    <section class="container" id="rss-atom-feeds" style="margin-top: 6rem;">
+        <div class="section-header">
+            <h2>Pattern 5: RSS 2.0 and Atom Feeds</h2>
+            <p class="section-subtitle">Use the existing HTTP, XML and XPath processors</p>
+        </div>
+
+        <div style="max-width: 900px; margin: 2rem auto;">
+            <p style="font-size: 1.05rem; line-height: 1.7;">
+                RSS 2.0 and Atom are XML formats, so WebHarvest can extract their fields with the
+                existing <code>&lt;http&gt;</code>, <code>&lt;xml&gt;</code> and <code>&lt;xpath&gt;</code>
+                processors. No feed-specific parser is required for basic field extraction.
+            </p>
+
+            <h3>RSS 2.0: item titles</h3>
+            <p style="font-size: 1.05rem; line-height: 1.7;">
+                RSS 2.0 commonly uses unqualified elements. Select each item's title and use
+                <code>/text()</code> when the result should contain text rather than serialized XML nodes.
+            </p>
+            <div class="code-window">
+                <div class="window-header">
+                    <div class="window-controls">
+                        <span class="control red"></span>
+                        <span class="control yellow"></span>
+                        <span class="control green"></span>
+                    </div>
+                    <span class="window-title">rss-titles.xml</span>
+                </div>
+                <div class="window-content">
+                    <pre><code class="language-xml">&lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+    &lt;def var="rssFeedUrl" value="https://example.com/feed.xml"/&gt;
+    &lt;xpath expression="//*[local-name()='item']/*[local-name()='title']/text()"&gt;
+        &lt;xml&gt;
+            &lt;http url="${rssFeedUrl}"/&gt;
+        &lt;/xml&gt;
+    &lt;/xpath&gt;
+&lt;/config&gt;</code></pre>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 2rem;">Atom: namespace-aware entry extraction</h3>
+            <p style="font-size: 1.05rem; line-height: 1.7;">
+                Atom uses the namespace <code>http://www.w3.org/2005/Atom</code>, often as the default
+                namespace. Match both the local element name and its namespace URI. This avoids
+                depending on a prefix that may differ between feeds.
+            </p>
+            <div class="code-window">
+                <div class="window-header">
+                    <div class="window-controls">
+                        <span class="control red"></span>
+                        <span class="control yellow"></span>
+                        <span class="control green"></span>
+                    </div>
+                    <span class="window-title">atom-titles.xml</span>
+                </div>
+                <div class="window-content">
+                    <pre><code class="language-xml">&lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+    &lt;def var="atomFeedUrl" value="https://example.com/atom.xml"/&gt;
+    &lt;xpath expression="//*[local-name()='entry' and namespace-uri()='http://www.w3.org/2005/Atom']/*[local-name()='title' and namespace-uri()='http://www.w3.org/2005/Atom']/text()"&gt;
+        &lt;xml&gt;
+            &lt;http url="${atomFeedUrl}"/&gt;
+        &lt;/xml&gt;
+    &lt;/xpath&gt;
+&lt;/config&gt;</code></pre>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 2rem;">Extracting Atom links</h3>
+            <p style="font-size: 1.05rem; line-height: 1.7;">
+                Atom links are commonly represented by an <code>href</code> attribute rather than
+                element text. Select the attribute directly:
+            </p>
+            <div class="code-window">
+                <div class="window-content">
+                    <pre><code class="language-xml">&lt;def var="atomFeedUrl" value="https://example.com/atom.xml"/&gt;
+&lt;xpath expression="//*[local-name()='entry' and namespace-uri()='http://www.w3.org/2005/Atom']/*[local-name()='link' and namespace-uri()='http://www.w3.org/2005/Atom']/@href"&gt;
+    &lt;xml&gt;
+        &lt;http url="${atomFeedUrl}"/&gt;
+    &lt;/xml&gt;
+&lt;/xpath&gt;</code></pre>
+                </div>
+            </div>
+
+            <div class="note" style="margin-top: 2rem;">
+                <strong>Current capability boundary:</strong> These processors fetch and extract XML fields.
+                They do not provide feed autodiscovery, automatic polling, conditional ETag/Last-Modified
+                requests, Retry-After handling, date normalization, deduplication or event clustering.
+                Scheduling and persistent state belong to the hosting application.
             </div>
         </div>
     </section>
