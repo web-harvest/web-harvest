@@ -45,6 +45,7 @@ import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPFile;
 import org.apache.commons.net.ftp.FTPReply;
 import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
@@ -407,8 +408,8 @@ public class FtpPlugin extends AbstractPlugin {
             
         } catch (InterruptedException interrupted) {
             if ("put".equalsIgnoreCase(action)) {
-                FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
-                interrupted.addSuppressed(new FtpPluginException(
+                ExternalEffectDisposition disposition = putTransferState.getDisposition();
+                interrupted.addSuppressed(FtpPluginException.withDisposition(
                     "FTP PUT transfer disposition: " + disposition, disposition, null));
             }
             Thread.currentThread().interrupt();
@@ -416,22 +417,22 @@ public class FtpPlugin extends AbstractPlugin {
         } catch (IOException e) {
             LOGGER.error("FTP operation failed", e);
             if ("put".equalsIgnoreCase(action)) {
-                FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
+                ExternalEffectDisposition disposition = putTransferState.getDisposition();
                 rethrowControlFlowWithDisposition(e, disposition);
                 throw new RuntimeException("FTP operation failed: " + e.getMessage(),
-                    new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
+                    FtpPluginException.withDisposition("FTP PUT transfer disposition: " + disposition, disposition, e));
             }
             throw new RuntimeException("FTP operation failed: " + e.getMessage(), e);
         } catch (Exception e) {
             LOGGER.error("Unexpected error in FTP plugin", e);
             if ("put".equalsIgnoreCase(action)) {
-                FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
+                ExternalEffectDisposition disposition = putTransferState.getDisposition();
                 rethrowControlFlowWithDisposition(e, disposition);
                 if (e instanceof FtpPluginException) {
                     throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
                 }
                 throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(),
-                    new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
+                    FtpPluginException.withDisposition("FTP PUT transfer disposition: " + disposition, disposition, e));
             }
             throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
         }
@@ -445,8 +446,8 @@ public class FtpPlugin extends AbstractPlugin {
      * @throws InterruptedException when cancellation is present in the cause chain or thread state
      */
     static void rethrowControlFlowWithDisposition(final Throwable failure,
-            final FtpPluginException.TransferDisposition disposition) throws InterruptedException {
-        FtpPluginException evidence = new FtpPluginException(
+            final ExternalEffectDisposition disposition) throws InterruptedException {
+        FtpPluginException evidence = FtpPluginException.withDisposition(
                 "FTP PUT transfer disposition: " + disposition, disposition, null);
         org.webharvest.exception.ScraperExecutionExitException executionExit =
                 findExecutionExitSignal(failure);
@@ -539,8 +540,8 @@ public class FtpPlugin extends AbstractPlugin {
 
             if (!success) {
                 transferState.markFailed();
-                throw new FtpPluginException("Cannot store file \"" + remotePath + "\" to FTP server",
-                    FtpPluginException.TransferDisposition.FAILED, null);
+                throw FtpPluginException.withDisposition("Cannot store file \"" + remotePath + "\" to FTP server",
+                    ExternalEffectDisposition.FAILED, null);
             }
 
             transferState.markConfirmed();
@@ -548,8 +549,8 @@ public class FtpPlugin extends AbstractPlugin {
 
         } catch (IOException e) {
             LOGGER.error("FTP PUT operation failed", e);
-            FtpPluginException.TransferDisposition disposition = transferState.getDisposition();
-            throw new FtpPluginException("FTP PUT operation failed: " + e.getMessage(), disposition, e);
+            ExternalEffectDisposition disposition = transferState.getDisposition();
+            throw FtpPluginException.withDisposition("FTP PUT operation failed: " + e.getMessage(), disposition, e);
         }
     }
 
@@ -673,8 +674,8 @@ public class FtpPlugin extends AbstractPlugin {
             failed = true;
         }
 
-        private FtpPluginException.TransferDisposition getDisposition() {
-            return FtpPluginException.disposition(started, confirmed, failed);
+        private ExternalEffectDisposition getDisposition() {
+            return FtpPluginException.externalDisposition(started, confirmed, failed);
         }
     }
 
