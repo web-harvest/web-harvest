@@ -64,7 +64,7 @@ public class FeedXmlXPathCompatibilityTest {
         assertTrue(result.toString().contains("Example Atom"), result.toString());
         assertTrue(result.toString().contains("https://example.test/atom\""), result.toString());
         assertTrue(result.toString().contains("Atom headline"), result.toString());
-        assertTrue(result.toString().contains("https://example.test/atom\""), result.toString());
+        assertTrue(result.toString().contains("https://example.test/atom-story\""), result.toString());
         assertTrue(result.toString().contains("2026-12-04T08:00:00Z"), result.toString());
         assertTrue(result.toString().contains("Atom summary"), result.toString());
     }
