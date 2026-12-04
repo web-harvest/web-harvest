@@ -30,6 +30,9 @@ The following behavior was verified on `main` during the #570 audit:
 - Request headers are configurable, so a workflow can manually send `If-None-Match` or `If-Modified-Since`. It cannot currently read the returned validators through the `<http>` result and persist them for a later host-managed execution.
 - A 304 response therefore looks like an empty body to an ordinary workflow; the status is lost at the workflow boundary.
 - Response headers are currently represented as `Map<String, String>`; repeated values with the same header name are not preserved by the implementation.
+- `HttpServiceImpl.executeRequest()` receives the complete Apache `Header[]`, but currently copies it into a `HashMap<String, String>` with `put`; repeated values are therefore discarded before the `HttpResponse` reaches `HttpPlugin`.
+- `HttpResponseImpl.getHeaders()` returns its internal map directly; the current service response object is not an immutable public workflow value.
+- `JSRScriptEngineAdapter` currently unwraps every `Variable` via `getWrappedObject()`. The historical `ScriptingVariable` marker is not required for this adapter's conversion path.
 - Redirects are followed by the HTTP client, but final effective URI and redirect history are not exposed by the current response contract.
 
 These are current implementation facts, not claims about a proposed implementation.
@@ -100,10 +103,10 @@ The current `HttpResponse.getHeaders()` map is single-valued. HTTP permits repea
 
 Two compatible paths should be evaluated:
 
-1. Add an additive default method to the public `HttpResponse` interface for retrieving all values of a named header, with the current single-value behavior as the default fallback. The Apache-backed implementation can override it to preserve all received values.
+1. Add an additive default method such as `getHeaderValues(String name)` to the public `HttpResponse` interface. Its default implementation returns an empty list or a singleton list based on the existing `getHeader(name)` method, preserving compatibility for third-party implementations. The Apache-backed implementation must override it and retain all values from the original Apache `Header[]` before any map projection. Keep the existing `getHeaders()` and `getHeader(name)` methods and their legacy single-value behavior unchanged.
 2. Keep the existing service contract unchanged and explicitly limit V1 metadata to the current single-value map.
 
-Prefer option 1 if it can be implemented without breaking third-party `HttpResponse` implementations. Keep the existing `getHeaders()` and `getHeader(name)` methods for source and binary compatibility.
+Prefer option 1. The metadata DTO should expose immutable `Map<String, List<String>>` header data (or an equivalent immutable lookup API), with case-insensitive name lookup. Preserve the existing `getHeaders()` and `getHeader(name)` methods for source and binary compatibility; do not silently change their legacy single-value semantics.
 
 Header names are case-insensitive. The metadata contract must define normalized lookup behavior and retain raw values without parsing or rewriting them.
 
@@ -155,7 +158,7 @@ Use the existing loopback `HttpServer` test pattern. No public Internet dependen
 - 429 with Retry-After delta-seconds: raw header is visible; no automatic retry occurs.
 - 429 with Retry-After HTTP-date: raw header is visible; no automatic retry occurs.
 - 404 and 500: status and body are observable without changing current service-layer semantics.
-- Repeated response headers: all values are preserved if option 1 is selected; otherwise the V1 limitation is explicitly asserted.
+- Repeated response headers: the Apache-backed `HttpResponse.getHeaderValues(name)` and workflow metadata DTO preserve all values, while legacy `getHeader(name)` and `getHeaders()` retain their existing single-value behavior.
 - Sensitive response header fixture: metadata can be read explicitly by the workflow, but automatic diagnostics and `toString()` do not disclose the cookie/authentication value.
 - Redirect: final response metadata is visible; no final-URI guarantee is made unless that capability is separately implemented.
 - Binary response: metadata is available and the original binary body result remains byte-for-byte unchanged.
