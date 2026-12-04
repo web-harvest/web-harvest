@@ -57,8 +57,11 @@ import org.webharvest.runtime.variables.Variable;
  * 
  * <p>
  * The {@code <sleep>} processor pauses scraper execution for a specified time period.
- * This is essential for rate limiting, respecting robots.txt crawl delays, waiting for
- * dynamic content, retry backoff strategies, and avoiding server overload.
+ * This can be used as a workflow-level delay for a rate policy determined by the
+ * hosting application, for waiting for dynamic content, or for a manually configured
+ * retry backoff. It does not retrieve or interpret {@code robots.txt}, enforce
+ * {@code Crawl-delay}, inspect HTTP status codes, or coordinate request rates across
+ * workflows or hosts.
  * </p>
  * 
  * <h2>Usage Examples</h2>
@@ -106,6 +109,13 @@ import org.webharvest.runtime.variables.Variable;
  * &lt;/config&gt;
  * }</pre>
  * 
+ * <p>
+ * <strong>Policy boundary:</strong> A configured delay is only a timing primitive. The
+ * workflow or hosting application remains responsible for checking source policies,
+ * interpreting server feedback such as HTTP 429 and {@code Retry-After}, and coordinating
+ * requests when multiple executions access the same origin.
+ * </p>
+ *
  * <h3>Example 3: Respect rate limits</h3>
  * <pre>{@code
  * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
