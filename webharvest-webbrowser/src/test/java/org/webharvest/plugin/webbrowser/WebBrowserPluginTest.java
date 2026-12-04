@@ -78,7 +78,7 @@ public class WebBrowserPluginTest {
         WebBrowserPlugin.attachUnknownDispositionIfDispatched(tracker, interruption);
         WebBrowserPlugin.attachUnknownDispositionIfDispatched(tracker, interruption);
 
-        assertSame(interruption, interruption);
+        assertNull(interruption.getCause());
         assertEquals(interruption.getSuppressed().length, 1);
         assertTrue(interruption.getSuppressed()[0] instanceof ExternalEffectDispositionAware);
         assertEquals(((ExternalEffectDispositionAware) interruption.getSuppressed()[0])
