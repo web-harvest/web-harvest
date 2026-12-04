@@ -52,44 +52,58 @@ import java.util.Date;
 @SuppressWarnings({"UnusedDeclaration"})
 public class SystemUtilities {
 
+    /** Variable containing a line-feed character. */
     public static final Variable lf = new NodeVariable("\n");
+    /** Variable containing a horizontal-tab character. */
     public static final Variable tab = new NodeVariable("\t");
+    /** Variable containing a carriage-return character. */
     public static final Variable cr = new NodeVariable("\r");
+    /** Variable containing a single space character. */
     public static final Variable space = new NodeVariable(" ");
+    /** Variable containing a double-quote character. */
     public static final Variable quot = new NodeVariable("\"");
+    /** Variable containing a single-quote character. */
     public static final Variable apos = new NodeVariable("\'");
+    /** Variable containing a backspace character. */
     public static final Variable backspace = new NodeVariable("\b");
 
     private DynamicScopeContext context;
 
+    /**
+     * Creates utilities bound to the supplied scraper context.
+     *
+     * @param context context used for variable lookup and definition
+     */
     public SystemUtilities(DynamicScopeContext context) {
         this.context = context;
     }
 
     /**
-     * @param varName
-     * @return True if scraper's context contain not-null variable with specified name.
+     * Reports whether the named variable is defined in the current scraper context.
+     *
+     * @param varName name of the variable to look up
+     * @return {@code true} if the context contains a non-null variable with that name
      */
     public boolean isVariableDefined(String varName) {
         return context.getVar(varName) != null;
     }
 
     /**
-     * Returns variable from scraper context
+     * Returns the variable stored under the given name in the scraper context.
      *
-     * @param varName Name of the variable
+     * @param varName name of the variable to look up
+     * @return the variable, or {@code null} if it is not defined
      */
     public Variable getVar(String varName) {
         return context.getVar(varName);
     }
 
     /**
-     * Adds or/replaces variable in scraper's context. If overwrite is false
-     * and variable with specified name already exists, it won't be updated.
+     * Defines a variable in the scraper context, optionally replacing an existing value.
      *
-     * @param varName
-     * @param varValue
-     * @param overwrite
+     * @param varName name of the variable to define
+     * @param varValue value to convert to a WebHarvest variable
+     * @param overwrite {@code true} to replace an existing value; {@code false} to keep it
      */
     public void defineVariable(String varName, Object varValue, boolean overwrite) {
         if (overwrite || context.getVar(varName) == null) {
@@ -98,19 +112,22 @@ public class SystemUtilities {
     }
 
     /**
-     * Adds or/replaces variable in scraper's context.
+     * Defines or replaces a variable in the scraper context.
      *
-     * @param varName
-     * @param varValue
+     * @param varName name of the variable to define
+     * @param varValue value to convert to a WebHarvest variable
      */
     public void defineVariable(String varName, Object varValue) {
         defineVariable(varName, varValue, true);
     }
 
     /**
-     * Returns formatted date/time for specified format string.
+     * Returns the current date and time formatted with a {@link SimpleDateFormat} pattern.
      *
-     * @param format
+     * @param format date/time pattern, converted to a string before formatting
+     * @return current date and time formatted with the supplied pattern
+     * @throws BaseException if {@code format} is {@code null}
+     * @throws IllegalArgumentException if {@code format} is not a valid date/time pattern
      */
     public String datetime(Object format) {
         if (format != null) {
@@ -122,14 +139,18 @@ public class SystemUtilities {
     }
 
     /**
-     * Returns current date formatted as "yyyyMMdd".
+     * Returns the current date formatted as {@code yyyyMMdd}.
+     *
+     * @return current date in year-month-day digits without separators
      */
     public String date() {
         return datetime("yyyyMMdd");
     }
 
     /**
+     * Returns the current time formatted as {@code HHmmss}.
      *
+     * @return current time in hours, minutes, and seconds without separators
      */
     public String time() {
         return datetime("HHmmss");
@@ -138,6 +159,10 @@ public class SystemUtilities {
     /**
      * Escapes XML metacharacters (&amp;, &apos;, &quot;, &lt;, &gt;) using
      * their corresponding XML entity references.
+     *
+     * @param s value to convert to text and escape
+     * @return text with XML metacharacters replaced by entity references
+     * @throws BaseException if {@code s} is {@code null}
      */
     public String escapeXml(Object s) {
         if (s != null) {
@@ -148,9 +173,13 @@ public class SystemUtilities {
     }
 
     /**
-     * Calculates full URL for specified page URL and link
-     * which could be full, absolute or relative like there can
-     * be found in A or IMG tags.
+     * Resolves a link against the URL of the page that contains it.
+     * The link may be absolute or relative, as commonly found in {@code a} and {@code img} elements.
+     *
+     * @param pageUrl URL of the page containing the link
+     * @param link absolute or relative link to resolve
+     * @return resolved absolute URL
+     * @throws BaseException if {@code pageUrl} or {@code link} is {@code null}
      */
     public String fullUrl(Object pageUrl, Object link) {
         if (pageUrl != null && link != null) {
@@ -161,8 +190,12 @@ public class SystemUtilities {
     }
 
     /**
-     * @param path
-     * @return Filename for the full path
+     * Returns the final path component, using either slash style as a separator.
+     * A path ending in a separator produces an empty string.
+     *
+     * @param path path from which to extract the filename
+     * @return final path component, or the original path when it has no separator
+     * @throws NullPointerException if {@code path} is {@code null}
      */
     public String getFilename(String path) {
         int index = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
@@ -176,6 +209,12 @@ public class SystemUtilities {
         }
     }
 
+    /**
+     * Raises a user-level error with the supplied message.
+     *
+     * @param message message describing the error
+     * @throws UserException always, with {@code message} as its detail
+     */
     public void error(String message) {
         throw new UserException(message);
     }
@@ -184,6 +223,8 @@ public class SystemUtilities {
      * Returns the number of records processed in the current context.
      * This is a placeholder implementation that returns 0.
      * In a real implementation, this would track the actual number of processed records.
+     *
+     * @return always {@code 0} in the current implementation
      */
     public int recordCount() {
         // For now, return 0 as a placeholder
