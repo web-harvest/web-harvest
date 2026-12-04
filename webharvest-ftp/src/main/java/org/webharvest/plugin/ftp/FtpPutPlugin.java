@@ -276,7 +276,7 @@ public class FtpPutPlugin extends AbstractPlugin {
      * @throws RuntimeException if the FTP upload fails
      */
     @Override
-    protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
+    protected Variable doExecute(final DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
         
         String host = config.getProperty(HOST_ATT_NAME);
@@ -362,7 +362,7 @@ public class FtpPutPlugin extends AbstractPlugin {
         }
     }
 
-    private String getRuntimeCharset(DynamicScopeContext context) {
+    private String getRuntimeCharset(final DynamicScopeContext context) {
         String charset = context.getCharset();
         return charset == null || charset.trim().isEmpty()
                 ? StandardCharsets.UTF_8.name()
