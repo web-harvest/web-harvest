@@ -56,6 +56,11 @@ public class FtpPluginExceptionTest {
             8430032180204508113L);
     }
 
+    @Test(expectedExceptions = NullPointerException.class)
+    public void testConstructorRejectsNullTransferDisposition() {
+        new FtpPluginException("FTP PUT outcome", null, null);
+    }
+
     @Test
     public void testTransferDispositionClassificationIsConservative() {
         assertEquals(FtpPluginException.disposition(false, false, false),
