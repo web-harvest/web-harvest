@@ -252,6 +252,181 @@ public class FilePluginWriteSafetyTest {
     }
 
     @Test
+    public void appendOpenFailureReportsUnknownWhenProviderMayHaveCreatedTarget() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-append-open-failure-");
+        Path target = directory.resolve("result.bin");
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, new byte[] {1, 2}, true, path -> {
+                    Files.newOutputStream(path, StandardOpenOption.CREATE,
+                            StandardOpenOption.WRITE, StandardOpenOption.APPEND).close();
+                    throw new IOException("injected failure after append target creation");
+                });
+                fail("An append-open failure must propagate");
+            } catch (IOException expected) {
+                assertTrue(expected instanceof ExternalEffectDispositionAware);
+                assertTrue(((ExternalEffectDispositionAware) expected).getExternalEffectDisposition()
+                                == ExternalEffectDisposition.UNKNOWN,
+                        "The append target may have been created before open failed");
+            }
+            assertTrue(Files.exists(target), "The injected provider failure must leave the created target");
+            assertTrue(Files.size(target) == 0L, "The injected provider failure must leave an empty target");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    public void appendCloseFailureAfterSuccessfulWriteReportsUnknown() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-append-close-failure-");
+        Path target = directory.resolve("result.bin");
+        Files.write(target, new byte[] {1, 2});
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, new byte[] {3, 4}, true, path -> new OutputStream() {
+                    private final OutputStream delegate = Files.newOutputStream(path,
+                            StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+
+                    @Override
+                    public void write(int value) throws IOException {
+                        delegate.write(value);
+                    }
+
+                    @Override
+                    public void write(byte[] bytes, int offset, int length) throws IOException {
+                        delegate.write(bytes, offset, length);
+                    }
+
+                    @Override
+                    public void close() throws IOException {
+                        delegate.close();
+                        throw new IOException("injected close failure after successful append");
+                    }
+                });
+                fail("An append-close failure must propagate");
+            } catch (IOException expected) {
+                assertTrue(expected instanceof ExternalEffectDispositionAware);
+                assertTrue(((ExternalEffectDispositionAware) expected).getExternalEffectDisposition()
+                                == ExternalEffectDisposition.UNKNOWN,
+                        "A close failure leaves the final append outcome inconclusive");
+            }
+            assertTrue(Arrays.equals(new byte[] {1, 2, 3, 4}, Files.readAllBytes(target)),
+                    "The append may be fully present even when close reports failure");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    public void appendInterruptionFlagWithoutInterruptedIOExceptionPreservesUnknown() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-append-flag-interrupt-");
+        Path target = directory.resolve("result.bin");
+        Files.write(target, new byte[] {1, 2});
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, new byte[] {3, 4}, true, path -> new OutputStream() {
+                    private final OutputStream delegate = Files.newOutputStream(path,
+                            StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+
+                    @Override
+                    public void write(int value) throws IOException {
+                        delegate.write(value);
+                    }
+
+                    @Override
+                    public void write(byte[] bytes, int offset, int length) throws IOException {
+                        delegate.write(bytes, offset, 1);
+                        Thread.currentThread().interrupt();
+                        throw new IOException("provider failed after cancellation was requested");
+                    }
+
+                    @Override
+                    public void close() throws IOException {
+                        delegate.close();
+                    }
+                });
+                fail("A provider failure after cancellation must preserve interruption");
+            } catch (InterruptedException expected) {
+                assertTrue(Thread.currentThread().isInterrupted());
+                assertTrue(expected.getSuppressed().length == 1);
+                assertTrue(((ExternalEffectDispositionAware) expected.getSuppressed()[0])
+                                .getExternalEffectDisposition() == ExternalEffectDisposition.UNKNOWN);
+            } finally {
+                Thread.interrupted();
+            }
+            assertTrue(Arrays.equals(new byte[] {1, 2, 3}, Files.readAllBytes(target)));
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void appendRejectsMissingOutputFactoryBeforeOpeningTarget() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-append-null-factory-");
+        Path target = directory.resolve("result.bin");
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, new byte[] {1}, true, null);
+                fail("A null append output factory must be rejected");
+            } catch (IllegalArgumentException expected) {
+                assertTrue(expected.getMessage().contains("cannot be null"));
+            }
+            assertTrue(!Files.exists(target), "Rejecting the missing factory must not create the target");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test
+    public void existingEffectEvidenceIsNotReplacedByLaterFallback() {
+        InterruptedException controlFlow = new InterruptedException("cancelled");
+        controlFlow.addSuppressed(new TestDispositionException(ExternalEffectDisposition.UNKNOWN));
+
+        FilePlugin.addFileDispositionEvidence(controlFlow, ExternalEffectDisposition.NOT_STARTED);
+
+        assertTrue(controlFlow.getSuppressed().length == 1,
+                "The first concrete effect disposition must remain authoritative");
+        assertTrue(((ExternalEffectDispositionAware) controlFlow.getSuppressed()[0])
+                        .getExternalEffectDisposition() == ExternalEffectDisposition.UNKNOWN);
+    }
+
+    @Test
+    public void fallbackEvidenceIsAddedWhenExistingSuppressedEvidenceHasNoDisposition() {
+        InterruptedException controlFlow = new InterruptedException("cancelled");
+        controlFlow.addSuppressed(new TestDispositionException(null));
+
+        FilePlugin.addFileDispositionEvidence(controlFlow, ExternalEffectDisposition.NOT_STARTED);
+
+        assertTrue(controlFlow.getSuppressed().length == 2);
+        assertTrue(((ExternalEffectDispositionAware) controlFlow.getSuppressed()[1])
+                        .getExternalEffectDisposition() == ExternalEffectDisposition.NOT_STARTED);
+    }
+
+    private static final class TestDispositionException extends RuntimeException
+            implements ExternalEffectDispositionAware {
+        private static final long serialVersionUID = 1L;
+        private final ExternalEffectDisposition disposition;
+
+        private TestDispositionException(ExternalEffectDisposition disposition) {
+            this.disposition = disposition;
+        }
+
+        @Override
+        public ExternalEffectDisposition getExternalEffectDisposition() {
+            return disposition;
+        }
+    }
+
+    @Test
     public void writeDoesNotCreateMissingParentDirectories() throws Exception {
         Path directory = Files.createTempDirectory("file-plugin-missing-parent-");
         Path missingParent = directory.resolve("missing").resolve("nested");
