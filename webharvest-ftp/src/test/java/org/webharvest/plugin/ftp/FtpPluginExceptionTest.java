@@ -51,6 +51,21 @@ public class FtpPluginExceptionTest {
     }
 
     @Test
+    public void testTransferDispositionClassificationIsConservative() {
+        assertEquals(FtpPluginException.disposition(false, false, false),
+            FtpPluginException.TransferDisposition.NOT_STARTED);
+        assertEquals(FtpPluginException.disposition(true, false, false),
+            FtpPluginException.TransferDisposition.UNKNOWN);
+        assertEquals(FtpPluginException.disposition(false, true, false),
+            FtpPluginException.TransferDisposition.CONFIRMED);
+        assertEquals(FtpPluginException.disposition(true, false, true),
+            FtpPluginException.TransferDisposition.FAILED);
+        assertEquals(FtpPluginException.disposition(true, true, true),
+            FtpPluginException.TransferDisposition.CONFIRMED,
+            "A confirmed server completion remains authoritative after later cleanup failure");
+    }
+
+    @Test
     public void testLegacyConstructorsHaveNoTransferDisposition() {
         assertNull(new FtpPluginException("FTP failed").getTransferDisposition());
         assertNull(new FtpPluginException(new RuntimeException("FTP failed")).getTransferDisposition());
