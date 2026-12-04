@@ -296,6 +296,7 @@ public class WebHarvestSettings {
      * Sets the working directory property.
      *
      * @param workDir working directory to store
+     * @throws NullPointerException if {@code workDir} is {@code null}
      */
     public void setWorkDir(String workDir) {
         properties.setProperty("workdir", workDir);
@@ -303,6 +304,9 @@ public class WebHarvestSettings {
     
     /**
      * Sets the debug property using the supplied Boolean value.
+     *
+     * <p>A {@code null} value is stored as the literal string {@code "null"};
+     * {@link #getDebug()} subsequently interprets that value as {@code false}.</p>
      *
      * @param debug whether debug logging is enabled
      */
