@@ -467,6 +467,9 @@ public class FtpPlugin extends AbstractPlugin {
             throw new PluginException("Remote path is required for FTP PUT operation");
         }
         
+        boolean transferStarted = false;
+        boolean transferConfirmed = false;
+        boolean transferFailed = false;
         try {
             // Get body content for file data
             Variable bodyVariable = executeBody(context);
