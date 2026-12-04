@@ -289,8 +289,9 @@ public class FilePluginWriteSafetyTest {
             Files.deleteIfExists(directory);
         }
     }
+
     @Test
-    public void ambiguousAtomicPublicationReportsUnknownEvenWhenMoveCommitted() throws Exception {
+    public void ambiguousPublicationReportsUnknownEvenWhenMoveCommitted() throws Exception {
         Path directory = Files.createTempDirectory("file-plugin-ambiguous-publish-");
         Path target = directory.resolve("result.bin");
         byte[] original = new byte[] {1, 2, 3};
@@ -303,7 +304,7 @@ public class FilePluginWriteSafetyTest {
                         path -> Files.newOutputStream(path),
                         (temporary, destination) -> {
                             Files.move(temporary, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                            throw new IOException("injected failure after atomic move committed");
+                            throw new IOException("injected failure after publication committed");
                         });
                 fail("A post-publication transport-style failure must be surfaced");
             } catch (IOException expected) {
