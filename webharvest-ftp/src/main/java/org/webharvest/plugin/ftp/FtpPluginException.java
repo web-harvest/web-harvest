@@ -77,7 +77,8 @@ public class FtpPluginException extends PluginException {
      * @param message description of the FTP operation failure
      */
     public FtpPluginException(String message) {
-        this(message, null, null);
+        super(message);
+        this.transferDisposition = null;
     }
 
     /**
@@ -86,7 +87,8 @@ public class FtpPluginException extends PluginException {
      * @param cause underlying cause of the FTP operation failure
      */
     public FtpPluginException(Throwable cause) {
-        this(cause == null ? null : cause.getMessage(), null, cause);
+        super(cause);
+        this.transferDisposition = null;
     }
 
     /**
@@ -96,7 +98,8 @@ public class FtpPluginException extends PluginException {
      * @param cause underlying cause of the FTP operation failure
      */
     public FtpPluginException(String message, Throwable cause) {
-        this(message, null, cause);
+        super(message, cause);
+        this.transferDisposition = null;
     }
 
     /**
