@@ -44,7 +44,12 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * List variable - String wrapper.
+ * A variable backed by an ordered list of other variables.
+ *
+ * <p>The default string representation joins non-empty element values with line feeds.
+ * The list accessors and iterators expose the backing list; mutating it directly does not
+ * invalidate the cached string representation. Use {@link #addVariable(Variable)} for
+ * cache-aware additions.</p>
  */
 public class ListVariable extends Variable implements Iterable {
 
@@ -52,10 +57,18 @@ public class ListVariable extends Variable implements Iterable {
 
     private String cachedStringRepresentation = null;
 
+    /** Creates an empty list variable. */
     public ListVariable() {
         this.list = new ArrayList<Variable>();
     }
 
+    /**
+     * Creates a list variable from the supplied values.
+     * Existing {@link Variable} instances are retained; other values are wrapped in
+     * {@link NodeVariable}. Empty values are omitted, and a {@code null} iterable is treated as empty.
+     *
+     * @param list source values to wrap
+     */
     public ListVariable(Iterable list) {
         this.list = new ArrayList<Variable>();
 
@@ -69,6 +82,12 @@ public class ListVariable extends Variable implements Iterable {
         }
     }
 
+    /**
+     * Returns the non-empty element values joined with line-feed characters.
+     * The computed representation is cached until {@link #addVariable(Variable)} is called.
+     *
+     * @return joined string representation of the list
+     */
     public String toString() {
         if (cachedStringRepresentation == null) {
             StringBuilder buffer = new StringBuilder();
@@ -86,6 +105,14 @@ public class ListVariable extends Variable implements Iterable {
         return cachedStringRepresentation;
     }
 
+    /**
+     * Returns the non-empty element values joined with the supplied delimiter.
+     * Each element is converted using the requested charset.
+     *
+     * @param charset charset used when converting each element
+     * @param delimiter separator inserted between non-empty element values
+     * @return joined string representation of the list
+     */
     public String toString(String charset, String delimiter) {
         final StringBuilder buffer = new StringBuilder();
         for (Variable var : list) {
@@ -100,10 +127,24 @@ public class ListVariable extends Variable implements Iterable {
         return buffer.toString();
     }
 
+    /**
+     * Returns the non-empty element values joined with line feeds using the requested charset.
+     *
+     * @param charset charset used when converting each element
+     * @return joined string representation of the list
+     */
     public String toString(String charset) {
         return toString(charset, "\n");
     }
 
+    /**
+     * Concatenates the binary representation of each element without adding separators.
+     * A {@code null} charset delegates to each element's default binary conversion.
+     *
+     * @param charset charset used for elements that support charset-specific conversion,
+     *                or {@code null} for their default conversion
+     * @return concatenated element bytes
+     */
     public byte[] toBinary(String charset) {
         final ByteArrayOutputStream baos = new ByteArrayOutputStream();
         for (Variable currVar : list) {
@@ -116,14 +157,30 @@ public class ListVariable extends Variable implements Iterable {
         return baos.toByteArray();
     }
 
+    /**
+     * Concatenates the default binary representation of each element without separators.
+     *
+     * @return concatenated element bytes
+     */
     public byte[] toBinary() {
         return toBinary(null);
     }
 
+    /**
+     * Returns the mutable backing list of variables.
+     * Direct modifications do not invalidate the cached string representation.
+     *
+     * @return backing list
+     */
     public List<Variable> toList() {
         return list;
     }
 
+    /**
+     * Reports whether every variable in the list has an empty value.
+     *
+     * @return {@code true} when the list is empty or all contained variables are empty
+     */
     public boolean isEmpty() {
         for (Variable var : list) {
             if (!var.isEmpty()) {
@@ -133,6 +190,13 @@ public class ListVariable extends Variable implements Iterable {
         return true;
     }
 
+    /**
+     * Adds a variable and invalidates the cached string representation.
+     * A nested {@link ListVariable} is flattened into this list; {@code null} is stored as
+     * {@link EmptyVariable#INSTANCE}.
+     *
+     * @param variable variable to append, or {@code null} to append an empty value
+     */
     public void addVariable(Variable variable) {
         // in order string value needs to be recached
         cachedStringRepresentation = null;
@@ -144,14 +208,22 @@ public class ListVariable extends Variable implements Iterable {
         }
     }
 
+    /**
+     * Returns the mutable backing collection of variables.
+     * Direct modifications do not invalidate the cached string representation.
+     *
+     * @return backing collection
+     */
     public Collection<Variable> getList() {
         return this.list;
     }
 
     /**
-     * Checks if list contains specified object's string representation
+     * Checks whether an element has the same string representation as the supplied object.
      *
-     * @param item
+     * @param item object whose string representation is searched for
+     * @return {@code true} if an element has the same string representation
+     * @throws NullPointerException if {@code item} is {@code null}
      */
     public boolean contains(Object item) {
         final String itemAsString = item.toString();
@@ -163,18 +235,33 @@ public class ListVariable extends Variable implements Iterable {
         return false;
     }
 
+    /**
+     * Returns the mutable backing list as the wrapped object.
+     * Direct modifications do not invalidate the cached string representation.
+     *
+     * @return backing list
+     */
     public Object getWrappedObject() {
         return this.list;
     }
 
+    /** {@inheritDoc} */
     @Override public Iterator toIterator() {
         return list.iterator();
     }
 
+    /**
+     * Returns the variable at the specified zero-based position.
+     *
+     * @param index zero-based element position
+     * @return variable at {@code index}
+     * @throws IndexOutOfBoundsException if {@code index} is outside the list bounds
+     */
     public Variable get(int index) {
         return list.get(index);
     }
 
+    /** {@inheritDoc} */
     @Override
     public Iterator iterator() {
         return list.iterator();
