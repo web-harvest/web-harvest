@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -34,6 +35,15 @@ public class HttpServiceRedirectContractTest {
             exchange.getResponseHeaders().set("Location", "/final");
             exchange.sendResponseHeaders(302, -1);
             exchange.close();
+        });
+        server.createContext("/repeated-headers", exchange -> {
+            exchange.getResponseHeaders().add("X-Repeat", "first");
+            exchange.getResponseHeaders().add("X-Repeat", "second");
+            byte[] body = "headers".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                output.write(body);
+            }
         });
         server.createContext("/final", exchange -> {
             finalRequestCount.incrementAndGet();
@@ -98,6 +108,18 @@ public class HttpServiceRedirectContractTest {
             assertEquals(response.getStatusCode(), 200);
             assertNull(finalApiKey.get());
             assertEquals(finalRequestCount.get(), 1);
+        }
+    }
+
+    @Test
+    public void preservesRepeatedResponseHeaderValuesWithoutChangingLegacySingleValueAccess() throws Exception {
+        try (HttpServiceImpl service = new HttpServiceImpl(false)) {
+            HttpResponse response = service.get(baseUrl + "/repeated-headers", Map.of());
+            assertEquals(response.getStatusCode(), 200);
+            assertEquals(response.getHeaderValues("x-repeat"), List.of("first", "second"));
+            assertEquals(response.getHeader("X-Repeat"), "second");
+            HttpResponseMetadata metadata = HttpResponseMetadata.from(response);
+            assertEquals(metadata.getHeaderValues("X-REPEAT"), List.of("first", "second"));
         }
     }
 }
