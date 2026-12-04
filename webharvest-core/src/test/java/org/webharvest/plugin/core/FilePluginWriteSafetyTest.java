@@ -11,10 +11,14 @@ import java.util.Arrays;
 import java.util.Set;
 
 import org.testng.annotations.Test;
+import org.webharvest.exception.FileEffectException;
 import org.webharvest.exception.FileException;
 import org.webharvest.plugin.DefaultPluginConfiguration;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 import org.webharvest.runtime.ScraperContext;
 
+import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
@@ -95,6 +99,8 @@ public class FilePluginWriteSafetyTest {
             } catch (IOException expected) {
                 assertTrue(expected.getMessage().contains("injected failure"),
                         "The original append I/O failure must remain visible");
+                assertEquals(findDisposition(expected), ExternalEffectDisposition.FAILED,
+                        "A failed append may already have written a prefix");
             }
 
             assertTrue(Arrays.equals(new byte[] {1, 2, 3}, Files.readAllBytes(target)),
@@ -115,6 +121,8 @@ public class FilePluginWriteSafetyTest {
                 FilePlugin.writeFileContent(target, new byte[] {1, 2, 3}, false);
                 fail("A missing parent directory must retain the legacy failure behavior");
             } catch (java.nio.file.NoSuchFileException expected) {
+                assertEquals(findDisposition(expected), ExternalEffectDisposition.NOT_STARTED,
+                        "A missing parent prevents the target write from starting");
                 assertTrue(!Files.exists(missingParent),
                         "A failed write must not create missing parent directories");
             }
@@ -136,7 +144,8 @@ public class FilePluginWriteSafetyTest {
                 FilePlugin.writeFileContent(target, new byte[] {1, 1, 1}, false);
                 fail("Expected interruption before replacement");
             } catch (InterruptedException expected) {
-                // Expected: replacement must not begin when cancellation is already visible.
+                assertEquals(findDisposition(expected), ExternalEffectDisposition.NOT_STARTED,
+                        "Cancellation before publication must not claim a target effect");
             } finally {
                 Thread.interrupted();
             }
@@ -235,9 +244,13 @@ public class FilePluginWriteSafetyTest {
                 plugin.execute(new ScraperContext());
                 fail("A failed write must not be reported as EmptyVariable success");
             } catch (RuntimeException expected) {
-                assertTrue(expected.getCause() instanceof FileException,
-                        "The plugin execution boundary must preserve the file failure as its cause");
-                assertTrue(expected.getCause().getMessage().contains("Failed to write file"),
+                assertTrue(expected.getCause() instanceof FileEffectException,
+                        "The plugin execution boundary must preserve the file effect failure as its cause");
+                FileEffectException fileFailure = (FileEffectException) expected.getCause();
+                assertTrue(fileFailure.getExternalEffectDisposition() == ExternalEffectDisposition.UNKNOWN
+                                || fileFailure.getExternalEffectDisposition() == ExternalEffectDisposition.FAILED,
+                        "A failed target publication must expose its best-known outcome");
+                assertTrue(fileFailure.getMessage().contains("Failed to write file"),
                         "The cause must identify the failed write");
             }
 
@@ -260,7 +273,10 @@ public class FilePluginWriteSafetyTest {
                 FilePlugin.writeFileContent(targetDirectory, new byte[] {1, 2, 3}, false);
                 fail("Replacing a directory with a file must fail");
             } catch (IOException expected) {
-                // The staged file must not replace or damage the existing directory.
+                ExternalEffectDisposition disposition = findDisposition(expected);
+                assertTrue(disposition == ExternalEffectDisposition.UNKNOWN
+                                || disposition == ExternalEffectDisposition.FAILED,
+                        "A failed publication must report either an explicit failure or an ambiguous outcome");
             }
 
             assertTrue(Files.isDirectory(targetDirectory),
@@ -274,4 +290,45 @@ public class FilePluginWriteSafetyTest {
             Files.deleteIfExists(directory);
         }
     }
+    @Test
+    public void ambiguousAtomicPublicationReportsUnknownEvenWhenMoveCommitted() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-ambiguous-publish-");
+        Path target = directory.resolve("result.bin");
+        byte[] original = new byte[] {1, 2, 3};
+        byte[] replacement = new byte[] {9, 8, 7};
+        Files.write(target, original);
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, replacement, false,
+                        path -> Files.newOutputStream(path),
+                        (temporary, destination) -> {
+                            Files.move(temporary, destination, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            throw new IOException("injected failure after atomic move committed");
+                        });
+                fail("A post-publication transport-style failure must be surfaced");
+            } catch (IOException expected) {
+                assertEquals(findDisposition(expected), ExternalEffectDisposition.UNKNOWN,
+                        "The move may have committed even though the provider reported failure");
+            }
+
+            assertTrue(Arrays.equals(replacement, Files.readAllBytes(target)),
+                    "The test must prove that publication committed before the failure was observed");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    private static ExternalEffectDisposition findDisposition(Throwable failure) {
+        for (Throwable suppressed : failure.getSuppressed()) {
+            if (suppressed instanceof ExternalEffectDispositionAware) {
+                return ((ExternalEffectDispositionAware) suppressed).getExternalEffectDisposition();
+            }
+        }
+        return null;
+    }
+
+
 }
