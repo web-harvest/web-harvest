@@ -259,9 +259,6 @@ public class HttpPlugin extends AbstractPlugin {
                 if (responseVariableName.isEmpty()) {
                     throw new IllegalArgumentException("HTTP response-var must be a non-blank variable name");
                 }
-                // Clear any earlier value in this scope before dispatch so a failed
-                // request cannot leave stale response metadata visible as current.
-                context.setLocalVar(responseVariableName, EmptyVariable.INSTANCE);
             }
 
             String urlTemplate = getConfiguration().getProperty("url");
@@ -312,6 +309,13 @@ public class HttpPlugin extends AbstractPlugin {
             }
             if (timeoutMillis <= 0) {
                 throw new IllegalArgumentException("HTTP timeout must be a positive integer in milliseconds");
+            }
+
+            // Clear any earlier value only after request inputs have been
+            // evaluated, but before dispatch, so transport failure cannot leave
+            // stale response metadata visible as the current result.
+            if (responseVariableName != null) {
+                context.setLocalVar(responseVariableName, EmptyVariable.INSTANCE);
             }
 
             // Only a service-managed execution can lend the HTTP provider an
