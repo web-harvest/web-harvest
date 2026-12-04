@@ -40,13 +40,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import org.webharvest.plugin.ExternalEffectDisposition;
 
 import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPFile;
 import org.apache.commons.net.ftp.FTPReply;
 import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
