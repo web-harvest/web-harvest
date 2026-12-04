@@ -129,12 +129,20 @@ public final class RuntimeTerminationReport {
         return executorTerminated;
     }
 
-    /** True when the service-owned timeout and escalation scheduler has terminated. */
+    /**
+     * Reports whether the service-owned timeout and escalation scheduler has terminated.
+     *
+     * @return {@code true} when the timeout scheduler has terminated
+     */
     public boolean isTimeoutSchedulerTerminated() {
         return timeoutSchedulerTerminated;
     }
 
-    /** True when the service-owned resource-abort dispatcher has terminated. */
+    /**
+     * Reports whether the service-owned resource-abort dispatcher has terminated.
+     *
+     * @return {@code true} when the resource-abort dispatcher has terminated
+     */
     public boolean isResourceAbortExecutorTerminated() {
         return resourceAbortExecutorTerminated;
     }
@@ -256,7 +264,6 @@ public final class RuntimeTerminationReport {
         return sessions;
     }
 
-    /** True when every shutdown stage reached a terminal outcome, successful or failed. */
     /**
      * Reports whether every shutdown stage reached a terminal outcome, whether successful or failed.
      *
@@ -266,7 +273,6 @@ public final class RuntimeTerminationReport {
         return complete;
     }
 
-    /** True only when shutdown completed and every retirement stage succeeded. */
     /**
      * Reports whether shutdown completed and every retirement stage succeeded.
      *
@@ -276,7 +282,10 @@ public final class RuntimeTerminationReport {
         return successful;
     }
 
-    /** Immutable session-level execution and resource-drain snapshot. */
+    /**
+     * Immutable session-level execution and resource-drain snapshot captured by a
+     * {@link RuntimeTerminationReport}.
+     */
     public static final class SessionSnapshot {
         private final String sessionId;
         private final String status;
@@ -308,92 +317,92 @@ public final class RuntimeTerminationReport {
         }
 
         /**
-     * Returns the identifier of the session represented by this snapshot.
-     *
-     * @return session identifier
-     */
-    public String getSessionId() {
+         * Returns the identifier of the session represented by this snapshot.
+         *
+         * @return session identifier
+         */
+        public String getSessionId() {
             return sessionId;
         }
 
         /**
-     * Returns the session status name captured when the report was assembled.
-     *
-     * @return session status name
-     */
-    public String getStatus() {
+         * Returns the session status name captured when the report was assembled.
+         *
+         * @return session status name
+         */
+        public String getStatus() {
             return status;
         }
 
         /**
-     * Reports whether the session was backed by an execution-tracked session implementation.
-     *
-     * @return {@code true} when execution lifecycle details are available
-     */
-    public boolean isExecutionTracked() {
+         * Reports whether the session was backed by an execution-tracked session implementation.
+         *
+         * @return {@code true} when execution lifecycle details are available
+         */
+        public boolean isExecutionTracked() {
             return executionTracked;
         }
 
         /**
-     * Returns the owner assigned to the session execution, when execution tracking is available.
-     *
-     * @return execution owner, or {@code null} when execution is not tracked
-     */
-    public ExecutionOwner getExecutionOwner() {
+         * Returns the owner assigned to the session execution, when execution tracking is available.
+         *
+         * @return execution owner, or {@code null} when execution is not tracked
+         */
+        public ExecutionOwner getExecutionOwner() {
             return executionOwner;
         }
 
         /**
-     * Returns the execution state name captured for the session.
-     *
-     * @return execution state name, or {@code null} when execution is not tracked
-     */
-    public String getExecutionState() {
+         * Returns the execution state name captured for the session.
+         *
+         * @return execution state name, or {@code null} when execution is not tracked
+         */
+        public String getExecutionState() {
             return executionState;
         }
 
         /**
-     * Returns the termination disposition name captured for the session.
-     *
-     * @return termination disposition name, or {@code null} when execution is not tracked
-     */
-    public String getTerminationDisposition() {
+         * Returns the termination disposition name captured for the session.
+         *
+         * @return termination disposition name, or {@code null} when execution is not tracked
+         */
+        public String getTerminationDisposition() {
             return terminationDisposition;
         }
 
         /**
-     * Reports whether the tracked execution worker reached the {@code EXITED} state.
-     *
-     * @return {@code true} when the execution state is {@code EXITED}
-     */
-    public boolean isWorkerExited() {
+         * Reports whether the tracked execution worker reached the {@code EXITED} state.
+         *
+         * @return {@code true} when the execution state is {@code EXITED}
+         */
+        public boolean isWorkerExited() {
             return workerExited;
         }
 
         /**
-     * Reports whether the session exposes resource-drain lifecycle tracking.
-     *
-     * @return {@code true} when resource-drain tracking is available
-     */
-    public boolean isResourceDrainTracked() {
+         * Reports whether the session exposes resource-drain lifecycle tracking.
+         *
+         * @return {@code true} when resource-drain tracking is available
+         */
+        public boolean isResourceDrainTracked() {
             return resourceDrainTracked;
         }
 
         /**
-     * Reports whether the session's tracked resource drain has completed.
-     *
-     * @return {@code true} when the tracked resource drain is complete
-     */
-    public boolean isResourceDrainComplete() {
+         * Reports whether the session's tracked resource drain has completed.
+         *
+         * @return {@code true} when the tracked resource drain is complete
+         */
+        public boolean isResourceDrainComplete() {
             return resourceDrainComplete;
         }
 
         /**
-     * Returns resource diagnostics captured for the session execution.
-     *
-     * @return immutable list of resource diagnostics; empty when execution is not tracked
-     */
-    public List<SessionResourceDiagnostic> getResourceDiagnostics() {
+         * Returns resource diagnostics captured for the session execution.
+         *
+         * @return immutable list of resource diagnostics; empty when execution is not tracked
+         */
+        public List<SessionResourceDiagnostic> getResourceDiagnostics() {
             return resourceDiagnostics;
         }
     }
