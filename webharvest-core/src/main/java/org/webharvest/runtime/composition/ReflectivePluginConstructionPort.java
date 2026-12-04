@@ -54,6 +54,9 @@ public final class ReflectivePluginConstructionPort implements PluginConstructio
     public ReflectivePluginConstructionPort() {
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Plugin create(Class<? extends Plugin> pluginClass) {
         Objects.requireNonNull(pluginClass, "Plugin class cannot be null");

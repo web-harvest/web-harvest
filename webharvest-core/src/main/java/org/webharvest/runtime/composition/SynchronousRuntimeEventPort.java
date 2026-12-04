@@ -63,6 +63,9 @@ public final class SynchronousRuntimeEventPort implements RuntimeEventPort {
     public SynchronousRuntimeEventPort() {
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void publish(Object event) {
         Objects.requireNonNull(event, "Event cannot be null");
@@ -81,6 +84,9 @@ public final class SynchronousRuntimeEventPort implements RuntimeEventPort {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public RuntimeEventSubscription subscribe(Class<?> eventType, RuntimeEventListener listener) {
         Objects.requireNonNull(eventType, "Event type cannot be null");
@@ -91,11 +97,17 @@ public final class SynchronousRuntimeEventPort implements RuntimeEventPort {
         return entry;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean isOpen() {
         return open;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void close() {
         if (!open) {
@@ -125,6 +137,9 @@ public final class SynchronousRuntimeEventPort implements RuntimeEventPort {
             this.listener = listener;
         }
 
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public void close() {
             if (!active) {
