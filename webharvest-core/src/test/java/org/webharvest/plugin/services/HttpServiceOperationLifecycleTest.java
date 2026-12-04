@@ -24,6 +24,7 @@ import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
@@ -170,7 +171,7 @@ public class HttpServiceOperationLifecycleTest {
                     "The client failure should retain the transport-level cause");
                 assertEquals(expected.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN,
                     "A lost response cannot establish whether the committed POST effect occurred");
-                assertEquals(expected.getResponseStatusCode(), null,
+                assertNull(expected.getResponseStatusCode(),
                     "No response status is available when the server closes without a response");
             }
 
