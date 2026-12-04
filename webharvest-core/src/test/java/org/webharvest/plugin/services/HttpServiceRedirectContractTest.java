@@ -26,6 +26,7 @@ public class HttpServiceRedirectContractTest {
     private HttpServer server;
     private String baseUrl;
     private final AtomicInteger finalRequestCount = new AtomicInteger();
+    private final AtomicInteger rateLimitRequestCount = new AtomicInteger();
     private final AtomicReference<String> finalApiKey = new AtomicReference<>();
 
     @BeforeClass(alwaysRun = true)
@@ -41,6 +42,20 @@ public class HttpServiceRedirectContractTest {
             exchange.getResponseHeaders().add("X-Repeat", "second");
             byte[] body = "headers".getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                output.write(body);
+            }
+        });
+        server.createContext("/not-modified", exchange -> {
+            exchange.getResponseHeaders().set("ETag", "etag-v2");
+            exchange.sendResponseHeaders(304, -1);
+            exchange.close();
+        });
+        server.createContext("/rate-limit", exchange -> {
+            rateLimitRequestCount.incrementAndGet();
+            exchange.getResponseHeaders().set("Retry-After", "30");
+            byte[] body = "rate limited".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(429, body.length);
             try (OutputStream output = exchange.getResponseBody()) {
                 output.write(body);
             }
@@ -69,6 +84,7 @@ public class HttpServiceRedirectContractTest {
     @BeforeMethod(alwaysRun = true)
     public void resetObservations() {
         finalRequestCount.set(0);
+        rateLimitRequestCount.set(0);
         finalApiKey.set(null);
     }
 
@@ -120,6 +136,27 @@ public class HttpServiceRedirectContractTest {
             assertEquals(response.getHeader("X-Repeat"), "second");
             HttpResponseMetadata metadata = HttpResponseMetadata.from(response);
             assertEquals(metadata.getHeaderValues("X-REPEAT"), List.of("first", "second"));
+        }
+    }
+
+    @Test
+    public void returnsNotModifiedStatusAndValidatorFromLoopbackServer() throws Exception {
+        try (HttpServiceImpl service = new HttpServiceImpl(false)) {
+            HttpResponse response = service.get(baseUrl + "/not-modified", Map.of());
+            assertEquals(response.getStatusCode(), 304);
+            assertEquals(response.getBody(), "");
+            assertEquals(response.getHeaderValues("etag"), List.of("etag-v2"));
+        }
+    }
+
+    @Test
+    public void returnsRateLimitResponseWithoutRetryingTheRequest() throws Exception {
+        try (HttpServiceImpl service = new HttpServiceImpl(false)) {
+            HttpResponse response = service.get(baseUrl + "/rate-limit", Map.of());
+            assertEquals(response.getStatusCode(), 429);
+            assertEquals(response.getBody(), "rate limited");
+            assertEquals(response.getHeaderValues("retry-after"), List.of("30"));
+            assertEquals(rateLimitRequestCount.get(), 1);
         }
     }
 }
