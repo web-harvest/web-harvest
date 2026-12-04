@@ -44,7 +44,7 @@ import org.webharvest.plugin.exceptions.PluginException;
 public class FtpPluginException extends PluginException {
 
     /** Describes the known outcome of an FTP upload operation. */
-    public enum TransferDisposition {
+    enum TransferDisposition {
         /** The upload command was not sent to the server. */
         NOT_STARTED,
         /** The server explicitly rejected or failed the upload. */
@@ -103,7 +103,7 @@ public class FtpPluginException extends PluginException {
      * @param transferDisposition known or uncertain remote upload outcome
      * @param cause underlying transport or plugin failure, or {@code null}
      */
-    public FtpPluginException(String message, TransferDisposition transferDisposition, Throwable cause) {
+    FtpPluginException(String message, TransferDisposition transferDisposition, Throwable cause) {
         super(message, cause);
         this.transferDisposition = transferDisposition;
     }
@@ -113,7 +113,7 @@ public class FtpPluginException extends PluginException {
      *
      * @return the upload disposition, or {@code null} for legacy non-upload exceptions
      */
-    public TransferDisposition getTransferDisposition() {
+    TransferDisposition getTransferDisposition() {
         return transferDisposition;
     }
 }
