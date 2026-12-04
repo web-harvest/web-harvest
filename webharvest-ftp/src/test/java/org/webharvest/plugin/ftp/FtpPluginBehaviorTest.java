@@ -134,6 +134,10 @@ public class FtpPluginBehaviorTest {
         } catch (InterruptedException actual) {
             assertTrue(actual == interruption, "The original interruption must be preserved");
             assertTrue(Thread.currentThread().isInterrupted(), "The interrupt flag must be restored");
+            assertEquals(actual.getSuppressed().length, 1);
+            assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
+            assertEquals(((FtpPluginException) actual.getSuppressed()[0]).getTransferDisposition(),
+                FtpPluginException.TransferDisposition.NOT_STARTED);
         } finally {
             Thread.interrupted();
         }
@@ -254,6 +258,9 @@ public class FtpPluginBehaviorTest {
         plugin.initialize(configuration(containerProperties("put", "/missing/upload.txt", PASSWORD, true), "ftp"));
         RuntimeException failure = executeExpectingFailureAfterInitialization(plugin);
         assertTrue(causeMessages(failure).contains("Cannot store file"));
+        FtpPluginException ftpFailure = findFtpPluginException(failure);
+        assertNotNull(ftpFailure, "The FTP upload failure must expose its remote disposition");
+        assertEquals(ftpFailure.getTransferDisposition(), FtpPluginException.TransferDisposition.FAILED);
     }
 
     @Test
@@ -555,6 +562,17 @@ public class FtpPluginBehaviorTest {
         try (InputStream input = entry.createInputStream()) {
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    private FtpPluginException findFtpPluginException(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof FtpPluginException) {
+                return (FtpPluginException) current;
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     private boolean hasCause(Throwable failure, Class<? extends Throwable> expectedType) {
