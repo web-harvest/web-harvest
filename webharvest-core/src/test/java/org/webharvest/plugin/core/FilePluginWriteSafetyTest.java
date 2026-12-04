@@ -169,6 +169,89 @@ public class FilePluginWriteSafetyTest {
     }
 
     @Test
+    public void interruptedAppendWhileOpeningReportsUnknownDisposition() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-interrupted-open-");
+        Path target = directory.resolve("result.bin");
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, new byte[] {3, 4}, true, path -> {
+                    try (OutputStream output = Files.newOutputStream(path,
+                            StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+                        output.write(1);
+                    }
+                    throw new java.io.InterruptedIOException("injected open interruption after create");
+                });
+                fail("An interrupted append open must preserve cancellation");
+            } catch (InterruptedException expected) {
+                assertTrue(Thread.currentThread().isInterrupted(),
+                        "The interrupt flag must be restored after append-open cancellation");
+                assertTrue(expected.getSuppressed().length == 1,
+                        "Cancellation must carry one authoritative effect disposition");
+                assertTrue(((ExternalEffectDispositionAware) expected.getSuppressed()[0])
+                                .getExternalEffectDisposition() == ExternalEffectDisposition.UNKNOWN,
+                        "An interrupted append open may already have created the target");
+            } finally {
+                Thread.interrupted();
+            }
+            assertTrue(Files.exists(target), "The injected open failure must have created the target");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void interruptedAppendWhileClosingReportsUnknownDisposition() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-interrupted-close-");
+        Path target = directory.resolve("result.bin");
+        Files.write(target, new byte[] {1, 2});
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, new byte[] {3, 4}, true, path -> new OutputStream() {
+                    private final OutputStream delegate = Files.newOutputStream(path,
+                            StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+
+                    @Override
+                    public void write(int value) throws IOException {
+                        delegate.write(value);
+                    }
+
+                    @Override
+                    public void write(byte[] bytes, int offset, int length) throws IOException {
+                        delegate.write(bytes, offset, length);
+                    }
+
+                    @Override
+                    public void close() throws IOException {
+                        delegate.close();
+                        throw new java.io.InterruptedIOException("injected close interruption");
+                    }
+                });
+                fail("An interrupted append close must preserve cancellation");
+            } catch (InterruptedException expected) {
+                assertTrue(Thread.currentThread().isInterrupted(),
+                        "The interrupt flag must be restored after append-close cancellation");
+                assertTrue(expected.getSuppressed().length == 1,
+                        "Cancellation must carry one authoritative effect disposition");
+                assertTrue(((ExternalEffectDispositionAware) expected.getSuppressed()[0])
+                                .getExternalEffectDisposition() == ExternalEffectDisposition.UNKNOWN,
+                        "A close interruption after a successful write has an inconclusive final outcome");
+            } finally {
+                Thread.interrupted();
+            }
+            assertTrue(Arrays.equals(new byte[] {1, 2, 3, 4}, Files.readAllBytes(target)),
+                    "The append bytes may already be present when close is interrupted");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     public void writeDoesNotCreateMissingParentDirectories() throws Exception {
         Path directory = Files.createTempDirectory("file-plugin-missing-parent-");
         Path missingParent = directory.resolve("missing").resolve("nested");
