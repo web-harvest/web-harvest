@@ -23,6 +23,6 @@ public interface StreamingPartitionTask<P, T, R> {
      * @return partition summary result
      * @throws Exception when partition execution or output emission fails
      */
-    R execute(WorkPartition<P> partition, PartitionContext context,
-              PartitionEmitter<T> output) throws Exception;
+    R execute(final WorkPartition<P> partition, final PartitionContext context,
+              final PartitionEmitter<T> output) throws Exception;
 }
