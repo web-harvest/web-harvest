@@ -33,6 +33,8 @@
 
 package org.webharvest.plugin.mail;
 
+import org.webharvest.plugin.ExternalEffectDisposition;
+
 import java.io.IOException;
 import java.time.Duration;
 
@@ -452,11 +454,11 @@ public class MailPlugin extends AbstractPlugin {
             }
             
         } catch (InterruptedException interrupted) {
-            MailPluginException.DeliveryDisposition disposition = sendConfirmed
+            ExternalEffectDisposition disposition = sendConfirmed
                 ? MailPluginException.DeliveryDisposition.CONFIRMED
                 : sendStarted ? MailPluginException.DeliveryDisposition.UNKNOWN
                     : MailPluginException.DeliveryDisposition.NOT_STARTED;
-            interrupted.addSuppressed(new MailPluginException(
+            interrupted.addSuppressed(MailPluginException.withDisposition(
                 "SMTP delivery disposition: " + disposition, disposition, null));
             Thread.currentThread().interrupt();
             throw interrupted;
@@ -465,7 +467,7 @@ public class MailPlugin extends AbstractPlugin {
             MailPluginException.DeliveryDisposition disposition = sendStarted
                 ? MailPluginException.DeliveryDisposition.UNKNOWN
                 : MailPluginException.DeliveryDisposition.NOT_STARTED;
-            MailPluginException failure = new MailPluginException(
+            MailPluginException failure = MailPluginException.withDisposition(
                 "SMTP delivery disposition: " + disposition, disposition, e);
             rethrowControlFlowWithDisposition(e, failure);
             throw new RuntimeException("Failed to send email: " + e.getMessage(), failure);
