@@ -44,30 +44,60 @@ public final class PluginMetadataValidator {
             this.isValid = this.issues.stream().noneMatch(ValidationIssue::isError);
         }
         
+        /**
+         * Returns the immutable snapshot of all validation issues.
+         *
+         * @return all issues collected by this validation run
+         */
         public List<ValidationIssue> getIssues() {
             return issues;
         }
         
+        /**
+         * Reports whether validation found no errors.
+         *
+         * @return {@code true} when the result contains no error-level issues
+         */
         public boolean isValid() {
             return isValid;
         }
         
+        /**
+         * Returns the error-level issues from this result.
+         *
+         * @return a list containing only error issues
+         */
         public List<ValidationIssue> getErrors() {
             return issues.stream()
                 .filter(ValidationIssue::isError)
                 .collect(Collectors.toList());
         }
         
+        /**
+         * Returns the warning-level issues from this result.
+         *
+         * @return a list containing only warning issues
+         */
         public List<ValidationIssue> getWarnings() {
             return issues.stream()
                 .filter(i -> !i.isError())
                 .collect(Collectors.toList());
         }
         
+        /**
+         * Returns the number of error-level issues.
+         *
+         * @return error count
+         */
         public int getErrorCount() {
             return (int) issues.stream().filter(ValidationIssue::isError).count();
         }
         
+        /**
+         * Returns the number of warning-level issues.
+         *
+         * @return warning count
+         */
         public int getWarningCount() {
             return (int) issues.stream().filter(i -> !i.isError()).count();
         }
@@ -82,16 +112,29 @@ public final class PluginMetadataValidator {
         private final String message;
         private final boolean isError;
         
+        /**
+         * Classification of a plugin metadata validation issue.
+         */
         public enum IssueType {
+            /** A required plugin metadata field is missing. */
             MISSING_REQUIRED_FIELD,
+            /** The schema metadata does not declare attribute definitions. */
             MISSING_ATTRIBUTE_DEFINITION,
+            /** Required plugin execution or structural semantics are missing. */
             MISSING_SEMANTIC_INFO,
+            /** A referenced dependency or required parent plugin cannot be resolved. */
             INVALID_DEPENDENCY,
+            /** Plugin dependency references form a cycle. */
             CIRCULAR_DEPENDENCY,
+            /** Reserved classification for plugin metadata disconnected from the catalog graph. */
             ORPHANED_PLUGIN,
+            /** Parent and child plugin relationship declarations are inconsistent. */
             INCONSISTENT_CHILD_PARENT,
+            /** A plugin description or user-facing documentation is missing. */
             MISSING_DOCUMENTATION,
+            /** Optional visual-editor hints are missing from the descriptor. */
             MISSING_UI_HINTS,
+            /** Reserved classification for an invalid plugin namespace declaration. */
             INVALID_NAMESPACE
         }
         
@@ -102,30 +145,67 @@ public final class PluginMetadataValidator {
             this.isError = isError;
         }
         
+        /**
+         * Creates an error-level validation issue.
+         *
+         * @param pluginId identifier of the plugin associated with the issue
+         * @param type classification of the validation issue
+         * @param message human-readable explanation of the issue
+         * @return a validation issue marked as an error
+         */
         public static ValidationIssue error(String pluginId, IssueType type, String message) {
             return new ValidationIssue(pluginId, type, message, true);
         }
         
+        /**
+         * Creates a warning-level validation issue.
+         *
+         * @param pluginId identifier of the plugin associated with the issue
+         * @param type classification of the validation issue
+         * @param message human-readable explanation of the issue
+         * @return a validation issue marked as a warning
+         */
         public static ValidationIssue warning(String pluginId, IssueType type, String message) {
             return new ValidationIssue(pluginId, type, message, false);
         }
         
+        /**
+         * Returns the plugin identifier associated with this issue.
+         *
+         * @return plugin identifier
+         */
         public String getPluginId() {
             return pluginId;
         }
         
+        /**
+         * Returns the classification of this issue.
+         *
+         * @return issue type
+         */
         public IssueType getType() {
             return type;
         }
         
+        /**
+         * Returns the human-readable explanation of this issue.
+         *
+         * @return issue message
+         */
         public String getMessage() {
             return message;
         }
         
+        /**
+         * Reports whether this issue represents a validation error rather than a warning.
+         *
+         * @return {@code true} for an error-level issue
+         */
         public boolean isError() {
             return isError;
         }
         
+        /** {@inheritDoc} */
         @Override
         public String toString() {
             return String.format("%s [%s]: %s", 
@@ -148,6 +228,7 @@ public final class PluginMetadataValidator {
      * 
      * @param descriptors list of plugin descriptors to validate
      * @return ValidationResult with all issues found
+     * @throws NullPointerException if {@code descriptors} or any descriptor in the list is {@code null}
      */
     public static ValidationResult validate(List<PluginDescriptor> descriptors) {
         List<ValidationIssue> issues = new ArrayList<>();
@@ -439,7 +520,10 @@ public final class PluginMetadataValidator {
     }
     
     /**
-     * Logs validation results to the logger.
+     * Logs validation counts and each error and warning to the logger.
+     *
+     * @param result validation result to log
+     * @throws NullPointerException if {@code result} is {@code null}
      */
     public static void logValidationResults(ValidationResult result) {
         if (result.isValid()) {

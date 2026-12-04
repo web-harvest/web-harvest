@@ -589,7 +589,6 @@ public class TokenizePlugin extends AbstractPlugin {
         }
 
         /** {@inheritDoc} */
-        /** {@inheritDoc} */
         @Override
         public boolean allowsBody() {
             return true;
