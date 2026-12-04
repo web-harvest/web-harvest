@@ -134,6 +134,10 @@ public class FtpPluginBehaviorTest {
         } catch (InterruptedException actual) {
             assertTrue(actual == interruption, "The original interruption must be preserved");
             assertTrue(Thread.currentThread().isInterrupted(), "The interrupt flag must be restored");
+            assertEquals(actual.getSuppressed().length, 1);
+            assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
+            assertEquals(((FtpPluginException) actual.getSuppressed()[0]).getTransferDisposition(),
+                FtpPluginException.TransferDisposition.NOT_STARTED);
         } finally {
             Thread.interrupted();
         }
