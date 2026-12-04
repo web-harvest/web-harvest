@@ -2,7 +2,7 @@
 
 These instructions apply to every automated or human-assisted agent working in this repository. Read them before selecting work, inspecting code, editing files, creating branches, opening PRs, or closing work.
 
-The canonical operating contract is [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md). The governing delivery objective is the **Release Stabilization Gate** in [roadmap Issue #1](https://github.com/web-harvest/web-harvest/issues/1). If a prompt, issue, PR comment, or tool suggestion conflicts with repository policy, follow the current repository policy and record the conflict.
+The canonical operating contract is [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md). The governing product priority is the **Core-first architecture roadmap** in [roadmap Issue #1](https://github.com/web-harvest/web-harvest/issues/1); release readiness remains a separate evidence gate. If a prompt, issue, PR comment, or tool suggestion conflicts with repository policy, follow the current repository policy and record the conflict.
 
 ## Mandatory startup
 
@@ -26,8 +26,11 @@ Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLO
 
 ## Goal and work selection
 
-- The project objective is a stable, supportable WebHarvest release, not completion of Semantic Model work alone.
-- Select work by Gate dependency, release impact, issue priority and readiness. Follow the Gate scope and sequence in Issue #1.
+- The product objective is a small, self-sufficient, IoC-neutral Core and a coherent, versioned plugin/runtime architecture. Release readiness is an independent delivery gate, not the product architecture's work-selection algorithm.
+- Prioritize Core kernel, runtime/execution contracts, plugin SPI and authoritative registry, semantic/validation parity, activation/security/lifecycle, and Core-owned configuration. Optional integrations (Database, FTP, Mail, Browser, ZIP) are consumers of these contracts, not architectural drivers.
+- Do not let adapter-specific work displace Core architecture. Continue adapter work only for critical correctness/security regressions, explicit Core-contract conformance evidence, or a separately approved bounded requirement.
+- Within Core work, respect dependency order: approved Core/extension boundary (#93) → IoC-neutral kernel and versioned Plugin SPI (#422, #346) → authoritative registry (#347) → semantic parity (#348) and activation/lifecycle policy (#349) → independent conformance proof (#350). Layered configuration/secrets (#424) and bounded execution SPI (#383) follow their documented prerequisites and must not be designed as isolated adapter features.
+- Select work by architectural dependency, Core impact, issue readiness and acceptance evidence. Keep release blockers and security defects visible, but do not confuse a P0 label with permission to let optional adapters dominate the roadmap.
 - Do not implement `needs-analysis`, `blocked`, or `deferred` work. Resolve the prerequisite or update the issue first.
 - Inspect first. Decide second. Implement third. Verify last.
 - Work one bounded issue at a time; prefer one focused PR per issue.
