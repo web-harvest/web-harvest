@@ -69,6 +69,7 @@ public class XmlNode implements Serializable {
      */
     public static final XmlNode NULL = new XmlNode(null, "*", null, null);
 
+    /** Logger used by legacy XML-node processing code. */
     protected static final Logger log = LoggerFactory.getLogger(XmlNode.class);
 
     // node name - corresponds to xml local name
