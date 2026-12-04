@@ -400,6 +400,19 @@ public class FilePluginWriteSafetyTest {
     }
 
     @Test
+    public void confirmedEffectEvidenceIsNotReplacedByLaterFallback() {
+        InterruptedException controlFlow = new InterruptedException("cancelled after publication");
+
+        FilePlugin.addFileDispositionEvidence(controlFlow, ExternalEffectDisposition.CONFIRMED);
+        FilePlugin.addFileDispositionEvidence(controlFlow, ExternalEffectDisposition.NOT_STARTED);
+
+        assertTrue(controlFlow.getSuppressed().length == 1,
+                "A later fallback must not overwrite confirmed target publication");
+        assertTrue(((ExternalEffectDispositionAware) controlFlow.getSuppressed()[0])
+                        .getExternalEffectDisposition() == ExternalEffectDisposition.CONFIRMED);
+    }
+
+    @Test
     public void fallbackEvidenceIsAddedWhenExistingSuppressedEvidenceHasNoDisposition() {
         InterruptedException controlFlow = new InterruptedException("cancelled");
         controlFlow.addSuppressed(new TestDispositionException(null));
