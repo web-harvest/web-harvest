@@ -21,7 +21,7 @@ import java.util.Map;
 /**
  * Utility for extracting plugin metadata from XML Schema Definition (XSD) documents.
  *
- * <p>The parser reads global element declarations and projects their inline
+ * <p>The parser reads named {@code xs:element} declarations found under the schema root and projects their inline
  * documentation, attribute declarations, child element names/references, and
  * body/mixed-content indicators into metadata value objects. It does not resolve
  * external schemas or expand external entities, and it does not fully resolve
@@ -354,7 +354,7 @@ public final class XSDMetadataParser {
     }
     
     /**
-     * Immutable metadata snapshot for one XSD element declaration.
+     * Metadata value object for one XSD element declaration.
      *
      * <p>The parser records the element name and first available annotation
      * documentation, attribute metadata, extracted child element names/references,
@@ -410,7 +410,8 @@ public final class XSDMetadataParser {
         /**
          * Returns the documentation extracted from the attribute's first XSD documentation annotation.
          *
-         * @return trimmed documentation text, or {@code null} when no documentation was found
+         * @return trimmed documentation text, {@code null} when no documentation was found, or an empty string
+         *         when the documentation element contains no direct text
          */
         public String getDocumentation() {
             return documentation;
@@ -456,7 +457,7 @@ public final class XSDMetadataParser {
     }
     
     /**
-     * Immutable value object describing one XSD attribute declaration.
+     * Value object describing one XSD attribute declaration.
      *
      * <p>The values are retained as supplied by the parser; in particular, an
      * absent XSD {@code type}, {@code use}, or {@code default} attribute is represented
