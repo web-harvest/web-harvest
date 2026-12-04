@@ -49,10 +49,27 @@ import java.util.StringTokenizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * Legacy in-memory representation of an XML element and its content.
+ *
+ * <p>Each node stores its local name, qualified name and namespace URI, attributes
+ * grouped by attribute namespace, child nodes indexed by {@link ElementName}, and
+ * an ordered content list containing child nodes and flushed text fragments. Text
+ * is buffered until a child is added or the node is explicitly flushed. Flushing
+ * splits text at line breaks, trims each fragment, discards empty fragments and
+ * joins retained fragments with line feeds in {@link #getText()}.</p>
+ *
+ * <p>The attribute maps and ordered content list are exposed as mutable collections.
+ * This class is serializable; serialization flushes pending text before writing.</p>
+ */
 public class XmlNode implements Serializable {
 
+    /**
+     * Sentinel node with a {@code null} local name and namespace URI and a qualified name of {@code "*"}.
+     */
     public static final XmlNode NULL = new XmlNode(null, "*", null, null);
 
+    /** Logger used by legacy XML-node processing code. */
     protected static final Logger log = LoggerFactory.getLogger(XmlNode.class);
 
     // node name - corresponds to xml local name
@@ -87,12 +104,14 @@ public class XmlNode implements Serializable {
     private int columnNumber;
 
     /**
-     * Constructor that defines name and connects to specified
-     * parent element.
+     * Creates a node with the supplied XML names and namespace and optionally attaches it to a parent.
      *
-     * @param name
-     * @param uri
-     * @param parent
+     * <p>When {@code parent} is non-null, this constructor registers the new node with that parent.</p>
+     *
+     * @param name local XML element name
+     * @param qName qualified XML element name
+     * @param uri namespace URI associated with the element
+     * @param parent parent node, or {@code null} when this node has no parent
      */
     protected XmlNode(String name, String qName, String uri, XmlNode parent) {
         super();
@@ -108,39 +127,50 @@ public class XmlNode implements Serializable {
     }
 
     /**
-     * @return Node name.
+     * Returns the local XML element name.
+     *
+     * @return local element name, or {@code null} for the {@link #NULL} sentinel
      */
     public String getName() {
         return name;
     }
 
     /**
-     * @return Qualified name
+     * Returns the qualified XML element name, including any prefix.
+     *
+     * @return qualified element name
      */
     public String getQName() {
         return qName;
     }
 
     /**
-     * @return Uri.
+     * Returns the namespace URI associated with this element.
+     *
+     * @return namespace URI, or {@code null} when none was supplied
      */
     public String getUri() {
         return uri;
     }
 
     /**
-     * @return Node textBuff.
+     * Returns the normalized text accumulated from this node's text events.
+     *
+     * <p>Pending text is not included until it is flushed. Flushing trims line-separated
+     * fragments, discards empty fragments and joins retained fragments with line feeds.</p>
+     *
+     * @return accumulated text, or {@code null} only if the internal text buffer is absent
      */
     public String getText() {
         return textBuff == null ? null : textBuff.toString();
     }
 
     /**
-     * Adds new attribute with specified name and value.
+     * Adds or replaces an attribute value under the supplied namespace URI and local name.
      *
-     * @param name
-     * @param uri
-     * @param value
+     * @param name attribute local name
+     * @param uri namespace URI used to group the attribute
+     * @param value attribute value to store
      */
     public void addAttribute(String name, String uri, String value) {
         Map<String, String> attsForUri = attributes.get(uri);
@@ -152,24 +182,51 @@ public class XmlNode implements Serializable {
         attsForUri.put(name, value);
     }
 
+    /**
+     * Returns attributes associated with the supplied namespace URI.
+     *
+     * <p>If the URI has attributes, the returned map is the node's mutable backing map.
+     * If no map exists for that URI, a new empty map is returned and is not attached to
+     * this node.</p>
+     *
+     * @param uri namespace URI whose attributes are requested
+     * @return mutable attribute map for the URI, or a new empty map when none are stored
+     */
     public Map<String, String> getAttributes(String uri) {
         Map<String, String> attsForUri = attributes.get(uri);
         return attsForUri != null ? attsForUri : new HashMap<String, String>();
     }
 
+    /**
+     * Returns the value of an attribute identified by namespace URI and local name.
+     *
+     * @param uri namespace URI used to identify the attribute
+     * @param attName attribute local name
+     * @return attribute value, or {@code null} when the URI or attribute is not present
+     */
     public String getAttribute(String uri, String attName) {
         Map<String, String> attsForUri = attributes.get(uri);
         return attsForUri != null ? attsForUri.get(attName) : null;
     }
 
+    /**
+     * Returns the value of an attribute in this node's own namespace URI.
+     *
+     * @param attName attribute local name
+     * @return attribute value, or {@code null} when the attribute is not present
+     */
     public String getAttribute(String attName) {
         return getAttribute(uri, attName);
     }
 
     /**
-     * Adds new subelement.
+     * Adds a child node to this node and flushes any text currently buffered before it.
      *
-     * @param elementNode
+     * <p>The child is indexed by its local name and namespace URI and appended to the
+     * ordered content list. A child constructed with this node as its parent is already
+     * registered and should not be added a second time.</p>
+     *
+     * @param elementNode child node to append
      */
     public void addElement(XmlNode elementNode) {
         flushText();
@@ -187,14 +244,25 @@ public class XmlNode implements Serializable {
     }
 
     /**
-     * Adds new textBuff to element list
+     * Appends text to the node's pending text buffer.
      *
-     * @param value
+     * <p>The text is not added to the ordered content list or {@link #getText()} until
+     * {@link #flushText()} is called. Adding a child node also flushes pending text.</p>
+     *
+     * @param value text fragment to buffer
      */
     public void addElement(String value) {
         tmpBuf.append(value);
     }
 
+    /**
+     * Moves pending text into the ordered content list and accumulated text value.
+     *
+     * <p>The buffer is split at carriage-return and line-feed characters. Each resulting
+     * fragment is trimmed; empty fragments are discarded. Retained fragments are added
+     * individually to the ordered content list and joined with line feeds in the text
+     * buffer. This method is package-private for parser and tree-building code.</p>
+     */
     void flushText() {
         String value = tmpBuf.toString();
         if (!"".equals(value)) {
@@ -214,32 +282,65 @@ public class XmlNode implements Serializable {
     }
 
     /**
-     * @param elementName
-     * @return First subnode with the specified name if exists, null otherwise
+     * Returns the first child node indexed by the supplied local-name/namespace pair.
+     *
+     * @param elementName child element name and namespace URI to look up
+     * @return first matching child node, or {@code null} when no match exists
      */
     public XmlNode getFirstSubnode(ElementName elementName) {
         ArrayList<XmlNode> xmlNodes = elements.get(elementName);
         return xmlNodes != null && xmlNodes.size() > 0 ? xmlNodes.get(0) : null;
     }
 
+    /**
+     * Returns the child nodes indexed by the supplied local-name/namespace pair.
+     *
+     * <p>The returned list is a copy; changing it does not change this node's child index.</p>
+     *
+     * @param elementName child element name and namespace URI to look up
+     * @return a mutable copy of the matching child-node list, or an empty list when no match exists
+     */
     public List<XmlNode> getSubnodes(ElementName elementName) {
         ArrayList<XmlNode> nodes = elements.get(elementName);
         return nodes == null ? new ArrayList<XmlNode>() : new ArrayList<XmlNode>(nodes);
     }
 
+    /**
+     * Returns the ordered content list containing child nodes and flushed text fragments.
+     *
+     * <p>This is the mutable backing list. Pending text is absent until flushed.</p>
+     *
+     * @return mutable ordered content list
+     */
     public List<Serializable> getElementList() {
         return elementList;
     }
 
+    /**
+     * Sets the source line and column associated with this node.
+     *
+     * @param lineNumber source line number to store
+     * @param columnNumber source column number to store
+     */
     public void setLocation(int lineNumber, int columnNumber) {
         this.lineNumber = lineNumber;
         this.columnNumber = columnNumber;
     }
 
+    /**
+     * Returns the source line number stored for this node.
+     *
+     * @return stored source line number, or {@code 0} if no location was set
+     */
     public int getLineNumber() {
         return lineNumber;
     }
 
+    /**
+     * Returns the source column number stored for this node.
+     *
+     * @return stored source column number, or {@code 0} if no location was set
+     */
     public int getColumnNumber() {
         return columnNumber;
     }
