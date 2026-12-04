@@ -422,6 +422,7 @@ public class FtpPlugin extends AbstractPlugin {
                 throw new RuntimeException("FTP operation failed: " + e.getMessage(),
                     FtpPluginException.withDisposition(dispositionMessage(action, disposition), disposition, e));
             }
+            rethrowControlFlow(e);
             throw new RuntimeException("FTP operation failed: " + e.getMessage(), e);
         } catch (Exception e) {
             LOGGER.error("Unexpected error in FTP plugin", e);
@@ -434,6 +435,7 @@ public class FtpPlugin extends AbstractPlugin {
                 throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(),
                     FtpPluginException.withDisposition(dispositionMessage(action, disposition), disposition, e));
             }
+            rethrowControlFlow(e);
             throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
         }
     }
@@ -461,6 +463,32 @@ public class FtpPlugin extends AbstractPlugin {
                 interruption = new InterruptedException("FTP operation interrupted");
             }
             interruption.addSuppressed(evidence);
+            Thread.currentThread().interrupt();
+            throw interruption;
+        }
+    }
+
+    /**
+     * Rethrows owner cancellation signals that may be wrapped by an FTP socket failure.
+     *
+     * <p>Closing an operation-scoped FTP socket can unblock a provider call with an
+     * {@link IOException}. The transport exception must not replace the execution
+     * exit or interruption that caused the socket to be closed.</p>
+     *
+     * @param failure provider or transport failure to inspect
+     * @throws InterruptedException when interruption is present in the cause chain or thread state
+     */
+    static void rethrowControlFlow(final Throwable failure) throws InterruptedException {
+        org.webharvest.exception.ScraperExecutionExitException executionExit =
+                findExecutionExitSignal(failure);
+        if (executionExit != null) {
+            throw executionExit;
+        }
+        InterruptedException interruption = findInterruptionCause(failure);
+        if (interruption != null || Thread.currentThread().isInterrupted()) {
+            if (interruption == null) {
+                interruption = new InterruptedException("FTP operation interrupted");
+            }
             Thread.currentThread().interrupt();
             throw interruption;
         }
