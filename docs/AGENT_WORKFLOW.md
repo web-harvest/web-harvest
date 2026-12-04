@@ -3,12 +3,14 @@
 **Status:** Maintainer operating policy  
 **Scope:** All agents and contributors in `web-harvest/web-harvest`  
 **Source of truth:** GitHub repository, Issues, PRs, commits and CI  
-**Governing delivery objective:** [Roadmap Issue #1 — Release Stabilization Gate](https://github.com/web-harvest/web-harvest/issues/1)  
+**Governing product priority:** [Roadmap Issue #1 — Core-first architecture](https://github.com/web-harvest/web-harvest/issues/1); **independent delivery gate:** Release Stabilization Gate  
 **Mandatory entry point:** Root `AGENTS.md`
 
-## 1. Governing objective: Release Stabilization Gate
+## 1. Product objective and independent release gate
 
-The objective is to prepare one stable, supportable WebHarvest release. Semantic Model work is one workstream, not the entire project objective. Agents must use the Gate scope and sequence in Issue #1 to select and order work.
+The product objective is to build a small, self-sufficient, IoC-neutral Core and a coherent versioned plugin/runtime platform. Core architecture is the primary engineering workstream. Optional integration modules (Database, FTP, Mail, Browser, ZIP) are downstream consumers and must not dominate work selection.
+
+The Release Stabilization Gate is a separate delivery requirement: it determines whether a specific candidate may be released, but it does not redefine the product architecture or automatically make packaging/Javadoc/adapter work the next engineering task. Use the Core-first dependency order in §3 and roadmap Issue #1 to select product work. Keep release blockers visible and address critical security/correctness risks promptly.
 
 The Gate covers:
 1. **Implementation and compatibility:** reconcile unfinished in-scope functionality; close serious correctness defects; verify Core/runtime, plugins, XML compatibility, CLI and IDE; defer or retire out-of-scope work explicitly.
@@ -18,7 +20,7 @@ The Gate covers:
 5. **Documentation:** align installation, quick start, module/plugin/CLI/IDE, compatibility, changelog and migration docs with the exact candidate.
 6. **Website:** update only after release facts and docs are verified; align version, features and links with the actual release.
 
-Sequence: inventory/scope → implementation/compatibility stabilization → quality/security blockers → release build and GitHub/Maven distribution verification → documentation → website → final evidence-based GO/NO-GO.
+Release-gate sequence: inventory/scope → implementation/compatibility stabilization → quality/security blockers → release build and GitHub/Maven distribution verification → documentation → website → final evidence-based GO/NO-GO. This sequence governs release sign-off, not the day-to-day Core architecture priority.
 
 A green CI run or empty PR queue is not release readiness. GO requires evidence for the exact candidate: successful build and required tests/security checks, intended artifact contents, correct publication/resolution, and matching docs/site. Any release-critical unknown is NO-GO or requires an explicit, recorded maintainer exception.
 
