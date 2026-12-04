@@ -241,98 +241,117 @@ public class TokenizePlugin extends AbstractPlugin {
      * <p>Standalone plugin - splits text into tokens using delimiters for iteration.</p>
      */
     public static class TokenizePluginMetadata implements VisualPluginMetadata {
+        /** {@inheritDoc} */
         @Override
         public String getId() {
             return "tokenize";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getName() {
             return "Tokenize";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getDescription() {
             return "Splits text content into individual tokens (words, lines, or custom-delimited parts) and returns them as a list for iteration with loop. Useful for processing CSV data, splitting lines, parsing structured text, or any scenario requiring text segmentation. Supports customizable delimiters, token trimming, and empty token handling.";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getCategory() {
             CorePlugin annotation = TokenizePlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "core";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getTags() {
             return new String[]{"core", "tokenize", "split", "text", "parsing", "csv"};
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getClassName() {
             return TokenizePlugin.class.getName();
         }
 
+        /** {@inheritDoc} */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getElementName() {
             return "tokenize";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /** {@inheritDoc} */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new TokenizePluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /** {@inheritDoc} */
         @Override
         public String getIcon() {
             return "fas fa-cut";
         }
         
+        /** {@inheritDoc} */
         @Override
         public String getColor() {
             return "#10B981"; // Green for text processing
         }
         
+        /** {@inheritDoc} */
         @Override
         public String getGroup() {
             return "Text Processing";
         }
         
+        /** {@inheritDoc} */
         @Override
         public int getDefaultWidth() {
             return 200;
         }
         
+        /** {@inheritDoc} */
         @Override
         public int getDefaultHeight() {
             return 120;
         }
         
+        /** {@inheritDoc} */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -341,6 +360,7 @@ public class TokenizePlugin extends AbstractPlugin {
             };
         }
         
+        /** {@inheritDoc} */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -348,16 +368,19 @@ public class TokenizePlugin extends AbstractPlugin {
             };
         }
         
+        /** {@inheritDoc} */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /** {@inheritDoc} */
         @Override
         public String getTooltip() {
             return "Splits text content into individual tokens using delimiters. Returns tokens as a list for iteration with loop. Useful for processing CSV data, splitting lines, or parsing structured text.";
         }
         
+        /** {@inheritDoc} */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -365,6 +388,7 @@ public class TokenizePlugin extends AbstractPlugin {
             };
         }
         
+        /** {@inheritDoc} */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -374,16 +398,19 @@ public class TokenizePlugin extends AbstractPlugin {
             );
         }
         
+        /** {@inheritDoc} */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /** {@inheritDoc} */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /** {@inheritDoc} */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins
@@ -510,26 +537,31 @@ public class TokenizePlugin extends AbstractPlugin {
                         return "false";
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public String getDescription() {
                         return "Whether to allow empty tokens";
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"true", "false"};
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public String getPattern() {
                         return null;
@@ -538,6 +570,7 @@ public class TokenizePlugin extends AbstractPlugin {
             };
         }
         
+        /** {@inheritDoc} */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -548,42 +581,51 @@ public class TokenizePlugin extends AbstractPlugin {
             return null;
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /** {@inheritDoc} */
+        /** {@inheritDoc} */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{DELIMITERS_ATT_NAME, TRIM_TOKENS_ATT_NAME, ALLOW_EMPTY_TOKENS_ATT_NAME};
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /** {@inheritDoc} */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             // No validation needed - all attributes are optional
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public PluginMetadata getMetadata() {
         return new TokenizePluginMetadata();
@@ -598,16 +640,19 @@ public class TokenizePlugin extends AbstractPlugin {
         return new TokenizePluginMetadata().getConfigurationSchema();
     }
 
+    /** {@inheritDoc} */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /** {@inheritDoc} */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         // No validation needed - all attributes are optional
     }
 
+    /** {@inheritDoc} */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         String delimiters = getConfiguration().getProperty("delimiters");
