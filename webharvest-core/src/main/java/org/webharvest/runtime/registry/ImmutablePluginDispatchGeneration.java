@@ -161,16 +161,36 @@ public final class ImmutablePluginDispatchGeneration {
         }
 
         /**
-         * Builds an immutable generation whose id digests the sorted mapping set.
+         * Builds an immutable generation whose id digests the sorted mapping set
+         * under the legacy bootstrap runtime identity {@code core-dispatch}.
          *
          * @return immutable dispatch generation
          */
         public ImmutablePluginDispatchGeneration build() {
+            return buildForRuntime(BOOTSTRAP_RUNTIME_ID);
+        }
+
+        /**
+         * Builds an immutable generation owned by the supplied runtime identity.
+         *
+         * <p>Two runtimes with identical mapping content receive distinct
+         * {@link RegistryGenerationId} values because the runtime id participates
+         * in generation identity. This supports multi-runtime isolation without
+         * sharing a process-global dispatch facade.</p>
+         *
+         * @param runtimeId non-blank owning runtime identifier
+         * @return immutable dispatch generation
+         * @throws IllegalArgumentException when {@code runtimeId} is null or blank
+         */
+        public ImmutablePluginDispatchGeneration buildForRuntime(String runtimeId) {
+            if (runtimeId == null || runtimeId.trim().isEmpty()) {
+                throw new IllegalArgumentException("Runtime ID cannot be null or empty");
+            }
             Map<String, Class<? extends Plugin>> snapshot =
                 new LinkedHashMap<String, Class<? extends Plugin>>(mappings);
             String digest = digestMappings(snapshot);
             return new ImmutablePluginDispatchGeneration(
-                new RegistryGenerationId(BOOTSTRAP_RUNTIME_ID, digest),
+                new RegistryGenerationId(runtimeId.trim(), digest),
                 snapshot);
         }
     }

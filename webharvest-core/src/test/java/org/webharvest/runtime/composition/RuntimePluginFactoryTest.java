@@ -1,0 +1,104 @@
+/*
+ Copyright (c) 2006-2026 the original author or authors.
+
+ Redistribution and use of this software in source and binary forms,
+ with or without modification, are permitted provided that the following
+ conditions are met:
+
+ * Redistributions of source code must retain the above
+   copyright notice, this list of conditions and the
+   following disclaimer.
+
+ * Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the
+   following disclaimer in the documentation and/or other
+   materials provided with the distribution.
+
+ * The name of Web-Harvest may not be used to endorse or promote
+   products derived from this software without specific prior
+   written permission.
+
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
+ */
+
+package org.webharvest.runtime.composition;
+
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.fail;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.testng.annotations.Test;
+import org.webharvest.definition.CorePluginsRegistrar;
+import org.webharvest.plugin.DefaultPluginConfiguration;
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.SetVarPlugin;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+
+/**
+ * Contracts for generation-bound runtime plugin construction.
+ */
+public class RuntimePluginFactoryTest {
+
+    @Test
+    public void createsAliasMappedPluginsThroughPinnedGeneration() {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("factory-test");
+        AtomicInteger constructions = new AtomicInteger();
+        PluginConstructionPort port = pluginClass -> {
+            constructions.incrementAndGet();
+            return new ReflectivePluginConstructionPort().create(pluginClass);
+        };
+        RuntimePluginFactory factory = new RuntimePluginFactory(generation, port);
+
+        DefaultPluginConfiguration config = new DefaultPluginConfiguration(
+            "set-var", "http://org.webharvest/schema/2.1/core", "set-var");
+        config.setProperty("var", "x");
+        config.setProperty("value", "1");
+
+        Plugin plugin = factory.create("set-var", config);
+        assertTrue(plugin instanceof SetVarPlugin);
+        assertEquals(constructions.get(), 1);
+        assertEquals(factory.getGeneration().getGenerationId().getRuntimeId(), "factory-test");
+    }
+
+    @Test
+    public void rejectsUnmappedElementNamesDeterministically() {
+        ImmutablePluginDispatchGeneration generation =
+            ImmutablePluginDispatchGeneration.builder()
+                .put("set-var", SetVarPlugin.class)
+                .buildForRuntime("factory-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+
+        try {
+            factory.create("unknown-element", null);
+            fail("Expected IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("unknown-element"));
+        }
+    }
+
+    @Test
+    public void reflectivePortRequiresPublicNoArgConstructor() {
+        ReflectivePluginConstructionPort port = new ReflectivePluginConstructionPort();
+        try {
+            port.create(null);
+            fail("Expected NullPointerException or IllegalArgumentException");
+        } catch (RuntimeException expected) {
+            assertTrue(expected instanceof NullPointerException
+                || expected instanceof IllegalArgumentException);
+        }
+    }
+}

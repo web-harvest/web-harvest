@@ -62,6 +62,21 @@ public class ImmutablePluginDispatchGenerationTest {
     }
 
     @Test
+    public void buildForRuntimeScopesGenerationIdentityToOwningRuntime() {
+        ImmutablePluginDispatchGeneration first = ImmutablePluginDispatchGeneration.builder()
+            .put("http", HttpPlugin.class)
+            .buildForRuntime("runtime-one");
+        ImmutablePluginDispatchGeneration second = ImmutablePluginDispatchGeneration.builder()
+            .put("http", HttpPlugin.class)
+            .buildForRuntime("runtime-two");
+
+        assertEquals(first.getGenerationId().getValue(), second.getGenerationId().getValue());
+        assertEquals(first.getGenerationId().getRuntimeId(), "runtime-one");
+        assertEquals(second.getGenerationId().getRuntimeId(), "runtime-two");
+        assertFalse(first.getGenerationId().equals(second.getGenerationId()));
+    }
+
+    @Test
     public void builderFromCopiesPreviousAndCanExtend() {
         ImmutablePluginDispatchGeneration base = ImmutablePluginDispatchGeneration.builder()
             .put("http", HttpPlugin.class)
