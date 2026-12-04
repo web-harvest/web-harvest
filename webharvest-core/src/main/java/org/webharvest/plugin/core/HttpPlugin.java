@@ -135,7 +135,10 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
  * </ul>
  *
  * <h3>Return Value</h3>
- * <p>Response body as {@link NodeVariable} (text or binary per Content-Type detection).</p>
+ * <p>Response body as {@link NodeVariable} (text or binary per Content-Type detection).
+ * When {@code response-var} is configured, an immutable {@link HttpResponseMetadata}
+ * snapshot is also bound to that variable in the current workflow scope; the body
+ * remains the primary plugin result.</p>
  *
  * <h3>Failure behavior</h3>
  * <ul>
@@ -244,7 +247,8 @@ public class HttpPlugin extends AbstractPlugin {
      * Resolves templates, assembles headers and query parameters, invokes {@link HttpService}, and maps the response.
      *
      * @param context execution scope (resource access, deadline, charset)
-     * @return response body as {@link NodeVariable}
+     * @return response body as {@link NodeVariable}; response metadata is additionally
+     *         bound when {@code response-var} is configured
      * @throws InterruptedException when the HTTP call or a nested step is interrupted
      * @throws IllegalStateException when {@link HttpService} is missing, the deadline expired, or the request fails
      */
