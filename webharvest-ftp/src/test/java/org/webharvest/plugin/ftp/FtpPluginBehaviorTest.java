@@ -138,6 +138,8 @@ public class FtpPluginBehaviorTest {
             assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
             assertEquals(((FtpPluginException) actual.getSuppressed()[0]).getTransferDisposition(),
                 FtpPluginException.TransferDisposition.NOT_STARTED);
+            assertNull(actual.getSuppressed()[0].getCause(),
+                "Suppressed disposition evidence must not create a circular cause reference");
         } finally {
             Thread.interrupted();
         }
