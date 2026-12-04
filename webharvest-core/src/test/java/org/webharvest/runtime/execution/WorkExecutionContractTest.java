@@ -4,21 +4,21 @@
  */
 package org.webharvest.runtime.execution;
 
-import org.mockito.Mockito;
-import org.testng.annotations.Test;
-import org.webharvest.runtime.ScraperContext;
-import org.webharvest.runtime.session.ExecutionOwner;
-import org.webharvest.runtime.session.ExecutionDeadline;
-import org.webharvest.runtime.session.ChildExecutionAdmission;
-import org.webharvest.runtime.session.ChildExecutionScope;
-import org.webharvest.runtime.session.ExecutionContextToken;
-import org.webharvest.runtime.session.ImmutableExecutionInputs;
-
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+
+import org.mockito.Mockito;
+import org.testng.annotations.Test;
+import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.session.ChildExecutionAdmission;
+import org.webharvest.runtime.session.ChildExecutionScope;
+import org.webharvest.runtime.session.ExecutionContextToken;
+import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ImmutableExecutionInputs;
 
 import static org.testng.Assert.*;
 
@@ -31,7 +31,7 @@ public class WorkExecutionContractTest {
             new WorkPartition<>("north", "range-1"),
             new WorkPartition<>("south", "range-2")));
 
-        WorkPlan<String> plan = new WorkPlan<>("read-1", partitions);
+        WorkPlan<String> plan = readPlan("read-1", partitions);
         partitions.clear();
 
         assertEquals(plan.getPlanId(), "read-1");
@@ -43,14 +43,14 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkPlanRejectsDuplicatePartitionIds() {
-        new WorkPlan<>("duplicate", Arrays.asList(
+        readPlan("duplicate", Arrays.asList(
             new WorkPartition<>("same", "first"),
             new WorkPartition<>("same", "second")));
     }
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkPlanRejectsEmptyPartitionList() {
-        new WorkPlan<>("empty", Collections.emptyList());
+        readPlan("empty", Collections.emptyList());
     }
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
@@ -60,7 +60,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"})
     public void testWorkResultReportsPartialSuccessWithoutImplyingAtomicity() {
-        WorkPlan<String> plan = new WorkPlan<>("write-1", Arrays.asList(
+        WorkPlan<String> plan = writePlan("write-1", Arrays.asList(
             new WorkPartition<>("p1", "range-1"),
             new WorkPartition<>("p2", "range-2"),
             new WorkPartition<>("p3", "range-3")));
@@ -71,6 +71,8 @@ public class WorkExecutionContractTest {
             new PartitionOutcome<>("p3", PartitionOutcome.Status.NOT_STARTED, null, null)));
 
         assertEquals(result.getPlanId(), "write-1");
+        assertEquals(result.getSemantics().getWriteTransactionBoundary(),
+            WorkSemantics.WriteTransactionBoundary.PER_PARTITION);
         assertEquals(result.getStatus(), WorkResult.Status.PARTIALLY_SUCCEEDED);
         assertEquals(result.getOutcomes().size(), 3);
         assertEquals(result.getOutcomes().get(0).getResult(), "written-1");
@@ -81,7 +83,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkResultRejectsDuplicatePartitionOutcomes() {
-        WorkPlan<String> plan = new WorkPlan<>("duplicate", Arrays.asList(
+        WorkPlan<String> plan = readPlan("duplicate", Arrays.asList(
             new WorkPartition<>("same", "first"),
             new WorkPartition<>("other", "second")));
         new WorkResult<>(plan, Arrays.asList(
@@ -91,7 +93,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkResultRejectsMissingPartitionOutcome() {
-        WorkPlan<String> plan = new WorkPlan<>("missing", Arrays.asList(
+        WorkPlan<String> plan = readPlan("missing", Arrays.asList(
             new WorkPartition<>("p1", "range-1"),
             new WorkPartition<>("p2", "range-2")));
         new WorkResult<>(plan, Collections.singletonList(
@@ -100,7 +102,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkResultRejectsForeignPartitionOutcome() {
-        WorkPlan<String> plan = new WorkPlan<>("foreign", Arrays.asList(
+        WorkPlan<String> plan = readPlan("foreign", Arrays.asList(
             new WorkPartition<>("p1", "range-1"),
             new WorkPartition<>("p2", "range-2")));
         new WorkResult<>(plan, Arrays.asList(
@@ -110,7 +112,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkResultRejectsReorderedPartitionOutcomes() {
-        WorkPlan<String> plan = new WorkPlan<>("reordered", Arrays.asList(
+        WorkPlan<String> plan = readPlan("reordered", Arrays.asList(
             new WorkPartition<>("p1", "range-1"),
             new WorkPartition<>("p2", "range-2")));
         new WorkResult<>(plan, Arrays.asList(
@@ -183,7 +185,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"})
     public void testWorkResultReportsCancellationWhenNoPartitionSucceeded() {
-        WorkPlan<String> plan = new WorkPlan<>("cancelled", Arrays.asList(
+        WorkPlan<String> plan = readPlan("cancelled", Arrays.asList(
             new WorkPartition<>("p1", "range-1"),
             new WorkPartition<>("p2", "range-2")));
         WorkResult<String> result = new WorkResult<>(plan, Arrays.asList(
@@ -195,7 +197,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"})
     public void testWorkResultReportsFailureWhenAllPartitionsFail() {
-        WorkPlan<String> plan = new WorkPlan<>("failed", Collections.singletonList(
+        WorkPlan<String> plan = readPlan("failed", Collections.singletonList(
             new WorkPartition<>("p1", "range-1")));
         WorkResult<String> result = new WorkResult<>(plan, Collections.singletonList(
             new PartitionOutcome<>("p1", PartitionOutcome.Status.FAILED, null,
@@ -227,22 +229,22 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkPlanRejectsNullIdentifier() {
-        new WorkPlan<>(null, Collections.singletonList(new WorkPartition<>("p1", "payload")));
+        readPlan(null, Collections.singletonList(new WorkPartition<>("p1", "payload")));
     }
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkPlanRejectsBlankIdentifier() {
-        new WorkPlan<>("  ", Collections.singletonList(new WorkPartition<>("p1", "payload")));
+        readPlan("  ", Collections.singletonList(new WorkPartition<>("p1", "payload")));
     }
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = NullPointerException.class)
     public void testWorkPlanRejectsNullPartitionList() {
-        new WorkPlan<String>("plan", null);
+        readPlan("plan", null);
     }
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = NullPointerException.class)
     public void testWorkPlanRejectsNullPartitionEntry() {
-        new WorkPlan<String>("plan", Collections.singletonList(null));
+        readPlan("plan", Collections.singletonList(null));
     }
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = NullPointerException.class)
@@ -305,21 +307,21 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = NullPointerException.class)
     public void testWorkResultRejectsNullOutcomeList() {
-        WorkPlan<String> plan = new WorkPlan<>("plan",
+        WorkPlan<String> plan = readPlan("plan",
             Collections.singletonList(new WorkPartition<>("p1", "payload")));
         new WorkResult<String>(plan, null);
     }
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = NullPointerException.class)
     public void testWorkResultRejectsNullOutcomeEntry() {
-        WorkPlan<String> plan = new WorkPlan<>("plan",
+        WorkPlan<String> plan = readPlan("plan",
             Collections.singletonList(new WorkPartition<>("p1", "payload")));
         new WorkResult<String>(plan, Collections.singletonList(null));
     }
 
     @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
     public void testWorkResultRejectsTooManyOutcomes() {
-        WorkPlan<String> plan = new WorkPlan<>("plan",
+        WorkPlan<String> plan = readPlan("plan",
             Collections.singletonList(new WorkPartition<>("p1", "payload")));
         new WorkResult<>(plan, Arrays.asList(
             new PartitionOutcome<>("p1", PartitionOutcome.Status.SUCCEEDED, "one", null),
@@ -328,7 +330,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"})
     public void testWorkResultReportsSuccessWhenAllPartitionsSucceed() {
-        WorkPlan<String> plan = new WorkPlan<>("success", Arrays.asList(
+        WorkPlan<String> plan = readPlan("success", Arrays.asList(
             new WorkPartition<>("p1", "range-1"),
             new WorkPartition<>("p2", "range-2")));
         WorkResult<String> result = new WorkResult<>(plan, Arrays.asList(
@@ -340,7 +342,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"})
     public void testWorkResultTreatsUnknownOutcomeAsFailure() {
-        WorkPlan<String> plan = new WorkPlan<>("unknown", Collections.singletonList(
+        WorkPlan<String> plan = readPlan("unknown", Collections.singletonList(
             new WorkPartition<>("p1", "range-1")));
         WorkResult<String> result = new WorkResult<>(plan, Collections.singletonList(
             new PartitionOutcome<>("p1", PartitionOutcome.Status.UNKNOWN, null,
@@ -351,7 +353,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"})
     public void testWorkResultReportsPartialSuccessWithUnknownOutcome() {
-        WorkPlan<String> plan = new WorkPlan<>("partial-unknown", Arrays.asList(
+        WorkPlan<String> plan = readPlan("partial-unknown", Arrays.asList(
             new WorkPartition<>("p1", "range-1"),
             new WorkPartition<>("p2", "range-2")));
         WorkResult<String> result = new WorkResult<>(plan, Arrays.asList(
@@ -407,7 +409,7 @@ public class WorkExecutionContractTest {
 
     @Test(groups = {"unit", "execution"})
     public void testWorkResultTakesImmutableOutcomeSnapshot() {
-        WorkPlan<String> plan = new WorkPlan<>("snapshot",
+        WorkPlan<String> plan = readPlan("snapshot",
             Collections.singletonList(new WorkPartition<>("p1", "range-1")));
         List<PartitionOutcome<String>> outcomes = new ArrayList<>();
         outcomes.add(new PartitionOutcome<>("p1", PartitionOutcome.Status.SUCCEEDED, "done", null));
@@ -511,11 +513,13 @@ public class WorkExecutionContractTest {
         assertTrue(admission.awaitQuiescence(Duration.ofSeconds(1)));
     }
 
-    private <P> WorkPlan<P> readPlan(String planId, List<WorkPartition<P>> partitions) {
+    /** Creates a best-effort read plan for contract tests. */
+    private <P> WorkPlan<P> readPlan(final String planId, final List<WorkPartition<P>> partitions) {
         return new WorkPlan<>(planId, WorkSemantics.read(WorkSemantics.ReadConsistency.BEST_EFFORT), partitions);
     }
 
-    private <P> WorkPlan<P> writePlan(String planId, List<WorkPartition<P>> partitions) {
+    /** Creates an independently committed write plan for contract tests. */
+    private <P> WorkPlan<P> writePlan(final String planId, final List<WorkPartition<P>> partitions) {
         return new WorkPlan<>(planId, WorkSemantics.write(WorkSemantics.WriteTransactionBoundary.PER_PARTITION), partitions);
     }
 
