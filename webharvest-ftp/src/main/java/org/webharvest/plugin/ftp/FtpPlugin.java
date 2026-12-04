@@ -33,6 +33,8 @@
 
 package org.webharvest.plugin.ftp;
 
+import org.webharvest.plugin.ExternalEffectDisposition;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -407,8 +409,8 @@ public class FtpPlugin extends AbstractPlugin {
             
         } catch (InterruptedException interrupted) {
             if ("put".equalsIgnoreCase(action)) {
-                FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
-                interrupted.addSuppressed(new FtpPluginException(
+                ExternalEffectDisposition disposition = putTransferState.getDisposition();
+                interrupted.addSuppressed(FtpPluginException.withDisposition(
                     "FTP PUT transfer disposition: " + disposition, disposition, null));
             }
             Thread.currentThread().interrupt();
@@ -419,7 +421,7 @@ public class FtpPlugin extends AbstractPlugin {
                 FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
                 rethrowControlFlowWithDisposition(e, disposition);
                 throw new RuntimeException("FTP operation failed: " + e.getMessage(),
-                    new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
+                    FtpPluginException.withDisposition("FTP PUT transfer disposition: " + disposition, disposition, e));
             }
             throw new RuntimeException("FTP operation failed: " + e.getMessage(), e);
         } catch (Exception e) {
@@ -549,7 +551,7 @@ public class FtpPlugin extends AbstractPlugin {
         } catch (IOException e) {
             LOGGER.error("FTP PUT operation failed", e);
             FtpPluginException.TransferDisposition disposition = transferState.getDisposition();
-            throw new FtpPluginException("FTP PUT operation failed: " + e.getMessage(), disposition, e);
+            throw FtpPluginException.withDisposition("FTP PUT operation failed: " + e.getMessage(), disposition, e);
         }
     }
 
@@ -674,7 +676,7 @@ public class FtpPlugin extends AbstractPlugin {
         }
 
         private FtpPluginException.TransferDisposition getDisposition() {
-            return FtpPluginException.disposition(started, confirmed, failed);
+            return FtpPluginException.externalDisposition(started, confirmed, failed);
         }
     }
 
