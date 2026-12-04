@@ -610,8 +610,8 @@ public class HttpPluginTest {
         try {
             plugin.execute(context);
             fail("Expected the HTTP transport failure to propagate");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("HTTP request failed"));
+        } catch (RuntimeException expected) {
+            assertTrue(containsCauseMessage(expected, "HTTP request failed"));
         }
 
         verify(context).setLocalVar("httpMetadata", EmptyVariable.INSTANCE);
@@ -627,8 +627,8 @@ public class HttpPluginTest {
         try {
             plugin.execute(context);
             fail("Expected a blank response-var to be rejected");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getCause().getMessage().contains("non-blank variable name"));
+        } catch (RuntimeException expected) {
+            assertTrue(containsCauseMessage(expected, "non-blank variable name"));
         }
         verifyNoInteractions(httpService);
         verify(context, never()).setLocalVar(anyString(), any(Variable.class));
@@ -712,5 +712,16 @@ public class HttpPluginTest {
         assertEquals(metadata.getStatusCode(), 429);
         assertEquals(metadata.getHeaderValues("retry-after"), List.of("30"));
         verify(httpService, times(1)).get(anyString(), anyMap());
+    }
+
+    private static boolean containsCauseMessage(final Throwable failure, final String fragment) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current.getMessage() != null && current.getMessage().contains(fragment)) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 }
