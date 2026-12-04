@@ -66,7 +66,7 @@ import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 
 /**
- * Default implementation of {@link HttpService} using Apache HttpClient 5.x
+ * Default implementation of {@link HttpService} using Apache HttpClient 5.x.
  *
  * <p>Migrated from HttpClient 4.5.14 to 5.5.1 in October 2025 for:</p>
  * <ul>
@@ -200,26 +200,66 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
         this.configurePerRequestTimeouts = true;
     }
 
+    /**
+     * Executes a GET request with the default response timeout.
+     *
+     * @param url request URL
+     * @param headers request headers
+     * @return HTTP response, including non-2xx status codes
+     * @throws HttpServiceException when the request cannot be executed
+     */
     @Override
-    public HttpResponse get(String url, Map<String, String> headers) throws HttpServiceException {
+    public HttpResponse get(final String url, final Map<String, String> headers) throws HttpServiceException {
         return request("GET", url, null, headers, DEFAULT_RESPONSE_TIMEOUT, null);
     }
 
+    /**
+     * Executes a POST request with the default response timeout.
+     *
+     * @param url request URL
+     * @param body request entity body
+     * @param headers request headers
+     * @return HTTP response, including non-2xx status codes
+     * @throws HttpServiceException when the request cannot be executed
+     */
     @Override
-    public HttpResponse post(String url, String body, Map<String, String> headers) throws HttpServiceException {
+    public HttpResponse post(final String url, final String body, final Map<String, String> headers)
+            throws HttpServiceException {
         return request("POST", url, body, headers, DEFAULT_RESPONSE_TIMEOUT, null);
     }
 
+    /**
+     * Executes an HTTP request with the default response timeout.
+     *
+     * @param method HTTP method
+     * @param url request URL
+     * @param body request entity body, or {@code null} when absent
+     * @param headers request headers
+     * @return HTTP response, including non-2xx status codes
+     * @throws HttpServiceException when the request cannot be executed
+     */
     @Override
-    public HttpResponse request(String method, String url, String body, Map<String, String> headers)
-            throws HttpServiceException {
+    public HttpResponse request(final String method, final String url, final String body,
+            final Map<String, String> headers) throws HttpServiceException {
         return request(method, url, body, headers, DEFAULT_RESPONSE_TIMEOUT, null);
     }
 
+    /**
+     * Executes an HTTP request using an explicit timeout and optional execution-owned resource access.
+     *
+     * @param method HTTP method
+     * @param url request URL
+     * @param body request entity body, or {@code null} when absent
+     * @param headers request headers
+     * @param timeout positive request timeout
+     * @param resourceAccess execution-owned cancellation/resource capability, or {@code null}
+     * @return HTTP response, including non-2xx status codes
+     * @throws HttpServiceException when arguments are invalid or the request cannot be executed
+     */
     @Override
-    public HttpResponse request(String method, String url, String body, Map<String, String> headers,
-                                Duration timeout, ExecutionResourceAccess resourceAccess)
-            throws HttpServiceException {
+    public HttpResponse request(final String method, final String url, final String body,
+            final Map<String, String> headers, final Duration timeout,
+            final ExecutionResourceAccess resourceAccess) throws HttpServiceException {
         if (method == null || method.isBlank()) {
             throw new HttpServiceException("HTTP method is required");
         }
