@@ -7,32 +7,46 @@ import java.util.Optional;
 import org.webharvest.WHConstants;
 
 /**
- * Explicit list of optional extension plugins that may be absent from the classpath.
+ * Explicit allowlist of optional extension plugin identities that may be absent from the runtime classpath.
  *
- * <p>{@link PluginResolutionStatus#UNAVAILABLE_OPTIONAL} is emitted only when a
- * profile entry matches the canonical resolution key and {@link Class#forName(String)}
- * fails for that entry's class name. Arbitrary unknown elements stay
- * {@link PluginResolutionStatus#UNKNOWN_ELEMENT}.
+ * <p>A profile entry is considered only when both its canonical namespace URI and local name
+ * match the requested element. A matching entry whose implementation class cannot be loaded
+ * can be reported as {@link PluginResolutionStatus#UNAVAILABLE_OPTIONAL}; an arbitrary
+ * unmatched element remains {@link PluginResolutionStatus#UNKNOWN_ELEMENT}.</p>
  *
- * <p>Element names follow catalog metadata (e.g. {@code db}, not {@code database};
- * {@code web-browser} for WebBrowserPlugin).
+ * <p>Element names follow catalog metadata (for example, {@code db}, not {@code database},
+ * and {@code web-browser} for {@code WebBrowserPlugin}).</p>
  */
 public final class OptionalPluginProfile {
     private final List<Entry> entries;
 
+    /**
+     * Creates a profile from the supplied optional plugin identities.
+     *
+     * @param entries optional plugin entries to retain in lookup order
+     * @throws NullPointerException if {@code entries} is {@code null} or contains {@code null}
+     */
     public OptionalPluginProfile(List<Entry> entries) {
         Objects.requireNonNull(entries, "entries");
         this.entries = List.copyOf(entries);
     }
 
-    /** Empty profile: never emits {@code UNAVAILABLE_OPTIONAL}. */
+    /**
+     * Creates an empty profile that never classifies an element as an unavailable optional plugin.
+     *
+     * @return profile with no optional plugin entries
+     */
     public static OptionalPluginProfile empty() {
         return new OptionalPluginProfile(List.of());
     }
 
     /**
-     * Known optional extension modules: ftp, mail, db, zip, web-browser.
-     * Namespaces and local names match plugin metadata when present on the classpath.
+     * Creates the standard profile of optional extension modules.
+     *
+     * <p>The entries cover FTP, mail, database, ZIP, and web-browser plugins. Their
+     * namespace URIs and local names match the corresponding plugin metadata.</p>
+     *
+     * @return profile containing the known optional extension identities
      */
     public static OptionalPluginProfile knownExtensions() {
         List<Entry> list = new ArrayList<>();
@@ -45,10 +59,23 @@ public final class OptionalPluginProfile {
         return new OptionalPluginProfile(list);
     }
 
+    /**
+     * Returns the optional plugin entries in their configured lookup order.
+     *
+     * @return immutable list of profile entries
+     */
     public List<Entry> getEntries() {
         return entries;
     }
 
+    /**
+     * Finds the first entry matching a canonical namespace URI and local element name.
+     *
+     * @param canonicalNamespaceUri canonical namespace URI to match
+     * @param localName local element name to match
+     * @return matching profile entry, or empty when no entry has both values
+     * @throws NullPointerException if either lookup value is {@code null}
+     */
     public Optional<Entry> find(String canonicalNamespaceUri, String localName) {
         Objects.requireNonNull(canonicalNamespaceUri, "canonicalNamespaceUri");
         Objects.requireNonNull(localName, "localName");
@@ -61,9 +88,14 @@ public final class OptionalPluginProfile {
     }
 
     /**
-     * Reliable presence probe used only for profile entries.
+     * Checks whether a class can be loaded by its fully qualified name.
      *
-     * @return {@code true} when {@link Class#forName(String)} succeeds
+     * <p>The check uses {@link Class#forName(String)}. A class-not-found or linkage
+     * failure is reported as {@code false}; other unchecked failures are not swallowed.</p>
+     *
+     * @param className fully qualified class name to load
+     * @return {@code true} when the class loads successfully; {@code false} when it is not found or linkage fails
+     * @throws NullPointerException if {@code className} is {@code null}
      */
     public static boolean isClassPresent(String className) {
         Objects.requireNonNull(className, "className");
@@ -75,12 +107,26 @@ public final class OptionalPluginProfile {
         }
     }
 
-    /** One optional extension plugin identity. */
+    /**
+     * Immutable identity of one optional extension plugin.
+     *
+     * <p>Entries match using all three fields: namespace URI, local element name,
+     * and fully qualified implementation class name.</p>
+     */
     public static final class Entry {
         private final String namespaceUri;
         private final String localName;
         private final String className;
 
+        /**
+         * Creates an optional plugin identity.
+         *
+         * @param namespaceUri canonical namespace URI; the empty string is permitted
+         * @param localName local XML element name; must not be empty
+         * @param className fully qualified implementation class name; must not be empty
+         * @throws NullPointerException if any argument is {@code null}
+         * @throws IllegalArgumentException if {@code localName} or {@code className} is empty
+         */
         public Entry(String namespaceUri, String localName, String className) {
             this.namespaceUri = Objects.requireNonNull(namespaceUri, "namespaceUri");
             this.localName = Objects.requireNonNull(localName, "localName");
@@ -90,18 +136,38 @@ public final class OptionalPluginProfile {
             }
         }
 
+        /**
+         * Returns the canonical namespace URI for this entry.
+         *
+         * @return namespace URI
+         */
         public String getNamespaceUri() {
             return namespaceUri;
         }
 
+        /**
+         * Returns the local XML element name for this entry.
+         *
+         * @return local element name
+         */
         public String getLocalName() {
             return localName;
         }
 
+        /**
+         * Returns the fully qualified plugin implementation class name.
+         *
+         * @return implementation class name
+         */
         public String getClassName() {
             return className;
         }
 
+        /**
+         * Checks whether this entry's implementation class can be loaded.
+         *
+         * @return {@code true} when the class loads successfully; {@code false} when it is not found or linkage fails
+         */
         public boolean isClassPresent() {
             return OptionalPluginProfile.isClassPresent(className);
         }
