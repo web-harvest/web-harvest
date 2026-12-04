@@ -62,6 +62,7 @@ import org.apache.hc.core5.util.Timeout;
 import com.google.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 
@@ -382,8 +383,10 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
      * @throws HttpServiceException if the request fails
      */
     private HttpResponse executeRequest(ClassicHttpRequest request) throws HttpServiceException {
+        Integer responseStatusCode = null;
         try (CloseableHttpResponse response = httpClient.execute(request)) {
             int statusCode = response.getCode();
+            responseStatusCode = statusCode;
 
             // Bug #39 Fix: Get response body as BINARY first
             // This prevents corruption of image/PDF/video data
@@ -420,8 +423,24 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
 
         } catch (IOException e) {
             LOGGER.error("HTTP request failed: {}", e.getMessage(), e);
-            throw new HttpServiceException("HTTP request failed: " + e.getMessage(), e);
+            ExternalEffectDisposition disposition = responseStatusCode == null
+                ? ExternalEffectDisposition.UNKNOWN : classifyResponseStatus(responseStatusCode);
+            throw new HttpServiceException("HTTP request failed: " + e.getMessage(),
+                disposition, responseStatusCode, e);
         }
+    }
+
+    static ExternalEffectDisposition classifyResponseStatus(int statusCode) {
+        if (statusCode == 202) {
+            return ExternalEffectDisposition.IN_PROGRESS;
+        }
+        if (statusCode >= 200 && statusCode < 300) {
+            return ExternalEffectDisposition.CONFIRMED;
+        }
+        if (statusCode >= 400) {
+            return ExternalEffectDisposition.FAILED;
+        }
+        return ExternalEffectDisposition.UNKNOWN;
     }
 
     /**

@@ -20,9 +20,11 @@ import com.sun.net.httpserver.HttpServer;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
@@ -167,11 +169,25 @@ public class HttpServiceOperationLifecycleTest {
             } catch (HttpServiceException expected) {
                 assertTrue(expected.getCause() != null,
                     "The client failure should retain the transport-level cause");
+                assertEquals(expected.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN,
+                    "A lost response cannot establish whether the committed POST effect occurred");
+                assertNull(expected.getResponseStatusCode(),
+                    "No response status is available when the server closes without a response");
             }
 
             assertEquals(committedPostEffects.get(), 1,
                 "The server-side effect was committed even though the client received no response");
         }
+    }
+
+    @Test
+    public void responseStatusMapsToConservativeEffectDisposition() {
+        assertEquals(new HttpServiceException("preflight failure").getExternalEffectDisposition(),
+            ExternalEffectDisposition.NOT_STARTED);
+        assertEquals(HttpServiceImpl.classifyResponseStatus(200), ExternalEffectDisposition.CONFIRMED);
+        assertEquals(HttpServiceImpl.classifyResponseStatus(202), ExternalEffectDisposition.IN_PROGRESS);
+        assertEquals(HttpServiceImpl.classifyResponseStatus(503), ExternalEffectDisposition.FAILED);
+        assertEquals(HttpServiceImpl.classifyResponseStatus(302), ExternalEffectDisposition.UNKNOWN);
     }
 
     @Test
