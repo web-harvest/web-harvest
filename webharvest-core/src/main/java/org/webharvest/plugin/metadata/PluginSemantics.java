@@ -82,7 +82,8 @@ public final class PluginSemantics {
      * @param allowTextContent whether text content is allowed
      * @param allowedChildTypes explicitly allowed child plugin types, or {@code null} for none
      * @param requiredParentTypes required parent plugin types, or {@code null} for none
-     * @param explicitlyAcceptsAnyChild whether metadata explicitly declares acceptance of arbitrary children
+     * @param explicitlyAcceptsAnyChild whether arbitrary-child acceptance is explicitly declared;
+     *                                   effective only when {@code allowsChildren} is {@code true}
      * @throws NullPointerException if {@code roles} is {@code null} or any supplied collection contains {@code null}
      */
     public PluginSemantics(Set<PluginSemanticRole> roles,
@@ -170,7 +171,7 @@ public final class PluginSemantics {
     /**
      * Reports explicit any-child acceptance, excluding legacy {@link PluginSemanticRole#BODY_EVALUATOR} inference.
      *
-     * @return {@code true} only when arbitrary-child acceptance was explicitly declared
+     * @return {@code true} only when arbitrary-child acceptance was explicitly declared and children are allowed
      */
     public boolean explicitlyAcceptsAnyChild() {
         return explicitlyAcceptsAnyChild;
