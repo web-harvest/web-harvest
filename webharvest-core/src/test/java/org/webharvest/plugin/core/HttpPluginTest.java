@@ -141,6 +141,7 @@ public class HttpPluginTest {
         // Verify result is NodeVariable with correct content
         
         verify(httpService).get(eq("https://httpbin.org/get"), anyMap());
+        verify(context, never()).setLocalVar(anyString(), any(Variable.class));
     }
     
     @Test
