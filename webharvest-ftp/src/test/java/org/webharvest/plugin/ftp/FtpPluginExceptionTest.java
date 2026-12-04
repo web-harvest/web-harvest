@@ -68,7 +68,11 @@ public class FtpPluginExceptionTest {
     @Test
     public void testLegacyConstructorsHaveNoTransferDisposition() {
         assertNull(new FtpPluginException("FTP failed").getTransferDisposition());
-        assertNull(new FtpPluginException(new RuntimeException("FTP failed")).getTransferDisposition());
+        RuntimeException cause = new RuntimeException("FTP failed");
+        FtpPluginException wrapped = new FtpPluginException(cause);
+        assertNull(wrapped.getTransferDisposition());
+        assertEquals(wrapped.getMessage(), cause.toString(),
+            "The legacy cause constructor must retain Throwable's original message semantics");
     }
 
     @Test
