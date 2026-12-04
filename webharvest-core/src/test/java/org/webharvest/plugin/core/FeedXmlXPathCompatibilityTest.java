@@ -41,11 +41,14 @@ public class FeedXmlXPathCompatibilityTest {
     public void extractsRssItemFieldsWithExistingXPathPlugin() throws Exception {
         Variable result = executeXPath(
                 RSS_FEED,
-                "//*[local-name()='item']/*[local-name()='title' "
-                        + "or local-name()='pubDate' or local-name()='description']");
+                "//*[local-name()='title' or local-name()='link' or local-name()='pubDate' "
+                        + "or local-name()='description']");
 
         assertNotNull(result);
+        assertTrue(result.toString().contains("Example RSS"), result.toString());
+        assertTrue(result.toString().contains("https://example.test/"), result.toString());
         assertTrue(result.toString().contains("RSS headline"), result.toString());
+        assertTrue(result.toString().contains("https://example.test/rss-story"), result.toString());
         assertTrue(result.toString().contains("Fri, 04 Dec 2026 08:00:00 GMT"), result.toString());
         assertTrue(result.toString().contains("RSS summary"), result.toString());
     }
@@ -54,11 +57,14 @@ public class FeedXmlXPathCompatibilityTest {
     public void extractsAtomEntryFieldsUsingItsDefaultNamespace() throws Exception {
         Variable result = executeXPath(
                 ATOM_FEED,
-                "//*[local-name()='entry' and namespace-uri()='http://www.w3.org/2005/Atom']"
-                        + "/*[local-name()='title' or local-name()='updated' or local-name()='summary']");
+                "//*[namespace-uri()='http://www.w3.org/2005/Atom' and (local-name()='title' "
+                        + "or local-name()='link' or local-name()='updated' or local-name()='summary')]");
 
         assertNotNull(result);
+        assertTrue(result.toString().contains("Example Atom"), result.toString());
+        assertTrue(result.toString().contains("https://example.test/atom\\""), result.toString());
         assertTrue(result.toString().contains("Atom headline"), result.toString());
+        assertTrue(result.toString().contains("https://example.test/atom-story\\""), result.toString());
         assertTrue(result.toString().contains("2026-12-04T08:00:00Z"), result.toString());
         assertTrue(result.toString().contains("Atom summary"), result.toString());
     }
