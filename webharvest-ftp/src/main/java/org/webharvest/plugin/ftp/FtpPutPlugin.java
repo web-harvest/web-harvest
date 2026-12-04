@@ -342,15 +342,21 @@ public class FtpPutPlugin extends AbstractPlugin {
             LOGGER.error("FTP Put Plugin - IOException", e);
             FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
                 transferStarted, transferConfirmed, transferFailed);
+            FtpPlugin.rethrowControlFlowWithDisposition(e, disposition);
             throw new RuntimeException("FTP Put failed: " + e.getMessage(),
                 new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
         } catch (Exception e) {
             LOGGER.error("FTP Put Plugin - Unexpected error", e);
+            FtpPluginException.TransferDisposition disposition = e instanceof FtpPluginException
+                ? ((FtpPluginException) e).getTransferDisposition()
+                : FtpPluginException.disposition(transferStarted, transferConfirmed, transferFailed);
+            if (disposition == null) {
+                disposition = FtpPluginException.disposition(transferStarted, transferConfirmed, transferFailed);
+            }
+            FtpPlugin.rethrowControlFlowWithDisposition(e, disposition);
             if (e instanceof FtpPluginException) {
                 throw new RuntimeException("FTP Put failed: " + e.getMessage(), e);
             }
-            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
-                transferStarted, transferConfirmed, transferFailed);
             throw new RuntimeException("FTP Put failed: " + e.getMessage(),
                 new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
         }
