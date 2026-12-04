@@ -15,27 +15,24 @@ import org.webharvest.plugin.exceptions.PluginValidationException;
 public class NestedPluginSchemaBranchContractTest {
 
     @Test
-    public void httpSchemaAllowsGetAndPostOnly() throws Exception {
+    public void httpSchemaAcceptsAllRuntimeSupportedMethodsAndRejectsUnknownMethods() throws Exception {
         PluginConfigurationSchema schema = new HttpPlugin().getMetadata().getConfigurationSchema();
 
-        PluginConfiguration getConfig = mock(PluginConfiguration.class);
-        when(getConfig.getProperty("url")).thenReturn("https://example.com/");
-        when(getConfig.getProperty("method", "GET")).thenReturn("GET");
-        schema.validate(getConfig);
+        for (String method : java.util.List.of("GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH", "TRACE")) {
+            PluginConfiguration configuration = mock(PluginConfiguration.class);
+            when(configuration.getProperty("url")).thenReturn("https://example.com/");
+            when(configuration.getProperty("method", "GET")).thenReturn(method);
+            schema.validate(configuration);
+        }
 
-        PluginConfiguration postConfig = mock(PluginConfiguration.class);
-        when(postConfig.getProperty("url")).thenReturn("https://example.com/");
-        when(postConfig.getProperty("method", "GET")).thenReturn("POST");
-        schema.validate(postConfig);
-
-        PluginConfiguration putConfig = mock(PluginConfiguration.class);
-        when(putConfig.getProperty("url")).thenReturn("https://example.com/");
-        when(putConfig.getProperty("method", "GET")).thenReturn("PUT");
+        PluginConfiguration unsupported = mock(PluginConfiguration.class);
+        when(unsupported.getProperty("url")).thenReturn("https://example.com/");
+        when(unsupported.getProperty("method", "GET")).thenReturn("BREW");
         try {
-            schema.validate(putConfig);
-            fail("PUT must be rejected by metadata schema validator");
-        } catch (PluginValidationException e) {
-            assertEquals(e.getMessage(), "Method must be GET or POST");
+            schema.validate(unsupported);
+            fail("Unsupported methods must be rejected by metadata schema validator");
+        } catch (PluginValidationException expected) {
+            assertEquals(expected.getMessage(), "Unsupported HTTP method: BREW");
         }
     }
 

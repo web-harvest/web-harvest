@@ -33,6 +33,7 @@
 
 package org.webharvest.plugin.services;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -92,6 +93,23 @@ public interface HttpResponse {
      * @return the header value, or null if not present
      */
     String getHeader(String name);
+
+    /**
+     * Gets all values received for a response header.
+     *
+     * <p>The default implementation preserves compatibility with existing
+     * implementations by returning the existing single value as a singleton
+     * list. Implementations that retain repeated response fields should
+     * override this method to return every value in received order.</p>
+     *
+     * @param name the header name; lookup is case-insensitive when supported by the implementation
+     * @return header values, or an empty list when the header is absent
+     * @since 2.3.1
+     */
+    default List<String> getHeaderValues(final String name) {
+        String value = getHeader(name);
+        return value == null ? List.of() : List.of(value);
+    }
     
     /**
      * Gets the content type of the response.

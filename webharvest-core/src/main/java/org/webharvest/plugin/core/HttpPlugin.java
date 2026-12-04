@@ -56,12 +56,15 @@ import org.webharvest.plugin.LinkedServiceMetadata;
 import org.webharvest.plugin.ParentChildRelationship;
 import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.plugin.services.HttpResponse;
+import org.webharvest.plugin.services.HttpResponseMetadata;
 import org.webharvest.plugin.services.ExecutionAwareHttpService;
 import com.google.inject.Inject;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.variables.EmptyVariable;
+import org.webharvest.runtime.variables.ScriptingVariable;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.slf4j.Logger;
@@ -120,6 +123,16 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
  * &lt;/config&gt;
  * }</pre>
  *
+ * <h3>Example 3: Capture response metadata</h3>
+ * <pre>{@code
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ *   &lt;http url="https://example.com/feed.xml" response-var="feedResponse"/&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ * <p>The HTTP body remains the plugin result. Script expressions can inspect
+ * {@code feedResponse.getStatusCode()} and
+ * {@code feedResponse.getHeaderValues("ETag")} without changing body handling.</p>
+ *
  * <h3>Attributes</h3>
  * <ul>
  *   <li><strong>{@code url}</strong> (required): Target URL; templated with {@link BaseTemplater}</li>
@@ -127,10 +140,15 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
  *       {@code DELETE}, {@code HEAD}, {@code OPTIONS}, or {@code TRACE}; default {@code GET}</li>
  *   <li><strong>{@code body}</strong> (optional): Request entity body; templated; default empty</li>
  *   <li><strong>{@code timeout}</strong> (optional): Positive timeout in milliseconds; default {@code 30000}</li>
+ *   <li><strong>{@code response-var}</strong> (optional): Literal workflow variable name receiving immutable response
+ *       status and header metadata; the normal body result is unchanged</li>
  * </ul>
  *
  * <h3>Return Value</h3>
- * <p>Response body as {@link NodeVariable} (text or binary per Content-Type detection).</p>
+ * <p>Response body as {@link NodeVariable} (text or binary per Content-Type detection).
+ * When {@code response-var} is configured, an immutable {@link HttpResponseMetadata}
+ * snapshot is also bound to that variable in the current workflow scope; the body
+ * remains the primary plugin result.</p>
  *
  * <h3>Failure behavior</h3>
  * <ul>
@@ -185,6 +203,22 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
     helperText = "Optional request body for methods that send content",
     advanced = true
 )
+@org.webharvest.plugin.annotations.UiField(
+    attribute = "timeout",
+    kind = org.webharvest.plugin.annotations.UiFieldKind.NUMBER,
+    group = "Request",
+    order = 4,
+    helperText = "Positive HTTP request timeout in milliseconds; default 30000",
+    advanced = true
+)
+@org.webharvest.plugin.annotations.UiField(
+    attribute = "response-var",
+    kind = org.webharvest.plugin.annotations.UiFieldKind.TEXT,
+    group = "Response",
+    order = 1,
+    helperText = "Optional workflow variable for immutable HTTP response status and headers",
+    advanced = true
+)
 @org.webharvest.plugin.annotations.ExpressionCapable(attribute = "url", context = "template")
 @org.webharvest.plugin.annotations.UiTool(
     value = org.webharvest.plugin.metadata.CatalogUiToolMarkers.HttpInspector.class,
@@ -223,7 +257,8 @@ public class HttpPlugin extends AbstractPlugin {
      * Resolves templates, assembles headers and query parameters, invokes {@link HttpService}, and maps the response.
      *
      * @param context execution scope (resource access, deadline, charset)
-     * @return response body as {@link NodeVariable}
+     * @return response body as {@link NodeVariable}; response metadata is additionally
+     *         bound when {@code response-var} is configured
      * @throws InterruptedException when the HTTP call or a nested step is interrupted
      * @throws IllegalStateException when {@link HttpService} is missing, the deadline expired, or the request fails
      */
@@ -240,6 +275,14 @@ public class HttpPlugin extends AbstractPlugin {
         }
         
         try {
+            String responseVariableName = getConfiguration().getProperty("response-var");
+            if (responseVariableName != null) {
+                responseVariableName = responseVariableName.trim();
+                if (responseVariableName.isEmpty()) {
+                    throw new IllegalArgumentException("HTTP response-var must be a non-blank variable name");
+                }
+            }
+
             String urlTemplate = getConfiguration().getProperty("url");
             String methodTemplate = getConfiguration().getProperty("method", "GET");
 
@@ -290,6 +333,13 @@ public class HttpPlugin extends AbstractPlugin {
                 throw new IllegalArgumentException("HTTP timeout must be a positive integer in milliseconds");
             }
 
+            // Clear any earlier value only after request inputs have been
+            // evaluated, but before dispatch, so transport failure cannot leave
+            // stale response metadata visible as the current result.
+            if (responseVariableName != null) {
+                context.setLocalVar(responseVariableName, EmptyVariable.INSTANCE);
+            }
+
             // Only a service-managed execution can lend the HTTP provider an
             // owner-bound resource capability. Preserve the legacy service API
             // for standalone/legacy contexts that do not have one.
@@ -323,6 +373,10 @@ public class HttpPlugin extends AbstractPlugin {
                 response = httpService.request(normalizedMethod, urlWithParams, body, headers);
             }
 
+            if (responseVariableName != null) {
+                context.setLocalVar(responseVariableName,
+                        new ScriptingVariable(HttpResponseMetadata.from(response)));
+            }
             return toResponseVariable(response);
 
         } catch (Exception e) {
@@ -823,7 +877,49 @@ public class HttpPlugin extends AbstractPlugin {
      * Configuration schema for HttpPlugin.
      */
     public static class HttpPluginConfigurationSchema implements org.webharvest.plugin.PluginConfigurationSchema {
-        
+
+        private org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition attributeDefinition(
+                final String name,
+                final org.webharvest.plugin.PluginConfigurationSchema.AttributeType type,
+                final boolean required,
+                final String defaultValue,
+                final String description,
+                final String[] allowedValues,
+                final Number minValue,
+                final Number maxValue,
+                final String pattern) {
+            return new org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition() {
+                @Override
+                public String getName() { return name; }
+
+                @Override
+                public org.webharvest.plugin.PluginConfigurationSchema.AttributeType getType() { return type; }
+
+                @Override
+                public boolean isRequired() { return required; }
+
+                @Override
+                public String getDefaultValue() { return defaultValue; }
+
+                @Override
+                public String getDescription() { return description; }
+
+                @Override
+                public String[] getAllowedValues() {
+                    return allowedValues == null ? null : allowedValues.clone();
+                }
+
+                @Override
+                public Number getMinValue() { return minValue; }
+
+                @Override
+                public Number getMaxValue() { return maxValue; }
+
+                @Override
+                public String getPattern() { return pattern; }
+            };
+        }
+
         /**
          * Returns attribute definitions supported by this element.
          *
@@ -1026,10 +1122,30 @@ public class HttpPlugin extends AbstractPlugin {
                      */
                     @Override
                     public String getPattern() { return null; }
-                }
+                },
+                attributeDefinition(
+                        "timeout",
+                        org.webharvest.plugin.PluginConfigurationSchema.AttributeType.LONG,
+                        false,
+                        "30000",
+                        "Positive HTTP request timeout in milliseconds",
+                        null,
+                        1L,
+                        null,
+                        null),
+                attributeDefinition(
+                        "response-var",
+                        org.webharvest.plugin.PluginConfigurationSchema.AttributeType.STRING,
+                        false,
+                        null,
+                        "Optional workflow variable receiving immutable response status and headers",
+                        null,
+                        null,
+                        null,
+                        null)
             };
         }
-        
+
         /**
          * Returns required XML attribute names.
          *
@@ -1047,7 +1163,7 @@ public class HttpPlugin extends AbstractPlugin {
          */
         @Override
         public String[] getOptionalAttributes() {
-            return new String[]{"method", "body"};
+            return new String[]{"method", "body", "timeout", "response-var"};
         }
         
         /**
@@ -1064,8 +1180,28 @@ public class HttpPlugin extends AbstractPlugin {
             }
             
             String method = configuration.getProperty("method", "GET");
-            if (!"GET".equals(method) && !"POST".equals(method)) {
-                throw new org.webharvest.plugin.exceptions.PluginValidationException("Method must be GET or POST");
+            String normalizedMethod = method == null ? "GET" : method.trim().toUpperCase(Locale.ROOT);
+            if (!SUPPORTED_METHODS.contains(normalizedMethod)) {
+                throw new org.webharvest.plugin.exceptions.PluginValidationException(
+                    "Unsupported HTTP method: " + method);
+            }
+
+            String timeout = configuration.getProperty("timeout", "30000");
+            if (timeout != null && !timeout.isBlank()) {
+                try {
+                    if (Long.parseLong(timeout.trim()) <= 0) {
+                        throw new NumberFormatException("timeout must be positive");
+                    }
+                } catch (NumberFormatException invalidTimeout) {
+                    throw new org.webharvest.plugin.exceptions.PluginValidationException(
+                        "HTTP timeout must be a positive integer in milliseconds");
+                }
+            }
+
+            String responseVariableName = configuration.getProperty("response-var");
+            if (responseVariableName != null && responseVariableName.trim().isEmpty()) {
+                throw new org.webharvest.plugin.exceptions.PluginValidationException(
+                    "HTTP response-var must be a non-blank variable name");
             }
         }
         

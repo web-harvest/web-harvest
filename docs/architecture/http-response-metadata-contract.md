@@ -1,6 +1,6 @@
 # Workflow-visible HTTP response metadata
 
-**Status:** Design proposal only; not a stable public API or implementation authorization.
+**Status:** V1 implementation in progress on `feat/http-response-metadata`; this document records the accepted contract for issue #573.
 **Related issue:** [#573 — backward-compatible HTTP response metadata for workflows](https://github.com/web-harvest/web-harvest/issues/573).
 **Related audit:** [#570 — acquisition capability audit](https://github.com/web-harvest/web-harvest/issues/570).
 **Compatibility constraint:** Existing `<http>` workflows continue to receive the response body as their result unless they explicitly opt in to metadata.
@@ -13,7 +13,7 @@ The smallest useful capability is to expose response metadata to a named workflo
 
 This is a general HTTP capability. It must not depend on RSS, Atom, news aggregation, a scheduler or a particular host application.
 
-## 2. Current implementation evidence
+## 2. Pre-implementation baseline evidence
 
 A source inspection of the current `HttpPlugin` and its nested `HttpPluginConfigurationSchema` confirms that:
 - runtime execution reads `url`, `method`, `body` and `timeout`;
@@ -25,7 +25,7 @@ This pre-existing schema/runtime drift must not be repeated for `response-var`. 
 The following behavior was verified on `main` during the #570 audit:
 
 - `HttpResponse` exposes status code, body/text or binary body, response headers, case-insensitive single-header lookup, content type and charset.
-- `HttpServiceImpl` returns HTTP response codes, including non-2xx responses, as response objects. It does not automatically retry HTTP 429.
+- `HttpServiceImpl` returns HTTP response codes, including non-2xx responses, as response objects. However, the pre-implementation `HttpClientBuilder` relied on Apache HttpClient 5.6.5's default retry strategy, which retries 429 and 503 responses once and honors `Retry-After`; the earlier #570 note claiming no automatic 429 retry was incorrect. The feature branch now calls `disableAutomaticRetries()` explicitly so retries remain host/workflow policy. See [Apache's default retry strategy](https://hc.apache.org/httpcomponents-client-5.6.x/5.6.5/httpclient5/apidocs/org/apache/hc/client5/http/impl/DefaultHttpRequestRetryStrategy.html).
 - `HttpPlugin` returns the body projection only. Status and headers are not currently bound to workflow variables.
 - Request headers are configurable, so a workflow can manually send `If-None-Match` or `If-Modified-Since`. It cannot currently read the returned validators through the `<http>` result and persist them for a later host-managed execution.
 - A 304 response therefore looks like an empty body to an ordinary workflow; the status is lost at the workflow boundary.
@@ -59,20 +59,20 @@ When `response-var` is present:
 4. The value is available to script processors through the existing variable conversion contract (`getWrappedObject()`). The current JSR script adapter unwraps every `Variable` through that method, not only `ScriptingVariable` instances; a metadata DTO therefore needs an explicit immutable wrapper contract, not reliance on the historical subclass marker alone.
 5. The plugin does not automatically retry, persist validators or schedule another execution.
 
-The candidate attribute name is `response-var`, matching the earlier design discussion on issue #573. It remains subject to a final collision and XML/plugin-schema check before implementation.
+The selected V1 attribute is `response-var`. It is a literal, non-blank output variable name; surrounding whitespace is trimmed and the attribute is not template-evaluated.
 
 ### Candidate metadata value
 
-A public immutable `HttpResponseMetadata` value should expose:
+A public immutable `org.webharvest.plugin.services.HttpResponseMetadata` value exposes:
 
-- integer status code;
-- response header values, preserving repeated values where the underlying client provides them;
-- content type;
-- charset.
+- integer status code via `getStatusCode()`;
+- response header values via `getHeaders()` and case-insensitive `getHeaderValues(name)`, preserving repeated values in received order;
+- content type via `getContentType()`;
+- charset via `getCharset()`.
 
 The body should not be duplicated in the metadata value. It remains the normal `<http>` result, preserving existing text/binary handling.
 
-The workflow-facing value must not expose the private `HttpResponseImpl` implementation directly. It should be a documented public contract with defensive copies and immutable collections.
+The workflow-facing value does not expose the private `HttpResponseImpl` implementation. `HttpResponseMetadata.from(HttpResponse)` creates defensive copies and immutable map/list views. The plugin binds it in a `ScriptingVariable`; the JSR adapter unwraps the wrapper through `getWrappedObject()` for script evaluation.
 
 Response headers can contain sensitive values, including cookies and authentication challenges. Because the binding is explicitly opt-in:
 - the metadata object may make received headers available to the workflow, subject to the selected header-value contract;
@@ -86,27 +86,17 @@ The acceptance suite should assert that a metadata object's string representatio
 
 The proposed binding uses the current execution scope, consistent with `DynamicScopeContext.setLocalVar` and the existing `<def>` semantics.
 
-The implementation must document:
-- whether an existing local binding with the same name is replaced;
-- whether a parent-scope binding is shadowed;
-- whether the value remains available after the HTTP processor completes;
-- how invalid or empty variable names are rejected;
-- what happens when the request fails before an HTTP response is received.
+The binding uses `DynamicScopeContext.setLocalVar` in the current execution scope. In `ScraperContext`, setting a name already present in an outer frame shadows that value for the active frame; redefining the same name in the current frame replaces its current value. The outer value is restored when the frame is popped.
 
-Avoid stale metadata. If the configured name already contains metadata from an earlier request in the same scope, a later transport failure must not leave that earlier response looking like the result of the current request. The preferred behavior is to place an `EmptyVariable` in the current scope before starting the request, then replace it with immutable metadata only after an HTTP response is received. A transport failure therefore leaves the response metadata binding empty. This behavior must be confirmed against the context's scope/exception semantics and covered by tests.
-
-No implicit global variable names are permitted.
+The plugin evaluates request inputs before clearing the output name, so a `response-var` that happens to match an input variable does not erase that input before URL/body/header templating. Immediately before dispatch it sets the output name to `EmptyVariable.INSTANCE`, then replaces it with `ScriptingVariable(HttpResponseMetadata)` only after an HTTP response is received. A transport/provider failure therefore leaves the current-scope binding empty, not stale. Blank names are rejected before dispatch. No implicit global variable names are created.
 
 ## 4. Header multiplicity and compatibility
 
 The current `HttpResponse.getHeaders()` map is single-valued. HTTP permits repeated fields, and some important fields (for example Set-Cookie) cannot safely be represented as a simple map.
 
-Two compatible paths should be evaluated:
+V1 uses an additive default `HttpResponse.getHeaderValues(String name)` method. Its default implementation returns an empty or singleton list from the existing `getHeader(name)` method, preserving compatibility for third-party implementations. The Apache-backed implementation overrides it and retains every value from the original Apache `Header[]` before the legacy map projection. Existing `getHeaders()` and `getHeader(name)` methods and their single-value semantics remain unchanged.
 
-1. Add an additive default method such as `getHeaderValues(String name)` to the public `HttpResponse` interface. Its default implementation returns an empty list or a singleton list based on the existing `getHeader(name)` method, preserving compatibility for third-party implementations. The Apache-backed implementation must override it and retain all values from the original Apache `Header[]` before any map projection. Keep the existing `getHeaders()` and `getHeader(name)` methods and their legacy single-value behavior unchanged.
-2. Keep the existing service contract unchanged and explicitly limit V1 metadata to the current single-value map.
-
-Prefer option 1. The metadata DTO should expose immutable `Map<String, List<String>>` header data (or an equivalent immutable lookup API), with case-insensitive name lookup. Preserve the existing `getHeaders()` and `getHeader(name)` methods for source and binary compatibility; do not silently change their legacy single-value semantics.
+`HttpResponseMetadata` exposes immutable `Map<String, List<String>>` header data and case-insensitive `getHeaderValues(name)` lookup. Header names retain their received casing; raw values are not parsed or rewritten.
 
 Header names are case-insensitive. The metadata contract must define normalized lookup behavior and retain raw values without parsing or rewriting them.
 
@@ -118,7 +108,7 @@ The response metadata binding makes validators observable; it does not make WebH
 - A later execution may send If-None-Match / If-Modified-Since through the existing request-header mechanism.
 - A 304 is a valid conditional response with no new representation body; the workflow can branch on its status if the selected expression mechanism supports the response metadata binding.
 - Retry-After is exposed as a raw header value only. Parsing the HTTP-date and delta-seconds forms, waiting, retry budgets and retry policy are separate decisions.
-- No automatic retries are introduced.
+- Automatic retry/recovery is explicitly disabled in the shared Apache client; neither 429/503 response retries nor I/O retries are hidden inside Core.
 - No validator persistence, scheduler, daemon, persistent job manager, cross-runtime per-origin coordinator or push ingress is introduced into Core.
 
 ## 6. Alternative designs considered
@@ -177,25 +167,23 @@ Use the existing loopback `HttpServer` test pattern. No public Internet dependen
 - Browser impersonation, proxy rotation, fingerprint spoofing or anti-bot evasion.
 - News aggregation, event clustering, ranking or user personalization.
 
-## 9. Decision gates
+## 9. V1 implementation decisions and status
 
-**GO for design**
-- Preserve body-only default behavior.
-- Evaluate the opt-in named response metadata binding.
-- Prefer an immutable public metadata DTO over exposing private service implementation classes.
-- Preserve repeated header values if the additive service contract permits it.
-- Keep scheduling, persistence, retry policy and shared host coordination outside Core.
+**Accepted contract**
+- `response-var` is the opt-in output variable; absent means body-only behavior.
+- The public DTO is `HttpResponseMetadata` in `org.webharvest.plugin.services`.
+- `HttpResponse.getHeaderValues(name)` is additive/defaulted; the Apache implementation preserves repeated values.
+- The DTO is immutable, uses case-insensitive header lookup, and has a value-safe `toString()`.
+- `ScraperContext.setLocalVar` provides current-frame shadowing/redefinition; the output is cleared before dispatch and populated only after a response arrives.
+- Plugin schema, validation and UI metadata advertise `timeout` and `response-var`; method validation uses the same supported-method set as runtime dispatch.
+- The body remains the primary `<http>` result. Automatic retry/recovery is disabled in Core; any retry policy remains outside Core with the workflow/host.
 
-**HOLD**
-- Public Java type and exact XML attribute name.
-- Header multiplicity API and normalization rules.
-- Template-language visibility in addition to script-engine visibility.
-- Implementation, tests and public API release.
+**Implementation branch status**
+- Implemented: response DTO, compatible header-values API, Apache repeated-header preservation, workflow binding, empty-on-failure semantics, schema/UI alignment and loopback/unit/script tests.
+- Verification: exact-head Java 17 reactor, Core tests, Javadoc, JaCoCo and SBOM checks are pending CI for the implementation PR.
 
-**STOP**
+**Non-negotiable constraints**
 - Do not silently change the default `<http>` result type.
 - Do not persist host state or add a scheduler to Core.
 - Do not retry 429 automatically.
-- Do not claim workflow-level status/header access before the opt-in contract and tests exist.
-
-This document is a design proposal only. It does not authorize implementation or claim that any proposed API exists.
+- Do not log response header values or expose them through `toString()`.

@@ -1,11 +1,17 @@
 package org.webharvest.runtime.scripting.jsr;
 
+import java.util.List;
+import java.util.Map;
+
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.scripting.ScriptSource;
+import org.webharvest.plugin.services.HttpResponse;
+import org.webharvest.plugin.services.HttpResponseMetadata;
 import org.webharvest.runtime.variables.NodeVariable;
+import org.webharvest.runtime.variables.ScriptingVariable;
 
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -127,6 +133,30 @@ public class JSRScriptEngineAdapterVariableConversionTest {
         } else {
             fail("Expected Number result, got: " + result.getClass());
         }
+    }
+
+    @Test
+    public void unwrapsHttpResponseMetadataForBeanShellPropertyAccess() {
+        HttpResponse response = mock(HttpResponse.class);
+        when(response.getStatusCode()).thenReturn(304);
+        when(response.getHeaders()).thenReturn(Map.of("ETag", "etag-v1"));
+        when(response.getHeaderValues("ETag")).thenReturn(List.of("etag-v1", "etag-v2"));
+        when(response.getContentType()).thenReturn("application/xml");
+        when(response.getCharset()).thenReturn("UTF-8");
+
+        HttpResponseMetadata metadata = HttpResponseMetadata.from(response);
+        context.setLocalVar("responseMeta", new ScriptingVariable(metadata));
+
+        ScriptSource statusScript = new ScriptSource(
+            "responseMeta.getStatusCode()", org.webharvest.runtime.scripting.ScriptingLanguage.BEANSHELL);
+        Object status = engine.evaluate(context, statusScript);
+        assertEquals(((Number) status).intValue(), 304);
+
+        ScriptSource etagScript = new ScriptSource(
+            "responseMeta.getHeaderValues(\"etag\").get(1)",
+            org.webharvest.runtime.scripting.ScriptingLanguage.BEANSHELL);
+        Object etag = engine.evaluate(context, etagScript);
+        assertEquals(etag, "etag-v2");
     }
 }
 

@@ -39,7 +39,10 @@ import org.mockito.MockitoAnnotations;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.PluginConfiguration;
+import org.webharvest.plugin.PluginConfigurationSchema;
+import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.plugin.services.HttpResponse;
+import org.webharvest.plugin.services.HttpResponseMetadata;
 import org.webharvest.plugin.services.ExecutionAwareHttpService;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceException;
@@ -49,6 +52,7 @@ import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
+import org.webharvest.runtime.variables.ScriptingVariable;
 import org.webharvest.runtime.variables.Variable;
 
 import java.lang.reflect.Field;
@@ -137,6 +141,7 @@ public class HttpPluginTest {
         // Verify result is NodeVariable with correct content
         
         verify(httpService).get(eq("https://httpbin.org/get"), anyMap());
+        verify(context, never()).setLocalVar(anyString(), any(Variable.class));
     }
     
     @Test
@@ -560,5 +565,163 @@ public class HttpPluginTest {
         } catch (RuntimeException e) {
             assertTrue(e.getMessage().contains("HTTP request failed"));
         }
+    }
+    @Test
+    public void responseVariableReceivesImmutableMetadataAndBodyResultRemainsUnchanged() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(configuration.getProperty("url")).thenReturn("https://example.com/feed");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(configuration.getProperty("response-var")).thenReturn("httpMetadata");
+
+        Map<String, String> responseHeaders = new HashMap<>();
+        responseHeaders.put("Content-Type", "application/json");
+        responseHeaders.put("ETag", "etag-v1");
+        when(httpResponse.getHeaders()).thenReturn(responseHeaders);
+        when(httpResponse.getHeaderValues("ETag")).thenReturn(List.of("etag-v1", "etag-v2"));
+
+        plugin.initialize(configuration);
+        Variable result = plugin.execute(context);
+
+        assertEquals(result.toString(), "HTTP Response Body");
+        ArgumentCaptor<Variable> captured = ArgumentCaptor.forClass(Variable.class);
+        verify(context, times(2)).setLocalVar(eq("httpMetadata"), captured.capture());
+        assertSame(captured.getAllValues().get(0), EmptyVariable.INSTANCE);
+        assertTrue(captured.getAllValues().get(1) instanceof ScriptingVariable);
+        Object wrapped = captured.getAllValues().get(1).getWrappedObject();
+        assertTrue(wrapped instanceof HttpResponseMetadata);
+        HttpResponseMetadata metadata = (HttpResponseMetadata) wrapped;
+        assertEquals(metadata.getStatusCode(), 200);
+        assertEquals(metadata.getHeaderValues("etag"), List.of("etag-v1", "etag-v2"));
+        assertEquals(metadata.getContentType(), "application/json");
+        assertFalse(metadata.toString().contains("etag-v1"));
+        verify(httpService).get(eq("https://example.com/feed"), anyMap());
+    }
+
+    @Test
+    public void failedRequestLeavesConfiguredResponseVariableEmpty() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(configuration.getProperty("url")).thenReturn("https://example.com/feed");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(configuration.getProperty("response-var")).thenReturn("httpMetadata");
+        when(httpService.get(anyString(), anyMap()))
+                .thenThrow(new HttpServiceException("connection failed", new RuntimeException("offline")));
+
+        plugin.initialize(configuration);
+        try {
+            plugin.execute(context);
+            fail("Expected the HTTP transport failure to propagate");
+        } catch (RuntimeException expected) {
+            assertTrue(containsCauseMessage(expected, "HTTP request failed"));
+        }
+
+        verify(context).setLocalVar("httpMetadata", EmptyVariable.INSTANCE);
+        verify(context, times(1)).setLocalVar(eq("httpMetadata"), any(Variable.class));
+    }
+
+    @Test
+    public void blankResponseVariableIsRejectedBeforeHttpDispatch() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(configuration.getProperty("response-var")).thenReturn("   ");
+        plugin.initialize(configuration);
+
+        try {
+            plugin.execute(context);
+            fail("Expected a blank response-var to be rejected");
+        } catch (RuntimeException expected) {
+            assertTrue(containsCauseMessage(expected, "non-blank variable name"));
+        }
+        verifyNoInteractions(httpService);
+        verify(context, never()).setLocalVar(anyString(), any(Variable.class));
+    }
+
+    @Test
+    public void httpConfigurationSchemaAdvertisesResponseVariableAndAllSupportedMethods() throws Exception {
+        HttpPlugin.HttpPluginConfigurationSchema schema = new HttpPlugin.HttpPluginConfigurationSchema();
+        PluginConfigurationSchema.AttributeDefinition responseVar = schema.getAttribute("response-var");
+        PluginConfigurationSchema.AttributeDefinition timeout = schema.getAttribute("timeout");
+
+        assertNotNull(responseVar);
+        assertEquals(responseVar.getType(), PluginConfigurationSchema.AttributeType.STRING);
+        assertFalse(responseVar.isRequired());
+        assertNotNull(timeout);
+        assertEquals(timeout.getType(), PluginConfigurationSchema.AttributeType.LONG);
+        assertEquals(timeout.getMinValue().longValue(), 1L);
+        assertTrue(List.of(schema.getOptionalAttributes()).containsAll(
+                List.of("method", "body", "timeout", "response-var")));
+
+        when(configuration.getProperty("url")).thenReturn("https://example.com/feed");
+        when(configuration.getProperty("method", "GET")).thenReturn("PATCH");
+        when(configuration.getProperty("timeout", "30000")).thenReturn("1200");
+        when(configuration.getProperty("response-var")).thenReturn("httpMetadata");
+        schema.validate(configuration);
+
+        when(configuration.getProperty("method", "GET")).thenReturn("BREW");
+        try {
+            schema.validate(configuration);
+            fail("Unsupported HTTP methods must be rejected by the schema");
+        } catch (PluginValidationException expected) {
+            assertTrue(expected.getMessage().contains("Unsupported HTTP method"));
+        }
+    }
+
+
+    @Test
+    public void notModifiedResponseExposesStatusAndValidatorWhileReturningEmptyBody() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(configuration.getProperty("url")).thenReturn("https://example.com/feed");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(configuration.getProperty("response-var")).thenReturn("httpMetadata");
+        when(httpResponse.getStatusCode()).thenReturn(304);
+        when(httpResponse.getBody()).thenReturn("");
+        when(httpResponse.getContentType()).thenReturn(null);
+        when(httpResponse.getHeaders()).thenReturn(Map.of("ETag", "etag-v2"));
+        when(httpResponse.getHeaderValues("ETag")).thenReturn(List.of("etag-v2"));
+
+        plugin.initialize(configuration);
+        Variable result = plugin.execute(context);
+
+        assertTrue(result.isEmpty());
+        ArgumentCaptor<Variable> captured = ArgumentCaptor.forClass(Variable.class);
+        verify(context, times(2)).setLocalVar(eq("httpMetadata"), captured.capture());
+        HttpResponseMetadata metadata = (HttpResponseMetadata)
+                captured.getAllValues().get(1).getWrappedObject();
+        assertEquals(metadata.getStatusCode(), 304);
+        assertEquals(metadata.getHeaderValues("etag"), List.of("etag-v2"));
+        verify(httpService, times(1)).get(anyString(), anyMap());
+    }
+
+    @Test
+    public void rateLimitResponseExposesRawRetryAfterWithoutAutomaticRetry() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(configuration.getProperty("url")).thenReturn("https://example.com/feed");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(configuration.getProperty("response-var")).thenReturn("httpMetadata");
+        when(httpResponse.getStatusCode()).thenReturn(429);
+        when(httpResponse.getBody()).thenReturn("rate limited");
+        when(httpResponse.getHeaders()).thenReturn(Map.of("Retry-After", "30"));
+        when(httpResponse.getHeaderValues("Retry-After")).thenReturn(List.of("30"));
+
+        plugin.initialize(configuration);
+        Variable result = plugin.execute(context);
+
+        assertEquals(result.toString(), "rate limited");
+        ArgumentCaptor<Variable> captured = ArgumentCaptor.forClass(Variable.class);
+        verify(context, times(2)).setLocalVar(eq("httpMetadata"), captured.capture());
+        HttpResponseMetadata metadata = (HttpResponseMetadata)
+                captured.getAllValues().get(1).getWrappedObject();
+        assertEquals(metadata.getStatusCode(), 429);
+        assertEquals(metadata.getHeaderValues("retry-after"), List.of("30"));
+        verify(httpService, times(1)).get(anyString(), anyMap());
+    }
+
+    private static boolean containsCauseMessage(final Throwable failure, final String fragment) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current.getMessage() != null && current.getMessage().contains(fragment)) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 }
