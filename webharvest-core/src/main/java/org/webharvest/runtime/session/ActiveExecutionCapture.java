@@ -10,6 +10,7 @@ import java.util.Objects;
 
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.execution.ExecutionWorkAccess;
 
 import com.google.common.eventbus.EventBus;
 
@@ -29,6 +30,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
     private final ExecutionOwner owner;
     private final ExecutionDeadline deadline;
     private final ExecutionResourceAccess resourceAccess;
+    private final ExecutionWorkAccess workAccess;
     private final ChildExecutionAdmission admission;
     private final Config config;
     private final EventBus eventBus;
@@ -39,6 +41,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
     private ActiveExecutionCapture(ExecutionOwner owner,
                                    ExecutionDeadline deadline,
                                    ExecutionResourceAccess resourceAccess,
+                                   ExecutionWorkAccess workAccess,
                                    ChildExecutionAdmission admission,
                                    Config config,
                                    EventBus eventBus,
@@ -46,6 +49,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
         this.owner = Objects.requireNonNull(owner, "Owner cannot be null");
         this.deadline = Objects.requireNonNull(deadline, "Deadline cannot be null");
         this.resourceAccess = resourceAccess;
+        this.workAccess = workAccess;
         this.admission = Objects.requireNonNull(admission, "Admission cannot be null");
         this.config = config;
         this.eventBus = eventBus;
@@ -57,6 +61,9 @@ public final class ActiveExecutionCapture implements AutoCloseable {
         }
         if (resourceAccess != null && !owner.equals(resourceAccess.getOwner())) {
             throw new IllegalArgumentException("Resource access owner does not match capture owner");
+        }
+        if (workAccess != null && !owner.equals(workAccess.getOwner())) {
+            throw new IllegalArgumentException("Work access owner does not match capture owner");
         }
     }
 
@@ -79,8 +86,32 @@ public final class ActiveExecutionCapture implements AutoCloseable {
                                                  Config config,
                                                  EventBus eventBus,
                                                  ScraperSession session) {
+        return install(owner, deadline, resourceAccess, null, admission, config, eventBus, session);
+    }
+
+    /**
+     * Installs a capture binding with optional partitioned-work access.
+     *
+     * @param owner immutable execution owner
+     * @param deadline owner-bound monotonic deadline
+     * @param resourceAccess optional owner-bound resource facade
+     * @param workAccess optional owner-bound partitioned-work capability
+     * @param admission per-owner child-execution admission coordinator
+     * @param config optional configuration snapshot for child contexts
+     * @param eventBus optional event bus for child contexts
+     * @param session optional session for child contexts
+     * @return installed binding that must be closed on the same thread
+     */
+    public static ActiveExecutionCapture install(ExecutionOwner owner,
+                                                 ExecutionDeadline deadline,
+                                                 ExecutionResourceAccess resourceAccess,
+                                                 ExecutionWorkAccess workAccess,
+                                                 ChildExecutionAdmission admission,
+                                                 Config config,
+                                                 EventBus eventBus,
+                                                 ScraperSession session) {
         ActiveExecutionCapture binding = new ActiveExecutionCapture(
-            owner, deadline, resourceAccess, admission, config, eventBus, session);
+            owner, deadline, resourceAccess, workAccess, admission, config, eventBus, session);
         Deque<ActiveExecutionCapture> stack = CURRENT.get();
         if (stack == null) {
             stack = new ArrayDeque<>();
@@ -128,6 +159,15 @@ public final class ActiveExecutionCapture implements AutoCloseable {
      */
     public ExecutionResourceAccess getResourceAccess() {
         return resourceAccess;
+    }
+
+    /**
+     * Returns the optional partitioned-work capability captured for child contexts.
+     *
+     * @return work access facade, or {@code null}
+     */
+    public ExecutionWorkAccess getWorkAccess() {
+        return workAccess;
     }
 
     /**
