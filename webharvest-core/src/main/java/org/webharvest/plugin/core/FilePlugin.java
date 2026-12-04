@@ -40,6 +40,8 @@ import org.webharvest.ioc.WorkingDir;
 import org.webharvest.plugin.AbstractPlugin;
 // REMOVED in v2.2.x - BodyContentProvider no longer exists
 // import org.webharvest.plugin.BodyContentProvider;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
@@ -1822,6 +1824,7 @@ public class FilePlugin extends AbstractPlugin {
 
     private Variable handleFileWrite(String path, String type, String charset, boolean append, DynamicScopeContext context)
             throws InterruptedException {
+        ExternalEffectDisposition writeDisposition = ExternalEffectDisposition.NOT_STARTED;
         try {
             if (workingDir == null) {
                 workingDir = System.getProperty("user.dir");
@@ -1870,6 +1873,7 @@ public class FilePlugin extends AbstractPlugin {
                 }
                 
                 writeFileContent(file.toPath(), bytes, append);
+                writeDisposition = ExternalEffectDisposition.CONFIRMED;
             } else {
                 // For text files, convert to String first
                 String content = "";
@@ -1910,22 +1914,44 @@ public class FilePlugin extends AbstractPlugin {
                 }
                 
                 writeFileContent(file.toPath(), content.getBytes(charset), append);
+                writeDisposition = ExternalEffectDisposition.CONFIRMED;
             }
             
             LOGGER.debug("File written successfully: " + file.getAbsolutePath());
             return EmptyVariable.INSTANCE;
         } catch (ScraperExecutionExitException exit) {
+            addFileDispositionEvidence(exit, writeDisposition);
             throw exit;
         } catch (InterruptedException interrupted) {
+            addFileDispositionEvidence(interrupted, writeDisposition);
             Thread.currentThread().interrupt();
             throw interrupted;
-        } catch (FileException fileFailure) {
+        } catch (FileWriteIOException fileFailure) {
+            rethrowExecutionExitIfPresent(fileFailure);
+            throw new FilePluginException("Failed to write file: " + path,
+                    fileFailure.getExternalEffectDisposition(), fileFailure);
+        } catch (FilePluginException fileFailure) {
             rethrowExecutionExitIfPresent(fileFailure);
             throw fileFailure;
+        } catch (FileException fileFailure) {
+            rethrowExecutionExitIfPresent(fileFailure);
+            throw new FilePluginException("Failed to write file: " + path,
+                    writeDisposition, fileFailure);
         } catch (Exception e) {
             rethrowExecutionExitIfPresent(e);
+            InterruptedException interruption = findInterruptedException(e);
+            if (interruption != null || Thread.currentThread().isInterrupted()) {
+                if (interruption == null) {
+                    interruption = new InterruptedException("File write interrupted");
+                    interruption.initCause(e);
+                }
+                addFileDispositionEvidence(interruption, writeDisposition);
+                Thread.currentThread().interrupt();
+                throw interruption;
+            }
             LOGGER.error("Error writing file: " + path, e);
-            throw new FileException("Failed to write file: " + path, e);
+            throw new FilePluginException("Failed to write file: " + path,
+                    writeDisposition, e);
         }
     }
 
@@ -1965,11 +1991,90 @@ public class FilePlugin extends AbstractPlugin {
     }
 
     /**
+     * Attaches the observed file-effect state to a control-flow exception without
+     * replacing the original cancellation or execution-exit signal.
+     *
+     * @param controlFlow original interruption or execution-exit signal
+     * @param disposition best-known state of the target file operation
+     */
+    static void addFileDispositionEvidence(Throwable controlFlow,
+            ExternalEffectDisposition disposition) {
+        for (Throwable suppressed : controlFlow.getSuppressed()) {
+            if (suppressed instanceof ExternalEffectDispositionAware
+                    && ((ExternalEffectDispositionAware) suppressed).getExternalEffectDisposition() != null) {
+                return;
+            }
+        }
+        controlFlow.addSuppressed(new FilePluginException(
+                "File write effect disposition: " + disposition, disposition, null));
+    }
+
+    /**
+     * Converts an interrupted filesystem provider call into the plugin's cancellation
+     * signal while retaining the uncertainty of an in-place append.
+     *
+     * @param failure provider I/O failure
+     * @param message cancellation context
+     * @return interruption when the provider failure represents cancellation, otherwise {@code null}
+     */
+    private static InterruptedException interruptionFromFileFailure(IOException failure, String message) {
+        if (!(failure instanceof java.io.InterruptedIOException) && !Thread.currentThread().isInterrupted()) {
+            return null;
+        }
+        InterruptedException interrupted = new InterruptedException(message);
+        interrupted.initCause(failure);
+        addFileDispositionEvidence(interrupted, ExternalEffectDisposition.UNKNOWN);
+        Thread.currentThread().interrupt();
+        return interrupted;
+    }
+
+    /**
+     * Plugin-facing file failure carrying the best-known effect state. Kept private
+     * so the existing FileException API and serialized form remain unchanged.
+     */
+    private static final class FilePluginException extends FileException
+            implements ExternalEffectDispositionAware {
+        private static final long serialVersionUID = 1L;
+        private final ExternalEffectDisposition disposition;
+
+        private FilePluginException(String message, ExternalEffectDisposition disposition, Throwable cause) {
+            super(message, cause);
+            this.disposition = disposition;
+        }
+
+        @Override
+        public ExternalEffectDisposition getExternalEffectDisposition() {
+            return disposition;
+        }
+    }
+
+    /**
+     * Checked failure used by the low-level writer to carry the outcome to the
+     * plugin boundary without changing the existing FileException hierarchy.
+     */
+    private static final class FileWriteIOException extends IOException
+            implements ExternalEffectDispositionAware {
+        private static final long serialVersionUID = 1L;
+        private final ExternalEffectDisposition disposition;
+
+        private FileWriteIOException(String message, ExternalEffectDisposition disposition, Throwable cause) {
+            super(message, cause);
+            this.disposition = disposition;
+        }
+
+        @Override
+        public ExternalEffectDisposition getExternalEffectDisposition() {
+            return disposition;
+        }
+    }
+
+    /**
      * Writes replacement content through a sibling temporary file and an atomic move.
      * Append operations remain in-place and may be partially applied if the filesystem
      * reports an I/O failure after bytes have been written.
      *
      * @throws InterruptedException if cancellation is observed before publishing a replacement
+     *         or while an in-place append is in progress
      */
     static void writeFileContent(Path target, byte[] content, boolean append)
             throws IOException, InterruptedException {
@@ -2000,8 +2105,46 @@ public class FilePlugin extends AbstractPlugin {
             if (appendOutputFactory == null) {
                 throw new IllegalArgumentException("Append output factory cannot be null");
             }
-            try (OutputStream output = appendOutputFactory.open(absoluteTarget)) {
-                output.write(content);
+            OutputStream opened;
+            try {
+                opened = appendOutputFactory.open(absoluteTarget);
+            } catch (IOException openFailure) {
+                InterruptedException interruption = interruptionFromFileFailure(openFailure,
+                        "File append interrupted while opening the target");
+                if (interruption != null) {
+                    throw interruption;
+                }
+                // Opening in APPEND mode may create the target before the provider
+                // reports a failure, so the resulting target state is inconclusive.
+                throw new FileWriteIOException("Failed to open file for append: " + target,
+                        ExternalEffectDisposition.UNKNOWN, openFailure);
+            }
+
+            boolean writeCompleted = false;
+            try (OutputStream output = opened) {
+                try {
+                    output.write(content);
+                    writeCompleted = true;
+                } catch (IOException writeFailure) {
+                    InterruptedException interruption = interruptionFromFileFailure(writeFailure,
+                            "File append interrupted after opening the target");
+                    if (interruption != null) {
+                        throw interruption;
+                    }
+                    throw new FileWriteIOException("Failed while appending to file: " + target,
+                            ExternalEffectDisposition.FAILED, writeFailure);
+                }
+            } catch (FileWriteIOException writeFailure) {
+                throw writeFailure;
+            } catch (IOException closeFailure) {
+                InterruptedException interruption = interruptionFromFileFailure(closeFailure,
+                        "File append interrupted while closing the target");
+                if (interruption != null) {
+                    throw interruption;
+                }
+                throw new FileWriteIOException("Failed to close appended file: " + target,
+                        writeCompleted ? ExternalEffectDisposition.UNKNOWN : ExternalEffectDisposition.FAILED,
+                        closeFailure);
             }
             return;
         }
@@ -2042,8 +2185,13 @@ public class FilePlugin extends AbstractPlugin {
                 Files.move(temporary, absoluteTarget,
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException unsupported) {
-                throw new IOException("Atomic replacement is not supported for target: " + target,
-                        unsupported);
+                throw new FileWriteIOException("Atomic replacement is not supported for target: " + target,
+                        ExternalEffectDisposition.NOT_STARTED, unsupported);
+            } catch (IOException moveFailure) {
+                // A provider can report failure after the atomic move took effect;
+                // do not claim that the old target is still present.
+                throw new FileWriteIOException("Unable to establish atomic replacement outcome for: " + target,
+                        ExternalEffectDisposition.UNKNOWN, moveFailure);
             }
             published = true;
         } finally {
