@@ -109,6 +109,12 @@ public class Scraper implements WebScraper {
         this(eventBus, new RootConfigurationExecutor(requireFactory(pluginFactory)), pluginFactory);
     }
 
+    /**
+     * Guice-compatible constructor that keeps the legacy root/nested construction path.
+     *
+     * @param eventBus the EventBus to use
+     * @param rootExecutor root {@code config} executor; may be {@code null}
+     */
     @Inject
     public Scraper(EventBus eventBus, RootConfigurationExecutor rootExecutor) {
         this(eventBus, rootExecutor, null);
@@ -131,6 +137,17 @@ public class Scraper implements WebScraper {
         return pluginFactory;
     }
 
+    /**
+     * Executes the configuration bound to {@code context}.
+     *
+     * <p>When this scraper owns a runtime plugin factory, that factory is bound on
+     * {@code context} before root or nested construction begins.</p>
+     *
+     * @param context execution context carrying the configuration tree
+     * @throws ScraperExecutionInterruptedException when plugin execution is interrupted
+     * @throws IllegalArgumentException when the runtime-aware factory rejects an unmapped root
+     * @throws IllegalStateException when runtime-aware construction or initialization fails
+     */
     public void execute(final DynamicScopeContext context) {
         // Note: Session lifecycle events (Started/Completed/Failed) are now published
         // by ScraperSessionImpl, not here. This keeps concerns separated:
