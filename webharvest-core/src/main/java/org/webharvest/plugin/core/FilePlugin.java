@@ -1845,6 +1845,7 @@ public class FilePlugin extends AbstractPlugin {
 
     private Variable handleFileWrite(String path, String type, String charset, boolean append, DynamicScopeContext context)
             throws InterruptedException {
+        ExternalEffectDisposition writeDisposition = ExternalEffectDisposition.NOT_STARTED;
         try {
             if (workingDir == null) {
                 workingDir = System.getProperty("user.dir");
@@ -1893,6 +1894,7 @@ public class FilePlugin extends AbstractPlugin {
                 }
                 
                 writeFileContent(file.toPath(), bytes, append);
+                writeDisposition = ExternalEffectDisposition.CONFIRMED;
             } else {
                 // For text files, convert to String first
                 String content = "";
@@ -1933,6 +1935,7 @@ public class FilePlugin extends AbstractPlugin {
                 }
                 
                 writeFileContent(file.toPath(), content.getBytes(charset), append);
+                writeDisposition = ExternalEffectDisposition.CONFIRMED;
             }
             
             LOGGER.debug("File written successfully: " + file.getAbsolutePath());
@@ -1940,7 +1943,7 @@ public class FilePlugin extends AbstractPlugin {
         } catch (ScraperExecutionExitException exit) {
             throw exit;
         } catch (InterruptedException interrupted) {
-            recordFileWriteDisposition(interrupted, ExternalEffectDisposition.NOT_STARTED);
+            recordFileWriteDisposition(interrupted, writeDisposition);
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (FileException fileFailure) {
@@ -1951,7 +1954,7 @@ public class FilePlugin extends AbstractPlugin {
             LOGGER.error("Error writing file: " + path, e);
             ExternalEffectDisposition disposition = findFileWriteDisposition(e);
             if (disposition == null) {
-                disposition = ExternalEffectDisposition.NOT_STARTED;
+                disposition = writeDisposition;
             }
             throw new FileEffectException("Failed to write file: " + path, disposition, e);
         }
