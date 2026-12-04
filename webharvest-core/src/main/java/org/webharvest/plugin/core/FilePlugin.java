@@ -1824,6 +1824,7 @@ public class FilePlugin extends AbstractPlugin {
 
     private Variable handleFileWrite(String path, String type, String charset, boolean append, DynamicScopeContext context)
             throws InterruptedException {
+        ExternalEffectDisposition writeDisposition = ExternalEffectDisposition.NOT_STARTED;
         try {
             if (workingDir == null) {
                 workingDir = System.getProperty("user.dir");
@@ -1872,6 +1873,7 @@ public class FilePlugin extends AbstractPlugin {
                 }
                 
                 writeFileContent(file.toPath(), bytes, append);
+                writeDisposition = ExternalEffectDisposition.CONFIRMED;
             } else {
                 // For text files, convert to String first
                 String content = "";
@@ -1912,15 +1914,16 @@ public class FilePlugin extends AbstractPlugin {
                 }
                 
                 writeFileContent(file.toPath(), content.getBytes(charset), append);
+                writeDisposition = ExternalEffectDisposition.CONFIRMED;
             }
             
             LOGGER.debug("File written successfully: " + file.getAbsolutePath());
             return EmptyVariable.INSTANCE;
         } catch (ScraperExecutionExitException exit) {
-            addFileDispositionEvidence(exit, ExternalEffectDisposition.NOT_STARTED);
+            addFileDispositionEvidence(exit, writeDisposition);
             throw exit;
         } catch (InterruptedException interrupted) {
-            addFileDispositionEvidence(interrupted, ExternalEffectDisposition.NOT_STARTED);
+            addFileDispositionEvidence(interrupted, writeDisposition);
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (FileWriteIOException fileFailure) {
@@ -1933,7 +1936,7 @@ public class FilePlugin extends AbstractPlugin {
         } catch (FileException fileFailure) {
             rethrowExecutionExitIfPresent(fileFailure);
             throw new FilePluginException("Failed to write file: " + path,
-                    ExternalEffectDisposition.NOT_STARTED, fileFailure);
+                    writeDisposition, fileFailure);
         } catch (Exception e) {
             rethrowExecutionExitIfPresent(e);
             InterruptedException interruption = findInterruptedException(e);
@@ -1942,13 +1945,13 @@ public class FilePlugin extends AbstractPlugin {
                     interruption = new InterruptedException("File write interrupted");
                     interruption.initCause(e);
                 }
-                addFileDispositionEvidence(interruption, ExternalEffectDisposition.NOT_STARTED);
+                addFileDispositionEvidence(interruption, writeDisposition);
                 Thread.currentThread().interrupt();
                 throw interruption;
             }
             LOGGER.error("Error writing file: " + path, e);
             throw new FilePluginException("Failed to write file: " + path,
-                    ExternalEffectDisposition.NOT_STARTED, e);
+                    writeDisposition, e);
         }
     }
 
