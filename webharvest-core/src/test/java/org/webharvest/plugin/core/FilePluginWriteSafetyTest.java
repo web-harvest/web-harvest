@@ -275,6 +275,11 @@ public class FilePluginWriteSafetyTest {
                 fail("Replacing a directory with a file must fail");
             } catch (IOException expected) {
                 // The staged file must not replace or damage the existing directory.
+                assertTrue(expected instanceof ExternalEffectDispositionAware,
+                        "Atomic publication failures must expose their external-effect disposition");
+                assertTrue(((ExternalEffectDispositionAware) expected).getExternalEffectDisposition()
+                                == ExternalEffectDisposition.UNKNOWN,
+                        "A failed atomic move must be reported conservatively as UNKNOWN");
             }
 
             assertTrue(Files.isDirectory(targetDirectory),
