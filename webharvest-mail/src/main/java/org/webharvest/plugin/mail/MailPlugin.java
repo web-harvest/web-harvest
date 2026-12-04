@@ -455,29 +455,29 @@ public class MailPlugin extends AbstractPlugin {
             
         } catch (InterruptedException interrupted) {
             ExternalEffectDisposition disposition = sendConfirmed
-                ? MailPluginException.DeliveryDisposition.CONFIRMED
-                : sendStarted ? MailPluginException.DeliveryDisposition.UNKNOWN
-                    : MailPluginException.DeliveryDisposition.NOT_STARTED;
+                ? ExternalEffectDisposition.CONFIRMED
+                : sendStarted ? ExternalEffectDisposition.UNKNOWN
+                    : ExternalEffectDisposition.NOT_STARTED;
             interrupted.addSuppressed(MailPluginException.withDisposition(
                 "SMTP delivery disposition: " + disposition, disposition, null));
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (EmailException e) {
             LOGGER.error("Failed to send email", e);
-            MailPluginException.DeliveryDisposition disposition = sendStarted
-                ? MailPluginException.DeliveryDisposition.UNKNOWN
-                : MailPluginException.DeliveryDisposition.NOT_STARTED;
+            ExternalEffectDisposition disposition = sendStarted
+                ? ExternalEffectDisposition.UNKNOWN
+                : ExternalEffectDisposition.NOT_STARTED;
             MailPluginException failure = MailPluginException.withDisposition(
                 "SMTP delivery disposition: " + disposition, disposition, e);
             rethrowControlFlowWithDisposition(e, failure);
             throw new RuntimeException("Failed to send email: " + e.getMessage(), failure);
         } catch (Exception e) {
             LOGGER.error("Unexpected error in mail plugin", e);
-            MailPluginException.DeliveryDisposition disposition = sendConfirmed
-                ? MailPluginException.DeliveryDisposition.CONFIRMED
-                : sendStarted ? MailPluginException.DeliveryDisposition.UNKNOWN
-                    : MailPluginException.DeliveryDisposition.NOT_STARTED;
-            MailPluginException failure = new MailPluginException(
+            ExternalEffectDisposition disposition = sendConfirmed
+                ? ExternalEffectDisposition.CONFIRMED
+                : sendStarted ? ExternalEffectDisposition.UNKNOWN
+                    : ExternalEffectDisposition.NOT_STARTED;
+            MailPluginException failure = MailPluginException.withDisposition(
                 "SMTP delivery disposition: " + disposition, disposition, e);
             rethrowControlFlowWithDisposition(e, failure);
             throw new RuntimeException("Unexpected error in mail plugin: " + e.getMessage(), failure);
