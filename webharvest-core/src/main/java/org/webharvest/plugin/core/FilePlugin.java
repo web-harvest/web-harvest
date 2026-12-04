@@ -1996,6 +1996,12 @@ public class FilePlugin extends AbstractPlugin {
      */
     private static void addFileDispositionEvidence(Throwable controlFlow,
             ExternalEffectDisposition disposition) {
+        for (Throwable suppressed : controlFlow.getSuppressed()) {
+            if (suppressed instanceof ExternalEffectDispositionAware
+                    && ((ExternalEffectDispositionAware) suppressed).getExternalEffectDisposition() != null) {
+                return;
+            }
+        }
         controlFlow.addSuppressed(new FilePluginException(
                 "File write effect disposition: " + disposition, disposition, null));
     }
