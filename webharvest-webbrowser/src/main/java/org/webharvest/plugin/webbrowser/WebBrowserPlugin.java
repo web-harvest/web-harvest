@@ -794,7 +794,10 @@ public class WebBrowserPlugin extends AbstractPlugin {
             }
             LOGGER.error("Error in webbrowser plugin", e);
             if (scriptEffect.wasDispatched()) {
-                throw new BrowserEffectException("Browser script outcome is unknown after dispatch", e);
+                RuntimeException effectFailure =
+                    new RuntimeException("Browser script outcome is unknown after dispatch", e);
+                attachUnknownDispositionIfDispatched(scriptEffect, effectFailure);
+                throw effectFailure;
             }
             throw new RuntimeException("Error in webbrowser plugin: " + e.getMessage(), e);
         }
@@ -1013,23 +1016,6 @@ public class WebBrowserPlugin extends AbstractPlugin {
             }
         }
         failure.addSuppressed(new BrowserEffectEvidence());
-    }
-
-    /**
-     * Carries UNKNOWN effect evidence on an ambiguous browser script failure.
-     */
-    private static final class BrowserEffectException extends RuntimeException
-            implements ExternalEffectDispositionAware {
-        private static final long serialVersionUID = 1L;
-
-        private BrowserEffectException(String message, Throwable cause) {
-            super(message, cause);
-        }
-
-        @Override
-        public ExternalEffectDisposition getExternalEffectDisposition() {
-            return ExternalEffectDisposition.UNKNOWN;
-        }
     }
 
     /**
