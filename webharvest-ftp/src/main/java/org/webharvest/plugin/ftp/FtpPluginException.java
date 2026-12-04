@@ -90,6 +90,14 @@ public class FtpPluginException extends PluginException implements ExternalEffec
         return started ? TransferDisposition.UNKNOWN : TransferDisposition.NOT_STARTED;
     }
 
+    /**
+     * Maps the legacy FTP transfer flags to the Core-owned disposition vocabulary.
+     *
+     * @param started whether the remote store command was dispatched
+     * @param confirmed whether the server confirmed completion
+     * @param failed whether an explicit transfer failure was observed
+     * @return the shared external-effect disposition
+     */
     static ExternalEffectDisposition externalDisposition(final boolean started,
             final boolean confirmed, final boolean failed) {
         return ExternalEffectDisposition.valueOf(disposition(started, confirmed, failed).name());
