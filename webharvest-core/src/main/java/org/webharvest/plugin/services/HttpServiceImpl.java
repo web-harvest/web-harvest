@@ -36,7 +36,11 @@ package org.webharvest.plugin.services;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -344,16 +348,30 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
                 binaryData = EntityUtils.toByteArray(entity);
             }
 
-            // Get response headers
+            // Preserve the legacy single-value projection while retaining every
+            // received field value for the additive workflow metadata contract.
             Map<String, String> responseHeaders = new HashMap<>();
+            Map<String, List<String>> responseHeaderValues = new LinkedHashMap<>();
             for (Header header : response.getHeaders()) {
-                responseHeaders.put(header.getName(), header.getValue());
+                String name = header.getName();
+                String value = header.getValue();
+                responseHeaders.put(name, value);
+
+                String existingName = responseHeaderValues.keySet().stream()
+                        .filter(existing -> existing.equalsIgnoreCase(name))
+                        .findFirst()
+                        .orElse(null);
+                if (existingName == null) {
+                    existingName = name;
+                    responseHeaderValues.put(existingName, new ArrayList<>());
+                }
+                responseHeaderValues.get(existingName).add(value);
             }
 
             LOGGER.debug("HTTP request completed with status code: {}, body size: {} bytes",
                 statusCode, binaryData.length);
 
-            return new HttpResponseImpl(statusCode, binaryData, responseHeaders);
+            return new HttpResponseImpl(statusCode, binaryData, responseHeaders, responseHeaderValues);
 
         } catch (IOException e) {
             LOGGER.error("HTTP request failed: {}", e.getMessage(), e);
@@ -434,11 +452,20 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
         private final int statusCode;
         private final byte[] binaryData;  // Bug #39: Store as binary
         private final Map<String, String> headers;
+        private final Map<String, List<String>> headerValues;
 
-        public HttpResponseImpl(int statusCode, byte[] binaryData, Map<String, String> headers) {
+        public HttpResponseImpl(int statusCode, byte[] binaryData, Map<String, String> headers,
+                Map<String, List<String>> headerValues) {
             this.statusCode = statusCode;
             this.binaryData = binaryData;
             this.headers = headers;
+            Map<String, List<String>> copy = new LinkedHashMap<>();
+            if (headerValues != null) {
+                for (Map.Entry<String, List<String>> entry : headerValues.entrySet()) {
+                    copy.put(entry.getKey(), List.copyOf(entry.getValue()));
+                }
+            }
+            this.headerValues = Collections.unmodifiableMap(copy);
         }
 
         @Override
@@ -480,6 +507,19 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
                 }
             }
             return null;
+        }
+
+        @Override
+        public List<String> getHeaderValues(String name) {
+            if (name == null) {
+                return List.of();
+            }
+            for (Map.Entry<String, List<String>> header : headerValues.entrySet()) {
+                if (name.equalsIgnoreCase(header.getKey())) {
+                    return header.getValue();
+                }
+            }
+            return List.of();
         }
 
         @Override
