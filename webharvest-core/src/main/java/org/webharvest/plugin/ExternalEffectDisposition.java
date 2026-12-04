@@ -48,7 +48,6 @@ package org.webharvest.plugin;
  * response), not downstream business processing or durable storage.</p>
  *
  * @author Web-Harvest Team
- * @since 2.3.0
  */
 public enum ExternalEffectDisposition {
 
