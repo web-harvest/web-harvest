@@ -4,9 +4,22 @@
  */
 package org.webharvest.runtime.execution;
 
-/** Adapter callback executed for one admitted partition. */
+/**
+ * Adapter callback executed for one admitted partition.
+ *
+ * @param <P> adapter-owned partition payload type
+ * @param <R> per-partition result type
+ */
 @FunctionalInterface
 public interface PartitionTask<P, R> {
 
+    /**
+     * Executes one partition.
+     *
+     * @param partition immutable partition descriptor
+     * @param context worker-scoped execution metadata and capabilities
+     * @return partition result
+     * @throws Exception when the partition fails or is interrupted
+     */
     R execute(WorkPartition<P> partition, PartitionContext context) throws Exception;
 }
