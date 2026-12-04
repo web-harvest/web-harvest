@@ -172,6 +172,12 @@ public final class OptionalPluginProfile {
             return OptionalPluginProfile.isClassPresent(className);
         }
 
+        /**
+         * Compares this entry with another object using namespace URI, local name, and class name.
+         *
+         * @param other object to compare
+         * @return {@code true} when {@code other} is an entry with the same three identity fields
+         */
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Entry)) {
@@ -183,11 +189,21 @@ public final class OptionalPluginProfile {
                     && className.equals(that.className);
         }
 
+        /**
+         * Returns a hash code derived from the namespace URI, local name, and class name.
+         *
+         * @return hash code consistent with {@link #equals(Object)}
+         */
         @Override
         public int hashCode() {
             return Objects.hash(namespaceUri, localName, className);
         }
 
+        /**
+         * Returns a diagnostic representation of this entry.
+         *
+         * @return entry in {@code {namespaceUri}localName -> className} form
+         */
         @Override
         public String toString() {
             return "{" + namespaceUri + "}" + localName + " -> " + className;
