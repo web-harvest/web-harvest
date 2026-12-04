@@ -124,7 +124,7 @@ public final class PluginDescriptorIndex {
      * keys are reported as ambiguous; a unique catalog hit is not silently rejected
      * when its runtime registry probe is unavailable.</p>
      *
-     * @param namespaceUri document namespace URI; null or empty values follow the configured alias table
+     * @param namespaceUri document namespace URI; null or empty values canonicalize to the core 1.0 namespace
      * @param localName element local name
      * @return resolution outcome, including runtime availability when a unique descriptor exists
      * @throws NullPointerException if {@code localName} is {@code null}
