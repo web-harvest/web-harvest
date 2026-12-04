@@ -327,9 +327,11 @@ public class FtpGetPlugin extends AbstractPlugin {
             return new NodeVariable(new String(fileData, charset));
             
         } catch (IOException e) {
+            FtpPlugin.rethrowControlFlow(e);
             LOGGER.error("FTP Get Plugin - IOException", e);
             throw new RuntimeException("FTP Get failed: " + e.getMessage(), e);
         } catch (Exception e) {
+            FtpPlugin.rethrowControlFlow(e);
             LOGGER.error("FTP Get Plugin - Unexpected error", e);
             throw new RuntimeException("FTP Get failed: " + e.getMessage(), e);
         }
