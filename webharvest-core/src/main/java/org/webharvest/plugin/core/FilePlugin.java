@@ -2000,6 +2000,10 @@ public class FilePlugin extends AbstractPlugin {
      * Append operations remain in-place and may be partially applied if the filesystem
      * reports an I/O failure after bytes have been written.
      *
+     * <p>When an I/O failure occurs, the original exception type is preserved and a
+     * suppressed {@link ExternalEffectDispositionAware} marker records the target-content
+     * outcome for the plugin execution boundary.</p>
+     *
      * @throws InterruptedException if cancellation is observed before publishing a replacement
      */
     static void writeFileContent(Path target, byte[] content, boolean append)
