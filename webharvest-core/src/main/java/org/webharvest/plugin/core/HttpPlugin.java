@@ -56,12 +56,15 @@ import org.webharvest.plugin.LinkedServiceMetadata;
 import org.webharvest.plugin.ParentChildRelationship;
 import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.plugin.services.HttpResponse;
+import org.webharvest.plugin.services.HttpResponseMetadata;
 import org.webharvest.plugin.services.ExecutionAwareHttpService;
 import com.google.inject.Inject;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.variables.EmptyVariable;
+import org.webharvest.runtime.variables.ScriptingVariable;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.slf4j.Logger;
@@ -127,6 +130,8 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
  *       {@code DELETE}, {@code HEAD}, {@code OPTIONS}, or {@code TRACE}; default {@code GET}</li>
  *   <li><strong>{@code body}</strong> (optional): Request entity body; templated; default empty</li>
  *   <li><strong>{@code timeout}</strong> (optional): Positive timeout in milliseconds; default {@code 30000}</li>
+ *   <li><strong>{@code response-var}</strong> (optional): Literal workflow variable name receiving immutable response
+ *       status and header metadata; the normal body result is unchanged</li>
  * </ul>
  *
  * <h3>Return Value</h3>
@@ -185,6 +190,14 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
     helperText = "Optional request body for methods that send content",
     advanced = true
 )
+@org.webharvest.plugin.annotations.UiField(
+    attribute = "response-var",
+    kind = org.webharvest.plugin.annotations.UiFieldKind.TEXT,
+    group = "Response",
+    order = 1,
+    helperText = "Optional workflow variable for immutable HTTP response status and headers",
+    advanced = true
+)
 @org.webharvest.plugin.annotations.ExpressionCapable(attribute = "url", context = "template")
 @org.webharvest.plugin.annotations.UiTool(
     value = org.webharvest.plugin.metadata.CatalogUiToolMarkers.HttpInspector.class,
@@ -240,6 +253,17 @@ public class HttpPlugin extends AbstractPlugin {
         }
         
         try {
+            String responseVariableName = getConfiguration().getProperty("response-var");
+            if (responseVariableName != null) {
+                responseVariableName = responseVariableName.trim();
+                if (responseVariableName.isEmpty()) {
+                    throw new IllegalArgumentException("HTTP response-var must be a non-blank variable name");
+                }
+                // Clear any earlier value in this scope before dispatch so a failed
+                // request cannot leave stale response metadata visible as current.
+                context.setLocalVar(responseVariableName, EmptyVariable.INSTANCE);
+            }
+
             String urlTemplate = getConfiguration().getProperty("url");
             String methodTemplate = getConfiguration().getProperty("method", "GET");
 
@@ -323,6 +347,10 @@ public class HttpPlugin extends AbstractPlugin {
                 response = httpService.request(normalizedMethod, urlWithParams, body, headers);
             }
 
+            if (responseVariableName != null) {
+                context.setLocalVar(responseVariableName,
+                        new ScriptingVariable(HttpResponseMetadata.from(response)));
+            }
             return toResponseVariable(response);
 
         } catch (Exception e) {
