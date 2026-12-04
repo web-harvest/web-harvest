@@ -72,6 +72,7 @@ public class MailPluginExceptionTest {
         assertTrue(exception instanceof Exception);
         assertTrue(exception instanceof Throwable);
     }
+
     @Test
     public void sharedDispositionFactoryPreservesLegacyAccessor() {
         RuntimeException cause = new RuntimeException("SMTP reply lost");
