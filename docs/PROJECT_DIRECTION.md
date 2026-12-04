@@ -5,9 +5,45 @@
 **Canonical planning record:** [GitHub roadmap issue #1](https://github.com/web-harvest/web-harvest/issues/1).
 **Architecture boundary:** [Monorepo and module policy](MONOREPO.md).
 
+## Current engineering priority — Core first (2026-12-04)
+
+This section supersedes older work-order statements in historical roadmap checkpoints below. The product's architectural center is **Core**, not any optional integration module.
+
+### Product boundary
+
+- Core is the small, self-sufficient Java kernel: runtime semantics, execution/resource ownership, configuration semantics, essential workflow primitives, plugin contracts, capability metadata, validation and deterministic resolution.
+- Core must run in plain Java with no IoC container. Optional composition adapters may integrate Guice or any other container; no container or framework implementation owns Core semantics or lifecycle.
+- Historical XML schemas, constructs and aliases remain supported at an explicit compatibility boundary. They are normalized into the current internal model; XML history must not dictate the kernel architecture.
+- Database, FTP, Mail, Browser automation and ZIP are optional integrations. They consume Core contracts and must not introduce dependencies into the kernel or dominate the Core roadmap.
+- CLI, IDE, API and future agent/MCP surfaces are clients/adapters. They are not alternate semantic authorities.
+
+### Ordered Core architecture work
+
+1. **#93 — Core/extension boundary:** complete the evidence-backed classification and preserve the maintainer-approved minimal built-in set and XML aliases.
+2. **#422 — IoC-neutral kernel:** finish the source/dependency/call-site inventory, define explicit plain-Java composition and runtime-owned lifecycle, remove mandatory Guice/Guava/framework leakage, prove independent Core runtime instances, and preserve every supported historical XML configuration.
+3. **#346 — Versioned Plugin SPI:** define stable provider/plugin identity, descriptor and API versions, compatibility ranges, XML QNames/aliases, typed configuration, semantic capabilities, dependencies, permissions and lifecycle contracts.
+4. **#347 — Authoritative Plugin Registry:** converge built-in and external discovery, metadata and runtime dispatch on deterministic immutable registry generations; separate discovered, compatible, enabled, authorized and activated states; preserve last-known-good state on failed reconciliation.
+5. **#348 — Semantic/runtime parity:** derive Core capability introspection, metadata and validation from the exact registry generation used by runtime dispatch.
+6. **#349 — Activation, security and lifecycle:** enforce host policy, least privilege, resource ownership, cancellation, rollback, cleanup and safe extension retirement.
+7. **#350 — Independent conformance:** prove an out-of-tree extension can compile, discover, validate, execute, be denied by policy and retire without Core source changes.
+8. **#424 — Layered configuration and secrets:** define runtime variables, plugin-instance configuration, immutable global parameter snapshots and host-supplied secret providers without a Vault dependency.
+9. **#383 — Bounded/partitioned execution SPI:** define technology-neutral work ownership, bounded admission, context isolation, cancellation, streaming/backpressure and partial outcomes before adapter-specific parallel execution.
+
+The sequence is dependency-aware, not a promise that each issue must be delivered as one PR. Implement bounded vertical slices, but keep the architecture coherent across the milestones.
+
+### Work selection rules
+
+- Prioritize Core kernel and architecture over optional adapter features.
+- Do not start new FTP, Database, Mail, Browser or ZIP enhancements unless they address a critical correctness/security regression, prove a Core contract, or have explicit maintainer approval.
+- A large runtime umbrella such as #358 must not monopolize capacity while independent Core milestones remain ready. Continue only evidenced correctness gaps and close its acceptance criteria with deterministic tests.
+- Functional implementation and tests take precedence over historical Javadoc cleanup. New/changed public API still requires meaningful Javadoc as part of the change; the legacy warning backlog does not block Core architecture work.
+- Measure progress by completed architectural acceptance criteria and genuinely closed Issues, not PR count, adapter churn or documentation volume.
+- Keep the release decision separate: release remains NO-GO until the exact candidate satisfies release/security/artifact/documentation gates. This does not reorder the product architecture around packaging work.
+
+
 ## 1. Project direction
 
-WebHarvest is an open-source Java framework for describing and executing data-extraction workflows. XML remains the supported workflow interchange/configuration format while the Core runtime and semantic contracts are being stabilized.
+WebHarvest is an open-source data acquisition and integration platform with a Java-first, embeddable Core. It acquires and integrates data from multiple sources into multiple targets through a coherent runtime and extensible plugin platform. XML remains a supported workflow interchange/configuration format and historical compatibility adapter while the Core runtime and semantic contracts are being stabilized.
 
 The project is being developed around four complementary goals:
 
