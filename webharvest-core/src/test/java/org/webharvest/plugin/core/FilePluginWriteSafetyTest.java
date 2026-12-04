@@ -12,6 +12,8 @@ import java.util.Set;
 
 import org.testng.annotations.Test;
 import org.webharvest.exception.FileException;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.runtime.ScraperContext;
 
@@ -93,8 +95,15 @@ public class FilePluginWriteSafetyTest {
                 });
                 fail("An output failure after writing a prefix must propagate");
             } catch (IOException expected) {
-                assertTrue(expected.getMessage().contains("injected failure"),
-                        "The original append I/O failure must remain visible");
+                assertTrue(expected.getMessage().contains("Failed while appending"),
+                        "The append failure must retain its operation context");
+                assertTrue(expected instanceof ExternalEffectDispositionAware,
+                        "Append failures must expose their external-effect disposition");
+                assertTrue(((ExternalEffectDispositionAware) expected).getExternalEffectDisposition()
+                                == ExternalEffectDisposition.FAILED,
+                        "A failed append write must report FAILED even when a prefix was written");
+                assertTrue(expected.getCause().getMessage().contains("injected failure"),
+                        "The original append I/O failure must remain visible as the cause");
             }
 
             assertTrue(Arrays.equals(new byte[] {1, 2, 3}, Files.readAllBytes(target)),
@@ -239,6 +248,11 @@ public class FilePluginWriteSafetyTest {
                         "The plugin execution boundary must preserve the file failure as its cause");
                 assertTrue(expected.getCause().getMessage().contains("Failed to write file"),
                         "The cause must identify the failed write");
+                assertTrue(expected.getCause() instanceof ExternalEffectDispositionAware,
+                        "File write failures must expose their effect disposition");
+                assertTrue(((ExternalEffectDispositionAware) expected.getCause()).getExternalEffectDisposition()
+                                == ExternalEffectDisposition.UNKNOWN,
+                        "A failed atomic move must be reported as UNKNOWN");
             }
 
             assertTrue(Files.isDirectory(targetDirectory),
