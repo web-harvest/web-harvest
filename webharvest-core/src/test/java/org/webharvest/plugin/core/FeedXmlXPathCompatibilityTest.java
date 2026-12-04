@@ -1,0 +1,89 @@
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ * Distributed under the BSD-style license included with this project.
+ */
+package org.webharvest.plugin.core;
+
+import org.mockito.Mockito;
+import org.testng.annotations.Test;
+import org.webharvest.plugin.PluginConfiguration;
+import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.variables.NodeVariable;
+import org.webharvest.runtime.variables.Variable;
+
+import static org.mockito.Mockito.when;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
+
+/**
+ * Compatibility tests proving that the existing XML/XPath processors can extract
+ * representative RSS 2.0 and Atom feed elements without a feed-specific dependency.
+ */
+public class FeedXmlXPathCompatibilityTest {
+
+    private static final String RSS_FEED =
+            "<rss version=\"2.0\">"
+            + "<channel><title>Example RSS</title><link>https://example.test/</link>"
+            + "<item><title>RSS headline</title>"
+            + "<link>https://example.test/rss-story</link>"
+            + "<pubDate>Fri, 04 Dec 2026 08:00:00 GMT</pubDate>"
+            + "<description>RSS summary</description></item></channel></rss>";
+
+    private static final String ATOM_FEED =
+            "<feed xmlns=\"http://www.w3.org/2005/Atom\">"
+            + "<title>Example Atom</title><link href=\"https://example.test/atom\"/>"
+            + "<entry><title>Atom headline</title>"
+            + "<link href=\"https://example.test/atom-story\"/>"
+            + "<updated>2026-12-04T08:00:00Z</updated>"
+            + "<summary>Atom summary</summary></entry></feed>";
+
+    @Test
+    public void extractsRssItemFieldsWithExistingXPathPlugin() throws Exception {
+        Variable result = executeXPath(
+                RSS_FEED,
+                "//*[local-name()='item']/*[local-name()='title' "
+                        + "or local-name()='pubDate' or local-name()='description']");
+
+        assertNotNull(result);
+        assertTrue(result.toString().contains("RSS headline"), result.toString());
+        assertTrue(result.toString().contains("Fri, 04 Dec 2026 08:00:00 GMT"), result.toString());
+        assertTrue(result.toString().contains("RSS summary"), result.toString());
+    }
+
+    @Test
+    public void extractsAtomEntryFieldsUsingItsDefaultNamespace() throws Exception {
+        Variable result = executeXPath(
+                ATOM_FEED,
+                "//*[local-name()='entry' and namespace-uri()='http://www.w3.org/2005/Atom']"
+                        + "/*[local-name()='title' or local-name()='updated' or local-name()='summary']");
+
+        assertNotNull(result);
+        assertTrue(result.toString().contains("Atom headline"), result.toString());
+        assertTrue(result.toString().contains("2026-12-04T08:00:00Z"), result.toString());
+        assertTrue(result.toString().contains("Atom summary"), result.toString());
+    }
+
+    private Variable executeXPath(String xml, String expression) throws Exception {
+        PluginConfiguration configuration = Mockito.mock(PluginConfiguration.class);
+        when(configuration.getProperty("id")).thenReturn(null);
+        when(configuration.getProperty("expression")).thenReturn(expression);
+        when(configuration.getProperty("type")).thenReturn(null);
+
+        FixtureXPathPlugin plugin = new FixtureXPathPlugin(xml);
+        plugin.initialize(configuration);
+        return plugin.execute(Mockito.mock(DynamicScopeContext.class));
+    }
+
+    private static final class FixtureXPathPlugin extends XPathPlugin {
+        private final String xml;
+
+        private FixtureXPathPlugin(String xml) {
+            this.xml = xml;
+        }
+
+        @Override
+        protected Variable executeBody(DynamicScopeContext context) {
+            return new NodeVariable(xml);
+        }
+    }
+}
