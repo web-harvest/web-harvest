@@ -417,18 +417,51 @@ public class FtpPlugin extends AbstractPlugin {
             LOGGER.error("FTP operation failed", e);
             if ("put".equalsIgnoreCase(action)) {
                 FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
+                rethrowControlFlowWithDisposition(e, disposition);
                 throw new RuntimeException("FTP operation failed: " + e.getMessage(),
                     new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
             }
             throw new RuntimeException("FTP operation failed: " + e.getMessage(), e);
         } catch (Exception e) {
             LOGGER.error("Unexpected error in FTP plugin", e);
-            if ("put".equalsIgnoreCase(action) && !(e instanceof FtpPluginException)) {
+            if ("put".equalsIgnoreCase(action)) {
                 FtpPluginException.TransferDisposition disposition = putTransferState.getDisposition();
+                rethrowControlFlowWithDisposition(e, disposition);
+                if (e instanceof FtpPluginException) {
+                    throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
+                }
                 throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(),
                     new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
             }
             throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Preserves FTP effect evidence when a transport exception wraps cancellation.
+     *
+     * @param failure provider or transport failure
+     * @param disposition best-known outcome of the remote upload
+     * @throws InterruptedException when cancellation is present in the cause chain or thread state
+     */
+    static void rethrowControlFlowWithDisposition(Throwable failure,
+            FtpPluginException.TransferDisposition disposition) throws InterruptedException {
+        FtpPluginException evidence = new FtpPluginException(
+                "FTP PUT transfer disposition: " + disposition, disposition, null);
+        org.webharvest.exception.ScraperExecutionExitException executionExit =
+                findExecutionExitSignal(failure);
+        if (executionExit != null) {
+            executionExit.addSuppressed(evidence);
+            throw executionExit;
+        }
+        InterruptedException interruption = findInterruptionCause(failure);
+        if (interruption != null || Thread.currentThread().isInterrupted()) {
+            if (interruption == null) {
+                interruption = new InterruptedException("FTP operation interrupted");
+            }
+            interruption.addSuppressed(evidence);
+            Thread.currentThread().interrupt();
+            throw interruption;
         }
     }
 
