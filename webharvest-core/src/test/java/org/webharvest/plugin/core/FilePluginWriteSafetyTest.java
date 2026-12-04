@@ -115,6 +115,60 @@ public class FilePluginWriteSafetyTest {
     }
 
     @Test
+    public void interruptedAppendAfterOpeningReportsUnknownDisposition() throws Exception {
+        Path directory = Files.createTempDirectory("file-plugin-interrupted-append-");
+        Path target = directory.resolve("result.bin");
+        Files.write(target, new byte[] {1, 2});
+
+        try {
+            try {
+                FilePlugin.writeFileContent(target, new byte[] {3, 4}, true, path -> new OutputStream() {
+                    private final OutputStream delegate = Files.newOutputStream(path,
+                            StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+
+                    @Override
+                    public void write(int value) throws IOException {
+                        delegate.write(value);
+                        throw new java.io.InterruptedIOException("injected append interruption");
+                    }
+
+                    @Override
+                    public void write(byte[] bytes, int offset, int length) throws IOException {
+                        delegate.write(bytes, offset, 1);
+                        delegate.flush();
+                        throw new java.io.InterruptedIOException("injected append interruption");
+                    }
+
+                    @Override
+                    public void close() throws IOException {
+                        delegate.close();
+                    }
+                });
+                fail("An interrupted append must preserve cancellation");
+            } catch (InterruptedException expected) {
+                assertTrue(Thread.currentThread().isInterrupted(),
+                        "The interrupt flag must be restored after append cancellation");
+                assertTrue(expected.getSuppressed().length == 1,
+                        "Cancellation must carry one authoritative effect disposition");
+                assertTrue(expected.getSuppressed()[0] instanceof ExternalEffectDispositionAware,
+                        "Cancellation evidence must implement the shared disposition contract");
+                assertTrue(((ExternalEffectDispositionAware) expected.getSuppressed()[0])
+                                .getExternalEffectDisposition() == ExternalEffectDisposition.UNKNOWN,
+                        "An interrupted in-place append may have partially modified the target");
+            } finally {
+                Thread.interrupted();
+            }
+
+            assertTrue(Arrays.equals(new byte[] {1, 2, 3}, Files.readAllBytes(target)),
+                    "The interrupted append may leave the prefix already written to the target");
+        } finally {
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(directory);
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     public void writeDoesNotCreateMissingParentDirectories() throws Exception {
         Path directory = Files.createTempDirectory("file-plugin-missing-parent-");
         Path missingParent = directory.resolve("missing").resolve("nested");
