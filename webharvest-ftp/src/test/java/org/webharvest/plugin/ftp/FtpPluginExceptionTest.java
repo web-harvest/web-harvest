@@ -51,6 +51,12 @@ public class FtpPluginExceptionTest {
     }
 
     @Test
+    public void testSerialVersionUidRemainsCompatibleWithLegacyExceptionForm() {
+        assertEquals(java.io.ObjectStreamClass.lookup(FtpPluginException.class).getSerialVersionUID(),
+            8430032180204508113L);
+    }
+
+    @Test
     public void testTransferDispositionClassificationIsConservative() {
         assertEquals(FtpPluginException.disposition(false, false, false),
             FtpPluginException.TransferDisposition.NOT_STARTED);
