@@ -14,6 +14,10 @@ import java.util.Set;
  */
 public final class PluginSemantics {
 
+    /**
+     * Default semantics for a plugin with no declared metadata: an executable
+     * leaf with no child or parent constraints, text content or execution context.
+     */
     public static final PluginSemantics DEFAULT = PluginSemantics.builder().build();
 
     private final Set<PluginNodeRole> roles;
@@ -34,22 +38,34 @@ public final class PluginSemantics {
         this.executable = builder.executable;
         this.allowsAnyChild = builder.allowsAnyChild;
         this.explicitlyAcceptsAnyChild = builder.explicitlyAcceptsAnyChild;
-        this.allowedChildElements = Collections.unmodifiableSet(builder.allowedChildElements);
-        this.requiredParentElements = Collections.unmodifiableSet(builder.requiredParentElements);
+        this.allowedChildElements = Collections.unmodifiableSet(
+            new LinkedHashSet<>(builder.allowedChildElements));
+        this.requiredParentElements = Collections.unmodifiableSet(
+            new LinkedHashSet<>(builder.requiredParentElements));
     }
 
+    /**
+     * Creates a builder with the default semantic flags.
+     *
+     * @return new mutable builder
+     */
     public static Builder builder() {
         return new Builder();
     }
 
     /**
      * Returns an immutable view of all semantic roles assigned to this plugin.
+     *
+     * @return unmodifiable set of assigned roles; never empty
      */
     public Set<PluginNodeRole> getRoles() {
         return roles;
     }
 
     /**
+     * Returns the first role in the assigned role set.
+     *
+     * @return first assigned role
      * @deprecated Use {@link #getRoles()} or {@link #hasRole(PluginNodeRole)} instead.
      */
     @Deprecated
@@ -57,47 +73,102 @@ public final class PluginSemantics {
         return roles.iterator().next();
     }
 
+    /**
+     * Reports whether the descriptor contains the specified semantic role.
+     *
+     * @param role role to test
+     * @return {@code true} when the role is assigned
+     */
     public boolean hasRole(PluginNodeRole role) {
         return roles.contains(role);
     }
 
+    /**
+     * Reports whether child plugin elements are allowed.
+     *
+     * @return {@code true} when child plugins are allowed
+     */
     public boolean allowsChildPlugins() {
         return allowsChildPlugins;
     }
 
+    /**
+     * Reports whether text content is allowed in the plugin element.
+     *
+     * @return {@code true} when text content is allowed
+     */
     public boolean allowsTextContent() {
         return allowsTextContent;
     }
 
+    /**
+     * Reports whether the plugin establishes an execution context for nested processors.
+     *
+     * @return {@code true} when the plugin provides an execution context
+     */
     public boolean providesExecutionContext() {
         return providesExecutionContext;
     }
 
+    /**
+     * Reports whether the plugin itself is an executable operation.
+     *
+     * @return {@code true} when the plugin is executable
+     */
     public boolean isExecutable() {
         return executable;
     }
 
+    /**
+     * Reports whether arbitrary child plugin elements are allowed rather than only a declared allow-list.
+     *
+     * @return {@code true} when any child plugin is allowed
+     */
     public boolean allowsAnyChild() {
         return allowsAnyChild;
     }
 
-    /** True only for an explicit VisualPluginMetadata declaration, not a body-role heuristic. */
+    /**
+     * Reports whether arbitrary children were explicitly accepted by visual metadata rather than inferred from a body-evaluator role.
+     *
+     * @return {@code true} only for an explicit visual-metadata declaration
+     */
     public boolean explicitlyAcceptsAnyChild() {
         return explicitlyAcceptsAnyChild;
     }
 
+    /**
+     * Returns the allowed child element local names.
+     *
+     * @return unmodifiable lower-case local-name set; empty when no allow-list is declared
+     */
     public Set<String> getAllowedChildElements() {
         return allowedChildElements;
     }
 
+    /**
+     * Returns the required parent element local names.
+     *
+     * @return unmodifiable lower-case local-name set; empty when no concrete parent name is declared
+     */
     public Set<String> getRequiredParentElements() {
         return requiredParentElements;
     }
 
+    /**
+     * Reports whether at least one concrete required parent element name is present.
+     *
+     * @return {@code true} when {@link #getRequiredParentElements()} is non-empty
+     */
     public boolean requiresParent() {
         return !requiredParentElements.isEmpty();
     }
 
+    /**
+     * Projects this descriptor into the metadata map representation.
+     *
+     * @return new insertion-ordered map containing role, capability and relationship fields
+     */
     public java.util.Map<String, Object> toMap() {
         java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
         map.put("roles", new ArrayList<>(roles));
@@ -131,6 +202,12 @@ public final class PluginSemantics {
         private Builder() {
         }
 
+        /**
+         * Replaces the current role set with the specified role.
+         *
+         * @param role role to assign; must not be {@code null}
+         * @return this builder
+         */
         public Builder role(PluginNodeRole role) {
             Objects.requireNonNull(role, "role");
             this.roles.clear();
@@ -138,12 +215,26 @@ public final class PluginSemantics {
             return this;
         }
 
+        /**
+         * Adds a role without removing roles already assigned.
+         *
+         * @param role role to add; must not be {@code null}
+         * @return this builder
+         */
         public Builder addRole(PluginNodeRole role) {
             Objects.requireNonNull(role, "role");
             this.roles.add(role);
             return this;
         }
 
+        /**
+         * Adds every role in the supplied set.
+         *
+         * <p>A {@code null} or empty set is ignored.
+         *
+         * @param roles roles to add
+         * @return this builder
+         */
         public Builder addRoles(Set<PluginNodeRole> roles) {
             if (roles != null && !roles.isEmpty()) {
                 roles.forEach(this::addRole);
@@ -151,6 +242,14 @@ public final class PluginSemantics {
             return this;
         }
 
+        /**
+         * Sets whether child plugin elements are allowed.
+         *
+         * <p>Disabling children also clears the arbitrary-child flag and allow-list.
+         *
+         * @param allowsChildPlugins whether child plugins are allowed
+         * @return this builder
+         */
         public Builder allowsChildPlugins(boolean allowsChildPlugins) {
             this.allowsChildPlugins = allowsChildPlugins;
             if (!allowsChildPlugins) {
@@ -160,26 +259,58 @@ public final class PluginSemantics {
             return this;
         }
 
+        /**
+         * Sets whether text content is allowed in the plugin element.
+         *
+         * @param allowsTextContent whether text content is allowed
+         * @return this builder
+         */
         public Builder allowsTextContent(boolean allowsTextContent) {
             this.allowsTextContent = allowsTextContent;
             return this;
         }
 
+        /**
+         * Sets whether the plugin establishes an execution context for nested processors.
+         *
+         * @param providesExecutionContext whether the plugin provides an execution context
+         * @return this builder
+         */
         public Builder providesExecutionContext(boolean providesExecutionContext) {
             this.providesExecutionContext = providesExecutionContext;
             return this;
         }
 
+        /**
+         * Sets whether the plugin itself is executable.
+         *
+         * @param executable whether the plugin is executable
+         * @return this builder
+         */
         public Builder executable(boolean executable) {
             this.executable = executable;
             return this;
         }
 
+        /**
+         * Sets whether visual metadata explicitly accepts arbitrary child plugins.
+         *
+         * @param explicitlyAcceptsAnyChild whether arbitrary children are explicitly accepted
+         * @return this builder
+         */
         public Builder explicitlyAcceptsAnyChild(boolean explicitlyAcceptsAnyChild) {
             this.explicitlyAcceptsAnyChild = explicitlyAcceptsAnyChild;
             return this;
         }
 
+        /**
+         * Sets whether any child plugin is allowed.
+         *
+         * <p>Enabling this flag also enables child plugins and clears the allow-list.
+         *
+         * @param allowsAnyChild whether arbitrary child plugins are allowed
+         * @return this builder
+         */
         public Builder allowsAnyChild(boolean allowsAnyChild) {
             this.allowsAnyChild = allowsAnyChild;
             if (allowsAnyChild) {
@@ -189,6 +320,15 @@ public final class PluginSemantics {
             return this;
         }
 
+        /**
+         * Adds an allowed child element local name.
+         *
+         * <p>Non-empty names are normalized with {@link Locale#ROOT} and enable
+         * child plugins. Null and empty names are ignored.
+         *
+         * @param elementName child element local name
+         * @return this builder
+         */
         public Builder addAllowedChild(String elementName) {
             if (elementName != null && !elementName.isEmpty()) {
                 this.allowedChildElements.add(elementName.toLowerCase(Locale.ROOT));
@@ -197,6 +337,12 @@ public final class PluginSemantics {
             return this;
         }
 
+        /**
+         * Adds all supplied allowed child element names.
+         *
+         * @param elementNames child element local names; {@code null} is ignored
+         * @return this builder
+         */
         public Builder allowedChildElements(String[] elementNames) {
             if (elementNames != null) {
                 for (String name : elementNames) {
@@ -206,6 +352,15 @@ public final class PluginSemantics {
             return this;
         }
 
+        /**
+         * Adds a required parent element local name.
+         *
+         * <p>Non-empty names are normalized with {@link Locale#ROOT}; null and
+         * empty names are ignored.
+         *
+         * @param elementName required parent local name
+         * @return this builder
+         */
         public Builder addRequiredParent(String elementName) {
             if (elementName != null && !elementName.isEmpty()) {
                 this.requiredParentElements.add(elementName.toLowerCase(Locale.ROOT));
@@ -213,6 +368,12 @@ public final class PluginSemantics {
             return this;
         }
 
+        /**
+         * Adds all supplied required parent element names.
+         *
+         * @param elementNames required parent local names; {@code null} is ignored
+         * @return this builder
+         */
         public Builder requiredParentElements(String[] elementNames) {
             if (elementNames != null) {
                 for (String name : elementNames) {
@@ -222,6 +383,15 @@ public final class PluginSemantics {
             return this;
         }
 
+        /**
+         * Builds an immutable semantic descriptor.
+         *
+         * <p>If no role was assigned, {@link PluginNodeRole#LEAF} is added. When
+         * child plugins are disabled, the allow-list and arbitrary-child flag are
+         * cleared before the descriptor is created.
+         *
+         * @return immutable plugin semantics
+         */
         public PluginSemantics build() {
             if (roles.isEmpty()) {
                 roles.add(PluginNodeRole.LEAF);
