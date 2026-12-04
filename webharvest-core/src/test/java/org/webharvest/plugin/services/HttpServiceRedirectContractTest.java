@@ -27,6 +27,7 @@ public class HttpServiceRedirectContractTest {
     private String baseUrl;
     private final AtomicInteger finalRequestCount = new AtomicInteger();
     private final AtomicInteger rateLimitRequestCount = new AtomicInteger();
+    private final AtomicInteger serviceUnavailableRequestCount = new AtomicInteger();
     private final AtomicReference<String> finalApiKey = new AtomicReference<>();
 
     @BeforeClass(alwaysRun = true)
@@ -60,6 +61,15 @@ public class HttpServiceRedirectContractTest {
                 output.write(body);
             }
         });
+        server.createContext("/service-unavailable", exchange -> {
+            serviceUnavailableRequestCount.incrementAndGet();
+            exchange.getResponseHeaders().set("Retry-After", "0");
+            byte[] body = "unavailable".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(503, body.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                output.write(body);
+            }
+        });
         server.createContext("/final", exchange -> {
             finalRequestCount.incrementAndGet();
             finalApiKey.set(exchange.getRequestHeaders().getFirst("X-Api-Key"));
@@ -85,6 +95,7 @@ public class HttpServiceRedirectContractTest {
     public void resetObservations() {
         finalRequestCount.set(0);
         rateLimitRequestCount.set(0);
+        serviceUnavailableRequestCount.set(0);
         finalApiKey.set(null);
     }
 
@@ -157,6 +168,17 @@ public class HttpServiceRedirectContractTest {
             assertEquals(response.getBody(), "rate limited");
             assertEquals(response.getHeaderValues("retry-after"), List.of("30"));
             assertEquals(rateLimitRequestCount.get(), 1);
+        }
+    }
+
+    @Test
+    public void returnsServiceUnavailableWithoutRetryingTheRequest() throws Exception {
+        try (HttpServiceImpl service = new HttpServiceImpl(false)) {
+            HttpResponse response = service.get(baseUrl + "/service-unavailable", Map.of());
+            assertEquals(response.getStatusCode(), 503);
+            assertEquals(response.getBody(), "unavailable");
+            assertEquals(response.getHeaderValues("retry-after"), List.of("0"));
+            assertEquals(serviceUnavailableRequestCount.get(), 1);
         }
     }
 }
