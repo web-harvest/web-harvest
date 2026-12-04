@@ -15,6 +15,13 @@ This is a general HTTP capability. It must not depend on RSS, Atom, news aggrega
 
 ## 2. Current implementation evidence
 
+A source inspection of the current `HttpPlugin` and its nested `HttpPluginConfigurationSchema` confirms that:
+- runtime execution reads `url`, `method`, `body` and `timeout`;
+- the configuration schema currently declares only `url`, `method` and `body`, and its optional-attribute list omits the already-supported `timeout`;
+- the class-level UI field annotations currently describe `url`, `method` and `body`.
+
+This pre-existing schema/runtime drift must not be repeated for `response-var`. Any implementation must add it consistently to the schema's attribute definitions, optional attributes and validation, and decide explicitly whether/how it is exposed through IDE/plugin UI metadata. Add a schema-conformance test that compares accepted runtime attributes with the published plugin schema. The existing `timeout` mismatch should be tracked and corrected separately unless the same conformance change safely covers it.
+
 The following behavior was verified on `main` during the #570 audit:
 
 - `HttpResponse` exposes status code, body/text or binary body, response headers, case-insensitive single-header lookup, content type and charset.
@@ -29,27 +36,27 @@ These are current implementation facts, not claims about a proposed implementati
 
 ## 3. Candidate workflow contract
 
-Preferred candidate: an optional named metadata binding.
+Preferred candidate: an optional named response metadata binding.
 
 Example concept:
 
 ```xml
-<http url="${resourceUrl}" metadata-var="responseMeta">
+<http url="${resourceUrl}" response-var="responseMeta">
     <http-header name="If-None-Match">${etag}</http-header>
 </http>
 ```
 
-When `metadata-var` is absent, behavior remains exactly as it is today: `<http>` returns the body as a text or binary variable.
+When `response-var` is absent, behavior remains exactly as it is today: `<http>` returns the body as a text or binary variable.
 
-When `metadata-var` is present:
+When `response-var` is present:
 
 1. The HTTP request executes normally.
 2. The normal body result remains the plugin's primary result.
 3. An immutable public metadata value is bound under the configured variable name in the current workflow scope.
-4. The value is available to script processors through the existing variable conversion contract (`getWrappedObject()`).
+4. The value is available to script processors through the existing variable conversion contract (`getWrappedObject()`). The current JSR script adapter unwraps every `Variable` through that method, not only `ScriptingVariable` instances; a metadata DTO therefore needs an explicit immutable wrapper contract, not reliance on the historical subclass marker alone.
 5. The plugin does not automatically retry, persist validators or schedule another execution.
 
-The attribute name is a candidate and must be checked against existing plugin naming conventions before implementation.
+The candidate attribute name is `response-var`, matching the earlier design discussion on issue #573. It remains subject to a final collision and XML/plugin-schema check before implementation.
 
 ### Candidate metadata value
 
@@ -83,7 +90,7 @@ The implementation must document:
 - how invalid or empty variable names are rejected;
 - what happens when the request fails before an HTTP response is received.
 
-Avoid stale metadata. If the configured name already contains metadata from an earlier request in the same scope, a later transport failure must not leave that earlier response looking like the result of the current request. The preferred behavior is to place an `EmptyVariable` in the current scope before starting the request, then replace it with immutable metadata only after an HTTP response is received. A transport failure therefore leaves the metadata binding empty. This behavior must be confirmed against the context's scope/exception semantics and covered by tests.
+Avoid stale metadata. If the configured name already contains metadata from an earlier request in the same scope, a later transport failure must not leave that earlier response looking like the result of the current request. The preferred behavior is to place an `EmptyVariable` in the current scope before starting the request, then replace it with immutable metadata only after an HTTP response is received. A transport failure therefore leaves the response metadata binding empty. This behavior must be confirmed against the context's scope/exception semantics and covered by tests.
 
 No implicit global variable names are permitted.
 
@@ -102,20 +109,20 @@ Header names are case-insensitive. The metadata contract must define normalized 
 
 ## 5. Conditional requests and external state ownership
 
-The metadata binding makes validators observable; it does not make WebHarvest a persistent polling service.
+The response metadata binding makes validators observable; it does not make WebHarvest a persistent polling service.
 
 - The workflow or host may read ETag / Last-Modified and store them in its own state.
 - A later execution may send If-None-Match / If-Modified-Since through the existing request-header mechanism.
-- A 304 is a valid conditional response with no new representation body; the workflow can branch on its status if the selected expression mechanism supports the metadata binding.
+- A 304 is a valid conditional response with no new representation body; the workflow can branch on its status if the selected expression mechanism supports the response metadata binding.
 - Retry-After is exposed as a raw header value only. Parsing the HTTP-date and delta-seconds forms, waiting, retry budgets and retry policy are separate decisions.
 - No automatic retries are introduced.
 - No validator persistence, scheduler, daemon, persistent job manager, cross-runtime per-origin coordinator or push ingress is introduced into Core.
 
 ## 6. Alternative designs considered
 
-### A. Optional named metadata binding — preferred
+### A. Optional named response metadata binding — preferred
 
-`<http metadata-var="responseMeta">`
+`<http response-var="responseMeta">`
 
 Advantages:
 - leaves the body result unchanged;
@@ -136,7 +143,7 @@ This would return a new response variable/wrapper. It creates a larger semantic 
 
 ### C. Separate status/header output attributes
 
-Attributes such as `status-var` and `headers-var` are simple for scalar values but grow into a collection of plugin-specific output attributes and still need a structured header representation. Keep this as a fallback only if a typed metadata binding cannot fit the existing SPI.
+Attributes such as `status-var` and `headers-var` are simple for scalar values but grow into a collection of plugin-specific output attributes and still need a structured header representation. Keep this as a fallback only if a typed response metadata binding cannot fit the existing SPI.
 
 ## 7. Deterministic acceptance tests
 
@@ -153,7 +160,7 @@ Use the existing loopback `HttpServer` test pattern. No public Internet dependen
 - Redirect: final response metadata is visible; no final-URI guarantee is made unless that capability is separately implemented.
 - Binary response: metadata is available and the original binary body result remains byte-for-byte unchanged.
 - Cancellation during an in-flight request: existing interruption and resource-ownership behavior remains intact.
-- No `metadata-var`: existing body-only workflow behavior remains unchanged.
+- No `response-var`: existing body-only workflow behavior remains unchanged.
 - Reused metadata variable followed by a transport failure: stale prior response metadata is not visible as the current request's result.
 
 ## 8. Non-goals
@@ -171,7 +178,7 @@ Use the existing loopback `HttpServer` test pattern. No public Internet dependen
 
 **GO for design**
 - Preserve body-only default behavior.
-- Evaluate the opt-in named metadata binding.
+- Evaluate the opt-in named response metadata binding.
 - Prefer an immutable public metadata DTO over exposing private service implementation classes.
 - Preserve repeated header values if the additive service contract permits it.
 - Keep scheduling, persistence, retry policy and shared host coordination outside Core.
