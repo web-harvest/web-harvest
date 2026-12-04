@@ -8,7 +8,13 @@ import org.mockito.Mockito;
 import org.testng.annotations.Test;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.session.ExecutionOwner;
+import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ChildExecutionAdmission;
+import org.webharvest.runtime.session.ChildExecutionScope;
+import org.webharvest.runtime.session.ExecutionContextToken;
+import org.webharvest.runtime.session.ImmutableExecutionInputs;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -411,6 +417,106 @@ public class WorkExecutionContractTest {
 
         assertEquals(result.getOutcomes().size(), 1);
         assertEquals(result.getOutcomes().get(0).getResult(), "done");
+    }
+
+    @Test(groups = {"unit", "execution"})
+    public void testWorkSemanticsSeparatesReadConsistencyFromWriteBoundary() {
+        WorkSemantics read = WorkSemantics.read(WorkSemantics.ReadConsistency.SNAPSHOT_REQUIRED);
+        WorkSemantics write = WorkSemantics.write(WorkSemantics.WriteTransactionBoundary.PER_PARTITION);
+
+        assertEquals(read.getKind(), WorkSemantics.Kind.READ);
+        assertEquals(read.getReadConsistency(), WorkSemantics.ReadConsistency.SNAPSHOT_REQUIRED);
+        assertEquals(write.getKind(), WorkSemantics.Kind.WRITE);
+        assertEquals(write.getWriteTransactionBoundary(), WorkSemantics.WriteTransactionBoundary.PER_PARTITION);
+    }
+
+    @Test(groups = {"unit", "execution"})
+    public void testWorkAdmissionLimitsComputesEffectiveConcurrency() {
+        WorkAdmissionLimits limits = new WorkAdmissionLimits(3, 8, 4, 6, 3);
+        WorkPlan<String> plan = readPlan("bounded", Arrays.asList(
+            new WorkPartition<>("p1", "one"), new WorkPartition<>("p2", "two")));
+        WorkExecutionPolicy policy = new WorkExecutionPolicy(8, WorkFailurePolicy.CONTINUE);
+
+        assertEquals(limits.validateAdmission(plan, policy, 0, 0), 3);
+    }
+
+    @Test(groups = {"unit", "execution"})
+    public void testWorkAdmissionLimitsRejectsOversizedPlanAtomically() {
+        WorkAdmissionLimits limits = new WorkAdmissionLimits(2, 8, 4, 6, 3);
+        WorkPlan<String> plan = readPlan("too-large", Arrays.asList(
+            new WorkPartition<>("p1", "one"), new WorkPartition<>("p2", "two"),
+            new WorkPartition<>("p3", "three")));
+
+        try {
+            limits.validateAdmission(plan, new WorkExecutionPolicy(2, WorkFailurePolicy.FAIL_FAST), 0, 0);
+            fail("Expected the oversized plan to be rejected before any partition starts");
+        } catch (WorkAdmissionException expected) {
+            assertEquals(expected.getReason(), WorkAdmissionException.Reason.PLAN_LIMIT);
+            assertEquals(expected.getRequestedPartitions(), 3);
+            assertEquals(expected.getAvailableCapacity(), 2);
+        }
+    }
+
+    @Test(groups = {"unit", "execution"})
+    public void testWorkAdmissionLimitsRejectsRuntimeCapacityExhaustion() {
+        WorkAdmissionLimits limits = new WorkAdmissionLimits(3, 8, 4, 6, 3);
+        WorkPlan<String> plan = readPlan("runtime-full", Arrays.asList(
+            new WorkPartition<>("p1", "one"), new WorkPartition<>("p2", "two")));
+
+        try {
+            limits.validateAdmission(plan, new WorkExecutionPolicy(2, WorkFailurePolicy.CONTINUE), 7, 0);
+            fail("Expected runtime capacity rejection");
+        } catch (WorkAdmissionException expected) {
+            assertEquals(expected.getReason(), WorkAdmissionException.Reason.RUNTIME_CAPACITY);
+            assertEquals(expected.getAvailableCapacity(), 1);
+        }
+    }
+
+    @Test(groups = {"unit", "execution"})
+    public void testWorkAdmissionLimitsRejectsSessionCapacityExhaustion() {
+        WorkAdmissionLimits limits = new WorkAdmissionLimits(3, 8, 4, 6, 3);
+        WorkPlan<String> plan = readPlan("session-full", Arrays.asList(
+            new WorkPartition<>("p1", "one"), new WorkPartition<>("p2", "two")));
+
+        try {
+            limits.validateAdmission(plan, new WorkExecutionPolicy(2, WorkFailurePolicy.CONTINUE), 0, 3);
+            fail("Expected session capacity rejection");
+        } catch (WorkAdmissionException expected) {
+            assertEquals(expected.getReason(), WorkAdmissionException.Reason.SESSION_CAPACITY);
+            assertEquals(expected.getAvailableCapacity(), 1);
+        }
+    }
+
+    @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
+    public void testWorkAdmissionLimitsRejectsInconsistentConfiguration() {
+        new WorkAdmissionLimits(4, 8, 3, 6, 2);
+    }
+
+    @Test(groups = {"unit", "execution"})
+    public void testExecutionContextTokenPropagatesOwnerBoundWorkCapability() throws Exception {
+        ExecutionOwner owner = new ExecutionOwner("runtime", "session", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.unbounded(owner);
+        ChildExecutionAdmission admission = new ChildExecutionAdmission(owner);
+        ExecutionWorkAccess workAccess = Mockito.mock(ExecutionWorkAccess.class);
+        Mockito.when(workAccess.getOwner()).thenReturn(owner);
+        ExecutionContextToken token = ExecutionContextToken.of(owner, deadline, null, workAccess, admission,
+            ImmutableExecutionInputs.empty());
+
+        try (ChildExecutionScope scope = token.install()) {
+            assertSame(scope.getContext().getExecutionWorkAccess(), workAccess);
+            assertSame(ExecutionContextToken.capture().getWorkAccess(), workAccess);
+        } finally {
+            admission.closeAdmission();
+        }
+        assertTrue(admission.awaitQuiescence(Duration.ofSeconds(1)));
+    }
+
+    private <P> WorkPlan<P> readPlan(String planId, List<WorkPartition<P>> partitions) {
+        return new WorkPlan<>(planId, WorkSemantics.read(WorkSemantics.ReadConsistency.BEST_EFFORT), partitions);
+    }
+
+    private <P> WorkPlan<P> writePlan(String planId, List<WorkPartition<P>> partitions) {
+        return new WorkPlan<>(planId, WorkSemantics.write(WorkSemantics.WriteTransactionBoundary.PER_PARTITION), partitions);
     }
 
     private void assertUnsupportedOperation(Runnable action) {
