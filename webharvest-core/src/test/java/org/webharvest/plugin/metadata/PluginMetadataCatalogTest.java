@@ -226,6 +226,15 @@ public class PluginMetadataCatalogTest {
         assertEquals(bodyUi.get("fieldKind"), "TEXTAREA");
         assertEquals(bodyUi.get("advanced"), Boolean.TRUE);
 
+        Map<?, ?> timeoutUi = (Map<?, ?>) timeout.get("ui");
+        assertEquals(timeoutUi.get("fieldKind"), "NUMBER");
+        assertEquals(timeoutUi.get("advanced"), Boolean.TRUE);
+
+        Map<?, ?> responseVarUi = (Map<?, ?>) responseVar.get("ui");
+        assertEquals(responseVarUi.get("fieldKind"), "TEXT");
+        assertEquals(responseVarUi.get("group"), "Response");
+        assertEquals(responseVarUi.get("advanced"), Boolean.TRUE);
+
         Map<?, ?> ui = (Map<?, ?>) descriptor.getExtensions().get("ui");
         assertNotNull(ui);
         List<?> tools = (List<?>) ui.get("tools");
