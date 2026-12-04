@@ -236,6 +236,23 @@ public class FtpPluginBehaviorTest {
     }
 
     @Test
+    public void containerMutationStateDistinguishesNotStartedUnknownConfirmedAndFailed() {
+        FtpPlugin.FtpMutationState state = new FtpPlugin.FtpMutationState();
+        assertEquals(state.getDisposition(), ExternalEffectDisposition.NOT_STARTED);
+
+        state.markStarted();
+        assertEquals(state.getDisposition(), ExternalEffectDisposition.UNKNOWN);
+
+        state.markConfirmed();
+        assertEquals(state.getDisposition(), ExternalEffectDisposition.CONFIRMED);
+
+        FtpPlugin.FtpMutationState failed = new FtpPlugin.FtpMutationState();
+        failed.markStarted();
+        failed.markFailed();
+        assertEquals(failed.getDisposition(), ExternalEffectDisposition.FAILED);
+    }
+
+    @Test
     public void containerSupportsDirectoryAndDeleteActions() throws Exception {
         executeContainer("mkdir", "/created", PASSWORD, true, null);
         assertNotNull(fileSystem.getEntry("/created"));
