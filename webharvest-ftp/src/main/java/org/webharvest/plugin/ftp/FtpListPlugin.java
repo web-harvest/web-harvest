@@ -336,9 +336,11 @@ public class FtpListPlugin extends AbstractPlugin {
             return new NodeVariable(result.toString());
             
         } catch (IOException e) {
+            FtpPlugin.rethrowControlFlow(e);
             LOGGER.error("FTP List Plugin - IOException", e);
             throw new RuntimeException("FTP List failed: " + e.getMessage(), e);
         } catch (Exception e) {
+            FtpPlugin.rethrowControlFlow(e);
             LOGGER.error("FTP List Plugin - Unexpected error", e);
             throw new RuntimeException("FTP List failed: " + e.getMessage(), e);
         }
