@@ -1,6 +1,7 @@
 package org.webharvest.plugin.ftp;
 
 import org.testng.annotations.Test;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.exceptions.PluginException;
 
 import static org.testng.Assert.*;
@@ -47,6 +48,18 @@ public class FtpPluginExceptionTest {
             "FTP PUT outcome is unknown", FtpPluginException.TransferDisposition.UNKNOWN, cause);
 
         assertEquals(exception.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+        assertEquals(exception.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
+        assertSame(exception.getCause(), cause);
+    }
+
+    @Test
+    public void testSharedDispositionFactoryPreservesLegacyAccessor() {
+        RuntimeException cause = new RuntimeException("Remote completion reply lost");
+        FtpPluginException exception = FtpPluginException.withDisposition(
+            "FTP PUT outcome is unknown", ExternalEffectDisposition.UNKNOWN, cause);
+
+        assertEquals(exception.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
+        assertEquals(exception.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
         assertSame(exception.getCause(), cause);
     }
 
@@ -79,9 +92,11 @@ public class FtpPluginExceptionTest {
     @Test
     public void testLegacyConstructorsHaveNoTransferDisposition() {
         assertNull(new FtpPluginException("FTP failed").getTransferDisposition());
+        assertNull(new FtpPluginException("FTP failed").getExternalEffectDisposition());
         RuntimeException cause = new RuntimeException("FTP failed");
         FtpPluginException wrapped = new FtpPluginException(cause);
         assertNull(wrapped.getTransferDisposition());
+        assertNull(wrapped.getExternalEffectDisposition());
         assertEquals(wrapped.getMessage(), cause.toString(),
             "The legacy cause constructor must retain Throwable's original message semantics");
     }
