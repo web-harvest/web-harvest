@@ -382,8 +382,10 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
      * @throws HttpServiceException if the request fails
      */
     private HttpResponse executeRequest(ClassicHttpRequest request) throws HttpServiceException {
+        Integer responseStatusCode = null;
         try (CloseableHttpResponse response = httpClient.execute(request)) {
             int statusCode = response.getCode();
+            responseStatusCode = statusCode;
 
             // Bug #39 Fix: Get response body as BINARY first
             // This prevents corruption of image/PDF/video data
@@ -420,8 +422,25 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
 
         } catch (IOException e) {
             LOGGER.error("HTTP request failed: {}", e.getMessage(), e);
-            throw new HttpServiceException("HTTP request failed: " + e.getMessage(), e);
+            HttpServiceException.EffectDisposition disposition = responseStatusCode == null
+                ? HttpServiceException.EffectDisposition.UNKNOWN
+                : classifyResponseStatus(responseStatusCode);
+            throw new HttpServiceException("HTTP request failed: " + e.getMessage(),
+                disposition, responseStatusCode, e);
         }
+    }
+
+    static HttpServiceException.EffectDisposition classifyResponseStatus(int statusCode) {
+        if (statusCode == 202) {
+            return HttpServiceException.EffectDisposition.IN_PROGRESS;
+        }
+        if (statusCode >= 200 && statusCode < 300) {
+            return HttpServiceException.EffectDisposition.CONFIRMED;
+        }
+        if (statusCode >= 400) {
+            return HttpServiceException.EffectDisposition.FAILED;
+        }
+        return HttpServiceException.EffectDisposition.UNKNOWN;
     }
 
     /**
