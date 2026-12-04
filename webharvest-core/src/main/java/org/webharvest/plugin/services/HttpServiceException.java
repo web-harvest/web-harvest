@@ -93,13 +93,13 @@ public class HttpServiceException extends Exception implements ExternalEffectDis
     /**
      * Returns what is known about the remote effect of the request.
      *
-     * @return the request effect disposition; never {@code null}
+     * @return the request effect disposition; never {@code null}, including for legacy serialized instances
      */
     @Override
     public ExternalEffectDisposition getExternalEffectDisposition() {
-        // Older serialized instances predate this field and deserialize it as null.
+        // Older serialized instances have no recorded outcome; remain conservative.
         return externalEffectDisposition == null
-            ? ExternalEffectDisposition.NOT_STARTED : externalEffectDisposition;
+            ? ExternalEffectDisposition.UNKNOWN : externalEffectDisposition;
     }
 
     /**
