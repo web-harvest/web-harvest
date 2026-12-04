@@ -48,10 +48,18 @@ public class HttpResponseMetadataTest {
                 List.of("session=secret-one", "session=secret-two"));
         assertFalse(metadata.toString().contains("secret-one"));
         assertFalse(metadata.toString().contains("secret-two"));
-        assertThrows(UnsupportedOperationException.class,
-                () -> metadata.getHeaders().put("X-Test", List.of("value")));
-        assertThrows(UnsupportedOperationException.class,
-                () -> metadata.getHeaderValues("Set-Cookie").add("session=mutated"));
+        try {
+            metadata.getHeaders().put("X-Test", List.of("value"));
+            fail("Metadata header map must be immutable");
+        } catch (UnsupportedOperationException expected) {
+            assertNotNull(expected);
+        }
+        try {
+            metadata.getHeaderValues("Set-Cookie").add("session=mutated");
+            fail("Metadata header value lists must be immutable");
+        } catch (UnsupportedOperationException expected) {
+            assertNotNull(expected);
+        }
     }
 
     private static class LegacyResponse implements HttpResponse {
