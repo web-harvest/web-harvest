@@ -738,6 +738,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
      * @return result produced by the configured browser action
      * @throws InterruptedException if execution is interrupted
      * @throws RuntimeException if the operation fails, the deadline expires or the browser session closes
+     * @throws BrowserEffectException if JavaScript dispatch began but its external effect outcome is unknown
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
@@ -794,10 +795,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
             }
             LOGGER.error("Error in webbrowser plugin", e);
             if (scriptEffect.wasDispatched()) {
-                RuntimeException effectFailure =
-                    new RuntimeException("Browser script outcome is unknown after dispatch", e);
-                attachUnknownDispositionIfDispatched(scriptEffect, effectFailure);
-                throw effectFailure;
+                throw new BrowserEffectException("Browser script outcome is unknown after dispatch", e);
             }
             throw new RuntimeException("Error in webbrowser plugin: " + e.getMessage(), e);
         }
@@ -1016,6 +1014,23 @@ public class WebBrowserPlugin extends AbstractPlugin {
             }
         }
         failure.addSuppressed(new BrowserEffectEvidence());
+    }
+
+    /**
+     * Carries UNKNOWN effect evidence when a browser script fails after dispatch.
+     */
+    private static final class BrowserEffectException extends RuntimeException
+            implements ExternalEffectDispositionAware {
+        private static final long serialVersionUID = 1L;
+
+        private BrowserEffectException(String message, Throwable cause) {
+            super(message, cause);
+        }
+
+        @Override
+        public ExternalEffectDisposition getExternalEffectDisposition() {
+            return ExternalEffectDisposition.UNKNOWN;
+        }
     }
 
     /**
