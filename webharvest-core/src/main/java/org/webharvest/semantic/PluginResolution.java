@@ -35,11 +35,6 @@ public final class PluginResolution {
     }
 
     /**
-     * Compatibility bridge for the original boolean factory.
-     *
-     * @deprecated use the enum overload to preserve UNKNOWN.
-     */
-    /**
      * Creates a resolved result using the legacy boolean availability signal.
      *
      * @param descriptor plugin descriptor selected by catalog resolution
