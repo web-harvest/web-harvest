@@ -21,5 +21,5 @@ public interface PartitionTask<P, R> {
      * @return partition result
      * @throws Exception when the partition fails or is interrupted
      */
-    R execute(WorkPartition<P> partition, PartitionContext context) throws Exception;
+    R execute(final WorkPartition<P> partition, final PartitionContext context) throws Exception;
 }
