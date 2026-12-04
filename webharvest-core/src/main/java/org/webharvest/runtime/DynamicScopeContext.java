@@ -50,8 +50,8 @@ import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
-import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.execution.ExecutionWorkAccess;
+import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.KeyValuePair;
 
@@ -327,7 +327,7 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * @throws UnsupportedOperationException when the context does not support a non-null capability
      * @since 2.2.0
      */
-    default void setExecutionWorkAccess(ExecutionWorkAccess workAccess) {
+    default void setExecutionWorkAccess(final ExecutionWorkAccess workAccess) {
         if (workAccess != null) {
             throw new UnsupportedOperationException("This context does not support partitioned work access");
         }
