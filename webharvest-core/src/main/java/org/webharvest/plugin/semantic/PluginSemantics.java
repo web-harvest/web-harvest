@@ -128,7 +128,6 @@ public final class PluginSemantics {
         return allowsAnyChild;
     }
 
-    /** True only for an explicit VisualPluginMetadata declaration, not a body-role heuristic. */
     /**
      * Reports whether arbitrary children were explicitly accepted by visual metadata rather than inferred from a body-evaluator role.
      *
