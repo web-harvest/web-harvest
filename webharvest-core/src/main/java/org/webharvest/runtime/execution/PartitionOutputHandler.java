@@ -20,5 +20,5 @@ public interface PartitionOutputHandler<T> {
      * @param item emitted output item
      * @throws Exception when the output handler cannot process the item
      */
-    void onOutput(String partitionId, T item) throws Exception;
+    void onOutput(final String partitionId, final T item) throws Exception;
 }
