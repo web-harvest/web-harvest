@@ -272,7 +272,7 @@ public class FtpListPlugin extends AbstractPlugin {
      *
      * @param context execution context providing the FTP resource
      * @return XML containing each entry's name, size and file type
-     * @throws InterruptedException if evaluating the body for a missing directory path is interrupted
+     * @throws InterruptedException if body evaluation or the FTP operation is interrupted or cancelled
      * @throws RuntimeException if FTP connection, authentication or directory listing fails
      */
     @Override
