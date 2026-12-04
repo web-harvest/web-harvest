@@ -278,14 +278,13 @@ public class FtpPutPlugin extends AbstractPlugin {
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
-        
+
         String host = config.getProperty(HOST_ATT_NAME);
         int port = Integer.parseInt(config.getProperty(PORT_ATT_NAME, "21"));
         String username = config.getProperty(USERNAME_ATT_NAME);
         String password = config.getProperty(PASSWORD_ATT_NAME);
         String path = config.getProperty(PATH_ATT_NAME, "");
-        
-        // If no path in attribute, get from body
+
         if (path.isEmpty()) {
             try {
                 path = getBodyContent(context);
@@ -293,47 +292,60 @@ public class FtpPutPlugin extends AbstractPlugin {
                 throw new RuntimeException("Error getting body content: " + e.getMessage(), e);
             }
         }
-        
+
         LOGGER.debug("FTP Put Plugin - Host: " + host + ":" + port + ", User: " + username + ", Path: " + path);
-        
+
+        boolean transferStarted = false;
+        boolean transferConfirmed = false;
+        boolean transferFailed = false;
         try (FtpClientResource ftpResource = FtpClientResource.open(context)) {
-            // Create FTP connection
             FTPClient ftpClient = ftpResource.getClient();
             ftpClient.connect(host, port);
             ftpResource.applyDeadlineToConnectedSocket();
-            
+
             if (!ftpClient.login(username, password)) {
                 throw new PluginException("FTP login failed");
             }
-            
-            // Set file type to binary
+
             ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE);
-            
-            // Get file content from body
             String content = getBodyContent(context);
             byte[] fileData = content.getBytes(getRuntimeCharset(context));
-            
-            // Upload file
-            ByteArrayInputStream inputStream = new ByteArrayInputStream(fileData);
-            boolean success = ftpClient.storeFile(path, inputStream);
-            
-            if (!success) {
-                throw new PluginException("Failed to upload file: " + path);
+
+            try (ByteArrayInputStream inputStream = new ByteArrayInputStream(fileData)) {
+                transferStarted = true;
+                boolean success = ftpClient.storeFile(path, inputStream);
+                if (!success) {
+                    transferFailed = true;
+                    throw new FtpPluginException("Failed to upload file: " + path,
+                            FtpPluginException.TransferDisposition.FAILED, null);
+                }
+                transferConfirmed = true;
             }
-            
+
             LOGGER.debug("FTP Put Plugin - Uploaded " + fileData.length + " bytes to " + path);
-            
             return new NodeVariable("File uploaded successfully to " + path);
-            
         } catch (InterruptedException interrupted) {
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                    transferStarted, transferConfirmed, transferFailed);
+            interrupted.addSuppressed(new FtpPluginException(
+                    "FTP PUT transfer disposition: " + disposition, disposition, interrupted));
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (IOException e) {
             LOGGER.error("FTP Put Plugin - IOException", e);
-            throw new RuntimeException("FTP Put failed: " + e.getMessage(), e);
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                    transferStarted, transferConfirmed, transferFailed);
+            throw new RuntimeException("FTP Put failed: " + e.getMessage(),
+                    new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
         } catch (Exception e) {
             LOGGER.error("FTP Put Plugin - Unexpected error", e);
-            throw new RuntimeException("FTP Put failed: " + e.getMessage(), e);
+            if (e instanceof FtpPluginException) {
+                throw new RuntimeException("FTP Put failed: " + e.getMessage(), e);
+            }
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                    transferStarted, transferConfirmed, transferFailed);
+            throw new RuntimeException("FTP Put failed: " + e.getMessage(),
+                    new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
         }
     }
 
