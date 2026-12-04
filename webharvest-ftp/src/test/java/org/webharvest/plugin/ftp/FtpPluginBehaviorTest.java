@@ -183,7 +183,8 @@ public class FtpPluginBehaviorTest {
             assertEquals(actual.getSuppressed().length, 1);
             assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
             FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
-            assertEquals(evidence.getTransferDisposition(), ExternalEffectDisposition.UNKNOWN);
+            assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+            assertEquals(evidence.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
             assertNull(evidence.getCause(), "Disposition evidence must not create a circular cause reference");
         } finally {
             Thread.interrupted();
@@ -202,7 +203,8 @@ public class FtpPluginBehaviorTest {
             assertTrue(actual.getMessage().contains("FTP operation interrupted"));
             assertEquals(actual.getSuppressed().length, 1);
             FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
-            assertEquals(evidence.getTransferDisposition(), ExternalEffectDisposition.UNKNOWN);
+            assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+            assertEquals(evidence.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
         } finally {
             Thread.interrupted();
         }
