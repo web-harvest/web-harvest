@@ -28,7 +28,7 @@ import java.util.Map;
  * named complex types or model-group references.</p>
  *
  * <p>This is a compatibility and inspection utility for schemas that supplement
- * incomplete {@link PluginConfigurationSchema} metadata. Normal plugin metadata
+ * incomplete {@link org.webharvest.plugin.PluginConfigurationSchema} metadata. Normal plugin metadata
  * is generated dynamically from plugin classes.</p>
  *
  * @author WebHarvest Team
