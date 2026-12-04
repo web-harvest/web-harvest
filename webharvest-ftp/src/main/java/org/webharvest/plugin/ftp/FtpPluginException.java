@@ -33,6 +33,7 @@
 
 package org.webharvest.plugin.ftp;
 
+import java.util.Objects;
 import org.webharvest.plugin.exceptions.PluginException;
 
 /**
@@ -120,10 +121,11 @@ public class FtpPluginException extends PluginException {
      * @param message description of the FTP operation failure
      * @param transferDisposition known or uncertain remote upload disposition
      * @param cause underlying transport or plugin failure, or {@code null}
+     * @throws NullPointerException if {@code transferDisposition} is {@code null}
      */
     public FtpPluginException(String message, TransferDisposition transferDisposition, Throwable cause) {
         super(message, cause);
-        this.transferDisposition = transferDisposition;
+        this.transferDisposition = Objects.requireNonNull(transferDisposition, "transferDisposition");
     }
 
     /**
