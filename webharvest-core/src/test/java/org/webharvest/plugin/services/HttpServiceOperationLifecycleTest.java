@@ -180,6 +180,8 @@ public class HttpServiceOperationLifecycleTest {
 
     @Test
     public void responseStatusMapsToConservativeEffectDisposition() {
+        assertEquals(new HttpServiceException("preflight failure").getEffectDisposition(),
+            HttpServiceException.EffectDisposition.NOT_STARTED);
         assertEquals(HttpServiceImpl.classifyResponseStatus(200),
             HttpServiceException.EffectDisposition.CONFIRMED);
         assertEquals(HttpServiceImpl.classifyResponseStatus(202),
