@@ -86,6 +86,20 @@ public class WebBrowserPluginTest {
     }
 
     @Test
+    public void ambiguousFailureAfterScriptDispatchCarriesUnknownEffectEvidence() {
+        WebBrowserPlugin.ScriptEffectTracker tracker = new WebBrowserPlugin.ScriptEffectTracker();
+        RuntimeException failure = new RuntimeException("browser stopped after dispatch");
+        tracker.markDispatchStarted();
+
+        WebBrowserPlugin.attachUnknownDispositionIfDispatched(tracker, failure);
+
+        assertEquals(failure.getSuppressed().length, 1);
+        assertTrue(failure.getSuppressed()[0] instanceof ExternalEffectDispositionAware);
+        assertEquals(((ExternalEffectDispositionAware) failure.getSuppressed()[0])
+            .getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
+    }
+
+    @Test
     public void failureBeforeScriptDispatchDoesNotClaimUnknownEffect() {
         WebBrowserPlugin.ScriptEffectTracker tracker = new WebBrowserPlugin.ScriptEffectTracker();
         PluginException failure = new PluginException("page lookup failed");
