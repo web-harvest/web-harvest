@@ -462,35 +462,39 @@ public class FtpPlugin extends AbstractPlugin {
 
     private Variable handleFtpPut(FTPClient ftpClient, String remotePath, String localPath, DynamicScopeContext context) throws IOException, InterruptedException, PluginException {
         LOGGER.debug("FTP PUT - Remote: {}, Local: {}", remotePath, localPath);
-        
+
         if (remotePath == null || remotePath.trim().isEmpty()) {
             throw new PluginException("Remote path is required for FTP PUT operation");
         }
-        
+
+        boolean transferStarted = false;
+        boolean transferConfirmed = false;
+        boolean transferFailed = false;
         try {
-            // Get body content for file data
             Variable bodyVariable = executeBody(context);
             String bodyContent = bodyVariable != null ? bodyVariable.toString() : "";
             if (bodyContent == null || bodyContent.trim().isEmpty()) {
                 throw new PluginException("Body content is required for FTP PUT operation");
             }
-            
-            // Convert to bytes using UTF-8 charset (can be made configurable)
+
             byte[] fileData = bodyContent.getBytes("UTF-8");
-            ByteArrayInputStream stream = new ByteArrayInputStream(fileData);
-            
-            boolean success = ftpClient.storeFile(remotePath, stream);
-            stream.close();
-            
-            if (!success) {
-                throw new PluginException("Cannot store file \"" + remotePath + "\" to FTP server");
+            try (ByteArrayInputStream stream = new ByteArrayInputStream(fileData)) {
+                transferStarted = true;
+                boolean success = ftpClient.storeFile(remotePath, stream);
+                if (!success) {
+                    transferFailed = true;
+                    throw new FtpPluginException("Cannot store file \"" + remotePath + "\" to FTP server",
+                            FtpPluginException.TransferDisposition.FAILED, null);
+                }
+                transferConfirmed = true;
             }
-            
+
             return EmptyVariable.INSTANCE;
-            
         } catch (IOException e) {
             LOGGER.error("FTP PUT operation failed", e);
-            throw new PluginException("FTP PUT operation failed: " + e.getMessage(), e);
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                    transferStarted, transferConfirmed, transferFailed);
+            throw new FtpPluginException("FTP PUT operation failed: " + e.getMessage(), disposition, e);
         }
     }
 
