@@ -929,7 +929,8 @@ public class IfPlugin extends AbstractPlugin {
         if (selected.isEmpty()) {
             return EmptyVariable.INSTANCE;
         }
-        return new org.webharvest.plugin.DefaultPluginBodyExecutor().executeSelectedBranch(selected, context);
+        return org.webharvest.plugin.DefaultPluginBodyExecutor.forContext(context)
+                .executeSelectedBranch(selected, context);
     }
 
     /**

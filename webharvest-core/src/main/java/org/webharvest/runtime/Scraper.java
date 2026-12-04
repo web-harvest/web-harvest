@@ -1,4 +1,4 @@
-/*  Copyright (c) 2006-2025 the original author or authors.
+/*  Copyright (c) 2006-2026 the original author or authors.
     All rights reserved.
 
     Redistribution and use of this software in source and binary forms,
@@ -46,12 +46,19 @@ import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.PluginConfigurationTree;
+import org.webharvest.runtime.composition.CoreRuntime;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
 
 /**
  * Basic runtime class.
+ *
+ * <p>When composed with a {@link CoreRuntime} or {@link RuntimePluginFactory},
+ * root and nested plugins share that factory and its pinned dispatch generation.
+ * Constructors without a factory remain an explicit legacy compatibility path
+ * that still uses the process-global registry for non-{@code config} roots.</p>
  */
 public class Scraper implements WebScraper {
 
@@ -59,37 +66,80 @@ public class Scraper implements WebScraper {
 
     private final EventBus eventBus;
     private final RootConfigurationExecutor rootExecutor;
-    
+    private final RuntimePluginFactory pluginFactory;
+
     /**
      * Default constructor for non-Guice usage.
-     * Creates a new EventBus instance.
+     * Creates a new EventBus instance and uses the legacy registry path.
      */
     public Scraper() {
-        this(new EventBus(), new RootConfigurationExecutor());
+        this(new EventBus(), new RootConfigurationExecutor(), null);
     }
-    
+
     /**
-     * Constructor for custom EventBus.
-     * 
+     * Constructor for custom EventBus using the legacy registry path.
+     *
      * @param eventBus the EventBus to use
      */
     public Scraper(EventBus eventBus) {
-        this(eventBus, new RootConfigurationExecutor());
+        this(eventBus, new RootConfigurationExecutor(), null);
+    }
+
+    /**
+     * Creates a runtime-aware scraper that constructs root and nested plugins
+     * through {@code runtime}'s factory.
+     *
+     * <p>The scraper does not own or close {@code runtime}; the caller retains
+     * lifecycle ownership.</p>
+     *
+     * @param eventBus the EventBus to use
+     * @param runtime open Core runtime supplying the shared plugin factory
+     */
+    public Scraper(EventBus eventBus, CoreRuntime runtime) {
+        this(eventBus, requireOpenRuntime(runtime).getPluginFactory());
+    }
+
+    /**
+     * Creates a runtime-aware scraper bound to an explicit shared factory.
+     *
+     * @param eventBus the EventBus to use
+     * @param pluginFactory runtime-owned factory for root and nested construction
+     */
+    public Scraper(EventBus eventBus, RuntimePluginFactory pluginFactory) {
+        this(eventBus, new RootConfigurationExecutor(requireFactory(pluginFactory)), pluginFactory);
     }
 
     @Inject
     public Scraper(EventBus eventBus, RootConfigurationExecutor rootExecutor) {
+        this(eventBus, rootExecutor, null);
+    }
+
+    private Scraper(EventBus eventBus,
+                    RootConfigurationExecutor rootExecutor,
+                    RuntimePluginFactory pluginFactory) {
         this.eventBus = eventBus != null ? eventBus : new EventBus();
         this.rootExecutor = rootExecutor != null ? rootExecutor : new RootConfigurationExecutor();
+        this.pluginFactory = pluginFactory;
+    }
+
+    /**
+     * Returns the runtime-owned factory used by this scraper, when present.
+     *
+     * @return plugin factory, or {@code null} on the legacy compatibility path
+     */
+    public RuntimePluginFactory getPluginFactory() {
+        return pluginFactory;
     }
 
     public void execute(final DynamicScopeContext context) {
-        long startTime = System.currentTimeMillis();
-
         // Note: Session lifecycle events (Started/Completed/Failed) are now published
         // by ScraperSessionImpl, not here. This keeps concerns separated:
         // - Scraper = low-level execution engine
         // - Session = high-level lifecycle management with events
+
+        if (pluginFactory != null && context != null) {
+            context.setPluginFactory(pluginFactory);
+        }
 
         try {
             // v2.2.x ULTRA-LEAN: Use CorePluginRegistry + PluginConfiguration instead of ProcessorFactory + IElementDef
@@ -99,6 +149,9 @@ public class Scraper implements WebScraper {
                 if (rootConfig != null) {
                     if ("config".equals(rootConfig.getElementName())) {
                         rootExecutor.execute(tree, context);
+                    } else if (pluginFactory != null) {
+                        Plugin plugin = pluginFactory.create(rootConfig.getElementName(), rootConfig);
+                        plugin.execute(context);
                     } else {
                         CorePluginRegistry registry = CorePluginRegistry.getInstance();
                         Class<? extends Plugin> pluginClass = registry.getPluginClass(rootConfig.getElementName());
@@ -149,7 +202,7 @@ public class Scraper implements WebScraper {
 
     /**
      * Informs listeners about execution errors.
-     * 
+     *
      * @param e the exception
      * @deprecated Error events are now published by ScraperSessionImpl.markFailed()
      * as SessionFailedEvent. This method is kept for backward compatibility.
@@ -159,6 +212,23 @@ public class Scraper implements WebScraper {
         // Note: SessionFailedEvent is now published by ScraperSessionImpl.markFailed()
         // This method is kept for backward compatibility but no longer publishes events
         LOG.error("Scraper execution error", e);
+    }
+
+    private static CoreRuntime requireOpenRuntime(CoreRuntime runtime) {
+        if (runtime == null) {
+            throw new IllegalArgumentException("CoreRuntime cannot be null");
+        }
+        if (!runtime.isOpen()) {
+            throw new IllegalStateException("CoreRuntime is closed: " + runtime.getRuntimeId());
+        }
+        return runtime;
+    }
+
+    private static RuntimePluginFactory requireFactory(RuntimePluginFactory pluginFactory) {
+        if (pluginFactory == null) {
+            throw new IllegalArgumentException("RuntimePluginFactory cannot be null");
+        }
+        return pluginFactory;
     }
 
 }

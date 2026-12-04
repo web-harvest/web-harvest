@@ -361,7 +361,7 @@ public abstract class AbstractPlugin implements Plugin {
         if (configuration != null && Boolean.TRUE.equals(configuration.hasChildren())) {
             LOGGER.debug("Using ULTRA-LEAN architecture: PluginBodyExecutor with {} children", configuration.getChildren().size());
             try {
-                PluginBodyExecutor executor = new DefaultPluginBodyExecutor();
+                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context);
                 return executor.executeBody(configuration, context);
             } catch (ScraperExecutionExitException e) {
                 throw e;
@@ -505,7 +505,7 @@ public abstract class AbstractPlugin implements Plugin {
             LOGGER.debug("Using ULTRA-LEAN architecture: PluginBodyExecutor.getBodyTextContent() with {} children", 
                         configuration.getChildren().size());
             try {
-                PluginBodyExecutor executor = new DefaultPluginBodyExecutor();
+                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context);
                 return executor.getBodyTextContent(configuration, context);
             } catch (ScraperExecutionExitException e) {
                 throw e;

@@ -231,7 +231,7 @@ public class LoopPlugin extends AbstractPlugin {
             final DefaultPluginConfiguration bodyConfiguration = new DefaultPluginConfiguration(
                 "loop-body", config.getNamespace(), "loop-body", new java.util.Properties());
             bodyConfiguration.setChildren(input.getBodyChildren());
-            final DefaultPluginBodyExecutor bodyExecutor = new DefaultPluginBodyExecutor();
+            final DefaultPluginBodyExecutor bodyExecutor = DefaultPluginBodyExecutor.forContext(context);
             final NodeVariable emptyItem = new NodeVariable("");
             final StringBuilder result = new StringBuilder();
 

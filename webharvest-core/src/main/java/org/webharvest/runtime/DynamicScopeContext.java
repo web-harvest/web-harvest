@@ -45,6 +45,7 @@ import java.util.concurrent.Callable;
 import com.google.common.eventbus.EventBus;
 import org.webharvest.definition.Config;
 // REMOVED in v2.2.x - these classes no longer exist
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
@@ -334,5 +335,37 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * @since 2.2.0
      */
     void setSession(ScraperSession session);
+
+    /**
+     * Returns the runtime-owned plugin factory bound for this execution, when present.
+     *
+     * <p>Legacy and externally supplied contexts may return {@code null}. When non-null,
+     * root and nested plugin construction must use this factory and must not fall back to
+     * the process-global registry or {@code InjectorHelper}.</p>
+     *
+     * @return runtime plugin factory, or {@code null} when the legacy path is active
+     */
+    default RuntimePluginFactory getPluginFactory() {
+        return null;
+    }
+
+    /**
+     * Binds the runtime-owned plugin factory used for root and nested construction.
+     *
+     * <p>The default compatibility implementation treats {@code null} as a no-op and rejects
+     * a non-null factory. Service-managed and runtime-aware contexts accept one factory for
+     * the execution and reject conflicting rebinds.</p>
+     *
+     * @param pluginFactory runtime-owned factory to bind; {@code null} is a compatibility no-op
+     * @throws UnsupportedOperationException when the compatibility implementation receives a
+     *         non-null factory
+     * @throws IllegalStateException when a different factory is already bound
+     */
+    default void setPluginFactory(RuntimePluginFactory pluginFactory) {
+        if (pluginFactory != null) {
+            throw new UnsupportedOperationException(
+                "This context does not support runtime plugin factory binding");
+        }
+    }
 
 }

@@ -1,4 +1,4 @@
-/*  Copyright (c) 2006-2025, Robert Bala
+/*  Copyright (c) 2006-2026, Robert Bala
     All rights reserved.
 
     Redistribution and use of this software in source and binary forms,
@@ -39,6 +39,7 @@ import org.slf4j.LoggerFactory;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.ioc.InjectorHelper;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.NodeVariable;
@@ -51,27 +52,71 @@ import java.util.List;
 
 /**
  * Default implementation of PluginBodyExecutor for new architecture (v2.2.x).
- * 
- * This implementation uses PluginConfiguration.getChildren() to execute child plugins
- * without relying on the old IElementDef/Processor architecture.
- * 
- * <p><b>v2.2.0 CRITICAL FIX (October 2025):</b> Plugin instances are now created via Guice
- * {@link InjectorHelper#getInjector()}.getInstance() instead of reflection ({@code newInstance()}).
- * This ensures that {@code @Inject} dependencies (like {@code HttpService}) are properly injected.
- * Previously, plugins with dependencies would fail with {@code NullPointerException} or 
- * {@code IllegalStateException}.</p>
- * 
+ *
+ * <p>This implementation uses PluginConfiguration.getChildren() to execute child plugins
+ * without relying on the old IElementDef/Processor architecture.</p>
+ *
+ * <p>When constructed with a {@link RuntimePluginFactory}, or when
+ * {@link #forContext(DynamicScopeContext)} resolves a context-bound factory, child
+ * plugins are created exclusively through that factory and its pinned dispatch
+ * generation. The runtime-aware path never consults {@link CorePluginRegistry} or
+ * {@link InjectorHelper}.</p>
+ *
+ * <p>The no-argument constructor remains an explicit legacy compatibility adapter that
+ * still uses the process-global registry and optional Guice injector.</p>
+ *
  * @author Robert Bala
  * @since 2.2.0
- * @version 2.2.0
  */
 public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
-    
+
     private static final Logger LOGGER = LoggerFactory.getLogger(DefaultPluginBodyExecutor.class);
 
     /** Internal marker identifying an Else paired with an adjacent sibling If. */
     public static final String SYNTHETIC_SIBLING_ELSE_PROPERTY = "__webharvest.runtime.siblingElse";
-    
+
+    private final RuntimePluginFactory pluginFactory;
+
+    /**
+     * Creates a legacy compatibility executor that resolves children through the
+     * process-global registry and optional Guice injector.
+     */
+    public DefaultPluginBodyExecutor() {
+        this((RuntimePluginFactory) null);
+    }
+
+    /**
+     * Creates an executor that constructs children exclusively through
+     * {@code pluginFactory}.
+     *
+     * @param pluginFactory runtime-owned factory; when {@code null}, the legacy
+     *        global registry/injector path is used
+     */
+    public DefaultPluginBodyExecutor(RuntimePluginFactory pluginFactory) {
+        this.pluginFactory = pluginFactory;
+    }
+
+    /**
+     * Returns an executor bound to the factory installed on {@code context}, or a
+     * legacy executor when no runtime factory is bound.
+     *
+     * @param context execution context that may carry a runtime plugin factory
+     * @return body executor for nested plugin construction
+     */
+    public static DefaultPluginBodyExecutor forContext(DynamicScopeContext context) {
+        RuntimePluginFactory factory = context != null ? context.getPluginFactory() : null;
+        return new DefaultPluginBodyExecutor(factory);
+    }
+
+    /**
+     * Returns the runtime-owned factory used by this executor, when present.
+     *
+     * @return plugin factory, or {@code null} for the legacy compatibility path
+     */
+    public RuntimePluginFactory getPluginFactory() {
+        return pluginFactory;
+    }
+
     /**
      * {@inheritDoc}
      */
@@ -376,23 +421,23 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
      * {@inheritDoc}
      */
     @Override
-    public Variable getBodyTextContent(PluginConfiguration config, DynamicScopeContext context) 
+    public Variable getBodyTextContent(PluginConfiguration config, DynamicScopeContext context)
             throws InterruptedException {
-        
+
         Variable bodyResult = executeBody(config, context);
-        
+
         if (bodyResult == null || bodyResult instanceof EmptyVariable) {
             return new NodeVariable("");
         }
-        
+
         // Convert result to text
         String textContent = bodyResult.toString();
         return new NodeVariable(textContent);
     }
-    
+
     /**
      * Executes a single child plugin.
-     * 
+     *
      * @param childConfig child plugin configuration
      * @param context execution context
      * @return execution result
@@ -402,7 +447,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
             throws InterruptedException {
 
         LOGGER.debug("Executing child plugin: {}", childConfig.getElementName());
-        Plugin childPlugin = createChildPlugin(childConfig);
+        Plugin childPlugin = createChildPlugin(childConfig, context);
 
         Variable result = childPlugin.execute(context);
         LOGGER.debug("Child plugin {} executed successfully", childConfig.getElementName());
@@ -410,9 +455,8 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
     }
 
     /**
-     * Creates and initializes a child plugin using the same registry and
-     * dependency-injection path as ordinary body execution. Conditional
-     * containers can use this when they must inspect a branch before execution.
+     * Creates and initializes a child plugin using the runtime-owned factory when
+     * available, otherwise the legacy global registry and injector path.
      *
      * @param childConfig child plugin configuration
      * @return initialized plugin
@@ -420,10 +464,41 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
      * @throws IllegalStateException if plugin construction or initialization fails
      */
     public Plugin createChildPlugin(PluginConfiguration childConfig) {
+        return createChildPlugin(childConfig, null);
+    }
+
+    /**
+     * Creates and initializes a child plugin, preferring the executor's factory,
+     * then a context-bound factory, and only then the legacy global path.
+     *
+     * @param childConfig child plugin configuration
+     * @param context optional execution context that may carry a runtime factory
+     * @return initialized plugin
+     * @throws IllegalArgumentException if no plugin is registered for the element
+     * @throws IllegalStateException if plugin construction or initialization fails
+     */
+    public Plugin createChildPlugin(PluginConfiguration childConfig, DynamicScopeContext context) {
         if (childConfig == null) {
             throw new IllegalArgumentException("Child plugin configuration cannot be null");
         }
 
+        RuntimePluginFactory factory = resolveFactory(context);
+        if (factory != null) {
+            LOGGER.debug("Creating plugin {} via runtime-owned factory", childConfig.getElementName());
+            return factory.create(childConfig.getElementName(), childConfig);
+        }
+
+        return createChildPluginLegacy(childConfig);
+    }
+
+    private RuntimePluginFactory resolveFactory(DynamicScopeContext context) {
+        if (pluginFactory != null) {
+            return pluginFactory;
+        }
+        return context != null ? context.getPluginFactory() : null;
+    }
+
+    private Plugin createChildPluginLegacy(PluginConfiguration childConfig) {
         CorePluginRegistry registry = CorePluginRegistry.getInstance();
         Class<? extends Plugin> pluginClass = registry.getPluginClass(childConfig.getElementName());
         if (pluginClass == null) {
@@ -462,4 +537,3 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
     }
 
 }
-

@@ -142,7 +142,7 @@ final class LoopInputSourceResolver {
 
         try {
             final Variable aggregatedResult = context.executeWithinNewContext(
-                () -> new DefaultPluginBodyExecutor().executeBody(sourceContainer, context));
+                () -> DefaultPluginBodyExecutor.forContext(context).executeBody(sourceContainer, context));
             return unwrapSingleChildResult(aggregatedResult);
         } catch (InterruptedException e) {
             throw e;

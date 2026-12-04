@@ -11,6 +11,7 @@ import java.util.function.Function;
 
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 
 import com.google.common.eventbus.EventBus;
@@ -38,6 +39,7 @@ public final class ExecutionContextToken {
     private final Config config;
     private final EventBus eventBus;
     private final ScraperSession session;
+    private final RuntimePluginFactory pluginFactory;
 
     private ExecutionContextToken(ExecutionOwner owner,
                                   ExecutionDeadline deadline,
@@ -46,7 +48,8 @@ public final class ExecutionContextToken {
                                   ImmutableExecutionInputs inputs,
                                   Config config,
                                   EventBus eventBus,
-                                  ScraperSession session) {
+                                  ScraperSession session,
+                                  RuntimePluginFactory pluginFactory) {
         this.owner = Objects.requireNonNull(owner, "Owner cannot be null");
         this.deadline = Objects.requireNonNull(deadline, "Deadline cannot be null");
         this.resourceAccess = resourceAccess;
@@ -55,6 +58,7 @@ public final class ExecutionContextToken {
         this.config = config;
         this.eventBus = eventBus;
         this.session = session;
+        this.pluginFactory = pluginFactory;
         deadline.requireOwner(owner);
         if (!owner.equals(admission.getOwner())) {
             throw new IllegalArgumentException("Admission owner does not match token owner");
@@ -99,7 +103,8 @@ public final class ExecutionContextToken {
             inputs,
             active.getConfig(),
             active.getEventBus(),
-            active.getSession());
+            active.getSession(),
+            active.getPluginFactory());
     }
 
     /**
@@ -119,7 +124,7 @@ public final class ExecutionContextToken {
                                            ChildExecutionAdmission admission,
                                            ImmutableExecutionInputs inputs) {
         return new ExecutionContextToken(owner, deadline, resourceAccess, admission, inputs,
-            null, null, null);
+            null, null, null, null);
     }
 
     /**
@@ -192,12 +197,15 @@ public final class ExecutionContextToken {
             if (resourceAccess != null) {
                 child.setResourceAccess(resourceAccess);
             }
+            if (pluginFactory != null) {
+                child.setPluginFactory(pluginFactory);
+            }
             if (config != null && eventBus != null && session != null && resourceAccess != null) {
                 child.freezeExecutionBindings();
             }
             confinement = child.confineVariableAccessToCurrentThread();
             nestedCapture = ActiveExecutionCapture.install(
-                owner, deadline, resourceAccess, admission, config, eventBus, session);
+                owner, deadline, resourceAccess, admission, config, eventBus, session, pluginFactory);
             ChildExecutionScope scope = new ChildExecutionScope(
                 lease, child, confinement, nestedCapture);
             scope.applyInputs(inputs);

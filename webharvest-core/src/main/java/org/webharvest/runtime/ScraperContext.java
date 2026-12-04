@@ -51,6 +51,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.Config;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
@@ -116,6 +117,7 @@ public class ScraperContext implements DynamicScopeContext {
     private volatile ExecutionOwner executionOwner;
     private volatile ExecutionDeadline executionDeadline;
     private volatile ExecutionResourceAccess resourceAccess;
+    private volatile RuntimePluginFactory pluginFactory;
 
     public ScraperContext() {
         scopeStack.push(new ScopeFrame());
@@ -543,6 +545,33 @@ public class ScraperContext implements DynamicScopeContext {
             throw new IllegalArgumentException("Context session identity does not match its execution owner");
         }
         this.session = session;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public RuntimePluginFactory getPluginFactory() {
+        return pluginFactory;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Factory binding is allowed after execution publication so a per-session
+     * {@code CoreRuntime} can install its factory immediately before scrape entry.
+     * A conflicting second bind is rejected.</p>
+     */
+    @Override
+    public synchronized void setPluginFactory(RuntimePluginFactory pluginFactory) {
+        if (pluginFactory == null) {
+            return;
+        }
+        if (this.pluginFactory != null && this.pluginFactory != pluginFactory) {
+            throw new IllegalStateException(
+                "Runtime plugin factory is already bound to this context");
+        }
+        this.pluginFactory = pluginFactory;
     }
 
 }

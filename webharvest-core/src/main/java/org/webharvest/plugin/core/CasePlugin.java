@@ -729,13 +729,13 @@ public class CasePlugin extends AbstractPlugin {
         }
 
         org.webharvest.plugin.DefaultPluginBodyExecutor bodyExecutor =
-                new org.webharvest.plugin.DefaultPluginBodyExecutor();
+                org.webharvest.plugin.DefaultPluginBodyExecutor.forContext(context);
         for (PluginConfiguration child : branches) {
             if ("else".equals(child.getElementName())) {
                 continue;
             }
 
-            org.webharvest.plugin.Plugin childPlugin = bodyExecutor.createChildPlugin(child);
+            org.webharvest.plugin.Plugin childPlugin = bodyExecutor.createChildPlugin(child, context);
             if (!(childPlugin instanceof IfPlugin)) {
                 throw invalidBranchPlugin(childPlugin, "IfPlugin");
             }
@@ -765,7 +765,7 @@ public class CasePlugin extends AbstractPlugin {
         }
 
         if (defaultBranch != null) {
-            org.webharvest.plugin.Plugin fallback = bodyExecutor.createChildPlugin(defaultBranch);
+            org.webharvest.plugin.Plugin fallback = bodyExecutor.createChildPlugin(defaultBranch, context);
             if (!(fallback instanceof ElsePlugin)) {
                 throw invalidBranchPlugin(fallback, "ElsePlugin");
             }
