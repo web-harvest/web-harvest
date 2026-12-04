@@ -132,6 +132,7 @@ public class FtpPluginException extends PluginException implements ExternalEffec
      * @param disposition known or uncertain remote upload disposition
      * @param cause underlying transport or plugin failure, or {@code null}
      * @throws NullPointerException if {@code disposition} is {@code null}
+     * @deprecated Use {@link #withDisposition(String, ExternalEffectDisposition, Throwable)}.
      */
     @Deprecated
     public FtpPluginException(final String message, final TransferDisposition disposition, final Throwable cause) {
@@ -167,6 +168,7 @@ public class FtpPluginException extends PluginException implements ExternalEffec
      * Returns the remote upload disposition when this exception describes an upload.
      *
      * @return the upload disposition, or {@code null} for legacy non-upload exceptions
+     * @deprecated Use {@link #getExternalEffectDisposition()}.
      */
     @Deprecated
     public TransferDisposition getTransferDisposition() {
