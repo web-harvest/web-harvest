@@ -51,11 +51,20 @@ public class FtpPluginException extends PluginException {
         NOT_STARTED,
         /** The upload command is currently in progress. */
         IN_PROGRESS,
-        /** The server returned a successful transfer-completion reply. */
+        /**
+         * The server returned a successful transfer-completion reply. This confirms
+         * protocol completion, not any stronger storage durability guarantee.
+         */
         CONFIRMED,
-        /** The server explicitly rejected or failed the transfer. */
+        /**
+         * The server returned a negative transfer result. Partial remote content may
+         * still exist; this value does not imply rollback or retry safety.
+         */
         FAILED,
-        /** The transfer started but its remote outcome could not be established. */
+        /**
+         * The transfer started but no conclusive completion result was observed.
+         * The remote effect may or may not have been committed.
+         */
         UNKNOWN
     }
 
