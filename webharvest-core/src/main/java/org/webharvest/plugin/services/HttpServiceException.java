@@ -107,7 +107,8 @@ public class HttpServiceException extends Exception {
      * @return the request effect disposition
      */
     public EffectDisposition getEffectDisposition() {
-        return effectDisposition;
+        // Older serialized instances predate this field and deserialize it as null.
+        return effectDisposition == null ? EffectDisposition.NOT_STARTED : effectDisposition;
     }
 
     /**
