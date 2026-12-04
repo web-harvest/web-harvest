@@ -329,5 +329,4 @@ public class FilePluginWriteSafetyTest {
         return null;
     }
 
-
 }
