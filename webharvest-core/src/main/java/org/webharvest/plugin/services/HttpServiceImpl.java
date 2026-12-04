@@ -510,7 +510,7 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
         }
 
         @Override
-        public List<String> getHeaderValues(String name) {
+        public List<String> getHeaderValues(final String name) {
             if (name == null) {
                 return List.of();
             }
