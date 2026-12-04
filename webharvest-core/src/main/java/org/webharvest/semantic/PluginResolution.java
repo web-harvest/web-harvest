@@ -39,6 +39,15 @@ public final class PluginResolution {
      *
      * @deprecated use the enum overload to preserve UNKNOWN.
      */
+    /**
+     * Creates a resolved result using the legacy boolean availability signal.
+     *
+     * @param descriptor plugin descriptor selected by catalog resolution
+     * @param runtimeExecutable whether the legacy local-name registry contains the plugin
+     * @return resolved result with the corresponding legacy availability status
+     * @throws NullPointerException if {@code descriptor} is {@code null}
+     * @deprecated use the enum overload to preserve the {@link RuntimeAvailabilityStatus#UNKNOWN} state
+     */
     @Deprecated
     public static PluginResolution resolved(Stage1PluginDescriptor descriptor, boolean runtimeExecutable) {
         return resolved(descriptor, runtimeExecutable
@@ -46,6 +55,14 @@ public final class PluginResolution {
                 : RuntimeAvailabilityStatus.NOT_REGISTERED_IN_CORE_REGISTRY);
     }
 
+    /**
+     * Creates a resolved result with an explicit runtime-availability status.
+     *
+     * @param descriptor plugin descriptor selected by catalog resolution
+     * @param runtimeAvailabilityStatus outcome of the legacy local-name registry probe
+     * @return resolved result containing the descriptor and supplied availability status
+     * @throws NullPointerException if either argument is {@code null}
+     */
     public static PluginResolution resolved(Stage1PluginDescriptor descriptor,
             RuntimeAvailabilityStatus runtimeAvailabilityStatus) {
         Objects.requireNonNull(descriptor, "descriptor");
@@ -66,6 +83,13 @@ public final class PluginResolution {
                 List.of(), "Resolved plugin {" + descriptor.getNamespaceUri() + "}" + descriptor.getLocalName(), detail);
     }
 
+    /**
+     * Creates an unknown-element result when no catalog descriptor matches the canonical key.
+     *
+     * @param canonicalNamespaceUri canonical namespace URI; {@code null} is treated as empty
+     * @param localName local element name from the document
+     * @return unknown-element result with runtime availability marked as unknown
+     */
     public static PluginResolution unknown(String canonicalNamespaceUri, String localName) {
         return new PluginResolution(
                 PluginResolutionStatus.UNKNOWN_ELEMENT,
@@ -76,6 +100,15 @@ public final class PluginResolution {
                 "No catalog descriptor for this canonical key");
     }
 
+    /**
+     * Creates an unknown-element result with descriptors sharing the local name under other namespaces.
+     *
+     * @param canonicalNamespaceUri canonical namespace URI; {@code null} is treated as empty
+     * @param localName local element name from the document
+     * @param candidates descriptors that match the local name under a different namespace
+     * @return unknown-element result containing the namespace-mismatch candidates
+     * @throws NullPointerException if {@code candidates} or any candidate is {@code null}
+     */
     public static PluginResolution unknownWithMismatch(String canonicalNamespaceUri, String localName,
             List<Stage1PluginDescriptor> candidates) {
         Objects.requireNonNull(candidates, "candidates");
@@ -95,6 +128,15 @@ public final class PluginResolution {
                 detail.toString());
     }
 
+    /**
+     * Creates an ambiguous result when multiple descriptors share the canonical key.
+     *
+     * @param canonicalNamespaceUri canonical namespace URI; {@code null} is treated as empty
+     * @param localName local element name from the document
+     * @param colliding descriptors that collide on the canonical key
+     * @return ambiguous result describing the number of colliding descriptors
+     * @throws NullPointerException if {@code colliding} is {@code null}
+     */
     public static PluginResolution ambiguous(String canonicalNamespaceUri, String localName,
             List<Stage1PluginDescriptor> colliding) {
         Objects.requireNonNull(colliding, "colliding");
@@ -107,6 +149,13 @@ public final class PluginResolution {
                 "Catalog contains " + colliding.size() + " descriptors for this canonical key");
     }
 
+    /**
+     * Creates a result for a matching optional-profile entry whose implementation class is unavailable.
+     *
+     * @param entry optional-profile entry whose class is absent from the classpath
+     * @return unavailable-optional result with the entry's namespace, local name and class name
+     * @throws NullPointerException if {@code entry} is {@code null}
+     */
     public static PluginResolution unavailableOptional(OptionalPluginProfile.Entry entry) {
         Objects.requireNonNull(entry, "entry");
         return new PluginResolution(
@@ -119,10 +168,20 @@ public final class PluginResolution {
                 "Class not present on classpath: " + entry.getClassName());
     }
 
+    /**
+     * Returns the catalog-resolution outcome.
+     *
+     * @return resolution status
+     */
     public PluginResolutionStatus getStatus() {
         return status;
     }
 
+    /**
+     * Returns the descriptor selected by resolution, when one was found.
+     *
+     * @return optional containing the descriptor for a resolved result, or empty otherwise
+     */
     public Optional<Stage1PluginDescriptor> getDescriptor() {
         return Optional.ofNullable(descriptor);
     }
@@ -130,6 +189,8 @@ public final class PluginResolution {
     /**
      * Scoped availability signal. It describes the legacy local-name registry probe,
      * not namespace-qualified executability or guaranteed successful execution.
+     *
+     * @return scope-limited runtime-availability status
      */
     public RuntimeAvailabilityStatus getRuntimeAvailabilityStatus() {
         return runtimeAvailabilityStatus;
@@ -138,6 +199,7 @@ public final class PluginResolution {
     /**
      * Compatibility bridge for the former boolean runtime probe. False also covers UNKNOWN.
      *
+     * @return {@code true} only when the legacy local-name registry probe reports the plugin registered
      * @deprecated use {@link #getRuntimeAvailabilityStatus()}.
      */
     @Deprecated
@@ -148,15 +210,27 @@ public final class PluginResolution {
     /**
      * Descriptors that share the requested local name under a different namespace.
      * Populated for {@link PluginResolutionStatus#UNKNOWN_ELEMENT} mismatch cases.
+     *
+     * @return immutable list of namespace-mismatch candidates, or an empty list when there are none
      */
     public List<Stage1PluginDescriptor> getNamespaceMismatchCandidates() {
         return namespaceMismatchCandidates;
     }
 
+    /**
+     * Returns the short diagnostic summary for this resolution.
+     *
+     * @return resolution message
+     */
     public String getMessage() {
         return message;
     }
 
+    /**
+     * Returns additional diagnostic detail for this resolution.
+     *
+     * @return resolution detail
+     */
     public String getDetail() {
         return detail;
     }
