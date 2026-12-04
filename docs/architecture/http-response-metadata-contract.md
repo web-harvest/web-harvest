@@ -25,7 +25,7 @@ This pre-existing schema/runtime drift must not be repeated for `response-var`. 
 The following behavior was verified on `main` during the #570 audit:
 
 - `HttpResponse` exposes status code, body/text or binary body, response headers, case-insensitive single-header lookup, content type and charset.
-- `HttpServiceImpl` returns HTTP response codes, including non-2xx responses, as response objects. It does not automatically retry HTTP 429.
+- `HttpServiceImpl` returns HTTP response codes, including non-2xx responses, as response objects. However, the pre-implementation `HttpClientBuilder` relied on Apache HttpClient 5.6.5's default retry strategy, which retries 429 and 503 responses once and honors `Retry-After`; the earlier #570 note claiming no automatic 429 retry was incorrect. The feature branch now calls `disableAutomaticRetries()` explicitly so retries remain host/workflow policy. See [Apache's default retry strategy](https://hc.apache.org/httpcomponents-client-5.6.x/5.6.5/httpclient5/apidocs/org/apache/hc/client5/http/impl/DefaultHttpRequestRetryStrategy.html).
 - `HttpPlugin` returns the body projection only. Status and headers are not currently bound to workflow variables.
 - Request headers are configurable, so a workflow can manually send `If-None-Match` or `If-Modified-Since`. It cannot currently read the returned validators through the `<http>` result and persist them for a later host-managed execution.
 - A 304 response therefore looks like an empty body to an ordinary workflow; the status is lost at the workflow boundary.
@@ -108,7 +108,7 @@ The response metadata binding makes validators observable; it does not make WebH
 - A later execution may send If-None-Match / If-Modified-Since through the existing request-header mechanism.
 - A 304 is a valid conditional response with no new representation body; the workflow can branch on its status if the selected expression mechanism supports the response metadata binding.
 - Retry-After is exposed as a raw header value only. Parsing the HTTP-date and delta-seconds forms, waiting, retry budgets and retry policy are separate decisions.
-- No automatic retries are introduced.
+- Automatic retry/recovery is explicitly disabled in the shared Apache client; neither 429/503 response retries nor I/O retries are hidden inside Core.
 - No validator persistence, scheduler, daemon, persistent job manager, cross-runtime per-origin coordinator or push ingress is introduced into Core.
 
 ## 6. Alternative designs considered
@@ -176,7 +176,7 @@ Use the existing loopback `HttpServer` test pattern. No public Internet dependen
 - The DTO is immutable, uses case-insensitive header lookup, and has a value-safe `toString()`.
 - `ScraperContext.setLocalVar` provides current-frame shadowing/redefinition; the output is cleared before dispatch and populated only after a response arrives.
 - Plugin schema, validation and UI metadata advertise `timeout` and `response-var`; method validation uses the same supported-method set as runtime dispatch.
-- The body remains the primary `<http>` result. Scheduling, persistence and retry policy remain outside Core.
+- The body remains the primary `<http>` result. Automatic retry/recovery is disabled in Core; any retry policy remains outside Core with the workflow/host.
 
 **Implementation branch status**
 - Implemented: response DTO, compatible header-values API, Apache repeated-header preservation, workflow binding, empty-on-failure semantics, schema/UI alignment and loopback/unit/script tests.
