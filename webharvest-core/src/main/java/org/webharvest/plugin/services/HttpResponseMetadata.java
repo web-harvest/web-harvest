@@ -31,8 +31,8 @@ public final class HttpResponseMetadata {
     private final String contentType;
     private final String charset;
 
-    private HttpResponseMetadata(int statusCode, Map<String, List<String>> headers,
-            String contentType, String charset) {
+    private HttpResponseMetadata(final int statusCode, final Map<String, List<String>> headers,
+            final String contentType, final String charset) {
         this.statusCode = statusCode;
         Map<String, List<String>> copy = new LinkedHashMap<>();
         if (headers != null) {
@@ -59,7 +59,7 @@ public final class HttpResponseMetadata {
      * @return immutable response metadata
      * @throws NullPointerException if {@code response} is {@code null}
      */
-    public static HttpResponseMetadata from(HttpResponse response) {
+    public static HttpResponseMetadata from(final HttpResponse response) {
         Objects.requireNonNull(response, "response");
         Map<String, List<String>> values = new LinkedHashMap<>();
         Map<String, String> legacyHeaders = response.getHeaders();
@@ -118,7 +118,7 @@ public final class HttpResponseMetadata {
      * @param name header name to find
      * @return immutable values in received order, or an empty list when absent
      */
-    public List<String> getHeaderValues(String name) {
+    public List<String> getHeaderValues(final String name) {
         if (name == null) {
             return List.of();
         }
@@ -155,7 +155,7 @@ public final class HttpResponseMetadata {
                 + ", headerCount=" + headers.size() + "}";
     }
 
-    private static String findKey(Map<String, ?> values, String name) {
+    private static String findKey(final Map<String, ?> values, final String name) {
         for (String key : values.keySet()) {
             if (key.equalsIgnoreCase(name)) {
                 return key;
