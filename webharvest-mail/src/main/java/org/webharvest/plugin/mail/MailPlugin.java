@@ -33,10 +33,10 @@
 
 package org.webharvest.plugin.mail;
 
-import org.webharvest.plugin.ExternalEffectDisposition;
-
 import java.io.IOException;
 import java.time.Duration;
+
+import org.webharvest.plugin.ExternalEffectDisposition;
 
 import javax.activation.DataSource;
 
