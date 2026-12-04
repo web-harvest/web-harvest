@@ -72,17 +72,17 @@ public class CorePluginsRegistrar {
     }
 
     /**
-     * Registers all core plugins as one published immutable generation.
+     * Builds the approved 44-entry core XML dispatch mapping set without publishing it.
+     *
+     * <p>Callers that own a runtime instance should finish the builder with
+     * {@link ImmutablePluginDispatchGeneration.Builder#buildForRuntime(String)} so the
+     * generation identity is scoped to that runtime. The legacy process-global
+     * bootstrap path continues to use {@link #registerCorePlugins()}.</p>
+     *
+     * @return builder containing the canonical core element → plugin class mappings
      */
-    public static synchronized void registerCorePlugins() {
-        if (initialized) {
-            LOG.debug("Core plugins already registered");
-            return;
-        }
-
-        LOG.info("Registering core plugins...");
-
-        ImmutablePluginDispatchGeneration generation = ImmutablePluginDispatchGeneration.builder()
+    public static ImmutablePluginDispatchGeneration.Builder coreDispatchBuilder() {
+        return ImmutablePluginDispatchGeneration.builder()
             .put("call", CallPlugin.class)
             .put("call-param", CallParamPlugin.class)
             .put("case", CasePlugin.class)
@@ -127,8 +127,21 @@ public class CorePluginsRegistrar {
             .put("xquery", XQueryPlugin.class)
             .put("xq-expression", XQExpressionPlugin.class)
             .put("xq-param", XQParamPlugin.class)
-            .put("xslt", XsltPlugin.class)
-            .build();
+            .put("xslt", XsltPlugin.class);
+    }
+
+    /**
+     * Registers all core plugins as one published immutable generation.
+     */
+    public static synchronized void registerCorePlugins() {
+        if (initialized) {
+            LOG.debug("Core plugins already registered");
+            return;
+        }
+
+        LOG.info("Registering core plugins...");
+
+        ImmutablePluginDispatchGeneration generation = coreDispatchBuilder().build();
 
         CorePluginRegistry.getInstance().publish(generation);
 

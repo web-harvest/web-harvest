@@ -1,0 +1,343 @@
+/*
+ Copyright (c) 2006-2026 the original author or authors.
+
+ Redistribution and use of this software in source and binary forms,
+ with or without modification, are permitted provided that the following
+ conditions are met:
+
+ * Redistributions of source code must retain the above
+   copyright notice, this list of conditions and the
+   following disclaimer.
+
+ * Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the
+   following disclaimer in the documentation and/or other
+   materials provided with the distribution.
+
+ * The name of Web-Harvest may not be used to endorse or promote
+   products derived from this software without specific prior
+   written permission.
+
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
+ */
+
+package org.webharvest.runtime.composition;
+
+import java.util.Objects;
+import java.util.UUID;
+
+import org.webharvest.definition.CorePluginsRegistrar;
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.PluginConfiguration;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.resource.RuntimeResourceManager;
+
+/**
+ * Framework-neutral Core runtime composition and lifecycle owner.
+ *
+ * <p>{@code CoreRuntime} is assembled with plain Java. It owns runtime identity,
+ * one pinned plugin dispatch generation, a shared root/nested plugin factory,
+ * a framework-neutral event port and a runtime resource manager. It is distinct
+ * from the service/admission facade ({@code WebHarvestService}) and does not
+ * require a Guice {@code Injector}.</p>
+ *
+ * <p><strong>Current scope (#422 foundation):</strong> bootstrap, isolation,
+ * factory parity and deterministic shutdown. Follow-up increments migrate
+ * {@code Scraper} and {@code DefaultPluginBodyExecutor} onto this owner and
+ * retire process-global injector/registry lookups from the execution path.</p>
+ */
+public final class CoreRuntime implements AutoCloseable {
+
+    private final String runtimeId;
+    private final ImmutablePluginDispatchGeneration dispatchGeneration;
+    private final RuntimeEventPort eventPort;
+    private final RuntimePluginFactory pluginFactory;
+    private final RuntimeResourceManager resourceManager;
+    private final boolean ownsEventPort;
+    private final boolean ownsResourceManager;
+
+    private volatile boolean closed;
+
+    private CoreRuntime(String runtimeId,
+                        ImmutablePluginDispatchGeneration dispatchGeneration,
+                        RuntimeEventPort eventPort,
+                        RuntimePluginFactory pluginFactory,
+                        RuntimeResourceManager resourceManager,
+                        boolean ownsEventPort,
+                        boolean ownsResourceManager) {
+        this.runtimeId = runtimeId;
+        this.dispatchGeneration = dispatchGeneration;
+        this.eventPort = eventPort;
+        this.pluginFactory = pluginFactory;
+        this.resourceManager = resourceManager;
+        this.ownsEventPort = ownsEventPort;
+        this.ownsResourceManager = ownsResourceManager;
+    }
+
+    /**
+     * Starts a plain-Java builder for a new Core runtime.
+     *
+     * @return new builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Returns this runtime's stable identity.
+     *
+     * @return non-blank runtime id
+     */
+    public String getRuntimeId() {
+        return runtimeId;
+    }
+
+    /**
+     * Returns the immutable dispatch generation pinned for this runtime.
+     *
+     * @return pinned generation
+     */
+    public ImmutablePluginDispatchGeneration getDispatchGeneration() {
+        return dispatchGeneration;
+    }
+
+    /**
+     * Returns the runtime-owned event/notification port.
+     *
+     * @return event port
+     */
+    public RuntimeEventPort getEventPort() {
+        return eventPort;
+    }
+
+    /**
+     * Returns the factory used for both root and nested plugin construction.
+     *
+     * @return runtime plugin factory
+     */
+    public RuntimePluginFactory getPluginFactory() {
+        return pluginFactory;
+    }
+
+    /**
+     * Returns the runtime-lifetime resource manager.
+     *
+     * @return resource manager
+     */
+    public RuntimeResourceManager getResourceManager() {
+        return resourceManager;
+    }
+
+    /**
+     * Creates and initializes a plugin for {@code elementName} through the
+     * runtime-owned factory.
+     *
+     * @param elementName XML local element name or approved alias
+     * @param configuration plugin configuration
+     * @return initialized plugin
+     */
+    public Plugin createPlugin(String elementName, PluginConfiguration configuration) {
+        ensureOpen();
+        return pluginFactory.create(elementName, configuration);
+    }
+
+    /**
+     * Returns whether this runtime still accepts construction and resource use.
+     *
+     * @return {@code true} when open
+     */
+    public boolean isOpen() {
+        return !closed;
+    }
+
+    /**
+     * Releases runtime-owned resources and closes the event port when owned.
+     *
+     * <p>Shutdown is idempotent. Owned closeables are released even when one
+     * close action fails; the first failure is rethrown after remaining
+     * cleanup, with later failures added as suppressed exceptions.</p>
+     */
+    @Override
+    public void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        RuntimeException firstFailure = null;
+        if (ownsResourceManager) {
+            try {
+                resourceManager.close();
+            } catch (RuntimeException resourceFailure) {
+                firstFailure = resourceFailure;
+            } catch (Exception checkedFailure) {
+                firstFailure = new IllegalStateException(
+                    "Failed to close runtime resource manager for " + runtimeId, checkedFailure);
+            }
+        }
+        if (ownsEventPort) {
+            try {
+                eventPort.close();
+            } catch (RuntimeException eventFailure) {
+                if (firstFailure == null) {
+                    firstFailure = eventFailure;
+                } else {
+                    firstFailure.addSuppressed(eventFailure);
+                }
+            }
+        }
+        if (firstFailure != null) {
+            throw firstFailure;
+        }
+    }
+
+    private void ensureOpen() {
+        if (closed) {
+            throw new IllegalStateException("Core runtime is closed: " + runtimeId);
+        }
+    }
+
+    /**
+     * Plain-Java builder for {@link CoreRuntime}.
+     */
+    public static final class Builder {
+        private String runtimeId;
+        private ImmutablePluginDispatchGeneration dispatchGeneration;
+        private RuntimeEventPort eventPort;
+        private PluginConstructionPort constructionPort;
+        private RuntimeResourceManager resourceManager;
+
+        private Builder() {
+        }
+
+        /**
+         * Sets an explicit runtime identity.
+         *
+         * @param runtimeId non-blank runtime id
+         * @return this builder
+         */
+        public Builder runtimeId(String runtimeId) {
+            this.runtimeId = runtimeId;
+            return this;
+        }
+
+        /**
+         * Supplies a pre-built dispatch generation.
+         *
+         * <p>When omitted, the builder publishes the approved core mapping set
+         * under this runtime's identity.</p>
+         *
+         * @param dispatchGeneration immutable generation
+         * @return this builder
+         */
+        public Builder dispatchGeneration(ImmutablePluginDispatchGeneration dispatchGeneration) {
+            this.dispatchGeneration = dispatchGeneration;
+            return this;
+        }
+
+        /**
+         * Supplies a host-owned event port.
+         *
+         * <p>When omitted, the runtime creates and owns a
+         * {@link SynchronousRuntimeEventPort}.</p>
+         *
+         * @param eventPort event port
+         * @return this builder
+         */
+        public Builder eventPort(RuntimeEventPort eventPort) {
+            this.eventPort = eventPort;
+            return this;
+        }
+
+        /**
+         * Supplies a host construction port.
+         *
+         * <p>When omitted, the runtime uses {@link ReflectivePluginConstructionPort}.</p>
+         *
+         * @param constructionPort construction port
+         * @return this builder
+         */
+        public Builder constructionPort(PluginConstructionPort constructionPort) {
+            this.constructionPort = constructionPort;
+            return this;
+        }
+
+        /**
+         * Supplies a host-owned resource manager.
+         *
+         * <p>When omitted, the runtime creates and owns a
+         * {@link RuntimeResourceManager}.</p>
+         *
+         * @param resourceManager resource manager
+         * @return this builder
+         */
+        public Builder resourceManager(RuntimeResourceManager resourceManager) {
+            this.resourceManager = resourceManager;
+            return this;
+        }
+
+        /**
+         * Builds an open {@link CoreRuntime}.
+         *
+         * @return runtime composition owner
+         * @throws IllegalArgumentException when configured identity/generation inputs are invalid
+         * @throws IllegalStateException when a supplied generation belongs to a different runtime id
+         */
+        public CoreRuntime build() {
+            String resolvedRuntimeId = resolveRuntimeId();
+            boolean ownsEventPort = eventPort == null;
+            RuntimeEventPort resolvedEventPort =
+                ownsEventPort ? new SynchronousRuntimeEventPort() : eventPort;
+            boolean ownsResourceManager = resourceManager == null;
+            RuntimeResourceManager resolvedResourceManager =
+                ownsResourceManager ? new RuntimeResourceManager() : resourceManager;
+            PluginConstructionPort resolvedConstructionPort =
+                constructionPort == null
+                    ? new ReflectivePluginConstructionPort()
+                    : constructionPort;
+            ImmutablePluginDispatchGeneration resolvedGeneration =
+                resolveGeneration(resolvedRuntimeId);
+            RuntimePluginFactory factory =
+                new RuntimePluginFactory(resolvedGeneration, resolvedConstructionPort);
+            return new CoreRuntime(
+                resolvedRuntimeId,
+                resolvedGeneration,
+                resolvedEventPort,
+                factory,
+                resolvedResourceManager,
+                ownsEventPort,
+                ownsResourceManager);
+        }
+
+        private String resolveRuntimeId() {
+            if (runtimeId == null || runtimeId.trim().isEmpty()) {
+                return "runtime-" + UUID.randomUUID();
+            }
+            return runtimeId.trim();
+        }
+
+        private ImmutablePluginDispatchGeneration resolveGeneration(String resolvedRuntimeId) {
+            if (dispatchGeneration == null) {
+                return CorePluginsRegistrar.coreDispatchBuilder()
+                    .buildForRuntime(resolvedRuntimeId);
+            }
+            Objects.requireNonNull(dispatchGeneration, "Dispatch generation cannot be null");
+            String generationRuntimeId = dispatchGeneration.getGenerationId().getRuntimeId();
+            if (!resolvedRuntimeId.equals(generationRuntimeId)) {
+                throw new IllegalStateException(
+                    "Dispatch generation runtime id '" + generationRuntimeId
+                        + "' does not match CoreRuntime id '" + resolvedRuntimeId + "'");
+            }
+            return dispatchGeneration;
+        }
+    }
+}
