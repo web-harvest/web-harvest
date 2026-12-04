@@ -46,6 +46,7 @@ import org.apache.commons.mail.SimpleEmail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
@@ -452,30 +453,30 @@ public class MailPlugin extends AbstractPlugin {
             }
             
         } catch (InterruptedException interrupted) {
-            MailPluginException.DeliveryDisposition disposition = sendConfirmed
-                ? MailPluginException.DeliveryDisposition.CONFIRMED
-                : sendStarted ? MailPluginException.DeliveryDisposition.UNKNOWN
-                    : MailPluginException.DeliveryDisposition.NOT_STARTED;
-            interrupted.addSuppressed(new MailPluginException(
+            ExternalEffectDisposition disposition = sendConfirmed
+                ? ExternalEffectDisposition.CONFIRMED
+                : sendStarted ? ExternalEffectDisposition.UNKNOWN
+                    : ExternalEffectDisposition.NOT_STARTED;
+            interrupted.addSuppressed(MailPluginException.withDisposition(
                 "SMTP delivery disposition: " + disposition, disposition, null));
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (EmailException e) {
             LOGGER.error("Failed to send email", e);
-            MailPluginException.DeliveryDisposition disposition = sendStarted
-                ? MailPluginException.DeliveryDisposition.UNKNOWN
-                : MailPluginException.DeliveryDisposition.NOT_STARTED;
-            MailPluginException failure = new MailPluginException(
+            ExternalEffectDisposition disposition = sendStarted
+                ? ExternalEffectDisposition.UNKNOWN
+                : ExternalEffectDisposition.NOT_STARTED;
+            MailPluginException failure = MailPluginException.withDisposition(
                 "SMTP delivery disposition: " + disposition, disposition, e);
             rethrowControlFlowWithDisposition(e, failure);
             throw new RuntimeException("Failed to send email: " + e.getMessage(), failure);
         } catch (Exception e) {
             LOGGER.error("Unexpected error in mail plugin", e);
-            MailPluginException.DeliveryDisposition disposition = sendConfirmed
-                ? MailPluginException.DeliveryDisposition.CONFIRMED
-                : sendStarted ? MailPluginException.DeliveryDisposition.UNKNOWN
-                    : MailPluginException.DeliveryDisposition.NOT_STARTED;
-            MailPluginException failure = new MailPluginException(
+            ExternalEffectDisposition disposition = sendConfirmed
+                ? ExternalEffectDisposition.CONFIRMED
+                : sendStarted ? ExternalEffectDisposition.UNKNOWN
+                    : ExternalEffectDisposition.NOT_STARTED;
+            MailPluginException failure = MailPluginException.withDisposition(
                 "SMTP delivery disposition: " + disposition, disposition, e);
             rethrowControlFlowWithDisposition(e, failure);
             throw new RuntimeException("Unexpected error in mail plugin: " + e.getMessage(), failure);

@@ -39,6 +39,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.apache.commons.net.ftp.FTPClient;
 import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
@@ -323,8 +324,8 @@ public class FtpPutPlugin extends AbstractPlugin {
             
             if (!success) {
                 transferFailed = true;
-                throw new FtpPluginException("Failed to upload file: " + path,
-                    FtpPluginException.TransferDisposition.FAILED, null);
+                throw FtpPluginException.withDisposition("Failed to upload file: " + path,
+                    ExternalEffectDisposition.FAILED, null);
             }
             transferConfirmed = true;
             LOGGER.debug("FTP Put Plugin - Uploaded " + fileData.length + " bytes to " + path);
@@ -332,33 +333,34 @@ public class FtpPutPlugin extends AbstractPlugin {
             return new NodeVariable("File uploaded successfully to " + path);
             
         } catch (InterruptedException interrupted) {
-            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+            ExternalEffectDisposition disposition = FtpPluginException.externalDisposition(
                 transferStarted, transferConfirmed, transferFailed);
-            interrupted.addSuppressed(new FtpPluginException(
+            interrupted.addSuppressed(FtpPluginException.withDisposition(
                 "FTP PUT transfer disposition: " + disposition, disposition, null));
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (IOException e) {
             LOGGER.error("FTP Put Plugin - IOException", e);
-            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+            ExternalEffectDisposition disposition = FtpPluginException.externalDisposition(
                 transferStarted, transferConfirmed, transferFailed);
             FtpPlugin.rethrowControlFlowWithDisposition(e, disposition);
             throw new RuntimeException("FTP Put failed: " + e.getMessage(),
-                new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
+                FtpPluginException.withDisposition("FTP PUT transfer disposition: " + disposition, disposition, e));
         } catch (Exception e) {
             LOGGER.error("FTP Put Plugin - Unexpected error", e);
-            FtpPluginException.TransferDisposition disposition = e instanceof FtpPluginException
-                ? ((FtpPluginException) e).getTransferDisposition()
-                : FtpPluginException.disposition(transferStarted, transferConfirmed, transferFailed);
+            ExternalEffectDisposition disposition = e instanceof FtpPluginException
+                ? ((FtpPluginException) e).getExternalEffectDisposition()
+                : FtpPluginException.externalDisposition(transferStarted, transferConfirmed, transferFailed);
             if (disposition == null) {
-                disposition = FtpPluginException.disposition(transferStarted, transferConfirmed, transferFailed);
+                disposition = FtpPluginException.externalDisposition(
+                    transferStarted, transferConfirmed, transferFailed);
             }
             FtpPlugin.rethrowControlFlowWithDisposition(e, disposition);
             if (e instanceof FtpPluginException) {
                 throw new RuntimeException("FTP Put failed: " + e.getMessage(), e);
             }
             throw new RuntimeException("FTP Put failed: " + e.getMessage(),
-                new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
+                FtpPluginException.withDisposition("FTP PUT transfer disposition: " + disposition, disposition, e));
         }
     }
 
