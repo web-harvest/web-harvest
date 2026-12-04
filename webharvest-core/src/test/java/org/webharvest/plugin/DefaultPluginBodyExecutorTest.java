@@ -6,6 +6,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginRegistry;
+import org.webharvest.exception.ScraperExecutionExitException;
 // REMOVED in v2.2.x - old architecture classes no longer exist
 // import org.webharvest.definition.DefinitionResolver;
 import org.webharvest.ioc.ScraperModule;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.testng.Assert.*;
 
@@ -232,6 +234,9 @@ public class DefaultPluginBodyExecutorTest {
     }
 
     private static final String INTERRUPTING_PLUGIN = "test-interrupting-plugin-issue105";
+    private static final String WRAPPED_CONTROL_FLOW_PLUGIN = "test-wrapped-control-flow-plugin";
+    private static final AtomicReference<RuntimeException> WRAPPED_CONTROL_FLOW_FAILURE =
+        new AtomicReference<>();
     private static final String FOLLOWING_SIBLING_PLUGIN = "test-following-sibling-plugin-issue105";
 
     public static class InterruptingTestPlugin extends AbstractPlugin {
@@ -349,6 +354,79 @@ public class DefaultPluginBodyExecutorTest {
 
         public Variable invokeGetBodyTextContent(DynamicScopeContext executionContext) throws InterruptedException {
             return getBodyTextContent(executionContext);
+        }
+
+        @Override
+        public PluginMetadata getMetadata() {
+            return null;
+        }
+    }
+
+    @Test
+    public void testWrappedControlFlowPropagatesThroughBodyAndPluginLifecycle() throws Exception {
+        registry.registerMapping(null, WrappedControlFlowTestPlugin.class, WRAPPED_CONTROL_FLOW_PLUGIN);
+        DefaultPluginConfiguration parent = new DefaultPluginConfiguration(
+            "wrapped-control-flow-parent", "http://org.webharvest/schema/2.1/core", "config");
+        parent.setChildren(java.util.Collections.<PluginConfiguration>singletonList(
+            new DefaultPluginConfiguration(
+                "wrapped-control-flow-child", "http://org.webharvest/schema/2.1/core",
+                WRAPPED_CONTROL_FLOW_PLUGIN)));
+
+        BodyHelperTestPlugin helper = new BodyHelperTestPlugin();
+        helper.initialize(parent);
+        InterruptedException interruption = new InterruptedException("wrapped child cancellation");
+        WRAPPED_CONTROL_FLOW_FAILURE.set(new IllegalStateException(
+            "outer wrapper", new IllegalArgumentException("inner wrapper", interruption)));
+
+        Thread.interrupted();
+        try {
+            helper.invokeExecuteBody(context);
+            fail("executeBody must recover interruption from a wrapped child failure");
+        } catch (InterruptedException actual) {
+            assertSame(actual, interruption);
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+
+        WRAPPED_CONTROL_FLOW_FAILURE.set(new IllegalStateException(
+            "outer wrapper", new IllegalArgumentException("inner wrapper", interruption)));
+        Thread.interrupted();
+        try {
+            helper.invokeGetBodyTextContent(context);
+            fail("getBodyTextContent must recover interruption from a wrapped child failure");
+        } catch (InterruptedException actual) {
+            assertSame(actual, interruption);
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+
+        ScraperExecutionExitException executionExit =
+            new ScraperExecutionExitException("wrapped requested exit");
+        WRAPPED_CONTROL_FLOW_FAILURE.set(new IllegalStateException("wrapper", executionExit));
+        try {
+            helper.invokeExecuteBody(context);
+            fail("A wrapped scraper-exit signal must remain normal control flow");
+        } catch (ScraperExecutionExitException actual) {
+            assertSame(actual, executionExit);
+        }
+    }
+
+    public static class WrappedControlFlowTestPlugin extends AbstractPlugin {
+        @Override
+        protected void doInitialize(PluginConfiguration configuration) {
+            // No initialization required by this test plugin.
+        }
+
+        @Override
+        protected Variable doExecute(DynamicScopeContext executionContext) {
+            throw WRAPPED_CONTROL_FLOW_FAILURE.get();
+        }
+
+        @Override
+        protected void doValidateConfiguration(PluginConfiguration configuration) {
+            // No configuration constraints.
         }
 
         @Override
