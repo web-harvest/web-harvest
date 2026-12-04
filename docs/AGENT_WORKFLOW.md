@@ -38,19 +38,33 @@ At session start:
 5. Revalidate issue scope and evidence against current `main`.
 6. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (§8).
 
-## 3. Priority model
+## 3. Product priority and issue triage
 
-Every actionable issue should have exactly one priority label when repository labels support it:
+Product architecture priority and issue-severity labels are separate dimensions. A P0 label does not automatically make an optional adapter the next engineering task.
+
+**Core-first product priority:**
+
+1. **Kernel independence (#422):** plain-Java composition, runtime-owned lifecycle, no mandatory IoC container or framework types in the kernel, independent Core runtimes, and XML compatibility isolated at an adapter boundary.
+2. **Core/extension boundary (#93):** retain only the minimal self-sufficient execution primitives in Core; Database, FTP, Mail, Browser and ZIP remain optional integrations unless source-backed workflow semantics prove otherwise.
+3. **Versioned Plugin SPI (#346):** stable provider identity, descriptor/version compatibility, XML bindings, typed configuration, capability contracts and lifecycle.
+4. **Authoritative registry (#347):** deterministic immutable generations shared by discovery, dispatch, metadata and validation; explicit enablement/authorization; safe provider lifecycle.
+5. **Semantic parity and policy (#348, #349):** Core-owned capability projection, consistent validation/runtime snapshots, permission enforcement and resource/lifecycle isolation.
+6. **Independent conformance (#350):** out-of-tree plugin proof against the exact Core contract/artifact.
+7. **Core configuration/execution contracts (#424, #383):** layered parameter/secret contexts and technology-neutral bounded/partitioned execution, ordered by their prerequisites.
+
+Optional integration modules are downstream consumers of Core contracts. Adapter-specific enhancements must not displace the Core queue. Work on an adapter is justified when it fixes a critical correctness/security regression, proves a required Core contract, or is explicitly approved as a bounded independent requirement.
+
+Issue labels retain their impact meaning:
 
 | Label | Meaning | Scheduling |
 |---|---|---|
-| `priority:P0` | Critical security exposure, data loss/corruption, severe release blocker with evidence | Immediate triage |
+| `priority:P0` | Critical security exposure, data loss/corruption, or severe release blocker with evidence | Immediate risk triage; implementation still respects architectural dependencies |
 | `priority:P1` | Core/runtime correctness, compatibility, serious security remediation, verified active Gate blocker | First implementation queue |
 | `priority:P2` | Normal maintenance, CI, dependency hygiene, release/docs work not currently blocking | After P0/P1 |
-| `priority:P3` | Later product, IDE or plugin capabilities not blocking the release | Later |
+| `priority:P3` | Later product, IDE or plugin capabilities not blocking current Core milestones | Later |
 | `priority:P4` | Proposal/exploration without accepted contract | Backlog; never auto-implement |
 
-Priority describes impact, not effort, age, readiness or wording. Gate dependency can order work within a priority and can elevate a verified release blocker after evidence-based triage. Never invent priority.
+Priority describes impact, not effort, age, readiness or wording. Gate dependency and Core architectural dependency order work within a priority. Never invent priority.
 
 ## 4. Readiness model
 
@@ -87,14 +101,16 @@ For every open issue, inspect body, comments, linked PRs, current `main` and evi
 
 ## 7. Work selection algorithm
 
-1. Inspect current `main`, open PRs, applicable required checks and relevant issue activity.
-2. Build the queue from verified priority/readiness metadata. Until labels are fully provisioned, use explicitly provisional body-based triage.
-3. Exclude completed, duplicate, superseded, blocked, deferred and needs-analysis work from implementation selection.
-4. Select highest priority, then Gate dependency/release impact, then active roadmap stage, then oldest genuinely ready issue. Evidence-backed urgent security work may supersede this order.
-5. Choose one bounded issue and reconfirm it against current `main`.
-6. If no issue is ready, perform a bounded analysis/reconciliation task and update GitHub; do not invent implementation.
+1. Inspect current `main`, open PRs, required checks and relevant issue activity.
+2. Build the queue from verified priority/readiness metadata and the Core-first dependency order in §3.
+3. Select the earliest incomplete, unblocked Core architectural prerequisite with concrete acceptance criteria. Do not select FTP/Database/Mail/Browser/ZIP work merely because it is easier, newer or already familiar.
+4. Keep critical correctness/security defects visible. A narrow adapter fix may proceed when it protects runtime correctness or validates a Core contract, but it must not become an open-ended adapter workstream.
+5. Exclude completed, duplicate, superseded, blocked, deferred and needs-analysis work from implementation selection.
+6. Reconfirm one bounded issue against current `main`; inspect its body, comments, linked PRs, implementation call sites and tests.
+7. If the next architectural step is underspecified, perform a bounded evidence-first analysis and update the canonical issue/roadmap before coding.
+8. Deliver and close complete issues with exact-head CI evidence. Prefer real acceptance/closure over creating additional PRs or splitting work into cosmetic increments.
 
-Do not select solely by age, convenience, title prefix, or Semantic Model stage.
+Do not select solely by age, convenience, title prefix, issue count pressure, adapter availability or the presence of a P0 label. Do not let a large umbrella issue monopolize all engineering capacity when independent Core milestones can be completed.
 
 ## 8. Branch and PR workflow
 
