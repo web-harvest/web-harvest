@@ -316,12 +316,17 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
     }
 
     private static HttpClientBuilder createHttpClientBuilder() {
-        return HttpClients.custom().setConnectionManager(
-            PoolingHttpClientConnectionManagerBuilder.create()
-                .setDefaultConnectionConfig(ConnectionConfig.custom()
-                    .setConnectTimeout(DEFAULT_CONNECT_TIMEOUT)
-                    .build())
-                .build());
+        // Retry policy belongs to the workflow/host. Apache's default strategy
+        // retries 429 and 503 responses (including Retry-After delays), which
+        // would otherwise create hidden traffic and violate one-request semantics.
+        return HttpClients.custom()
+            .disableAutomaticRetries()
+            .setConnectionManager(
+                PoolingHttpClientConnectionManagerBuilder.create()
+                    .setDefaultConnectionConfig(ConnectionConfig.custom()
+                        .setConnectTimeout(DEFAULT_CONNECT_TIMEOUT)
+                        .build())
+                    .build());
     }
 
     /**
