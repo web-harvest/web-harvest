@@ -34,12 +34,11 @@
 package org.webharvest.plugin.ftp;
 
 import java.util.Objects;
-
 import org.webharvest.plugin.exceptions.PluginException;
 
 /**
  * Exception for FTP plugin operations.
- * 
+ *
  * @author Robert Bala
  * @since 2.1.0
  */
