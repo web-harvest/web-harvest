@@ -352,7 +352,8 @@ public class FtpPutPlugin extends AbstractPlugin {
                 ? ((FtpPluginException) e).getExternalEffectDisposition()
                 : FtpPluginException.externalDisposition(transferStarted, transferConfirmed, transferFailed);
             if (disposition == null) {
-                disposition = FtpPluginException.externalDisposition(transferStarted, transferConfirmed, transferFailed);
+                disposition = FtpPluginException.externalDisposition(
+                    transferStarted, transferConfirmed, transferFailed);
             }
             FtpPlugin.rethrowControlFlowWithDisposition(e, disposition);
             if (e instanceof FtpPluginException) {
