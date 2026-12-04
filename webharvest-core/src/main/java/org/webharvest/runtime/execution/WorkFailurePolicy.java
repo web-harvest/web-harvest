@@ -4,15 +4,23 @@
  */
 package org.webharvest.runtime.execution;
 
-/** Controls scheduling of not-yet-started partitions after a partition fails. */
+/**
+ * Scheduling behavior after a partition fails. This policy applies only after
+ * the complete plan has been admitted atomically.
+ */
 public enum WorkFailurePolicy {
+
     /**
-     * Stop scheduling partitions that have not started after the first failure.
-     * Report each such partition as NOT_STARTED; already-started partitions are
-     * allowed to reach their own terminal outcomes.
+     * Stop starting not-yet-started partitions after the first failure and report
+     * them as {@link PartitionOutcome.Status#NOT_STARTED}. Already-running
+     * partitions receive cooperative cancellation; their leases remain held
+     * until physical worker exit.
      */
     FAIL_FAST,
 
-    /** Schedule all admitted partitions despite earlier failures and report every outcome. */
+    /**
+     * Continue scheduling admitted partitions after an individual partition fails.
+     * The final result records every partition outcome, including partial success.
+     */
     CONTINUE
 }
