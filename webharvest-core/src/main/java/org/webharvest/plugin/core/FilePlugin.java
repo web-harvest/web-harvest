@@ -1775,7 +1775,6 @@ public class FilePlugin extends AbstractPlugin {
         } catch (ScraperExecutionExitException exit) {
             throw exit;
         } catch (InterruptedException interrupted) {
-            recordFileWriteDisposition(interrupted, ExternalEffectDisposition.NOT_STARTED);
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (FileException fileFailure) {
@@ -1941,6 +1940,7 @@ public class FilePlugin extends AbstractPlugin {
         } catch (ScraperExecutionExitException exit) {
             throw exit;
         } catch (InterruptedException interrupted) {
+            recordFileWriteDisposition(interrupted, ExternalEffectDisposition.NOT_STARTED);
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (FileException fileFailure) {
