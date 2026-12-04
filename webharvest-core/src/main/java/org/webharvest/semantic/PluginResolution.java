@@ -54,7 +54,7 @@ public final class PluginResolution {
      * Creates a resolved result with an explicit runtime-availability status.
      *
      * @param descriptor plugin descriptor selected by catalog resolution
-     * @param runtimeAvailabilityStatus outcome of the legacy local-name registry probe
+     * @param runtimeAvailabilityStatus runtime-availability status from the legacy local-name registry probe, or {@link RuntimeAvailabilityStatus#UNKNOWN} when it was not established
      * @return resolved result containing the descriptor and supplied availability status
      * @throws NullPointerException if either argument is {@code null}
      */
