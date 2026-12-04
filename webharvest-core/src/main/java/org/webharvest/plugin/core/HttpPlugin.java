@@ -191,6 +191,14 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
     advanced = true
 )
 @org.webharvest.plugin.annotations.UiField(
+    attribute = "timeout",
+    kind = org.webharvest.plugin.annotations.UiFieldKind.NUMBER,
+    group = "Request",
+    order = 4,
+    helperText = "Positive HTTP request timeout in milliseconds; default 30000",
+    advanced = true
+)
+@org.webharvest.plugin.annotations.UiField(
     attribute = "response-var",
     kind = org.webharvest.plugin.annotations.UiFieldKind.TEXT,
     group = "Response",
@@ -855,7 +863,49 @@ public class HttpPlugin extends AbstractPlugin {
      * Configuration schema for HttpPlugin.
      */
     public static class HttpPluginConfigurationSchema implements org.webharvest.plugin.PluginConfigurationSchema {
-        
+
+        private org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition attributeDefinition(
+                String name,
+                org.webharvest.plugin.PluginConfigurationSchema.AttributeType type,
+                boolean required,
+                String defaultValue,
+                String description,
+                String[] allowedValues,
+                Number minValue,
+                Number maxValue,
+                String pattern) {
+            return new org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition() {
+                @Override
+                public String getName() { return name; }
+
+                @Override
+                public org.webharvest.plugin.PluginConfigurationSchema.AttributeType getType() { return type; }
+
+                @Override
+                public boolean isRequired() { return required; }
+
+                @Override
+                public String getDefaultValue() { return defaultValue; }
+
+                @Override
+                public String getDescription() { return description; }
+
+                @Override
+                public String[] getAllowedValues() {
+                    return allowedValues == null ? null : allowedValues.clone();
+                }
+
+                @Override
+                public Number getMinValue() { return minValue; }
+
+                @Override
+                public Number getMaxValue() { return maxValue; }
+
+                @Override
+                public String getPattern() { return pattern; }
+            };
+        }
+
         /**
          * Returns attribute definitions supported by this element.
          *
@@ -1058,10 +1108,30 @@ public class HttpPlugin extends AbstractPlugin {
                      */
                     @Override
                     public String getPattern() { return null; }
-                }
+                },
+                attributeDefinition(
+                        "timeout",
+                        org.webharvest.plugin.PluginConfigurationSchema.AttributeType.LONG,
+                        false,
+                        "30000",
+                        "Positive HTTP request timeout in milliseconds",
+                        null,
+                        1L,
+                        null,
+                        null),
+                attributeDefinition(
+                        "response-var",
+                        org.webharvest.plugin.PluginConfigurationSchema.AttributeType.STRING,
+                        false,
+                        null,
+                        "Optional workflow variable receiving immutable response status and headers",
+                        null,
+                        null,
+                        null,
+                        null)
             };
         }
-        
+
         /**
          * Returns required XML attribute names.
          *
@@ -1079,7 +1149,7 @@ public class HttpPlugin extends AbstractPlugin {
          */
         @Override
         public String[] getOptionalAttributes() {
-            return new String[]{"method", "body"};
+            return new String[]{"method", "body", "timeout", "response-var"};
         }
         
         /**
@@ -1096,8 +1166,28 @@ public class HttpPlugin extends AbstractPlugin {
             }
             
             String method = configuration.getProperty("method", "GET");
-            if (!"GET".equals(method) && !"POST".equals(method)) {
-                throw new org.webharvest.plugin.exceptions.PluginValidationException("Method must be GET or POST");
+            String normalizedMethod = method == null ? "GET" : method.trim().toUpperCase(Locale.ROOT);
+            if (!SUPPORTED_METHODS.contains(normalizedMethod)) {
+                throw new org.webharvest.plugin.exceptions.PluginValidationException(
+                    "Unsupported HTTP method: " + method);
+            }
+
+            String timeout = configuration.getProperty("timeout", "30000");
+            if (timeout != null && !timeout.isBlank()) {
+                try {
+                    if (Long.parseLong(timeout.trim()) <= 0) {
+                        throw new NumberFormatException("timeout must be positive");
+                    }
+                } catch (NumberFormatException invalidTimeout) {
+                    throw new org.webharvest.plugin.exceptions.PluginValidationException(
+                        "HTTP timeout must be a positive integer in milliseconds");
+                }
+            }
+
+            String responseVariableName = configuration.getProperty("response-var");
+            if (responseVariableName != null && responseVariableName.trim().isEmpty()) {
+                throw new org.webharvest.plugin.exceptions.PluginValidationException(
+                    "HTTP response-var must be a non-blank variable name");
             }
         }
         
