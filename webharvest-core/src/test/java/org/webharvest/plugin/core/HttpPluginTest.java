@@ -663,4 +663,53 @@ public class HttpPluginTest {
         }
     }
 
+
+    @Test
+    public void notModifiedResponseExposesStatusAndValidatorWhileReturningEmptyBody() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(configuration.getProperty("url")).thenReturn("https://example.com/feed");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(configuration.getProperty("response-var")).thenReturn("httpMetadata");
+        when(httpResponse.getStatusCode()).thenReturn(304);
+        when(httpResponse.getBody()).thenReturn("");
+        when(httpResponse.getContentType()).thenReturn(null);
+        when(httpResponse.getHeaders()).thenReturn(Map.of("ETag", "etag-v2"));
+        when(httpResponse.getHeaderValues("ETag")).thenReturn(List.of("etag-v2"));
+
+        plugin.initialize(configuration);
+        Variable result = plugin.execute(context);
+
+        assertTrue(result.isEmpty());
+        ArgumentCaptor<Variable> captured = ArgumentCaptor.forClass(Variable.class);
+        verify(context, times(2)).setLocalVar(eq("httpMetadata"), captured.capture());
+        HttpResponseMetadata metadata = (HttpResponseMetadata)
+                captured.getAllValues().get(1).getWrappedObject();
+        assertEquals(metadata.getStatusCode(), 304);
+        assertEquals(metadata.getHeaderValues("etag"), List.of("etag-v2"));
+        verify(httpService, times(1)).get(anyString(), anyMap());
+    }
+
+    @Test
+    public void rateLimitResponseExposesRawRetryAfterWithoutAutomaticRetry() throws Exception {
+        HttpPlugin plugin = createHttpPluginWithInjection();
+        when(configuration.getProperty("url")).thenReturn("https://example.com/feed");
+        when(configuration.getProperty("method", "GET")).thenReturn("GET");
+        when(configuration.getProperty("response-var")).thenReturn("httpMetadata");
+        when(httpResponse.getStatusCode()).thenReturn(429);
+        when(httpResponse.getBody()).thenReturn("rate limited");
+        when(httpResponse.getHeaders()).thenReturn(Map.of("Retry-After", "30"));
+        when(httpResponse.getHeaderValues("Retry-After")).thenReturn(List.of("30"));
+
+        plugin.initialize(configuration);
+        Variable result = plugin.execute(context);
+
+        assertEquals(result.toString(), "rate limited");
+        ArgumentCaptor<Variable> captured = ArgumentCaptor.forClass(Variable.class);
+        verify(context, times(2)).setLocalVar(eq("httpMetadata"), captured.capture());
+        HttpResponseMetadata metadata = (HttpResponseMetadata)
+                captured.getAllValues().get(1).getWrappedObject();
+        assertEquals(metadata.getStatusCode(), 429);
+        assertEquals(metadata.getHeaderValues("retry-after"), List.of("30"));
+        verify(httpService, times(1)).get(anyString(), anyMap());
+    }
 }
