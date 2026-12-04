@@ -19,15 +19,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Parser for extracting plugin metadata from XSD schema files.
- * Fills gaps in plugin metadata where PluginConfigurationSchema is incomplete.
- * 
- * <p>Extracts:
- * - Element definitions with attributes
- * - Complex types with child element structure
- * - Documentation from xs:documentation tags
- * - Attribute definitions (name, type, required, default values)
- * 
+ * Utility for extracting plugin metadata from XML Schema Definition (XSD) documents.
+ *
+ * <p>The parser reads named {@code xs:element} declarations found under the schema root and projects their inline
+ * documentation, attribute declarations, child element names/references, and
+ * body/mixed-content indicators into metadata value objects. It does not resolve
+ * external schemas or expand external entities, and it does not fully resolve
+ * named complex types or model-group references.</p>
+ *
+ * <p>This is a compatibility and inspection utility for schemas that supplement
+ * incomplete {@link org.webharvest.plugin.PluginConfigurationSchema} metadata. Normal plugin metadata
+ * is generated dynamically from plugin classes.</p>
+ *
  * @author WebHarvest Team
  * @since 2.3.0
  */
@@ -43,14 +46,15 @@ public final class XSDMetadataParser {
     }
     
     /**
-     * Parses XSD file and extracts metadata for all elements.
-     * 
-     * <p>Note: This is a utility method for parsing XSD files if needed.
-     * In normal operation, all metadata is generated dynamically from plugin classes.
-     * Static XSD files are no longer used.</p>
-     * 
-     * @param xsdResourcePath resource path to XSD file (e.g., "/config.xsd")
-     * @return map of element names to their metadata
+     * Parses a classpath XSD resource and extracts metadata for its named elements.
+     *
+     * <p>The resource stream is opened and closed by this method. A missing resource,
+     * an invalid schema, or another parsing failure is logged and produces an empty
+     * map rather than propagating the exception. A successfully parsed result is
+     * unmodifiable.</p>
+     *
+     * @param xsdResourcePath classpath resource path, normally absolute (for example, {@code "/config.xsd"})
+     * @return unmodifiable map of element names to metadata, or an empty map when the resource cannot be parsed
      */
     public static Map<String, XSDElementMetadata> parseXSD(String xsdResourcePath) {
         try (InputStream is = XSDMetadataParser.class.getResourceAsStream(xsdResourcePath)) {
@@ -66,10 +70,17 @@ public final class XSDMetadataParser {
     }
     
     /**
-     * Parses XSD from InputStream and extracts metadata for all elements.
-     * 
-     * @param is InputStream containing XSD content
-     * @return map of element names to their metadata
+     * Parses XSD content from a caller-supplied input stream.
+     *
+     * <p>The stream is not closed by this method; ownership remains with the caller.
+     * Parsing is namespace-aware and configured to reject DTD declarations and
+     * external DTD/schema access. If the active JAXP provider cannot apply the
+     * required security settings, or parsing otherwise fails, the failure is
+     * logged and an empty map is returned. A successfully parsed result is
+     * unmodifiable.</p>
+     *
+     * @param is input stream containing XSD content; the caller remains responsible for closing it
+     * @return unmodifiable map of element names to metadata, or an empty map when parsing fails
      */
     public static Map<String, XSDElementMetadata> parseXSD(InputStream is) {
         try {
@@ -343,7 +354,12 @@ public final class XSDMetadataParser {
     }
     
     /**
-     * Metadata for an XSD element.
+     * Metadata value object for one XSD element declaration.
+     *
+     * <p>The parser records the element name and first available annotation
+     * documentation, attribute metadata, extracted child element names/references,
+     * and indicators for body and mixed-content support. Attribute and child lists
+     * are immutable defensive copies; {@code null} lists are normalized to empty lists.</p>
      */
     public static class XSDElementMetadata {
         private final String elementName;
@@ -353,6 +369,17 @@ public final class XSDMetadataParser {
         private final boolean allowsBody;
         private final boolean mixedContent;
         
+        /**
+         * Creates an element metadata snapshot.
+         *
+         * @param elementName XSD element name
+         * @param documentation extracted documentation text, or {@code null} when absent
+         * @param attributes attribute metadata to copy, or {@code null} for an empty list
+         * @param childElements extracted child element names/references to copy, or {@code null} for an empty list
+         * @param allowsBody whether the parser detected body-capable child or mixed-content structure
+         * @param mixedContent whether the element's complex type declares mixed content
+         * @throws NullPointerException if either supplied list contains {@code null}
+         */
         public XSDElementMetadata(String elementName, String documentation,
                                    List<XSDAttributeMetadata> attributes,
                                    List<String> childElements,
@@ -365,33 +392,70 @@ public final class XSDMetadataParser {
             this.mixedContent = mixedContent;
         }
         
+        /**
+         * Returns the element's XSD name.
+         *
+         * @return element name supplied to the constructor
+         */
         public String getElementName() {
             return elementName;
         }
         
+        /**
+         * Returns the documentation extracted from the element's first XSD documentation annotation.
+         *
+         * @return trimmed documentation text, {@code null} when no documentation was found, or an empty string
+         *         when the documentation element contains no direct text
+         */
         public String getDocumentation() {
             return documentation;
         }
         
+        /**
+         * Returns the immutable attribute metadata list.
+         *
+         * @return immutable list of parsed attributes, empty when none were supplied
+         */
         public List<XSDAttributeMetadata> getAttributes() {
             return attributes;
         }
         
+        /**
+         * Returns the immutable child element names and reference tokens extracted from the schema.
+         *
+         * <p>Named model-group references are not expanded into their member elements.</p>
+         *
+         * @return immutable list of extracted child names/references, empty when none were found
+         */
         public List<String> getChildElements() {
             return childElements;
         }
         
+        /**
+         * Reports whether the parser detected a child-structure or mixed-content construct.
+         *
+         * @return {@code true} when the element is considered to allow a body
+         */
         public boolean allowsBody() {
             return allowsBody;
         }
         
+        /**
+         * Reports whether the parsed complex type declares {@code mixed="true"}.
+         *
+         * @return {@code true} when mixed content is declared
+         */
         public boolean isMixedContent() {
             return mixedContent;
         }
     }
     
     /**
-     * Metadata for an XSD attribute.
+     * Value object describing one XSD attribute declaration.
+     *
+     * <p>The values are retained as supplied by the parser; in particular, an
+     * absent XSD {@code type}, {@code use}, or {@code default} attribute is represented
+     * by the empty string or {@code false} according to the parser's extraction rules.</p>
      */
     public static class XSDAttributeMetadata {
         private final String name;
@@ -400,6 +464,15 @@ public final class XSDMetadataParser {
         private final String defaultValue;
         private final String documentation;
         
+        /**
+         * Creates metadata for an XSD attribute.
+         *
+         * @param name attribute name
+         * @param type declared XSD type name, or an empty string when absent
+         * @param required whether the XSD {@code use} attribute is {@code "required"}
+         * @param defaultValue declared default value, or an empty string when absent
+         * @param documentation extracted documentation text, or {@code null} when absent
+         */
         public XSDAttributeMetadata(String name, String type, boolean required,
                                    String defaultValue, String documentation) {
             this.name = name;
@@ -409,22 +482,48 @@ public final class XSDMetadataParser {
             this.documentation = documentation;
         }
         
+        /**
+         * Returns the XSD attribute name.
+         *
+         * @return attribute name supplied to the constructor
+         */
         public String getName() {
             return name;
         }
         
+        /**
+         * Returns the declared XSD type name.
+         *
+         * @return type name, or an empty string when the declaration has no {@code type} attribute
+         */
         public String getType() {
             return type;
         }
         
+        /**
+         * Reports whether the attribute declaration has {@code use="required"}.
+         *
+         * @return {@code true} only when the XSD {@code use} value is {@code "required"}
+         */
         public boolean isRequired() {
             return required;
         }
         
+        /**
+         * Returns the default value declared for the attribute.
+         *
+         * @return default value, or an empty string when the declaration has no {@code default} attribute
+         */
         public String getDefaultValue() {
             return defaultValue;
         }
         
+        /**
+         * Returns the documentation extracted from the attribute's first XSD documentation annotation.
+         *
+         * @return trimmed documentation text, {@code null} when no documentation was found, or an empty string
+         *         when the documentation element contains no direct text
+         */
         public String getDocumentation() {
             return documentation;
         }
