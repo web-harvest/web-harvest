@@ -179,120 +179,245 @@ public class WebHarvestSettings {
     
     // Getters
     
+    /**
+     * Returns the configured working directory.
+     *
+     * @return working directory; defaults to {@code .}
+     */
     public String getWorkDir() {
         return properties.getProperty("workdir");
     }
     
+    /**
+     * Returns whether debug logging is enabled.
+     *
+     * @return parsed debug flag; defaults to {@code false}
+     */
     public Boolean getDebug() {
         String value = properties.getProperty("debug");
         return value != null ? Boolean.parseBoolean(value) : null;
     }
     
+    /**
+     * Returns the configured logging level.
+     *
+     * @return logging level, or {@code null} when unset
+     */
     public String getLogLevel() {
         return properties.getProperty("loglevel");
     }
     
+    /**
+     * Returns the path to the logging properties file.
+     *
+     * @return logging properties file path, or {@code null} when unset
+     */
     public String getLogPropsFile() {
         return properties.getProperty("logpropsfile");
     }
     
+    /**
+     * Returns the configured HTTP proxy host.
+     *
+     * @return proxy host, or {@code null} when unset
+     */
     public String getProxyHost() {
         return properties.getProperty("proxyhost");
     }
     
+    /**
+     * Returns the configured HTTP proxy port.
+     *
+     * @return proxy port, or {@code null} when unset
+     * @throws NumberFormatException if the configured value is not a valid integer
+     */
     public Integer getProxyPort() {
         String value = properties.getProperty("proxyport");
         return value != null ? Integer.parseInt(value) : null;
     }
     
+    /**
+     * Returns the configured HTTP proxy user name.
+     *
+     * @return proxy user name, or {@code null} when unset
+     */
     public String getProxyUser() {
         return properties.getProperty("proxyuser");
     }
     
+    /**
+     * Returns the configured HTTP proxy password.
+     *
+     * @return proxy password, or {@code null} when unset
+     */
     public String getProxyPassword() {
         return properties.getProperty("proxypassword");
     }
     
+    /**
+     * Returns the configured NT proxy host.
+     *
+     * @return NT proxy host, or {@code null} when unset
+     */
     public String getProxyNtHost() {
         return properties.getProperty("proxynthost");
     }
     
+    /**
+     * Returns the configured NT proxy domain.
+     *
+     * @return NT proxy domain, or {@code null} when unset
+     */
     public String getProxyNtDomain() {
         return properties.getProperty("proxyntdomain");
     }
     
+    /**
+     * Returns the configured database driver setting.
+     *
+     * @return database driver setting, or {@code null} when unset
+     */
     public String getDbDrivers() {
         return properties.getProperty("dbdrivers");
     }
     
+    /**
+     * Returns the configured plugin setting.
+     *
+     * @return plugin setting, or {@code null} when unset
+     */
     public String getPlugins() {
         return properties.getProperty("plugins");
     }
     
     // Setters
     
+    /**
+     * Sets the working directory property.
+     *
+     * @param workDir working directory to store
+     * @throws NullPointerException if {@code workDir} is {@code null}
+     */
     public void setWorkDir(String workDir) {
         properties.setProperty("workdir", workDir);
     }
     
+    /**
+     * Sets the debug property using the supplied Boolean value.
+     *
+     * <p>A {@code null} value is stored as the literal string {@code "null"};
+     * {@link #getDebug()} subsequently interprets that value as {@code false}.</p>
+     *
+     * @param debug whether debug logging is enabled
+     */
     public void setDebug(Boolean debug) {
         properties.setProperty("debug", String.valueOf(debug));
     }
     
+    /**
+     * Sets the logging level when a non-null value is supplied.
+     *
+     * @param logLevel logging level; {@code null} leaves the current value unchanged
+     */
     public void setLogLevel(String logLevel) {
         if (logLevel != null) {
             properties.setProperty("loglevel", logLevel);
         }
     }
     
+    /**
+     * Sets the logging properties file when a non-null value is supplied.
+     *
+     * @param logPropsFile logging properties file path; {@code null} leaves the current value unchanged
+     */
     public void setLogPropsFile(String logPropsFile) {
         if (logPropsFile != null) {
             properties.setProperty("logpropsfile", logPropsFile);
         }
     }
     
+    /**
+     * Sets the proxy host when a non-null value is supplied.
+     *
+     * @param proxyHost proxy host; {@code null} leaves the current value unchanged
+     */
     public void setProxyHost(String proxyHost) {
         if (proxyHost != null) {
             properties.setProperty("proxyhost", proxyHost);
         }
     }
     
+    /**
+     * Sets the proxy port when a non-null value is supplied.
+     *
+     * @param proxyPort proxy port; {@code null} leaves the current value unchanged
+     */
     public void setProxyPort(Integer proxyPort) {
         if (proxyPort != null) {
             properties.setProperty("proxyport", String.valueOf(proxyPort));
         }
     }
     
+    /**
+     * Sets the proxy user when a non-null value is supplied.
+     *
+     * @param proxyUser proxy user name; {@code null} leaves the current value unchanged
+     */
     public void setProxyUser(String proxyUser) {
         if (proxyUser != null) {
             properties.setProperty("proxyuser", proxyUser);
         }
     }
     
+    /**
+     * Sets the proxy password when a non-null value is supplied.
+     *
+     * @param proxyPassword proxy password; {@code null} leaves the current value unchanged
+     */
     public void setProxyPassword(String proxyPassword) {
         if (proxyPassword != null) {
             properties.setProperty("proxypassword", proxyPassword);
         }
     }
     
+    /**
+     * Sets the NT proxy host when a non-null value is supplied.
+     *
+     * @param proxyNtHost NT proxy host; {@code null} leaves the current value unchanged
+     */
     public void setProxyNtHost(String proxyNtHost) {
         if (proxyNtHost != null) {
             properties.setProperty("proxynthost", proxyNtHost);
         }
     }
     
+    /**
+     * Sets the NT proxy domain when a non-null value is supplied.
+     *
+     * @param proxyNtDomain NT proxy domain; {@code null} leaves the current value unchanged
+     */
     public void setProxyNtDomain(String proxyNtDomain) {
         if (proxyNtDomain != null) {
             properties.setProperty("proxyntdomain", proxyNtDomain);
         }
     }
     
+    /**
+     * Sets the database driver property when a non-null value is supplied.
+     *
+     * @param dbDrivers database driver setting; {@code null} leaves the current value unchanged
+     */
     public void setDbDrivers(String dbDrivers) {
         if (dbDrivers != null) {
             properties.setProperty("dbdrivers", dbDrivers);
         }
     }
     
+    /**
+     * Sets the plugin property when a non-null value is supplied.
+     *
+     * @param plugins plugin setting; {@code null} leaves the current value unchanged
+     */
     public void setPlugins(String plugins) {
         if (plugins != null) {
             properties.setProperty("plugins", plugins);
