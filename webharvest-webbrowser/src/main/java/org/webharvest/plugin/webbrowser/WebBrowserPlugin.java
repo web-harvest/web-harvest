@@ -1018,7 +1018,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
     /**
      * Carries UNKNOWN effect evidence on an ambiguous browser script failure.
      */
-    private static final class BrowserEffectException extends PluginException
+    private static final class BrowserEffectException extends RuntimeException
             implements ExternalEffectDispositionAware {
         private static final long serialVersionUID = 1L;
 
