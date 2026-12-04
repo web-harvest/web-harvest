@@ -1,16 +1,17 @@
 package org.webharvest.runtime.scripting.jsr;
 
+import java.util.List;
+import java.util.Map;
+
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.scripting.ScriptSource;
-import org.webharvest.runtime.variables.NodeVariable;
-import org.webharvest.runtime.variables.ScriptingVariable;
 import org.webharvest.plugin.services.HttpResponse;
 import org.webharvest.plugin.services.HttpResponseMetadata;
-import java.util.List;
-import java.util.Map;
+import org.webharvest.runtime.variables.NodeVariable;
+import org.webharvest.runtime.variables.ScriptingVariable;
 
 import com.google.inject.Guice;
 import com.google.inject.Injector;
