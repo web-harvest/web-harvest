@@ -229,6 +229,7 @@ public class WebHarvestSettings {
      * Returns the configured HTTP proxy port.
      *
      * @return proxy port, or {@code null} when unset
+     * @throws NumberFormatException if the configured value is not a valid integer
      */
     public Integer getProxyPort() {
         String value = properties.getProperty("proxyport");
