@@ -15,8 +15,8 @@ import java.util.Set;
 public final class PluginSemantics {
 
     /**
-     * Default semantics for a plugin with no declared metadata: a non-executable
-     * leaf with no child or parent constraints.
+     * Default semantics for a plugin with no declared metadata: an executable
+     * leaf with no child or parent constraints, text content or execution context.
      */
     public static final PluginSemantics DEFAULT = PluginSemantics.builder().build();
 
