@@ -50,12 +50,35 @@ public final class SessionResourceDiagnostic {
     private final String drainFailureType;
     private final List<OutstandingLeaseDiagnostic> outstandingLeases;
 
+    /**
+     * Creates a resource snapshot without drain-failure or outstanding-lease details.
+     *
+     * @param resourceId stable identifier of the resource
+     * @param state resource state after owner drain
+     * @param activeLeaseCount number of leases active at capture time
+     * @param abortState outcome of the abort attempt
+     * @param abortFailureType class name of any abort failure, or {@code null}
+     * @param closeFailureType class name of any close failure, or {@code null}
+     * @throws IllegalArgumentException if a required identity or state value is {@code null}
+     */
     public SessionResourceDiagnostic(String resourceId, String state, int activeLeaseCount,
                                       String abortState, String abortFailureType,
                                       String closeFailureType) {
         this(resourceId, state, activeLeaseCount, abortState, abortFailureType, closeFailureType, null);
     }
 
+    /**
+     * Creates a resource snapshot with drain-failure details and no outstanding leases.
+     *
+     * @param resourceId stable identifier of the resource
+     * @param state resource state after owner drain
+     * @param activeLeaseCount number of leases active at capture time
+     * @param abortState outcome of the abort attempt
+     * @param abortFailureType class name of any abort failure, or {@code null}
+     * @param closeFailureType class name of any close failure, or {@code null}
+     * @param drainFailureType class name of any drain failure, or {@code null}
+     * @throws IllegalArgumentException if a required identity or state value is {@code null}
+     */
     public SessionResourceDiagnostic(String resourceId, String state, int activeLeaseCount,
                                       String abortState, String abortFailureType,
                                       String closeFailureType, String drainFailureType) {
@@ -63,6 +86,20 @@ public final class SessionResourceDiagnostic {
             closeFailureType, drainFailureType, Collections.emptyList());
     }
 
+    /**
+     * Creates a resource snapshot including the outstanding leases captured during drain.
+     * The supplied lease list is defensively copied; a {@code null} list is treated as empty.
+     *
+     * @param resourceId stable identifier of the resource
+     * @param state resource state after owner drain
+     * @param activeLeaseCount number of leases active at capture time
+     * @param abortState outcome of the abort attempt
+     * @param abortFailureType class name of any abort failure, or {@code null}
+     * @param closeFailureType class name of any close failure, or {@code null}
+     * @param drainFailureType class name of any drain failure, or {@code null}
+     * @param outstandingLeases leases still held when the snapshot is captured
+     * @throws IllegalArgumentException if a required identity or state value is {@code null}
+     */
     public SessionResourceDiagnostic(String resourceId, String state, int activeLeaseCount,
                                       String abortState, String abortFailureType,
                                       String closeFailureType, String drainFailureType,
@@ -81,30 +118,65 @@ public final class SessionResourceDiagnostic {
             new ArrayList<>(outstandingLeases == null ? Collections.emptyList() : outstandingLeases));
     }
 
+    /**
+     * Returns the stable identifier of the resource.
+     *
+     * @return resource identifier
+     */
     public String getResourceId() {
         return resourceId;
     }
 
+    /**
+     * Returns the resource state recorded after owner drain.
+     *
+     * @return resource state
+     */
     public String getState() {
         return state;
     }
 
+    /**
+     * Returns the number of active leases recorded in the snapshot.
+     *
+     * @return active lease count at capture time
+     */
     public int getActiveLeaseCount() {
         return activeLeaseCount;
     }
 
+    /**
+     * Returns the outcome of the resource abort attempt.
+     *
+     * @return abort state
+     */
     public String getAbortState() {
         return abortState;
     }
 
+    /**
+     * Returns the class name of the abort failure, if one was recorded.
+     *
+     * @return abort failure class name, or {@code null} when no failure was recorded
+     */
     public String getAbortFailureType() {
         return abortFailureType;
     }
 
+    /**
+     * Returns the class name of the close failure, if one was recorded.
+     *
+     * @return close failure class name, or {@code null} when no failure was recorded
+     */
     public String getCloseFailureType() {
         return closeFailureType;
     }
 
+    /**
+     * Returns the class name of the drain failure, if one was recorded.
+     *
+     * @return drain failure class name, or {@code null} when no failure was recorded
+     */
     public String getDrainFailureType() {
         return drainFailureType;
     }
@@ -112,15 +184,27 @@ public final class SessionResourceDiagnostic {
     /**
      * Returns the exact leases still held when the drain snapshot was captured.
      * Owner identity is immutable and includes runtime, session and execution generation.
+     *
+     * @return immutable list of outstanding lease diagnostics
      */
     public List<OutstandingLeaseDiagnostic> getOutstandingLeases() {
         return outstandingLeases;
     }
 
+    /**
+     * Immutable diagnostic view of one outstanding resource lease and its execution owner.
+     */
     public static final class OutstandingLeaseDiagnostic {
         private final long leaseId;
         private final ExecutionOwner owner;
 
+        /**
+         * Creates an outstanding-lease diagnostic.
+         *
+         * @param leaseId positive lease identifier
+         * @param owner execution owner that still holds the lease
+         * @throws IllegalArgumentException if {@code leaseId} is less than one or {@code owner} is {@code null}
+         */
         public OutstandingLeaseDiagnostic(long leaseId, ExecutionOwner owner) {
             if (leaseId < 1 || owner == null) {
                 throw new IllegalArgumentException("Lease identity and owner are required");
@@ -129,10 +213,20 @@ public final class SessionResourceDiagnostic {
             this.owner = owner;
         }
 
+        /**
+         * Returns the identifier of the outstanding lease.
+         *
+         * @return positive lease identifier
+         */
         public long getLeaseId() {
             return leaseId;
         }
 
+        /**
+         * Returns the immutable execution owner associated with the lease.
+         *
+         * @return execution owner
+         */
         public ExecutionOwner getOwner() {
             return owner;
         }
