@@ -69,110 +69,116 @@ import org.slf4j.LoggerFactory;
  * 
  * <h2>Parameters</h2>
  * <ul>
- *   <li><strong>delimiters:</strong> Characters to use as delimiters (default: space, tab, newline)</li>
+ *   <li><strong>delimiters:</strong> Characters to use as delimiters (default: line feed and carriage return)</li>
  *   <li><strong>trimtokens:</strong> Trim whitespace from each token (default: true)</li>
  *   <li><strong>allowemptytokens:</strong> Include empty tokens in result (default: false)</li>
  * </ul>
  * 
  * <h3>Usage Examples</h3>
  * 
- * <h4>Example 1: Split by default delimiters (whitespace)</h4>
+ * <h4>Example 1: Split lines using the default delimiters</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="text" value="apple banana cherry date elderberry"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="text"&gt;
+ * apple
+ * banana
+ * cherry
+ * date
+ * elderberry
+ * &lt;/def&gt;
  * 
- * <loop item="fruit">
- *   <tokenize>${text}</tokenize>
+ * &lt;loop item="fruit"&gt;
+ *   &lt;tokenize&gt;${text}&lt;/tokenize&gt;
  *   
- *   <file path="fruits.txt" action="append">
+ *   &lt;file path="fruits.txt" action="append"&gt;
  *     ${fruit}
- *   </file>
- * </loop>
- * <!-- Processes: apple, banana, cherry, date, elderberry -->
- * </config>
+ *   &lt;/file&gt;
+ * &lt;/loop&gt;
+ * &lt;!-- Processes: apple, banana, cherry, date, elderberry --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 2: Split CSV line</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="csvLine" value="John,Doe,john@example.com,30"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="csvLine" value="John,Doe,john@example.com,30"/&gt;
  * 
- * <loop item="field" index="i">
- *   <tokenize delimiters=",">${csvLine}</tokenize>
+ * &lt;loop item="field" index="i"&gt;
+ *   &lt;tokenize delimiters=","&gt;${csvLine}&lt;/tokenize&gt;
  *   
- *   <def var="field${i}" value="${field}"/>
- * </loop>
- * <!-- field0=John, field1=Doe, field2=john@example.com, field3=30 -->
- * </config>
+ *   &lt;def var="field${i}" value="${field}"/&gt;
+ * &lt;/loop&gt;
+ * &lt;!-- field0=John, field1=Doe, field2=john@example.com, field3=30 --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 3: Process multiline text</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="urls">
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="urls"&gt;
  *   https://example.com/page1
  *   https://example.com/page2
  *   https://example.com/page3
- * </def>
+ * &lt;/def&gt;
  * 
- * <loop item="url">
- *   <tokenize delimiters="&#10;">${urls}</tokenize>
+ * &lt;loop item="url"&gt;
+ *   &lt;tokenize delimiters="&#10;"&gt;${urls}&lt;/tokenize&gt;
  *   
- *   <http url="${url}"/>
- * </loop>
- * </config>
+ *   &lt;http url="${url}"/&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 4: Parse semicolon-separated values</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="data" value="id:123;name:Product A;price:99.99"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="data" value="id:123;name:Product A;price:99.99"/&gt;
  * 
- * <loop item="pair">
- *   <tokenize delimiters=";">${data}</tokenize>
+ * &lt;loop item="pair"&gt;
+ *   &lt;tokenize delimiters=";"&gt;${data}&lt;/tokenize&gt;
  *   
- *   <!-- Each pair is "key:value" -->
- *   <def var="key">
- *     <tokenize delimiters=":">${pair}</tokenize>
- *   </def>
- * </loop>
- * </config>
+ *   &lt;!-- Each pair is "key:value" --&gt;
+ *   &lt;def var="key"&gt;
+ *     &lt;tokenize delimiters=":"&gt;${pair}&lt;/tokenize&gt;
+ *   &lt;/def&gt;
+ * &lt;/loop&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 5: Trim vs no-trim</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="text" value="  apple  ,  banana  ,  cherry  "/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="text" value="  apple  ,  banana  ,  cherry  "/&gt;
  * 
- * <!-- With trimming (default) -->
- * <tokenize delimiters="," trimtokens="true">${text}</tokenize>
- * <!-- Result: ["apple", "banana", "cherry"] -->
+ * &lt;!-- With trimming (default) --&gt;
+ * &lt;tokenize delimiters="," trimtokens="true"&gt;${text}&lt;/tokenize&gt;
+ * &lt;!-- Result: ["apple", "banana", "cherry"] --&gt;
  * 
- * <!-- Without trimming -->
- * <tokenize delimiters="," trimtokens="false">${text}</tokenize>
- * <!-- Result: ["  apple  ", "  banana  ", "  cherry  "] -->
- * </config>
+ * &lt;!-- Without trimming --&gt;
+ * &lt;tokenize delimiters="," trimtokens="false"&gt;${text}&lt;/tokenize&gt;
+ * &lt;!-- Result: ["  apple  ", "  banana  ", "  cherry  "] --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h4>Example 6: Allow empty tokens</h4>
  * <pre>{@code
- * <?xml version="1.0" encoding="UTF-8"?>
- * <config xmlns="http://org.webharvest/schema/2.1/core">
- * <def var="data" value="apple,,cherry,,elderberry"/>
+ * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ * &lt;def var="data" value="apple,,cherry,,elderberry"/&gt;
  * 
- * <!-- Skip empty tokens (default) -->
- * <tokenize delimiters="," allowemptytokens="false">${data}</tokenize>
- * <!-- Result: ["apple", "cherry", "elderberry"] -->
+ * &lt;!-- Skip empty tokens (default) --&gt;
+ * &lt;tokenize delimiters="," allowemptytokens="false"&gt;${data}&lt;/tokenize&gt;
+ * &lt;!-- Result: ["apple", "cherry", "elderberry"] --&gt;
  * 
- * <!-- Keep empty tokens -->
- * <tokenize delimiters="," allowemptytokens="true">${data}</tokenize>
- * <!-- Result: ["apple", "", "cherry", "", "elderberry"] -->
- * </config>
+ * &lt;!-- Keep empty tokens --&gt;
+ * &lt;tokenize delimiters="," allowemptytokens="true"&gt;${data}&lt;/tokenize&gt;
+ * &lt;!-- Result: ["apple", "", "cherry", "", "elderberry"] --&gt;
+ * &lt;/config&gt;
  * }</pre>
  * 
  * <h3>Common Use Cases</h3>
@@ -190,19 +196,19 @@ import org.slf4j.LoggerFactory;
  * Any of these characters will split the text:
  * </p>
  * <pre>{@code
- * <!-- Split by comma OR semicolon -->
- * <tokenize delimiters=",;">${text}</tokenize>
+ * &lt;!-- Split by comma OR semicolon --&gt;
+ * &lt;tokenize delimiters=",;"&gt;${text}&lt;/tokenize&gt;
  * 
- * <!-- Split by newline (&#10; is line feed) -->
- * <tokenize delimiters="&#10;">${text}</tokenize>
+ * &lt;!-- Split by newline (&#10; is line feed) --&gt;
+ * &lt;tokenize delimiters="&#10;"&gt;${text}&lt;/tokenize&gt;
  * 
- * <!-- Split by space, tab, newline -->
- * <tokenize delimiters=" &#9;&#10;">${text}</tokenize>
+ * &lt;!-- Split by space, tab, newline --&gt;
+ * &lt;tokenize delimiters=" &#9;&#10;"&gt;${text}&lt;/tokenize&gt;
  * }</pre>
  * 
  * <h3>Important Notes</h3>
  * <ul>
- *   <li><strong>Default delimiters:</strong> Space, tab, newline, carriage return</li>
+ *   <li><strong>Default delimiters:</strong> Line feed and carriage return</li>
  *   <li><strong>Multiple delimiters:</strong> All delimiter chars split independently</li>
  *   <li><strong>Returns ListVariable:</strong> Result is a list, use with {@code <loop>}</li>
  *   <li><strong>Empty tokens:</strong> By default filtered out (set allowemptytokens=true to keep)</li>
@@ -217,7 +223,7 @@ import org.slf4j.LoggerFactory;
  * </ul>
  * 
  * @author WebHarvest Team
- * @version 2.2.0
+ * @version 2.3.0
  * @since 2.0
  */
 @CorePlugin(elementName = "tokenize")
@@ -235,98 +241,117 @@ public class TokenizePlugin extends AbstractPlugin {
      * <p>Standalone plugin - splits text into tokens using delimiters for iteration.</p>
      */
     public static class TokenizePluginMetadata implements VisualPluginMetadata {
+        /** {@inheritDoc} */
         @Override
         public String getId() {
             return "tokenize";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getName() {
             return "Tokenize";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getDescription() {
             return "Splits text content into individual tokens (words, lines, or custom-delimited parts) and returns them as a list for iteration with loop. Useful for processing CSV data, splitting lines, parsing structured text, or any scenario requiring text segmentation. Supports customizable delimiters, token trimming, and empty token handling.";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getAuthor() {
             return "Web-Harvest Team";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getCategory() {
             CorePlugin annotation = TokenizePlugin.class.getAnnotation(CorePlugin.class);
             return annotation != null ? annotation.category() : "core";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getTags() {
             return new String[]{"core", "tokenize", "split", "text", "parsing", "csv"};
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getDependencies() {
             return new String[0];
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getClassName() {
             return TokenizePlugin.class.getName();
         }
 
+        /** {@inheritDoc} */
         @Override
         public boolean isCorePlugin() {
             return true;
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getElementName() {
             return "tokenize";
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getNamespace() {
             return "http://org.webharvest/schema/2.1/core";
         }
 
+        /** {@inheritDoc} */
         @Override
         public PluginConfigurationSchema getConfigurationSchema() {
             return new TokenizePluginConfigurationSchema();
         }
         
         // VisualPluginMetadata implementation
+        /** {@inheritDoc} */
         @Override
         public String getIcon() {
             return "fas fa-cut";
         }
         
+        /** {@inheritDoc} */
         @Override
         public String getColor() {
             return "#10B981"; // Green for text processing
         }
         
+        /** {@inheritDoc} */
         @Override
         public String getGroup() {
             return "Text Processing";
         }
         
+        /** {@inheritDoc} */
         @Override
         public int getDefaultWidth() {
             return 200;
         }
         
+        /** {@inheritDoc} */
         @Override
         public int getDefaultHeight() {
             return 120;
         }
         
+        /** {@inheritDoc} */
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
@@ -335,6 +360,7 @@ public class TokenizePlugin extends AbstractPlugin {
             };
         }
         
+        /** {@inheritDoc} */
         @Override
         public OutputPort[] getOutputPorts() {
             return new OutputPort[]{
@@ -342,16 +368,19 @@ public class TokenizePlugin extends AbstractPlugin {
             };
         }
         
+        /** {@inheritDoc} */
         @Override
         public PortType getPortType() {
             return PortType.MIXED;
         }
         
+        /** {@inheritDoc} */
         @Override
         public String getTooltip() {
             return "Splits text content into individual tokens using delimiters. Returns tokens as a list for iteration with loop. Useful for processing CSV data, splitting lines, or parsing structured text.";
         }
         
+        /** {@inheritDoc} */
         @Override
         public KeyboardShortcut[] getKeyboardShortcuts() {
             return new KeyboardShortcut[]{
@@ -359,6 +388,7 @@ public class TokenizePlugin extends AbstractPlugin {
             };
         }
         
+        /** {@inheritDoc} */
         @Override
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
@@ -368,16 +398,19 @@ public class TokenizePlugin extends AbstractPlugin {
             );
         }
         
+        /** {@inheritDoc} */
         @Override
         public LinkedServiceMetadata[] getLinkedServices() {
             return new LinkedServiceMetadata[0];
         }
         
+        /** {@inheritDoc} */
         @Override
         public ParentChildRelationship getParentRelationship() {
             return null; // Standalone plugin
         }
         
+        /** {@inheritDoc} */
         @Override
         public String[] getAllowedChildPlugins() {
             return new String[0]; // Can contain any child plugins
@@ -388,6 +421,7 @@ public class TokenizePlugin extends AbstractPlugin {
      * Configuration schema for TokenizePlugin.
      */
     public static class TokenizePluginConfigurationSchema implements PluginConfigurationSchema {
+        /** {@inheritDoc} */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
@@ -504,26 +538,31 @@ public class TokenizePlugin extends AbstractPlugin {
                         return "false";
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public String getDescription() {
                         return "Whether to allow empty tokens";
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public String[] getAllowedValues() {
                         return new String[]{"true", "false"};
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public Number getMinValue() {
                         return null;
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public Number getMaxValue() {
                         return null;
                     }
 
+                    /** {@inheritDoc} */
                     @Override
                     public String getPattern() {
                         return null;
@@ -532,6 +571,7 @@ public class TokenizePlugin extends AbstractPlugin {
             };
         }
         
+        /** {@inheritDoc} */
         @Override
         public PluginConfigurationSchema.AttributeDefinition getAttribute(String name) {
             for (PluginConfigurationSchema.AttributeDefinition attr : getAttributeDefinitions()) {
@@ -542,61 +582,78 @@ public class TokenizePlugin extends AbstractPlugin {
             return null;
         }
 
+        /** {@inheritDoc} */
         @Override
         public String getVersion() {
             return "2.3.0";
         }
 
+        /** {@inheritDoc} */
+        /** {@inheritDoc} */
         @Override
         public boolean allowsBody() {
             return true;
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getRequiredSubElements() {
             return new String[0];
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getAllowedSubElements() {
             return new String[0]; // Can contain any child plugins
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getOptionalAttributes() {
             return new String[]{DELIMITERS_ATT_NAME, TRIM_TOKENS_ATT_NAME, ALLOW_EMPTY_TOKENS_ATT_NAME};
         }
 
+        /** {@inheritDoc} */
         @Override
         public String[] getRequiredAttributes() {
             return new String[0];
         }
 
+        /** {@inheritDoc} */
         @Override
         public void validate(PluginConfiguration configuration) throws PluginValidationException {
             // No validation needed - all attributes are optional
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public PluginMetadata getMetadata() {
         return new TokenizePluginMetadata();
     }
 
+    /**
+     * Returns the configuration schema advertised by {@link TokenizePluginMetadata}.
+     *
+     * @return schema describing the optional delimiter and token-handling attributes
+     */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new TokenizePluginMetadata().getConfigurationSchema();
     }
 
+    /** {@inheritDoc} */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         // Initialize plugin with configuration
     }
 
+    /** {@inheritDoc} */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         // No validation needed - all attributes are optional
     }
 
+    /** {@inheritDoc} */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         String delimiters = getConfiguration().getProperty("delimiters");
