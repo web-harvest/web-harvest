@@ -36,6 +36,8 @@ package org.webharvest.plugin.webbrowser;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.DefaultPluginConfiguration;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
@@ -58,6 +60,53 @@ public class WebBrowserPluginTest {
     public void setUp() {
         plugin = new WebBrowserPlugin();
         context = new org.webharvest.runtime.ScraperContext();
+    }
+
+    @Test
+    public void scriptEffectTrackerStartsBeforeDispatch() {
+        WebBrowserPlugin.ScriptEffectTracker tracker = new WebBrowserPlugin.ScriptEffectTracker();
+
+        assertFalse(tracker.wasDispatched());
+    }
+
+    @Test
+    public void interruptedScriptRetainsOriginalSignalAndUnknownEffectEvidence() {
+        WebBrowserPlugin.ScriptEffectTracker tracker = new WebBrowserPlugin.ScriptEffectTracker();
+        InterruptedException interruption = new InterruptedException("cancelled after dispatch");
+        tracker.markDispatchStarted();
+
+        WebBrowserPlugin.attachUnknownDispositionIfDispatched(tracker, interruption);
+        WebBrowserPlugin.attachUnknownDispositionIfDispatched(tracker, interruption);
+
+        assertNull(interruption.getCause());
+        assertEquals(interruption.getSuppressed().length, 1);
+        assertTrue(interruption.getSuppressed()[0] instanceof ExternalEffectDispositionAware);
+        assertEquals(((ExternalEffectDispositionAware) interruption.getSuppressed()[0])
+            .getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
+    }
+
+    @Test
+    public void ambiguousFailureAfterScriptDispatchCarriesUnknownEffectEvidence() {
+        WebBrowserPlugin.ScriptEffectTracker tracker = new WebBrowserPlugin.ScriptEffectTracker();
+        RuntimeException failure = new RuntimeException("browser stopped after dispatch");
+        tracker.markDispatchStarted();
+
+        WebBrowserPlugin.attachUnknownDispositionIfDispatched(tracker, failure);
+
+        assertEquals(failure.getSuppressed().length, 1);
+        assertTrue(failure.getSuppressed()[0] instanceof ExternalEffectDispositionAware);
+        assertEquals(((ExternalEffectDispositionAware) failure.getSuppressed()[0])
+            .getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
+    }
+
+    @Test
+    public void failureBeforeScriptDispatchDoesNotClaimUnknownEffect() {
+        WebBrowserPlugin.ScriptEffectTracker tracker = new WebBrowserPlugin.ScriptEffectTracker();
+        PluginException failure = new PluginException("page lookup failed");
+
+        WebBrowserPlugin.attachUnknownDispositionIfDispatched(tracker, failure);
+
+        assertEquals(failure.getSuppressed().length, 0);
     }
 
     @Test

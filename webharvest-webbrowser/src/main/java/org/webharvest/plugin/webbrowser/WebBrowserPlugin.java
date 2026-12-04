@@ -43,6 +43,8 @@ import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
@@ -736,6 +738,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
      * @return result produced by the configured browser action
      * @throws InterruptedException if execution is interrupted
      * @throws RuntimeException if the operation fails, the deadline expires or the browser session closes
+     * @throws BrowserEffectException if JavaScript dispatch began but its external effect outcome is unknown
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
@@ -760,11 +763,13 @@ public class WebBrowserPlugin extends AbstractPlugin {
         LOGGER.debug("WebBrowser Plugin - Action: " + action + ", URL: " + url + 
             ", Page: " + pageName + ", Wait: " + waitTime + "ms");
         
+        ScriptEffectTracker scriptEffect = new ScriptEffectTracker();
         try {
             requireDeadline(context);
             BrowserSessionState state = getBrowserSessionState(context);
             try (ExecutionResourceAccess.Lease lease = state.acquire()) {
-                Variable result = executeAction(action, url, pageName, waitTime, javascriptEnabled, context);
+                Variable result = executeAction(action, url, pageName, waitTime, javascriptEnabled, context,
+                    scriptEffect);
                 requireDeadline(context);
                 if (state.isClosed()) {
                     throw new IllegalStateException("Browser session terminated during the operation");
@@ -772,29 +777,39 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 return result;
             }
         } catch (ScraperExecutionExitException exit) {
+            attachUnknownDispositionIfDispatched(scriptEffect, exit);
             throw exit;
         } catch (InterruptedException e) {
+            attachUnknownDispositionIfDispatched(scriptEffect, e);
             throw e;
         } catch (Exception e) {
-            rethrowExecutionExitIfPresent(e);
+            ScraperExecutionExitException executionExit = findExecutionExitException(e);
+            if (executionExit != null) {
+                attachUnknownDispositionIfDispatched(scriptEffect, executionExit);
+                throw executionExit;
+            }
             InterruptedException interruption = interruptionFrom(e, "Browser operation interrupted");
             if (interruption != null) {
+                attachUnknownDispositionIfDispatched(scriptEffect, interruption);
                 throw interruption;
             }
             LOGGER.error("Error in webbrowser plugin", e);
+            if (scriptEffect.wasDispatched()) {
+                throw new BrowserEffectException("Browser script outcome is unknown after dispatch", e);
+            }
             throw new RuntimeException("Error in webbrowser plugin: " + e.getMessage(), e);
         }
     }
 
     private Variable executeAction(String action, String url, String pageName, 
                                    int waitTime, boolean javascriptEnabled,
-                                   DynamicScopeContext context) 
+                                   DynamicScopeContext context, ScriptEffectTracker scriptEffect) 
             throws PluginException, InterruptedException {
         
         if ("load".equalsIgnoreCase(action)) {
             return handleLoad(url, pageName, waitTime, javascriptEnabled, context);
         } else if ("execute-script".equalsIgnoreCase(action)) {
-            return handleExecuteScript(pageName, waitTime, context);
+            return handleExecuteScript(pageName, waitTime, context, scriptEffect);
         } else if ("get-content".equalsIgnoreCase(action)) {
             return handleGetContent(pageName, context);
         } else if ("close".equalsIgnoreCase(action)) {
@@ -875,7 +890,8 @@ public class WebBrowserPlugin extends AbstractPlugin {
      * 
      * <p>Bug #33 Fix: Executes custom JavaScript and returns result.</p>
      */
-    private Variable handleExecuteScript(String pageName, int waitTime, DynamicScopeContext context) 
+    private Variable handleExecuteScript(String pageName, int waitTime, DynamicScopeContext context,
+                                         ScriptEffectTracker scriptEffect)
             throws PluginException, InterruptedException {
         LOGGER.info("WebBrowser execute-script (page: {})", pageName);
         
@@ -896,6 +912,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 HtmlPage page = (HtmlPage) webClient.getCurrentWindow().getEnclosedPage();
                 LOGGER.debug("Executing JavaScript: {}",
                     javascriptCode.substring(0, Math.min(100, javascriptCode.length())));
+                scriptEffect.markDispatchStarted();
                 Object result = page.executeJavaScript(javascriptCode).getJavaScriptResult();
                 requireDeadline(context);
                 if (waitTime > 0) {
@@ -954,6 +971,82 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 }
                 throw new PluginException("Failed to get content: " + e.getMessage(), e);
             }
+        }
+    }
+
+    /**
+     * Tracks whether this browser action crossed the JavaScript dispatch boundary.
+     *
+     * <p>Once dispatch starts, failures cannot establish whether page-side or
+     * asynchronous effects were committed.</p>
+     */
+    static final class ScriptEffectTracker {
+        private boolean dispatchStarted;
+
+        /** Marks the point immediately before invoking HtmlUnit JavaScript execution. */
+        void markDispatchStarted() {
+            dispatchStarted = true;
+        }
+
+        /**
+         * Returns whether JavaScript dispatch may have begun.
+         *
+         * @return {@code true} after the dispatch boundary has been crossed
+         */
+        boolean wasDispatched() {
+            return dispatchStarted;
+        }
+    }
+
+    /**
+     * Attaches UNKNOWN effect evidence without replacing the original control-flow throwable.
+     *
+     * @param tracker script dispatch tracker
+     * @param failure original interruption or execution-exit signal
+     */
+    static void attachUnknownDispositionIfDispatched(ScriptEffectTracker tracker, Throwable failure) {
+        if (tracker == null || !tracker.wasDispatched() || failure == null) {
+            return;
+        }
+        for (Throwable suppressed : failure.getSuppressed()) {
+            if (suppressed instanceof ExternalEffectDispositionAware) {
+                return;
+            }
+        }
+        failure.addSuppressed(new BrowserEffectEvidence());
+    }
+
+    /**
+     * Carries UNKNOWN effect evidence when a browser script fails after dispatch.
+     */
+    private static final class BrowserEffectException extends RuntimeException
+            implements ExternalEffectDispositionAware {
+        private static final long serialVersionUID = 1L;
+
+        private BrowserEffectException(String message, Throwable cause) {
+            super(message, cause);
+        }
+
+        @Override
+        public ExternalEffectDisposition getExternalEffectDisposition() {
+            return ExternalEffectDisposition.UNKNOWN;
+        }
+    }
+
+    /**
+     * Suppressed marker used when the original throwable must remain the control-flow signal.
+     */
+    private static final class BrowserEffectEvidence extends Exception
+            implements ExternalEffectDispositionAware {
+        private static final long serialVersionUID = 1L;
+
+        private BrowserEffectEvidence() {
+            super("Browser JavaScript dispatch began; external effect outcome is unknown");
+        }
+
+        @Override
+        public ExternalEffectDisposition getExternalEffectDisposition() {
+            return ExternalEffectDisposition.UNKNOWN;
         }
     }
 

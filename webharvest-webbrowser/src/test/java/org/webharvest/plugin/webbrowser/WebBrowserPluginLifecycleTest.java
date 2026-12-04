@@ -23,6 +23,8 @@ import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.variables.Variable;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -37,6 +39,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.*;
@@ -59,6 +62,7 @@ public class WebBrowserPluginLifecycleTest {
 
     private CountDownLatch blockedBrowserRequestStarted;
     private CountDownLatch releaseBlockedBrowserRequest;
+    private java.util.concurrent.atomic.AtomicInteger effectRequestCount;
     private ExecutorService serverExecutor;
     private DynamicScopeContext context;
 
@@ -74,6 +78,19 @@ public class WebBrowserPluginLifecycleTest {
             try {
                 releaseBlockedBrowserRequest.await(5, TimeUnit.SECONDS);
                 respond(exchange, 200, PAGE);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                exchange.close();
+            } catch (IOException ignored) {
+                exchange.close();
+            }
+        });
+        server.createContext("/effect", exchange -> {
+            effectRequestCount.incrementAndGet();
+            blockedBrowserRequestStarted.countDown();
+            try {
+                releaseBlockedBrowserRequest.await(5, TimeUnit.SECONDS);
+                respond(exchange, 200, "accepted");
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 exchange.close();
@@ -112,6 +129,7 @@ public class WebBrowserPluginLifecycleTest {
         WebBrowserPlugin.closeAllPages();
         blockedBrowserRequestStarted = new CountDownLatch(1);
         releaseBlockedBrowserRequest = new CountDownLatch(1);
+        effectRequestCount = new java.util.concurrent.atomic.AtomicInteger();
         context = new ScraperContext();
     }
 
@@ -203,6 +221,85 @@ public class WebBrowserPluginLifecycleTest {
         } finally {
             Thread.interrupted();
         }
+    }
+
+    @Test
+    public void cancellingExecuteScriptAfterLocalSideEffectRequestReportsUnknown() throws Exception {
+        String runtimeId = "webbrowser-script-effect-runtime";
+        String sessionId = "webbrowser-script-effect-session";
+        ExecutionOwner owner = new ExecutionOwner(runtimeId, sessionId, 1);
+        EventBus eventBus = new EventBus();
+        ScraperSessionImpl session = new ScraperSessionImpl(
+            sessionId, null, mock(Config.class), eventBus, owner);
+        LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
+            new ResourceLedger(runtimeId), owner);
+        DynamicScopeContext managedContext = new ScraperContext();
+        managedContext.setEventBus(eventBus);
+        managedContext.setSession(session);
+        managedContext.setExecutionOwner(owner);
+        managedContext.setResourceAccess(resources.getAccess());
+        session.markRunning(managedContext);
+
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        AtomicReference<Thread> workerThread = new AtomicReference<>();
+        try {
+            execute(managedContext, "load", "effect", baseUrl + "/page", true, 0, null);
+            Future<Variable> execution = worker.submit(() -> {
+                workerThread.set(Thread.currentThread());
+                return execute(managedContext, "execute-script", "effect", null, true, 30_000,
+                "var request = new XMLHttpRequest();"
+                    + "request.open('POST', '" + baseUrl + "/effect', true);"
+                    + "request.send('committed-side-effect');");
+            });
+
+            assertTrue(blockedBrowserRequestStarted.await(5, TimeUnit.SECONDS),
+                "The local server must observe the script's side-effect request before cancellation");
+            assertEquals(effectRequestCount.get(), 1,
+                "The browser must dispatch exactly one side-effect request");
+
+            resources.requestTermination();
+            Thread activeWorker = workerThread.get();
+            assertNotNull(activeWorker, "The browser execution worker must be observable for cancellation");
+            activeWorker.interrupt();
+            try {
+                execution.get(5, TimeUnit.SECONDS);
+                fail("A script waiting on an in-flight side effect must not report successful completion");
+            } catch (ExecutionException expected) {
+                assertTrue(hasUnknownEffectEvidence(expected.getCause()),
+                    "Cancellation after dispatch must retain UNKNOWN external-effect evidence");
+            } catch (java.util.concurrent.TimeoutException timeout) {
+                fail("Browser script did not terminate after owner cancellation", timeout);
+            }
+            assertEquals(effectRequestCount.get(), 1,
+                "Cancellation must not trigger an automatic retry of the side effect");
+        } finally {
+            releaseBlockedBrowserRequest.countDown();
+            worker.shutdownNow();
+            worker.awaitTermination(3, TimeUnit.SECONDS);
+            if (!session.getStatus().isTerminal()) {
+                resources.requestTermination();
+                resources.markOwnerQuiescentAndDrain(Duration.ofSeconds(2));
+                session.markFailed(new RuntimeException("Script effect test cleanup"));
+            }
+            WebBrowserPlugin.closeAllPages();
+        }
+    }
+
+    private boolean hasUnknownEffectEvidence(Throwable failure) {
+        if (failure == null) {
+            return false;
+        }
+        if (failure instanceof ExternalEffectDispositionAware
+                && ((ExternalEffectDispositionAware) failure).getExternalEffectDisposition()
+                    == ExternalEffectDisposition.UNKNOWN) {
+            return true;
+        }
+        for (Throwable suppressed : failure.getSuppressed()) {
+            if (hasUnknownEffectEvidence(suppressed)) {
+                return true;
+            }
+        }
+        return failure.getCause() != failure && hasUnknownEffectEvidence(failure.getCause());
     }
 
     @Test
