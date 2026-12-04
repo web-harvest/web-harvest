@@ -12,6 +12,7 @@ import java.util.function.Function;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
+import org.webharvest.runtime.execution.ExecutionWorkAccess;
 
 import com.google.common.eventbus.EventBus;
 
@@ -33,6 +34,7 @@ public final class ExecutionContextToken {
     private final ExecutionOwner owner;
     private final ExecutionDeadline deadline;
     private final ExecutionResourceAccess resourceAccess;
+    private final ExecutionWorkAccess workAccess;
     private final ChildExecutionAdmission admission;
     private final ImmutableExecutionInputs inputs;
     private final Config config;
@@ -42,6 +44,7 @@ public final class ExecutionContextToken {
     private ExecutionContextToken(ExecutionOwner owner,
                                   ExecutionDeadline deadline,
                                   ExecutionResourceAccess resourceAccess,
+                                  ExecutionWorkAccess workAccess,
                                   ChildExecutionAdmission admission,
                                   ImmutableExecutionInputs inputs,
                                   Config config,
@@ -50,6 +53,7 @@ public final class ExecutionContextToken {
         this.owner = Objects.requireNonNull(owner, "Owner cannot be null");
         this.deadline = Objects.requireNonNull(deadline, "Deadline cannot be null");
         this.resourceAccess = resourceAccess;
+        this.workAccess = workAccess;
         this.admission = Objects.requireNonNull(admission, "Admission cannot be null");
         this.inputs = inputs == null ? ImmutableExecutionInputs.empty() : inputs;
         this.config = config;
@@ -61,6 +65,9 @@ public final class ExecutionContextToken {
         }
         if (resourceAccess != null && !owner.equals(resourceAccess.getOwner())) {
             throw new IllegalArgumentException("Resource access owner does not match token owner");
+        }
+        if (workAccess != null && !owner.equals(workAccess.getOwner())) {
+            throw new IllegalArgumentException("Work access owner does not match token owner");
         }
     }
 
@@ -95,6 +102,7 @@ public final class ExecutionContextToken {
             active.getOwner(),
             active.getDeadline(),
             active.getResourceAccess(),
+            active.getWorkAccess(),
             active.getAdmission(),
             inputs,
             active.getConfig(),
@@ -118,7 +126,27 @@ public final class ExecutionContextToken {
                                            ExecutionResourceAccess resourceAccess,
                                            ChildExecutionAdmission admission,
                                            ImmutableExecutionInputs inputs) {
-        return new ExecutionContextToken(owner, deadline, resourceAccess, admission, inputs,
+        return of(owner, deadline, resourceAccess, null, admission, inputs);
+    }
+
+    /**
+     * Builds an inert token with an optional owner-bound work submission capability.
+     *
+     * @param owner immutable execution owner
+     * @param deadline owner-bound monotonic deadline
+     * @param resourceAccess optional owner-bound resource facade
+     * @param workAccess optional owner-bound partitioned-work capability
+     * @param admission per-owner child-execution admission coordinator
+     * @param inputs explicit immutable scalar inputs, or {@code null} for empty
+     * @return inert token; no lease is acquired
+     */
+    public static ExecutionContextToken of(ExecutionOwner owner,
+                                           ExecutionDeadline deadline,
+                                           ExecutionResourceAccess resourceAccess,
+                                           ExecutionWorkAccess workAccess,
+                                           ChildExecutionAdmission admission,
+                                           ImmutableExecutionInputs inputs) {
+        return new ExecutionContextToken(owner, deadline, resourceAccess, workAccess, admission, inputs,
             null, null, null);
     }
 
@@ -147,6 +175,15 @@ public final class ExecutionContextToken {
      */
     public ExecutionResourceAccess getResourceAccess() {
         return resourceAccess;
+    }
+
+    /**
+     * Returns the optional owner-bound partitioned-work capability captured with the token.
+     *
+     * @return work access facade, or {@code null}
+     */
+    public ExecutionWorkAccess getWorkAccess() {
+        return workAccess;
     }
 
     /**
@@ -192,12 +229,15 @@ public final class ExecutionContextToken {
             if (resourceAccess != null) {
                 child.setResourceAccess(resourceAccess);
             }
+            if (workAccess != null) {
+                child.setExecutionWorkAccess(workAccess);
+            }
             if (config != null && eventBus != null && session != null && resourceAccess != null) {
                 child.freezeExecutionBindings();
             }
             confinement = child.confineVariableAccessToCurrentThread();
             nestedCapture = ActiveExecutionCapture.install(
-                owner, deadline, resourceAccess, admission, config, eventBus, session);
+                owner, deadline, resourceAccess, workAccess, admission, config, eventBus, session);
             ChildExecutionScope scope = new ChildExecutionScope(
                 lease, child, confinement, nestedCapture);
             scope.applyInputs(inputs);
