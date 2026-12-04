@@ -364,7 +364,7 @@ public class FtpPlugin extends AbstractPlugin {
         String remotePath = config.getProperty(REMOTE_PATH_ATT_NAME, "");
         String localPath = config.getProperty(LOCAL_PATH_ATT_NAME, "");
         boolean passive = getConfiguration().getBooleanProperty(PASSIVE_ATT_NAME, true);
-        FtpPutTransferState putTransferState = new FtpPutTransferState();
+        FtpMutationState mutationState = new FtpMutationState();
         
         // Evaluate template expressions
         host = evaluateTemplate(host, context);
@@ -402,37 +402,37 @@ public class FtpPlugin extends AbstractPlugin {
             ftpClient.setFileType(FTP.BINARY_FILE_TYPE);
             
             // Execute action
-            Variable result = executeAction(ftpClient, action, remotePath, localPath, context, putTransferState);
+            Variable result = executeAction(ftpClient, action, remotePath, localPath, context, mutationState);
             
             return result;
             
         } catch (InterruptedException interrupted) {
-            if ("put".equalsIgnoreCase(action)) {
-                ExternalEffectDisposition disposition = putTransferState.getDisposition();
+            if (isMutatingAction(action)) {
+                ExternalEffectDisposition disposition = mutationState.getDisposition();
                 interrupted.addSuppressed(FtpPluginException.withDisposition(
-                    "FTP PUT transfer disposition: " + disposition, disposition, null));
+                    dispositionMessage(action, disposition), disposition, null));
             }
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (IOException e) {
             LOGGER.error("FTP operation failed", e);
-            if ("put".equalsIgnoreCase(action)) {
-                ExternalEffectDisposition disposition = putTransferState.getDisposition();
+            if (isMutatingAction(action)) {
+                ExternalEffectDisposition disposition = mutationState.getDisposition();
                 rethrowControlFlowWithDisposition(e, disposition);
                 throw new RuntimeException("FTP operation failed: " + e.getMessage(),
-                    FtpPluginException.withDisposition("FTP PUT transfer disposition: " + disposition, disposition, e));
+                    FtpPluginException.withDisposition(dispositionMessage(action, disposition), disposition, e));
             }
             throw new RuntimeException("FTP operation failed: " + e.getMessage(), e);
         } catch (Exception e) {
             LOGGER.error("Unexpected error in FTP plugin", e);
-            if ("put".equalsIgnoreCase(action)) {
-                ExternalEffectDisposition disposition = putTransferState.getDisposition();
+            if (isMutatingAction(action)) {
+                ExternalEffectDisposition disposition = mutationState.getDisposition();
                 rethrowControlFlowWithDisposition(e, disposition);
                 if (e instanceof FtpPluginException) {
                     throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
                 }
                 throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(),
-                    FtpPluginException.withDisposition("FTP PUT transfer disposition: " + disposition, disposition, e));
+                    FtpPluginException.withDisposition(dispositionMessage(action, disposition), disposition, e));
             }
             throw new RuntimeException("Unexpected error in FTP plugin: " + e.getMessage(), e);
         }
@@ -448,7 +448,7 @@ public class FtpPlugin extends AbstractPlugin {
     static void rethrowControlFlowWithDisposition(final Throwable failure,
             final ExternalEffectDisposition disposition) throws InterruptedException {
         FtpPluginException evidence = FtpPluginException.withDisposition(
-                "FTP PUT transfer disposition: " + disposition, disposition, null);
+                "FTP remote operation disposition: " + disposition, disposition, null);
         org.webharvest.exception.ScraperExecutionExitException executionExit =
                 findExecutionExitSignal(failure);
         if (executionExit != null) {
@@ -468,21 +468,21 @@ public class FtpPlugin extends AbstractPlugin {
 
     private Variable executeAction(final FTPClient ftpClient, final String action, final String remotePath,
             final String localPath, final DynamicScopeContext context,
-            final FtpPutTransferState putTransferState)
+            final FtpMutationState mutationState)
             throws IOException, InterruptedException, PluginException {
         switch (action.toLowerCase(Locale.ROOT)) {
             case "get":
                 return handleFtpGet(ftpClient, remotePath, localPath, context);
             case "put":
-                return handleFtpPut(ftpClient, remotePath, localPath, context, putTransferState);
+                return handleFtpPut(ftpClient, remotePath, localPath, context, mutationState);
             case "list":
                 return handleFtpList(ftpClient, remotePath, context);
             case "mkdir":
-                return handleFtpMkdir(ftpClient, remotePath, context);
+                return handleFtpMkdir(ftpClient, remotePath, context, mutationState);
             case "rmdir":
-                return handleFtpRmdir(ftpClient, remotePath, context);
+                return handleFtpRmdir(ftpClient, remotePath, context, mutationState);
             case "del":
-                return handleFtpDel(ftpClient, remotePath, context);
+                return handleFtpDel(ftpClient, remotePath, context, mutationState);
             default:
                 throw new PluginException("Unknown FTP action: " + action);
         }
@@ -514,7 +514,7 @@ public class FtpPlugin extends AbstractPlugin {
     }
 
     private Variable handleFtpPut(final FTPClient ftpClient, final String remotePath, final String localPath,
-            final DynamicScopeContext context, final FtpPutTransferState transferState)
+            final DynamicScopeContext context, final FtpMutationState transferState)
             throws IOException, InterruptedException, PluginException {
         LOGGER.debug("FTP PUT - Remote: {}, Local: {}", remotePath, localPath);
         
@@ -578,7 +578,8 @@ public class FtpPlugin extends AbstractPlugin {
         }
     }
 
-    private Variable handleFtpMkdir(FTPClient ftpClient, String remotePath, DynamicScopeContext context) throws IOException, InterruptedException, PluginException {
+    private Variable handleFtpMkdir(FTPClient ftpClient, String remotePath, DynamicScopeContext context,
+            FtpMutationState mutationState) throws IOException, InterruptedException, PluginException {
         LOGGER.debug("FTP MKDIR - Remote: {}", remotePath);
         
         if (remotePath == null || remotePath.trim().isEmpty()) {
@@ -586,10 +587,15 @@ public class FtpPlugin extends AbstractPlugin {
         }
         
         try {
+            mutationState.markStarted();
             boolean success = ftpClient.makeDirectory(remotePath);
             if (!success) {
-                throw new PluginException("Cannot create directory \"" + remotePath + "\" on FTP server");
+                mutationState.markFailed();
+                throw FtpPluginException.withDisposition(
+                    "Cannot create directory \"" + remotePath + "\" on FTP server",
+                    ExternalEffectDisposition.FAILED, null);
             }
+            mutationState.markConfirmed();
             
             return EmptyVariable.INSTANCE;
             
@@ -599,7 +605,8 @@ public class FtpPlugin extends AbstractPlugin {
         }
     }
 
-    private Variable handleFtpRmdir(FTPClient ftpClient, String remotePath, DynamicScopeContext context) throws IOException, InterruptedException, PluginException {
+    private Variable handleFtpRmdir(FTPClient ftpClient, String remotePath, DynamicScopeContext context,
+            FtpMutationState mutationState) throws IOException, InterruptedException, PluginException {
         LOGGER.debug("FTP RMDIR - Remote: {}", remotePath);
         
         if (remotePath == null || remotePath.trim().isEmpty()) {
@@ -607,10 +614,15 @@ public class FtpPlugin extends AbstractPlugin {
         }
         
         try {
+            mutationState.markStarted();
             boolean success = ftpClient.removeDirectory(remotePath);
             if (!success) {
-                throw new PluginException("Cannot remove directory \"" + remotePath + "\" on FTP server");
+                mutationState.markFailed();
+                throw FtpPluginException.withDisposition(
+                    "Cannot remove directory \"" + remotePath + "\" on FTP server",
+                    ExternalEffectDisposition.FAILED, null);
             }
+            mutationState.markConfirmed();
             
             return EmptyVariable.INSTANCE;
             
@@ -620,7 +632,8 @@ public class FtpPlugin extends AbstractPlugin {
         }
     }
 
-    private Variable handleFtpDel(FTPClient ftpClient, String remotePath, DynamicScopeContext context) throws IOException, InterruptedException, PluginException {
+    private Variable handleFtpDel(FTPClient ftpClient, String remotePath, DynamicScopeContext context,
+            FtpMutationState mutationState) throws IOException, InterruptedException, PluginException {
         LOGGER.debug("FTP DEL - Remote: {}", remotePath);
         
         if (remotePath == null || remotePath.trim().isEmpty()) {
@@ -628,10 +641,15 @@ public class FtpPlugin extends AbstractPlugin {
         }
         
         try {
+            mutationState.markStarted();
             boolean success = ftpClient.deleteFile(remotePath);
             if (!success) {
-                throw new PluginException("Cannot delete file \"" + remotePath + "\" on FTP server");
+                mutationState.markFailed();
+                throw FtpPluginException.withDisposition(
+                    "Cannot delete file \"" + remotePath + "\" on FTP server",
+                    ExternalEffectDisposition.FAILED, null);
             }
+            mutationState.markConfirmed();
             
             return EmptyVariable.INSTANCE;
             
@@ -654,10 +672,21 @@ public class FtpPlugin extends AbstractPlugin {
         }
     }
     /**
-     * Tracks the remote-effect state of the container PUT operation across
-     * connection setup, transfer execution and resource teardown.
+     * Tracks remote-effect state for container FTP mutations across
+     * command dispatch, server acknowledgement and resource teardown.
      */
-    private static final class FtpPutTransferState {
+    private static boolean isMutatingAction(String action) {
+        return "put".equalsIgnoreCase(action)
+            || "mkdir".equalsIgnoreCase(action)
+            || "rmdir".equalsIgnoreCase(action)
+            || "del".equalsIgnoreCase(action);
+    }
+
+    private static String dispositionMessage(String action, ExternalEffectDisposition disposition) {
+        return "FTP " + action.toUpperCase(Locale.ROOT) + " disposition: " + disposition;
+    }
+
+    private static final class FtpMutationState {
         private boolean started;
         private boolean confirmed;
         private boolean failed;
