@@ -2101,13 +2101,13 @@ public class FilePlugin extends AbstractPlugin {
                         Thread.currentThread().interrupt();
                         throw interrupted;
                     }
-                    throw new FileWriteFailure("Failed while appending to file: " + target,
+                    throw new FileWriteIOException("Failed while appending to file: " + target,
                             ExternalEffectDisposition.FAILED, writeFailure);
                 }
             } catch (FileWriteIOException writeFailure) {
                 throw writeFailure;
             } catch (IOException closeFailure) {
-                throw new FileWriteFailure("Failed to close appended file: " + target,
+                throw new FileWriteIOException("Failed to close appended file: " + target,
                         writeCompleted ? ExternalEffectDisposition.UNKNOWN : ExternalEffectDisposition.FAILED,
                         closeFailure);
             }
@@ -2150,12 +2150,12 @@ public class FilePlugin extends AbstractPlugin {
                 Files.move(temporary, absoluteTarget,
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException unsupported) {
-                throw new FileWriteFailure("Atomic replacement is not supported for target: " + target,
+                throw new FileWriteIOException("Atomic replacement is not supported for target: " + target,
                         ExternalEffectDisposition.NOT_STARTED, unsupported);
             } catch (IOException moveFailure) {
                 // A provider can report failure after the atomic move took effect;
                 // do not claim that the old target is still present.
-                throw new FileWriteFailure("Unable to establish atomic replacement outcome for: " + target,
+                throw new FileWriteIOException("Unable to establish atomic replacement outcome for: " + target,
                         ExternalEffectDisposition.UNKNOWN, moveFailure);
             }
             published = true;
