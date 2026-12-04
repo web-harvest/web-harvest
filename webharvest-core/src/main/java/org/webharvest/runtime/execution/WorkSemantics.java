@@ -55,8 +55,8 @@ public final class WorkSemantics {
     private final ReadConsistency readConsistency;
     private final WriteTransactionBoundary writeTransactionBoundary;
 
-    private WorkSemantics(Kind kind, ReadConsistency readConsistency,
-                          WriteTransactionBoundary writeTransactionBoundary) {
+    private WorkSemantics(final Kind kind, final ReadConsistency readConsistency,
+                          final WriteTransactionBoundary writeTransactionBoundary) {
         this.kind = kind;
         this.readConsistency = readConsistency;
         this.writeTransactionBoundary = writeTransactionBoundary;
@@ -69,7 +69,7 @@ public final class WorkSemantics {
      * @return immutable read semantics
      * @throws NullPointerException when consistency is {@code null}
      */
-    public static WorkSemantics read(ReadConsistency consistency) {
+    public static WorkSemantics read(final ReadConsistency consistency) {
         return new WorkSemantics(Kind.READ,
             Objects.requireNonNull(consistency, "Read consistency cannot be null"), null);
     }
@@ -81,7 +81,7 @@ public final class WorkSemantics {
      * @return immutable write semantics
      * @throws NullPointerException when boundary is {@code null}
      */
-    public static WorkSemantics write(WriteTransactionBoundary boundary) {
+    public static WorkSemantics write(final WriteTransactionBoundary boundary) {
         return new WorkSemantics(Kind.WRITE, null,
             Objects.requireNonNull(boundary, "Write transaction boundary cannot be null"));
     }
@@ -128,7 +128,7 @@ public final class WorkSemantics {
      * @return {@code true} when both semantics describe the same contract
      */
     @Override
-    public boolean equals(Object other) {
+    public boolean equals(final Object other) {
         if (this == other) {
             return true;
         }
