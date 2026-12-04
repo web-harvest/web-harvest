@@ -54,6 +54,8 @@ public class MailPluginException extends PluginException implements ExternalEffe
      *
      * <p>UNKNOWN means the client cannot establish whether the remote server
      * accepted the message. It must not be interpreted as a safe retry signal.</p>
+     *
+     * @deprecated Use {@link ExternalEffectDisposition}.
      */
     @Deprecated
     public enum DeliveryDisposition {
@@ -111,6 +113,7 @@ public class MailPluginException extends PluginException implements ExternalEffe
      * @param message description of the mail operation failure
      * @param deliveryDisposition best-known state of the external SMTP side effect
      * @param cause underlying cause of the mail operation failure
+     * @deprecated Use {@link #withDisposition(String, ExternalEffectDisposition, Throwable)}.
      */
     @Deprecated
     public MailPluginException(String message, DeliveryDisposition deliveryDisposition, Throwable cause) {
@@ -147,6 +150,7 @@ public class MailPluginException extends PluginException implements ExternalEffe
      * exceptions created without delivery-phase information.
      *
      * @return the recorded disposition, or {@code null} when no disposition was supplied
+     * @deprecated Use {@link #getExternalEffectDisposition()}.
      */
     @Deprecated
     public DeliveryDisposition getDeliveryDisposition() {
