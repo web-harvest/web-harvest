@@ -61,6 +61,8 @@ public final class PluginDescriptorIndex {
      * Builds an index from {@link PluginMetadataCatalog#getAllDescriptors()} using
      * core namespace defaults, an empty element-alias table, known optional extension
      * profile entries, and {@link CorePluginRegistry} for runtime availability.
+     *
+     * @return immutable index of the current catalog snapshot
      */
     public static PluginDescriptorIndex fromCatalog() {
         return builder()
@@ -73,8 +75,13 @@ public final class PluginDescriptorIndex {
     }
 
     /**
-     * Test / explicit hook: index a prepared Stage-1 descriptor list with core
-     * defaults for aliases and optional profile, and an injectable runtime predicate.
+     * Indexes a prepared Stage-1 descriptor list with core defaults for aliases and
+     * optional profile, and an injectable runtime-availability predicate.
+     *
+     * @param descriptors Stage-1 descriptors to index
+     * @param runtimeAvailability predicate used for the local-name runtime registry probe
+     * @return immutable index built from the supplied descriptors
+     * @throws NullPointerException if either argument is {@code null}
      */
     public static PluginDescriptorIndex fromDescriptors(List<Stage1PluginDescriptor> descriptors,
             RuntimeAvailability runtimeAvailability) {
@@ -87,15 +94,41 @@ public final class PluginDescriptorIndex {
                 .build();
     }
 
+    /**
+     * Creates a builder with core namespace aliases, an empty element-alias table,
+     * the known optional extension profile and the core plugin registry predicate.
+     *
+     * @return new mutable index builder
+     */
     public static Builder builder() {
         return new Builder();
     }
 
+    /**
+     * Resolves a namespace-qualified element name against this index.
+     *
+     * @param name expanded element name to resolve
+     * @return resolution status, descriptor and any namespace-mismatch diagnostics
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
     public PluginResolution resolve(QualifiedName name) {
         Objects.requireNonNull(name, "name");
         return resolve(name.getNamespaceUri(), name.getLocalName());
     }
 
+    /**
+     * Resolves an element using its namespace URI and local name.
+     *
+     * <p>The local name is first canonicalized through the element-alias table,
+     * then the namespace URI through the namespace-alias table. Duplicate canonical
+     * keys are reported as ambiguous; a unique catalog hit is not silently rejected
+     * when its runtime registry probe is unavailable.</p>
+     *
+     * @param namespaceUri document namespace URI; null or empty values canonicalize to the core 1.0 namespace
+     * @param localName element local name
+     * @return resolution outcome, including runtime availability when a unique descriptor exists
+     * @throws NullPointerException if {@code localName} is {@code null}
+     */
     public PluginResolution resolve(String namespaceUri, String localName) {
         Objects.requireNonNull(localName, "localName");
         String aliasedLocal = elementAliases.canonicalize(localName);
@@ -143,8 +176,13 @@ public final class PluginDescriptorIndex {
     }
 
     /**
-     * All indexed descriptors with the given local name (after element-alias
-     * canonicalization of the query). Used for namespace-mismatch diagnostics.
+     * Returns all indexed descriptors with the given local name after element-alias
+     * canonicalization. This lookup is namespace-unaware and is used for
+     * namespace-mismatch diagnostics.
+     *
+     * @param localName local name to find
+     * @return immutable matching descriptor list, or an empty list when none exists
+     * @throws NullPointerException if {@code localName} is {@code null}
      */
     public List<Stage1PluginDescriptor> findByLocalName(String localName) {
         Objects.requireNonNull(localName, "localName");
@@ -153,38 +191,82 @@ public final class PluginDescriptorIndex {
         return list == null ? List.of() : list;
     }
 
+    /**
+     * Returns the number of unique canonical descriptor keys in the index.
+     *
+     * @return unique key count; ambiguous keys are excluded
+     */
     public int size() {
         return unique.size();
     }
 
+    /**
+     * Returns the number of canonical keys with more than one catalog descriptor.
+     *
+     * @return ambiguous key count
+     */
     public int ambiguousKeyCount() {
         return ambiguous.size();
     }
 
+    /**
+     * Returns the namespace alias table used to canonicalize resolution keys.
+     *
+     * @return configured namespace alias table
+     */
     public NamespaceAliasTable getNamespaceAliases() {
         return namespaceAliases;
     }
 
+    /**
+     * Returns the element alias table used to canonicalize local names.
+     *
+     * @return configured element alias table
+     */
     public ElementAliasTable getElementAliases() {
         return elementAliases;
     }
 
+    /**
+     * Returns the optional-extension profile consulted for absent catalog entries.
+     *
+     * @return configured optional plugin profile
+     */
     public OptionalPluginProfile getOptionalProfile() {
         return optionalProfile;
     }
 
     /**
-     * Predicate for runtime dispatch availability (local-name only, matching
-     * {@link CorePluginRegistry#isPluginRegistered(String)}).
+     * Predicate for runtime dispatch availability. The probe is deliberately
+     * local-name-only, matching {@link CorePluginRegistry#isPluginRegistered(String)};
+     * it does not prove namespace-qualified executability or successful execution.
      */
     @FunctionalInterface
     public interface RuntimeAvailability {
+
+        /**
+         * Reports whether the runtime registry contains the supplied local name.
+         *
+         * @param localName plugin element local name
+         * @return {@code true} when the runtime registry reports the name as registered
+         */
         boolean isRegistered(String localName);
 
+        /**
+         * Creates a predicate backed by the current {@link CorePluginRegistry} singleton.
+         *
+         * @return core registry availability predicate
+         */
         static RuntimeAvailability corePluginRegistry() {
             return localName -> CorePluginRegistry.getInstance().isPluginRegistered(localName);
         }
 
+        /**
+         * Creates a constant availability predicate.
+         *
+         * @param value value returned for every local name
+         * @return predicate that always returns {@code value}
+         */
         static RuntimeAvailability always(boolean value) {
             return localName -> value;
         }
@@ -214,6 +296,13 @@ public final class PluginDescriptorIndex {
         }
     }
 
+    /**
+     * Mutable builder for an immutable {@link PluginDescriptorIndex} snapshot.
+     *
+     * <p>Defaults use core namespace aliases, no element aliases, the known optional
+     * extension profile and the live core plugin registry predicate. Descriptors
+     * start empty.</p>
+     */
     public static final class Builder {
         private final List<Stage1PluginDescriptor> descriptors = new ArrayList<>();
         private NamespaceAliasTable namespaceAliases = NamespaceAliasTable.coreDefaults();
@@ -224,6 +313,13 @@ public final class PluginDescriptorIndex {
         private Builder() {
         }
 
+        /**
+         * Replaces the descriptor list with a copy of the supplied list.
+         *
+         * @param descriptors Stage-1 descriptors to index
+         * @return this builder
+         * @throws NullPointerException if {@code descriptors} is {@code null}
+         */
         public Builder descriptors(List<Stage1PluginDescriptor> descriptors) {
             Objects.requireNonNull(descriptors, "descriptors");
             this.descriptors.clear();
@@ -231,11 +327,25 @@ public final class PluginDescriptorIndex {
             return this;
         }
 
+        /**
+         * Appends one Stage-1 descriptor to the builder's descriptor list.
+         *
+         * @param descriptor descriptor to append
+         * @return this builder
+         * @throws NullPointerException if {@code descriptor} is {@code null}
+         */
         public Builder addDescriptor(Stage1PluginDescriptor descriptor) {
             this.descriptors.add(Objects.requireNonNull(descriptor, "descriptor"));
             return this;
         }
 
+        /**
+         * Replaces the descriptor list with Stage-1 projections of catalog descriptors.
+         *
+         * @param catalogDescriptors catalog descriptors to project
+         * @return this builder
+         * @throws NullPointerException if {@code catalogDescriptors} is {@code null}
+         */
         public Builder descriptorsFromCatalog(List<PluginDescriptor> catalogDescriptors) {
             Objects.requireNonNull(catalogDescriptors, "catalogDescriptors");
             this.descriptors.clear();
@@ -245,26 +355,63 @@ public final class PluginDescriptorIndex {
             return this;
         }
 
+        /**
+         * Sets the namespace alias table used for index keys.
+         *
+         * @param namespaceAliases namespace alias table
+         * @return this builder
+         * @throws NullPointerException if {@code namespaceAliases} is {@code null}
+         */
         public Builder namespaceAliases(NamespaceAliasTable namespaceAliases) {
             this.namespaceAliases = Objects.requireNonNull(namespaceAliases, "namespaceAliases");
             return this;
         }
 
+        /**
+         * Sets the element alias table used for local-name keys.
+         *
+         * @param elementAliases element alias table
+         * @return this builder
+         * @throws NullPointerException if {@code elementAliases} is {@code null}
+         */
         public Builder elementAliases(ElementAliasTable elementAliases) {
             this.elementAliases = Objects.requireNonNull(elementAliases, "elementAliases");
             return this;
         }
 
+        /**
+         * Sets the optional-extension profile used to distinguish absent optional plugins
+         * from arbitrary unknown elements.
+         *
+         * @param optionalProfile optional plugin profile
+         * @return this builder
+         * @throws NullPointerException if {@code optionalProfile} is {@code null}
+         */
         public Builder optionalProfile(OptionalPluginProfile optionalProfile) {
             this.optionalProfile = Objects.requireNonNull(optionalProfile, "optionalProfile");
             return this;
         }
 
+        /**
+         * Sets the runtime registry predicate used for unique descriptor hits.
+         *
+         * @param runtimeAvailability runtime availability predicate
+         * @return this builder
+         * @throws NullPointerException if {@code runtimeAvailability} is {@code null}
+         */
         public Builder runtimeAvailability(RuntimeAvailability runtimeAvailability) {
             this.runtimeAvailability = Objects.requireNonNull(runtimeAvailability, "runtimeAvailability");
             return this;
         }
 
+        /**
+         * Builds an immutable index snapshot.
+         *
+         * <p>Canonical key collisions are grouped as ambiguous entries rather than
+         * selecting a winner. Lookup lists and maps are frozen before publication.</p>
+         *
+         * @return immutable descriptor index
+         */
         public PluginDescriptorIndex build() {
             Map<IndexKey, Stage1PluginDescriptor> unique = new LinkedHashMap<>();
             Map<IndexKey, List<Stage1PluginDescriptor>> ambiguous = new LinkedHashMap<>();
