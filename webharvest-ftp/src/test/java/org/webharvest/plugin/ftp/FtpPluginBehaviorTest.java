@@ -33,6 +33,7 @@
 
 package org.webharvest.plugin.ftp;
 
+import org.webharvest.plugin.ExternalEffectDisposition;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -174,7 +175,7 @@ public class FtpPluginBehaviorTest {
 
         try {
             FtpPlugin.rethrowControlFlowWithDisposition(
-                    transportFailure, FtpPluginException.TransferDisposition.UNKNOWN);
+                    transportFailure, ExternalEffectDisposition.UNKNOWN);
             fail("Expected the wrapped interruption to propagate");
         } catch (InterruptedException actual) {
             assertTrue(actual == original, "The original interruption must be preserved");
@@ -182,7 +183,7 @@ public class FtpPluginBehaviorTest {
             assertEquals(actual.getSuppressed().length, 1);
             assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
             FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
-            assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+            assertEquals(evidence.getTransferDisposition(), ExternalEffectDisposition.UNKNOWN);
             assertNull(evidence.getCause(), "Disposition evidence must not create a circular cause reference");
         } finally {
             Thread.interrupted();
@@ -195,13 +196,13 @@ public class FtpPluginBehaviorTest {
         try {
             FtpPlugin.rethrowControlFlowWithDisposition(
                     new java.io.IOException("FTP data socket closed"),
-                    FtpPluginException.TransferDisposition.UNKNOWN);
+                    ExternalEffectDisposition.UNKNOWN);
             fail("Expected the thread interruption to propagate");
         } catch (InterruptedException actual) {
             assertTrue(actual.getMessage().contains("FTP operation interrupted"));
             assertEquals(actual.getSuppressed().length, 1);
             FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
-            assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+            assertEquals(evidence.getTransferDisposition(), ExternalEffectDisposition.UNKNOWN);
         } finally {
             Thread.interrupted();
         }
