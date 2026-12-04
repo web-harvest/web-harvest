@@ -8,6 +8,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Set;
 
 import org.testng.annotations.Test;
@@ -235,6 +236,10 @@ public class FilePluginWriteSafetyTest {
             configuration.setProperty("path", targetDirectory.toString());
             configuration.setProperty("action", "write");
             configuration.setProperty("type", "binary");
+            DefaultPluginConfiguration textConfiguration = new DefaultPluginConfiguration(
+                    "text", "http://org.webharvest/schema/2.1/core", "text");
+            textConfiguration.setProperty("_textContent", "payload");
+            configuration.setChildren(Collections.singletonList(textConfiguration));
 
             FilePlugin plugin = new FilePlugin();
             plugin.initialize(configuration);
