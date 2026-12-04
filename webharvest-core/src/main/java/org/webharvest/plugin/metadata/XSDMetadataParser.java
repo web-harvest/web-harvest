@@ -407,12 +407,6 @@ public final class XSDMetadataParser {
          * @return trimmed documentation text, {@code null} when no documentation was found, or an empty string
          *         when the documentation element contains no direct text
          */
-        /**
-         * Returns the documentation extracted from the attribute's first XSD documentation annotation.
-         *
-         * @return trimmed documentation text, {@code null} when no documentation was found, or an empty string
-         *         when the documentation element contains no direct text
-         */
         public String getDocumentation() {
             return documentation;
         }
@@ -524,6 +518,12 @@ public final class XSDMetadataParser {
             return defaultValue;
         }
         
+        /**
+         * Returns the documentation extracted from the attribute's first XSD documentation annotation.
+         *
+         * @return trimmed documentation text, {@code null} when no documentation was found, or an empty string
+         *         when the documentation element contains no direct text
+         */
         public String getDocumentation() {
             return documentation;
         }
