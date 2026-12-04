@@ -167,11 +167,27 @@ public class HttpServiceOperationLifecycleTest {
             } catch (HttpServiceException expected) {
                 assertTrue(expected.getCause() != null,
                     "The client failure should retain the transport-level cause");
+                assertEquals(expected.getEffectDisposition(), HttpServiceException.EffectDisposition.UNKNOWN,
+                    "A lost response cannot establish whether the committed POST effect occurred");
+                assertEquals(expected.getResponseStatusCode(), null,
+                    "No response status is available when the server closes without a response");
             }
 
             assertEquals(committedPostEffects.get(), 1,
                 "The server-side effect was committed even though the client received no response");
         }
+    }
+
+    @Test
+    public void responseStatusMapsToConservativeEffectDisposition() {
+        assertEquals(HttpServiceImpl.classifyResponseStatus(200),
+            HttpServiceException.EffectDisposition.CONFIRMED);
+        assertEquals(HttpServiceImpl.classifyResponseStatus(202),
+            HttpServiceException.EffectDisposition.IN_PROGRESS);
+        assertEquals(HttpServiceImpl.classifyResponseStatus(503),
+            HttpServiceException.EffectDisposition.FAILED);
+        assertEquals(HttpServiceImpl.classifyResponseStatus(302),
+            HttpServiceException.EffectDisposition.UNKNOWN);
     }
 
     @Test
