@@ -879,15 +879,15 @@ public class HttpPlugin extends AbstractPlugin {
     public static class HttpPluginConfigurationSchema implements org.webharvest.plugin.PluginConfigurationSchema {
 
         private org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition attributeDefinition(
-                String name,
-                org.webharvest.plugin.PluginConfigurationSchema.AttributeType type,
-                boolean required,
-                String defaultValue,
-                String description,
-                String[] allowedValues,
-                Number minValue,
-                Number maxValue,
-                String pattern) {
+                final String name,
+                final org.webharvest.plugin.PluginConfigurationSchema.AttributeType type,
+                final boolean required,
+                final String defaultValue,
+                final String description,
+                final String[] allowedValues,
+                final Number minValue,
+                final Number maxValue,
+                final String pattern) {
             return new org.webharvest.plugin.PluginConfigurationSchema.AttributeDefinition() {
                 @Override
                 public String getName() { return name; }
