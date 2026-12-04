@@ -482,18 +482,31 @@ public class FtpPlugin extends AbstractPlugin {
             byte[] fileData = bodyContent.getBytes("UTF-8");
             ByteArrayInputStream stream = new ByteArrayInputStream(fileData);
             
+            transferStarted = true;
             boolean success = ftpClient.storeFile(remotePath, stream);
             stream.close();
-            
+
             if (!success) {
-                throw new PluginException("Cannot store file \"" + remotePath + "\" to FTP server");
+                transferFailed = true;
+                throw new FtpPluginException("Cannot store file \"" + remotePath + "\" to FTP server",
+                    FtpPluginException.TransferDisposition.FAILED, null);
             }
-            
+
+            transferConfirmed = true;
             return EmptyVariable.INSTANCE;
-            
+
+        } catch (InterruptedException interrupted) {
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                transferStarted, transferConfirmed, transferFailed);
+            interrupted.addSuppressed(new FtpPluginException(
+                "FTP PUT transfer disposition: " + disposition, disposition, interrupted));
+            Thread.currentThread().interrupt();
+            throw interrupted;
         } catch (IOException e) {
             LOGGER.error("FTP PUT operation failed", e);
-            throw new PluginException("FTP PUT operation failed: " + e.getMessage(), e);
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                transferStarted, transferConfirmed, transferFailed);
+            throw new FtpPluginException("FTP PUT operation failed: " + e.getMessage(), disposition, e);
         }
     }
 
