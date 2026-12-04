@@ -442,7 +442,7 @@ public class FtpPlugin extends AbstractPlugin {
      * Preserves FTP effect evidence when a transport exception wraps cancellation.
      *
      * @param failure provider or transport failure
-     * @param disposition best-known outcome of the remote upload
+     * @param disposition best-known outcome of the remote mutation
      * @throws InterruptedException when cancellation is present in the cause chain or thread state
      */
     static void rethrowControlFlowWithDisposition(final Throwable failure,
@@ -671,10 +671,6 @@ public class FtpPlugin extends AbstractPlugin {
             return template; // Return original if evaluation fails
         }
     }
-    /**
-     * Tracks remote-effect state for container FTP mutations across
-     * command dispatch, server acknowledgement and resource teardown.
-     */
     private static boolean isMutatingAction(String action) {
         return "put".equalsIgnoreCase(action)
             || "mkdir".equalsIgnoreCase(action)
@@ -686,24 +682,28 @@ public class FtpPlugin extends AbstractPlugin {
         return "FTP " + action.toUpperCase(Locale.ROOT) + " disposition: " + disposition;
     }
 
-    private static final class FtpMutationState {
+    /**
+     * Tracks remote-effect state for container FTP mutations across command
+     * dispatch, server acknowledgement and resource teardown.
+     */
+    static final class FtpMutationState {
         private boolean started;
         private boolean confirmed;
         private boolean failed;
 
-        private void markStarted() {
+        void markStarted() {
             started = true;
         }
 
-        private void markConfirmed() {
+        void markConfirmed() {
             confirmed = true;
         }
 
-        private void markFailed() {
+        void markFailed() {
             failed = true;
         }
 
-        private ExternalEffectDisposition getDisposition() {
+        ExternalEffectDisposition getDisposition() {
             return FtpPluginException.externalDisposition(started, confirmed, failed);
         }
     }
