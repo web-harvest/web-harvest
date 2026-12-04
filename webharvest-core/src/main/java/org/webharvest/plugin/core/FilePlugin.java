@@ -2052,6 +2052,7 @@ public class FilePlugin extends AbstractPlugin {
      * reports an I/O failure after bytes have been written.
      *
      * @throws InterruptedException if cancellation is observed before publishing a replacement
+     *         or while an in-place append is in progress
      */
     static void writeFileContent(Path target, byte[] content, boolean append)
             throws IOException, InterruptedException {
