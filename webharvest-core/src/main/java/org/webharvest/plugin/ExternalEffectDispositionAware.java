@@ -37,9 +37,10 @@ package org.webharvest.plugin;
  * Identifies an exception that exposes the best-known outcome of an external
  * side-effecting operation.
  *
- * <p>Implementations must return a non-null disposition whenever they
- * implement this interface. Exceptions unrelated to an external side effect
- * should not implement this interface.</p>
+ * <p>Implementations return {@code null} when the exception does not describe
+ * a side-effecting operation or no disposition was recorded (for example,
+ * when a legacy constructor is used). A concrete disposition is preferable
+ * whenever the adapter can establish one.</p>
  *
  * @author Web-Harvest Team
  */
@@ -48,7 +49,7 @@ public interface ExternalEffectDispositionAware {
     /**
      * Returns the best-known outcome observed by the adapter.
      *
-     * @return the external effect disposition; never {@code null}
+     * @return the external effect disposition, or {@code null} when none is available
      */
     ExternalEffectDisposition getExternalEffectDisposition();
 }
