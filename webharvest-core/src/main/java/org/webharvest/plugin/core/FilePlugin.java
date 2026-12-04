@@ -2007,6 +2007,25 @@ public class FilePlugin extends AbstractPlugin {
     }
 
     /**
+     * Converts an interrupted filesystem provider call into the plugin's cancellation
+     * signal while retaining the uncertainty of an in-place append.
+     *
+     * @param failure provider I/O failure
+     * @param message cancellation context
+     * @return interruption when the provider failure represents cancellation, otherwise {@code null}
+     */
+    private static InterruptedException interruptionFromFileFailure(IOException failure, String message) {
+        if (!(failure instanceof java.io.InterruptedIOException) && !Thread.currentThread().isInterrupted()) {
+            return null;
+        }
+        InterruptedException interrupted = new InterruptedException(message);
+        interrupted.initCause(failure);
+        addFileDispositionEvidence(interrupted, ExternalEffectDisposition.UNKNOWN);
+        Thread.currentThread().interrupt();
+        return interrupted;
+    }
+
+    /**
      * Plugin-facing file failure carrying the best-known effect state. Kept private
      * so the existing FileException API and serialized form remain unchanged.
      */
@@ -2087,6 +2106,11 @@ public class FilePlugin extends AbstractPlugin {
             try {
                 opened = appendOutputFactory.open(absoluteTarget);
             } catch (IOException openFailure) {
+                InterruptedException interruption = interruptionFromFileFailure(openFailure,
+                        "File append interrupted while opening the target");
+                if (interruption != null) {
+                    throw interruption;
+                }
                 // Opening in APPEND mode may create the target before the provider
                 // reports a failure, so the resulting target state is inconclusive.
                 throw new FileWriteIOException("Failed to open file for append: " + target,
@@ -2099,14 +2123,10 @@ public class FilePlugin extends AbstractPlugin {
                     output.write(content);
                     writeCompleted = true;
                 } catch (IOException writeFailure) {
-                    if (writeFailure instanceof java.io.InterruptedIOException
-                            || Thread.currentThread().isInterrupted()) {
-                        InterruptedException interrupted = new InterruptedException(
-                                "File append interrupted after opening the target");
-                        interrupted.initCause(writeFailure);
-                        addFileDispositionEvidence(interrupted, ExternalEffectDisposition.UNKNOWN);
-                        Thread.currentThread().interrupt();
-                        throw interrupted;
+                    InterruptedException interruption = interruptionFromFileFailure(writeFailure,
+                            "File append interrupted after opening the target");
+                    if (interruption != null) {
+                        throw interruption;
                     }
                     throw new FileWriteIOException("Failed while appending to file: " + target,
                             ExternalEffectDisposition.FAILED, writeFailure);
@@ -2114,6 +2134,11 @@ public class FilePlugin extends AbstractPlugin {
             } catch (FileWriteIOException writeFailure) {
                 throw writeFailure;
             } catch (IOException closeFailure) {
+                InterruptedException interruption = interruptionFromFileFailure(closeFailure,
+                        "File append interrupted while closing the target");
+                if (interruption != null) {
+                    throw interruption;
+                }
                 throw new FileWriteIOException("Failed to close appended file: " + target,
                         writeCompleted ? ExternalEffectDisposition.UNKNOWN : ExternalEffectDisposition.FAILED,
                         closeFailure);
