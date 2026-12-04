@@ -216,7 +216,7 @@ public class SleepPlugin extends AbstractPlugin {
                 */
         @Override
         public String getDescription() {
-            return "Pauses scraper execution for a specified time period. Essential for rate limiting, respecting robots.txt crawl delays, waiting for dynamic content, retry backoff strategies, and avoiding server overload. Supports variable interpolation in duration.";
+            return "Pauses scraper execution for a configured duration. Can provide a workflow-level delay for a policy determined by the hosting application, dynamic-content waits, and manually configured retry backoff. Does not read robots.txt or enforce crawl policies.";
         }
 
         /**
@@ -405,7 +405,7 @@ public class SleepPlugin extends AbstractPlugin {
                 */
         @Override
         public String getTooltip() {
-            return "Pauses scraper execution for a specified time period. Essential for rate limiting, respecting robots.txt crawl delays, waiting for dynamic content, retry backoff strategies, and avoiding server overload.";
+            return "Pauses scraper execution for a configured duration. Can provide a workflow-level delay for a policy determined by the hosting application, dynamic-content waits, and manually configured retry backoff. Does not read robots.txt or enforce crawl policies.";
         }
         
         /**
@@ -429,7 +429,7 @@ public class SleepPlugin extends AbstractPlugin {
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "Sleep Plugin",
-                "Pauses scraper execution for a specified time period. Essential for rate limiting and respecting crawl delays.",
+                "Pauses scraper execution for a configured duration. Can provide a workflow-level delay for a policy determined by the hosting application, dynamic-content waits, and manually configured retry backoff. Does not read robots.txt or enforce crawl policies.",
                 new String[]{"Tab", "Enter", "Escape"}
             );
         }
