@@ -335,7 +335,7 @@ public class FtpPutPlugin extends AbstractPlugin {
             FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
                 transferStarted, transferConfirmed, transferFailed);
             interrupted.addSuppressed(new FtpPluginException(
-                "FTP PUT transfer disposition: " + disposition, disposition, interrupted));
+                "FTP PUT transfer disposition: " + disposition, disposition, null));
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (IOException e) {
