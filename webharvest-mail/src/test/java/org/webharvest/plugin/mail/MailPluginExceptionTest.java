@@ -1,6 +1,7 @@
 package org.webharvest.plugin.mail;
 
 import org.testng.annotations.Test;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.exceptions.PluginException;
 
 import static org.testng.Assert.*;
@@ -71,6 +72,41 @@ public class MailPluginExceptionTest {
         assertTrue(exception instanceof Exception);
         assertTrue(exception instanceof Throwable);
     }
+
+    @Test
+    public void sharedDispositionFactoryPreservesLegacyAccessor() {
+        RuntimeException cause = new RuntimeException("SMTP reply lost");
+        MailPluginException exception = MailPluginException.withDisposition(
+            "SMTP delivery outcome is unknown", ExternalEffectDisposition.UNKNOWN, cause);
+
+        assertEquals(exception.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
+        assertEquals(exception.getDeliveryDisposition(), MailPluginException.DeliveryDisposition.UNKNOWN);
+        assertSame(exception.getCause(), cause);
+    }
+
+    @Test
+    public void legacyDispositionConstructorMapsToSharedContract() {
+        MailPluginException exception = new MailPluginException(
+            "SMTP delivery outcome is unknown", MailPluginException.DeliveryDisposition.UNKNOWN, null);
+
+        assertEquals(exception.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
+        assertEquals(exception.getDeliveryDisposition(), MailPluginException.DeliveryDisposition.UNKNOWN);
+    }
+
+    @Test
+    public void legacyConstructorsRemainWithoutDisposition() {
+        assertNull(new MailPluginException("SMTP setup failed").getExternalEffectDisposition());
+        assertNull(new MailPluginException("SMTP setup failed").getDeliveryDisposition());
+        assertNull(new MailPluginException(new RuntimeException("SMTP setup failed"))
+            .getExternalEffectDisposition());
+    }
+
+    @Test
+    public void serialVersionUidRemainsCompatibleWithLegacyExceptionForm() {
+        assertEquals(java.io.ObjectStreamClass.lookup(MailPluginException.class).getSerialVersionUID(),
+            -8718915210210195420L);
+    }
+
 }
 
 
