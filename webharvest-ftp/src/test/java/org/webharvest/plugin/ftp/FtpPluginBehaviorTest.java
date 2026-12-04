@@ -60,6 +60,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.variables.ListVariable;
@@ -138,6 +139,8 @@ public class FtpPluginBehaviorTest {
             assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
             assertEquals(((FtpPluginException) actual.getSuppressed()[0]).getTransferDisposition(),
                 FtpPluginException.TransferDisposition.NOT_STARTED);
+            assertEquals(((FtpPluginException) actual.getSuppressed()[0]).getExternalEffectDisposition(),
+                ExternalEffectDisposition.NOT_STARTED);
             assertNull(actual.getSuppressed()[0].getCause(),
                 "Suppressed disposition evidence must not create a circular cause reference");
         } finally {
@@ -174,7 +177,7 @@ public class FtpPluginBehaviorTest {
 
         try {
             FtpPlugin.rethrowControlFlowWithDisposition(
-                    transportFailure, FtpPluginException.TransferDisposition.UNKNOWN);
+                    transportFailure, ExternalEffectDisposition.UNKNOWN);
             fail("Expected the wrapped interruption to propagate");
         } catch (InterruptedException actual) {
             assertTrue(actual == original, "The original interruption must be preserved");
@@ -183,6 +186,7 @@ public class FtpPluginBehaviorTest {
             assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
             FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
             assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+            assertEquals(evidence.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
             assertNull(evidence.getCause(), "Disposition evidence must not create a circular cause reference");
         } finally {
             Thread.interrupted();
@@ -195,13 +199,14 @@ public class FtpPluginBehaviorTest {
         try {
             FtpPlugin.rethrowControlFlowWithDisposition(
                     new java.io.IOException("FTP data socket closed"),
-                    FtpPluginException.TransferDisposition.UNKNOWN);
+                    ExternalEffectDisposition.UNKNOWN);
             fail("Expected the thread interruption to propagate");
         } catch (InterruptedException actual) {
             assertTrue(actual.getMessage().contains("FTP operation interrupted"));
             assertEquals(actual.getSuppressed().length, 1);
             FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
             assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+            assertEquals(evidence.getExternalEffectDisposition(), ExternalEffectDisposition.UNKNOWN);
         } finally {
             Thread.interrupted();
         }
