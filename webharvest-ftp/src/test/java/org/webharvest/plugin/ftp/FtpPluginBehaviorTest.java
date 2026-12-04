@@ -168,6 +168,46 @@ public class FtpPluginBehaviorTest {
     }
 
     @Test
+    public void preservesDispositionWhenIOExceptionWrapsInterruption() throws Exception {
+        InterruptedException original = new InterruptedException("socket worker interrupted");
+        java.io.IOException transportFailure = new java.io.IOException("FTP data socket closed", original);
+
+        try {
+            FtpPlugin.rethrowControlFlowWithDisposition(
+                    transportFailure, FtpPluginException.TransferDisposition.UNKNOWN);
+            fail("Expected the wrapped interruption to propagate");
+        } catch (InterruptedException actual) {
+            assertTrue(actual == original, "The original interruption must be preserved");
+            assertTrue(Thread.currentThread().isInterrupted(), "The interrupt flag must be restored");
+            assertEquals(actual.getSuppressed().length, 1);
+            assertTrue(actual.getSuppressed()[0] instanceof FtpPluginException);
+            FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
+            assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+            assertNull(evidence.getCause(), "Disposition evidence must not create a circular cause reference");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    public void preservesDispositionWhenOnlyThreadInterruptFlagIsSet() throws Exception {
+        Thread.currentThread().interrupt();
+        try {
+            FtpPlugin.rethrowControlFlowWithDisposition(
+                    new java.io.IOException("FTP data socket closed"),
+                    FtpPluginException.TransferDisposition.UNKNOWN);
+            fail("Expected the thread interruption to propagate");
+        } catch (InterruptedException actual) {
+            assertTrue(actual.getMessage().contains("FTP operation interrupted"));
+            assertEquals(actual.getSuppressed().length, 1);
+            FtpPluginException evidence = (FtpPluginException) actual.getSuppressed()[0];
+            assertEquals(evidence.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     public void containerListReturnsRemoteNames() throws Exception {
         Variable result = executeContainer("list", "/data", PASSWORD, true, null);
 
