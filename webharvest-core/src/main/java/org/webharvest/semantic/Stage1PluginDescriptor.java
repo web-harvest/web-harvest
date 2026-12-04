@@ -15,11 +15,16 @@ import org.webharvest.plugin.metadata.PluginDescriptor;
  * schema snapshot needed by later validation (Agent B2).
  *
  * <p>When {@code extensions.schema} is absent, {@link #hasReliableSchema()} is
- * {@code false} and body/root flags are unknown ({@link Optional#empty()}); lists
- * are empty rather than invented.
+ * {@code false}. Schema-derived attribute and required-sub-element lists are empty,
+ * and {@link #getAllowsBody()} is empty rather than inferred. Catalog semantics may
+ * still supply root-placement, allowed-child and required-parent information.
  *
- * <p>Sub-element and parent names are local names as declared in the catalog schema
- * (namespace-unaware as stored today).
+ * <p>Sub-element and parent names in the legacy string lists are local names as
+ * declared by the catalog (namespace-unaware as stored today). The separate
+ * {@link QualifiedName} lists retain namespace-qualified identities when explicitly
+ * supplied.
+ *
+ * @see PluginDescriptor
  */
 public final class Stage1PluginDescriptor {
     private final String id;
@@ -75,8 +80,15 @@ public final class Stage1PluginDescriptor {
     /**
      * Builds a Stage-1 view from a catalog {@link PluginDescriptor}.
      *
-     * <p>Namespace comes from {@code extensions.namespace}; structural fields from
-     * {@code extensions.schema} when present.
+     * <p>Namespace comes from {@code extensions.namespace} when it is a string;
+     * otherwise the empty namespace is used. Structural fields are read from
+     * {@code extensions.schema} when it is a map. Catalog semantics are applied
+     * independently, including root-placement and child-policy information.
+     *
+     * @param catalog source catalog descriptor; must not be {@code null}
+     * @return immutable Stage-1 descriptor snapshot
+     * @throws NullPointerException if {@code catalog} is {@code null}, or required
+     *         descriptor identity fields are absent
      */
     @SuppressWarnings("unchecked")
     public static Stage1PluginDescriptor fromCatalog(PluginDescriptor catalog) {
@@ -164,22 +176,48 @@ public final class Stage1PluginDescriptor {
         }
     }
 
+    /**
+     * Creates a builder with the default Stage-1 descriptor values.
+     *
+     * @return a new mutable builder
+     */
     public static Builder builder() {
         return new Builder();
     }
 
+    /**
+     * Returns the catalog descriptor identifier.
+     *
+     * @return stable plugin descriptor identifier
+     */
     public String getId() {
         return id;
     }
 
+    /**
+     * Returns the namespace URI projected from {@code extensions.namespace}.
+     *
+     * @return namespace URI, or the empty string when the catalog value is absent
+     *         or is not a string
+     */
     public String getNamespaceUri() {
         return namespaceUri;
     }
 
+    /**
+     * Returns the XML element local name from the catalog descriptor.
+     *
+     * @return element local name
+     */
     public String getLocalName() {
         return localName;
     }
 
+    /**
+     * Returns the fully qualified implementation class name from the catalog.
+     *
+     * @return implementation class name
+     */
     public String getClassName() {
         return className;
     }
@@ -189,10 +227,20 @@ public final class Stage1PluginDescriptor {
         return reliableSchema;
     }
 
+    /**
+     * Returns the schema-declared required attribute names.
+     *
+     * @return immutable required-attribute list; empty when no schema data supplied it
+     */
     public List<String> getRequiredAttributes() {
         return requiredAttributes;
     }
 
+    /**
+     * Returns the schema-declared optional attribute names.
+     *
+     * @return immutable optional-attribute list; empty when no schema data supplied it
+     */
     public List<String> getOptionalAttributes() {
         return optionalAttributes;
     }
@@ -211,6 +259,11 @@ public final class Stage1PluginDescriptor {
         return Collections.unmodifiableSet(names);
     }
 
+    /**
+     * Returns the attribute constraints parsed from the catalog schema.
+     *
+     * @return immutable attribute-definition list
+     */
     public List<AttributeDefinition> getAttributeDefinitions() {
         return attributeDefinitions;
     }
@@ -240,15 +293,54 @@ public final class Stage1PluginDescriptor {
         return requiredParents;
     }
 
-    /** Exact namespace-qualified child identities; legacy local-name edges are kept separately. */
+    /**
+     * Returns explicitly supplied namespace-qualified allowed child identities.
+     *
+     * <p>These are separate from {@link #getAllowedSubElements()}, which contains
+     * legacy namespace-unaware local names. Catalog projection does not promote
+     * those local names into qualified identities.
+     *
+     * @return immutable allowed-child name list
+     */
     public List<QualifiedName> getAllowedChildNames() { return allowedChildNames; }
+
+    /**
+     * Returns explicitly supplied namespace-qualified required child identities.
+     *
+     * @return immutable required-child name list
+     */
     public List<QualifiedName> getRequiredChildNames() { return requiredChildNames; }
+
+    /**
+     * Returns explicitly supplied namespace-qualified required parent identities.
+     *
+     * @return immutable required-parent name list
+     */
     public List<QualifiedName> getRequiredParentNames() { return requiredParentNames; }
 
+    /**
+     * Returns the structural child policy selected from schema and catalog metadata.
+     *
+     * @return child policy; {@link ChildPolicy#UNKNOWN} when no authoritative policy exists
+     */
     public ChildPolicy getChildPolicy() { return childPolicy; }
 
+    /**
+     * Returns the provenance used to justify the selected child policy.
+     *
+     * @return child-policy provenance
+     */
     public ChildPolicyProvenance getChildPolicyProvenance() { return childPolicyProvenance; }
 
+    /**
+     * Compares descriptor identity.
+     *
+     * <p>Identity consists only of id, namespace URI, local name and implementation
+     * class name; schema and semantic metadata do not participate.
+     *
+     * @param other object to compare
+     * @return {@code true} when the descriptor identity fields are equal
+     */
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof Stage1PluginDescriptor)) {
@@ -261,11 +353,21 @@ public final class Stage1PluginDescriptor {
                 && className.equals(that.className);
     }
 
+    /**
+     * Returns the hash code for the descriptor identity fields.
+     *
+     * @return hash code consistent with {@link #equals(Object)}
+     */
     @Override
     public int hashCode() {
         return Objects.hash(id, namespaceUri, localName, className);
     }
 
+    /**
+     * Returns a compact identifier containing the plugin id and expanded element name.
+     *
+     * @return descriptor identifier in {@code id[{namespaceUri}localName]} form
+     */
     @Override
     public String toString() {
         return id + "[" + "{" + namespaceUri + "}" + localName + "]";
@@ -294,7 +396,12 @@ public final class Stage1PluginDescriptor {
         return Boolean.parseBoolean(String.valueOf(value));
     }
 
-    /** Immutable attribute constraint snapshot from catalog schema extensions. */
+    /**
+     * Immutable attribute constraint snapshot parsed from catalog schema extensions.
+     *
+     * <p>Absent type names default to {@code STRING}; absent allowed values become an
+     * empty list. Numeric bounds and patterns remain optional.
+     */
     public static final class AttributeDefinition {
         private final String name;
         private final String typeName;
@@ -304,6 +411,18 @@ public final class Stage1PluginDescriptor {
         private final Number maxValue;
         private final String pattern;
 
+        /**
+         * Creates an immutable attribute-definition snapshot.
+         *
+         * @param name attribute name; must not be {@code null}
+         * @param typeName declared type name, defaulting to {@code STRING} when {@code null}
+         * @param required whether the attribute is required
+         * @param allowedValues allowed values, copied; {@code null} becomes an empty list
+         * @param minValue optional inclusive minimum value
+         * @param maxValue optional inclusive maximum value
+         * @param pattern optional validation pattern; an empty pattern is retained as supplied
+         * @throws NullPointerException if {@code name} is {@code null}
+         */
         public AttributeDefinition(String name, String typeName, boolean required,
                 List<String> allowedValues, Number minValue, Number maxValue, String pattern) {
             this.name = Objects.requireNonNull(name, "name");
@@ -345,35 +464,78 @@ public final class Stage1PluginDescriptor {
             }
         }
 
+        /**
+         * Returns the attribute name.
+         *
+         * @return attribute name
+         */
         public String getName() {
             return name;
         }
 
+        /**
+         * Returns the declared attribute type name.
+         *
+         * @return type name, defaulting to {@code STRING} when none was supplied
+         */
         public String getTypeName() {
             return typeName;
         }
 
+        /**
+         * Reports whether the attribute is required.
+         *
+         * @return {@code true} when required
+         */
         public boolean isRequired() {
             return required;
         }
 
+        /**
+         * Returns the enumerated values accepted by this attribute definition.
+         *
+         * @return immutable allowed-value list, empty when unrestricted or unspecified
+         */
         public List<String> getAllowedValues() {
             return allowedValues;
         }
 
+        /**
+         * Returns the optional minimum numeric constraint.
+         *
+         * @return minimum value, or empty when no valid minimum was supplied
+         */
         public Optional<Number> getMinValue() {
             return Optional.ofNullable(minValue);
         }
 
+        /**
+         * Returns the optional maximum numeric constraint.
+         *
+         * @return maximum value, or empty when no valid maximum was supplied
+         */
         public Optional<Number> getMaxValue() {
             return Optional.ofNullable(maxValue);
         }
 
+        /**
+         * Returns the optional validation pattern.
+         *
+         * @return pattern, or empty when no non-empty pattern was supplied
+         */
         public Optional<String> getPattern() {
             return Optional.ofNullable(pattern);
         }
     }
 
+    /**
+     * Mutable builder for an immutable {@link Stage1PluginDescriptor}.
+     *
+     * <p>Unset collections default to empty, namespace defaults to the empty string,
+     * optional flags default to empty, and child policy defaults to
+     * {@link ChildPolicy#UNKNOWN} with {@link ChildPolicyProvenance#MISSING_METADATA}.
+     * Validation of policy/provenance combinations occurs when {@link #build()} is called.
+     */
     public static final class Builder {
         private String id;
         private String namespaceUri = "";
@@ -397,46 +559,104 @@ public final class Stage1PluginDescriptor {
         private Builder() {
         }
 
+        /**
+         * Sets the catalog descriptor identifier.
+         *
+         * @param id stable descriptor identifier
+         * @return this builder
+         */
         public Builder id(String id) {
             this.id = id;
             return this;
         }
 
+        /**
+         * Sets the element namespace URI; {@code null} is normalized to the empty string.
+         *
+         * @param namespaceUri namespace URI
+         * @return this builder
+         */
         public Builder namespaceUri(String namespaceUri) {
             this.namespaceUri = namespaceUri;
             return this;
         }
 
+        /**
+         * Sets the XML element local name.
+         *
+         * @param localName element local name; required when building
+         * @return this builder
+         */
         public Builder localName(String localName) {
             this.localName = localName;
             return this;
         }
 
+        /**
+         * Sets the fully qualified implementation class name.
+         *
+         * @param className implementation class name; required when building
+         * @return this builder
+         */
         public Builder className(String className) {
             this.className = className;
             return this;
         }
 
+        /**
+         * Sets whether the catalog supplied a reliable schema extension.
+         *
+         * @param reliableSchema {@code true} when schema metadata is authoritative
+         * @return this builder
+         */
         public Builder reliableSchema(boolean reliableSchema) {
             this.reliableSchema = reliableSchema;
             return this;
         }
 
+        /**
+         * Sets required attribute names; {@code null} is normalized to an empty list.
+         *
+         * @param requiredAttributes required attribute names
+         * @return this builder
+         */
         public Builder requiredAttributes(List<String> requiredAttributes) {
             this.requiredAttributes = requiredAttributes == null ? List.of() : requiredAttributes;
             return this;
         }
 
+        /**
+         * Sets optional attribute names; {@code null} is normalized to an empty list.
+         *
+         * @param optionalAttributes optional attribute names
+         * @return this builder
+         */
         public Builder optionalAttributes(List<String> optionalAttributes) {
             this.optionalAttributes = optionalAttributes == null ? List.of() : optionalAttributes;
             return this;
         }
 
+        /**
+         * Sets parsed attribute definitions; {@code null} is normalized to an empty list.
+         *
+         * @param attributeDefinitions attribute constraint snapshots
+         * @return this builder
+         */
         public Builder attributeDefinitions(List<AttributeDefinition> attributeDefinitions) {
             this.attributeDefinitions = attributeDefinitions == null ? List.of() : attributeDefinitions;
             return this;
         }
 
+        /**
+         * Sets legacy namespace-unaware allowed child local names.
+         *
+         * <p>When this list is non-empty and no child policy has been selected,
+         * the builder selects {@link ChildPolicy#ALLOW_LIST} with
+         * {@link ChildPolicyProvenance#SCHEMA_ALLOW_LIST}.
+         *
+         * @param allowedSubElements allowed child local names
+         * @return this builder
+         */
         public Builder allowedSubElements(List<String> allowedSubElements) {
             this.allowedSubElements = allowedSubElements == null ? List.of() : allowedSubElements;
             if (!this.allowedSubElements.isEmpty()
@@ -448,47 +668,108 @@ public final class Stage1PluginDescriptor {
             return this;
         }
 
+        /**
+         * Sets legacy namespace-unaware required child local names.
+         *
+         * @param requiredSubElements required child local names
+         * @return this builder
+         */
         public Builder requiredSubElements(List<String> requiredSubElements) {
             this.requiredSubElements = requiredSubElements == null ? List.of() : requiredSubElements;
             return this;
         }
 
+        /**
+         * Sets whether the plugin schema permits body content.
+         *
+         * @param allowsBody body-content flag; {@code null} represents unknown
+         * @return this builder
+         */
         public Builder allowsBody(Boolean allowsBody) {
             this.allowsBody = allowsBody == null ? Optional.empty() : Optional.of(allowsBody);
             return this;
         }
 
+        /**
+         * Sets whether catalog semantics or schema permit this plugin at the root.
+         *
+         * @param canAppearAtRoot root-placement flag; {@code null} represents unknown
+         * @return this builder
+         */
         public Builder canAppearAtRoot(Boolean canAppearAtRoot) {
             this.canAppearAtRoot = canAppearAtRoot == null ? Optional.empty() : Optional.of(canAppearAtRoot);
             return this;
         }
 
+        /**
+         * Sets legacy namespace-unaware required parent local names.
+         *
+         * @param requiredParents required parent local names
+         * @return this builder
+         */
         public Builder requiredParents(List<String> requiredParents) {
             this.requiredParents = requiredParents == null ? List.of() : requiredParents;
             return this;
         }
 
+        /**
+         * Sets namespace-qualified allowed child identities.
+         *
+         * @param names exact allowed child names; {@code null} becomes empty
+         * @return this builder
+         */
         public Builder allowedChildNames(List<QualifiedName> names) {
             this.allowedChildNames = names == null ? List.of() : List.copyOf(names);
             return this;
         }
 
+        /**
+         * Sets namespace-qualified required child identities.
+         *
+         * @param names exact required child names; {@code null} becomes empty
+         * @return this builder
+         */
         public Builder requiredChildNames(List<QualifiedName> names) {
             this.requiredChildNames = names == null ? List.of() : List.copyOf(names);
             return this;
         }
 
+        /**
+         * Sets namespace-qualified required parent identities.
+         *
+         * @param names exact required parent names; {@code null} becomes empty
+         * @return this builder
+         */
         public Builder requiredParentNames(List<QualifiedName> names) {
             this.requiredParentNames = names == null ? List.of() : List.copyOf(names);
             return this;
         }
 
+        /**
+         * Sets the child policy and the metadata provenance that justifies it.
+         *
+         * <p>The descriptor constructor rejects {@code ANY_CHILD} unless provenance
+         * is {@code EXPLICIT_VISUAL_METADATA}, and rejects {@code FORBID_CHILDREN}
+         * unless provenance is {@code EXPLICIT_CLOSED_POLICY}.
+         *
+         * @param policy structural child policy
+         * @param provenance source of authority for the policy
+         * @return this builder
+         * @throws NullPointerException if either argument is {@code null}
+         */
         public Builder childPolicy(ChildPolicy policy, ChildPolicyProvenance provenance) {
             this.childPolicy = Objects.requireNonNull(policy, "policy");
             this.childPolicyProvenance = Objects.requireNonNull(provenance, "provenance");
             return this;
         }
 
+        /**
+         * Builds and validates an immutable descriptor snapshot.
+         *
+         * @return immutable Stage-1 descriptor
+         * @throws NullPointerException if required identity fields or policy values are missing
+         * @throws IllegalArgumentException if the child policy/provenance combination is invalid
+         */
         public Stage1PluginDescriptor build() {
             return new Stage1PluginDescriptor(this);
         }
