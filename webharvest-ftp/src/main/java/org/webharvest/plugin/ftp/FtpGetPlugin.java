@@ -272,7 +272,7 @@ public class FtpGetPlugin extends AbstractPlugin {
      *
      * @param context execution context providing the FTP resource and charset
      * @return downloaded file contents as a node variable
-     * @throws InterruptedException if evaluating the body for a missing remote path is interrupted
+     * @throws InterruptedException if body evaluation or the FTP operation is interrupted or cancelled
      * @throws RuntimeException if FTP connection, authentication or file download fails
      */
     @Override
