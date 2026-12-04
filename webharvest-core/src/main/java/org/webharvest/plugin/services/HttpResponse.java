@@ -106,7 +106,7 @@ public interface HttpResponse {
      * @return header values, or an empty list when the header is absent
      * @since 2.3.1
      */
-    default List<String> getHeaderValues(String name) {
+    default List<String> getHeaderValues(final String name) {
         String value = getHeader(name);
         return value == null ? List.of() : List.of(value);
     }
