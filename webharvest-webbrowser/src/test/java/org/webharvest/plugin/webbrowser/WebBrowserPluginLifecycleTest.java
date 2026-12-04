@@ -39,6 +39,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.*;
@@ -240,13 +241,16 @@ public class WebBrowserPluginLifecycleTest {
         session.markRunning(managedContext);
 
         ExecutorService worker = Executors.newSingleThreadExecutor();
+        AtomicReference<Thread> workerThread = new AtomicReference<>();
         try {
             execute(managedContext, "load", "effect", baseUrl + "/page", true, 0, null);
-            Future<Variable> execution = worker.submit(() -> execute(
-                managedContext, "execute-script", "effect", null, true, 30_000,
+            Future<Variable> execution = worker.submit(() -> {
+                workerThread.set(Thread.currentThread());
+                return execute(managedContext, "execute-script", "effect", null, true, 30_000,
                 "var request = new XMLHttpRequest();"
                     + "request.open('POST', '" + baseUrl + "/effect', true);"
-                    + "request.send('committed-side-effect');"));
+                    + "request.send('committed-side-effect');");
+            });
 
             assertTrue(blockedBrowserRequestStarted.await(5, TimeUnit.SECONDS),
                 "The local server must observe the script's side-effect request before cancellation");
@@ -254,6 +258,9 @@ public class WebBrowserPluginLifecycleTest {
                 "The browser must dispatch exactly one side-effect request");
 
             resources.requestTermination();
+            Thread activeWorker = workerThread.get();
+            assertNotNull(activeWorker, "The browser execution worker must be observable for cancellation");
+            activeWorker.interrupt();
             try {
                 execution.get(5, TimeUnit.SECONDS);
                 fail("A script waiting on an in-flight side effect must not report successful completion");
