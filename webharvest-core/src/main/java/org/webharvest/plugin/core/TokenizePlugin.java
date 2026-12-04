@@ -421,6 +421,11 @@ public class TokenizePlugin extends AbstractPlugin {
      * Configuration schema for TokenizePlugin.
      */
     public static class TokenizePluginConfigurationSchema implements PluginConfigurationSchema {
+        /**
+         * Returns the delimiter, token-trimming and empty-token attribute definitions.
+         *
+         * @return the three optional tokenization attribute definitions
+         */
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[]{
