@@ -41,6 +41,22 @@ public class FtpPluginExceptionTest {
     }
 
     @Test
+    public void testConstructorWithTransferDisposition() {
+        RuntimeException cause = new RuntimeException("Remote completion reply lost");
+        FtpPluginException exception = new FtpPluginException(
+            "FTP PUT outcome is unknown", FtpPluginException.TransferDisposition.UNKNOWN, cause);
+
+        assertEquals(exception.getTransferDisposition(), FtpPluginException.TransferDisposition.UNKNOWN);
+        assertSame(exception.getCause(), cause);
+    }
+
+    @Test
+    public void testLegacyConstructorsHaveNoTransferDisposition() {
+        assertNull(new FtpPluginException("FTP failed").getTransferDisposition());
+        assertNull(new FtpPluginException(new RuntimeException("FTP failed")).getTransferDisposition());
+    }
+
+    @Test
     public void testConstructorWithNullMessage() {
         FtpPluginException exception = new FtpPluginException((String) null);
         
