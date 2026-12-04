@@ -176,7 +176,7 @@ public class PluginMetadataCatalogTest {
 
         List<?> definitions = (List<?>) schema.get("attributeDefinitions");
         assertNotNull(definitions);
-        assertEquals(definitions.size(), 3);
+        assertEquals(definitions.size(), 5);
 
         Map<?, ?> url = findAttribute(definitions, "url");
         assertEquals(url.get("type"), "URL");
@@ -188,15 +188,27 @@ public class PluginMetadataCatalogTest {
         assertEquals(method.get("type"), "ENUM");
         assertEquals(method.get("required"), Boolean.FALSE);
         assertEquals(method.get("defaultValue"), "GET");
-        assertTrue(((List<?>) method.get("allowedValues")).containsAll(List.of("GET", "POST")));
+        assertTrue(((List<?>) method.get("allowedValues")).containsAll(
+                List.of("GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH", "TRACE")));
 
         Map<?, ?> body = findAttribute(definitions, "body");
         assertEquals(body.get("type"), "STRING");
         assertEquals(body.get("required"), Boolean.FALSE);
         assertEquals(body.get("description"), "Request body for POST requests");
 
+        Map<?, ?> timeout = findAttribute(definitions, "timeout");
+        assertEquals(timeout.get("type"), "LONG");
+        assertEquals(timeout.get("required"), Boolean.FALSE);
+        assertEquals(timeout.get("defaultValue"), "30000");
+        assertEquals(((Number) timeout.get("minValue")).longValue(), 1L);
+
+        Map<?, ?> responseVar = findAttribute(definitions, "response-var");
+        assertEquals(responseVar.get("type"), "STRING");
+        assertEquals(responseVar.get("required"), Boolean.FALSE);
+        assertTrue(((String) responseVar.get("description")).contains("response status and headers"));
+
         assertEquals(schema.get("requiredAttributes"), List.of("url"));
-        assertEquals(schema.get("optionalAttributes"), List.of("method", "body"));
+        assertEquals(schema.get("optionalAttributes"), List.of("method", "body", "timeout", "response-var"));
         assertEquals(schema.get("allowedSubElements"), List.of("http-header", "http-param"));
         assertEquals(schema.get("allowsBody"), Boolean.FALSE);
         assertEquals(schema.get("version"), "2.1.0-SNAPSHOT");
