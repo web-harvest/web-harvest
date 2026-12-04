@@ -132,8 +132,9 @@
             </div>
 
             <div class="note">
-                <strong>💡 Recommendation:</strong> Start with 2-second delays for unknown sites, then adjust based on
-                server response.
+                <strong>💡 Recommendation:</strong> There is no universally safe default delay. Follow the
+                source's published limits; where none are available, begin conservatively and monitor
+                responses, reducing or stopping traffic when the source signals a limit.
             </div>
         </div>
     </section>
@@ -178,7 +179,7 @@
             <div class="feature-card" style="background: #e8f5e9;">
                 <h3><i class="fas fa-check-circle" style="color: var(--lime);"></i> DO</h3>
                 <ul style="color: var(--gray-700); line-height: 1.8; margin-left: 1.5rem;">
-                    <li>Start with 2-3 second delays</li>
+                    <li>Choose request rates from documented source limits</li>
                     <li>Honor documented quotas and server-provided retry guidance</li>
                     <li>Review robots.txt and applicable source policies before crawling</li>
                     <li>Set proper User-Agent header</li>
