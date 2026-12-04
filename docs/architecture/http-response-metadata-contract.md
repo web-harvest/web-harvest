@@ -64,6 +64,14 @@ The body should not be duplicated in the metadata value. It remains the normal `
 
 The workflow-facing value must not expose the private `HttpResponseImpl` implementation directly. It should be a documented public contract with defensive copies and immutable collections.
 
+Response headers can contain sensitive values, including cookies and authentication challenges. Because the binding is explicitly opt-in:
+- the metadata object may make received headers available to the workflow, subject to the selected header-value contract;
+- the plugin must not automatically log or emit header values to metrics/events;
+- the metadata object's `toString()` must be a safe summary (for example status and media type), not a serialization of header values;
+- any diagnostics that include headers must redact sensitive fields such as `Set-Cookie`, `Set-Cookie2`, `WWW-Authenticate` and `Proxy-Authenticate`, plus any configured sensitive names.
+
+The acceptance suite should assert that a metadata object's string representation does not reveal a fixture cookie value.
+
 ### Variable scope and collision behavior
 
 The proposed binding uses the current execution scope, consistent with `DynamicScopeContext.setLocalVar` and the existing `<def>` semantics.
@@ -141,6 +149,7 @@ Use the existing loopback `HttpServer` test pattern. No public Internet dependen
 - 429 with Retry-After HTTP-date: raw header is visible; no automatic retry occurs.
 - 404 and 500: status and body are observable without changing current service-layer semantics.
 - Repeated response headers: all values are preserved if option 1 is selected; otherwise the V1 limitation is explicitly asserted.
+- Sensitive response header fixture: metadata can be read explicitly by the workflow, but automatic diagnostics and `toString()` do not disclose the cookie/authentication value.
 - Redirect: final response metadata is visible; no final-URI guarantee is made unless that capability is separately implemented.
 - Binary response: metadata is available and the original binary body result remains byte-for-byte unchanged.
 - Cancellation during an in-flight request: existing interruption and resource-ownership behavior remains intact.
