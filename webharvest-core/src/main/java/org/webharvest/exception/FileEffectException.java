@@ -39,8 +39,8 @@ import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.ExternalEffectDispositionAware;
 
 /**
- * Exception raised when writing file contents fails and the target effect can
- * be described by a shared external-effect disposition.
+ * Exception raised by the file-write plugin when execution fails and the
+ * target effect can be described by a shared external-effect disposition.
  *
  * <p>The disposition describes publication or appending of the requested
  * target contents. Parent-directory creation and temporary staging files are
@@ -55,7 +55,7 @@ public class FileEffectException extends FileException implements ExternalEffect
     /**
      * Creates a file write exception with its best-known target-content outcome.
      *
-     * @param message detail message describing the failed file write
+     * @param message detail message describing the file-write execution failure
      * @param disposition best-known outcome of the target-content operation
      * @param cause underlying I/O or plugin failure
      * @throws NullPointerException if {@code disposition} is {@code null}
