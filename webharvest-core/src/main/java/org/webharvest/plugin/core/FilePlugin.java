@@ -34,10 +34,13 @@
 package org.webharvest.plugin.core;
 
 import com.google.inject.Inject;
+import org.webharvest.exception.FileEffectException;
 import org.webharvest.exception.FileException;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.ioc.WorkingDir;
 import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 // REMOVED in v2.2.x - BodyContentProvider no longer exists
 // import org.webharvest.plugin.BodyContentProvider;
 import org.webharvest.plugin.PluginConfiguration;
@@ -397,6 +400,26 @@ public class FilePlugin extends AbstractPlugin {
     @FunctionalInterface
     interface AppendOutputFactory {
         OutputStream open(Path target) throws IOException;
+    }
+
+    @FunctionalInterface
+    interface AtomicMoveStrategy {
+        void move(Path temporary, Path target) throws IOException;
+    }
+
+    private static final class FileWriteEffect extends Exception implements ExternalEffectDispositionAware {
+        private static final long serialVersionUID = 1L;
+
+        private final ExternalEffectDisposition disposition;
+
+        private FileWriteEffect(ExternalEffectDisposition disposition) {
+            this.disposition = disposition;
+        }
+
+        @Override
+        public ExternalEffectDisposition getExternalEffectDisposition() {
+            return disposition;
+        }
     }
 
     
@@ -1752,6 +1775,7 @@ public class FilePlugin extends AbstractPlugin {
         } catch (ScraperExecutionExitException exit) {
             throw exit;
         } catch (InterruptedException interrupted) {
+            recordFileWriteDisposition(interrupted, ExternalEffectDisposition.NOT_STARTED);
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (FileException fileFailure) {
@@ -1925,7 +1949,11 @@ public class FilePlugin extends AbstractPlugin {
         } catch (Exception e) {
             rethrowExecutionExitIfPresent(e);
             LOGGER.error("Error writing file: " + path, e);
-            throw new FileException("Failed to write file: " + path, e);
+            ExternalEffectDisposition disposition = findFileWriteDisposition(e);
+            if (disposition == null) {
+                disposition = ExternalEffectDisposition.NOT_STARTED;
+            }
+            throw new FileEffectException("Failed to write file: " + path, disposition, e);
         }
     }
 
@@ -1973,11 +2001,32 @@ public class FilePlugin extends AbstractPlugin {
      */
     static void writeFileContent(Path target, byte[] content, boolean append)
             throws IOException, InterruptedException {
-        writeFileContent(target, content, append, FilePlugin::openAppendOutputStream);
+        writeFileContent(target, content, append, FilePlugin::openAppendOutputStream,
+                FilePlugin::moveAtomically);
     }
 
     static void writeFileContent(Path target, byte[] content, boolean append,
             AppendOutputFactory appendOutputFactory) throws IOException, InterruptedException {
+        writeFileContent(target, content, append, appendOutputFactory, FilePlugin::moveAtomically);
+    }
+
+    static void writeFileContent(Path target, byte[] content, boolean append,
+            AppendOutputFactory appendOutputFactory, AtomicMoveStrategy atomicMoveStrategy)
+            throws IOException, InterruptedException {
+        try {
+            writeFileContentInternal(target, content, append, appendOutputFactory, atomicMoveStrategy);
+        } catch (IOException failure) {
+            recordFileWriteDisposition(failure, ExternalEffectDisposition.NOT_STARTED);
+            throw failure;
+        } catch (InterruptedException interrupted) {
+            recordFileWriteDisposition(interrupted, ExternalEffectDisposition.NOT_STARTED);
+            throw interrupted;
+        }
+    }
+
+    private static void writeFileContentInternal(Path target, byte[] content, boolean append,
+            AppendOutputFactory appendOutputFactory, AtomicMoveStrategy atomicMoveStrategy)
+            throws IOException, InterruptedException {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("Interrupted before file write");
         }
@@ -2002,6 +2051,9 @@ public class FilePlugin extends AbstractPlugin {
             }
             try (OutputStream output = appendOutputFactory.open(absoluteTarget)) {
                 output.write(content);
+            } catch (IOException appendFailure) {
+                recordFileWriteDisposition(appendFailure, ExternalEffectDisposition.FAILED);
+                throw appendFailure;
             }
             return;
         }
@@ -2039,11 +2091,15 @@ public class FilePlugin extends AbstractPlugin {
             }
 
             try {
-                Files.move(temporary, absoluteTarget,
-                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                atomicMoveStrategy.move(temporary, absoluteTarget);
             } catch (AtomicMoveNotSupportedException unsupported) {
-                throw new IOException("Atomic replacement is not supported for target: " + target,
-                        unsupported);
+                IOException failure = new IOException("Atomic replacement is not supported for target: "
+                        + target, unsupported);
+                recordFileWriteDisposition(failure, ExternalEffectDisposition.FAILED);
+                throw failure;
+            } catch (IOException publicationFailure) {
+                recordFileWriteDisposition(publicationFailure, ExternalEffectDisposition.UNKNOWN);
+                throw publicationFailure;
             }
             published = true;
         } finally {
@@ -2055,6 +2111,36 @@ public class FilePlugin extends AbstractPlugin {
                 }
             }
         }
+    }
+
+    private static void moveAtomically(Path temporary, Path target) throws IOException {
+        Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private static void recordFileWriteDisposition(Throwable failure, ExternalEffectDisposition disposition) {
+        if (findFileWriteDisposition(failure) == null) {
+            failure.addSuppressed(new FileWriteEffect(disposition));
+        }
+    }
+
+    private static ExternalEffectDisposition findFileWriteDisposition(Throwable failure) {
+        if (failure instanceof ExternalEffectDispositionAware) {
+            ExternalEffectDisposition disposition =
+                    ((ExternalEffectDispositionAware) failure).getExternalEffectDisposition();
+            if (disposition != null) {
+                return disposition;
+            }
+        }
+        for (Throwable suppressed : failure.getSuppressed()) {
+            if (suppressed instanceof ExternalEffectDispositionAware) {
+                ExternalEffectDisposition disposition =
+                        ((ExternalEffectDispositionAware) suppressed).getExternalEffectDisposition();
+                if (disposition != null) {
+                    return disposition;
+                }
+            }
+        }
+        return null;
     }
 
     private static OutputStream openAppendOutputStream(Path target) throws IOException {
