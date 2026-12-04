@@ -70,14 +70,24 @@ public class FeedXmlXPathCompatibilityTest {
     }
 
     private Variable executeXPath(String xml, String expression) throws Exception {
-        PluginConfiguration configuration = Mockito.mock(PluginConfiguration.class);
-        when(configuration.getProperty("id")).thenReturn(null);
-        when(configuration.getProperty("expression")).thenReturn(expression);
-        when(configuration.getProperty("type")).thenReturn(null);
+        DynamicScopeContext context = Mockito.mock(DynamicScopeContext.class);
 
-        FixtureXPathPlugin plugin = new FixtureXPathPlugin(xml);
-        plugin.initialize(configuration);
-        return plugin.execute(Mockito.mock(DynamicScopeContext.class));
+        PluginConfiguration xmlConfiguration = Mockito.mock(PluginConfiguration.class);
+        when(xmlConfiguration.getProperty("id")).thenReturn(null);
+        when(xmlConfiguration.getProperty("_textContent", "")).thenReturn(xml);
+        XMLPlugin xmlPlugin = new XMLPlugin();
+        xmlPlugin.initialize(xmlConfiguration);
+        Variable xmlSource = xmlPlugin.execute(context);
+        assertNotNull(xmlSource);
+
+        PluginConfiguration xpathConfiguration = Mockito.mock(PluginConfiguration.class);
+        when(xpathConfiguration.getProperty("id")).thenReturn(null);
+        when(xpathConfiguration.getProperty("expression")).thenReturn(expression);
+        when(xpathConfiguration.getProperty("type")).thenReturn(null);
+
+        FixtureXPathPlugin xpathPlugin = new FixtureXPathPlugin(xmlSource.toString());
+        xpathPlugin.initialize(xpathConfiguration);
+        return xpathPlugin.execute(context);
     }
 
     private static final class FixtureXPathPlugin extends XPathPlugin {
