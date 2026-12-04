@@ -28,7 +28,8 @@ public class HttpResponseMetadataTest {
                 if ("set-cookie".equalsIgnoreCase(name)) {
                     return List.of("session=secret-one", "session=secret-two");
                 }
-                return super.getHeaderValues(name);
+                String value = getHeader(name);
+                return value == null ? List.of() : List.of(value);
             }
 
             @Override
