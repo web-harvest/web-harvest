@@ -34,8 +34,10 @@ public final class PluginSemantics {
         this.executable = builder.executable;
         this.allowsAnyChild = builder.allowsAnyChild;
         this.explicitlyAcceptsAnyChild = builder.explicitlyAcceptsAnyChild;
-        this.allowedChildElements = Collections.unmodifiableSet(builder.allowedChildElements);
-        this.requiredParentElements = Collections.unmodifiableSet(builder.requiredParentElements);
+        this.allowedChildElements = Collections.unmodifiableSet(
+            new LinkedHashSet<>(builder.allowedChildElements));
+        this.requiredParentElements = Collections.unmodifiableSet(
+            new LinkedHashSet<>(builder.requiredParentElements));
     }
 
     public static Builder builder() {
