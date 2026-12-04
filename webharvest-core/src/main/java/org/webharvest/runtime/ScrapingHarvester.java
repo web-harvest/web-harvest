@@ -53,15 +53,21 @@ import com.google.inject.Inject;
 import com.google.inject.Provider;
 
 /**
- * Default implementation of {@link Harvester} interface aimed to perform data
- * extraction from remote websites. Its worth to note that web scraping may be
- * against the terms of use of some websites in rather unclear manner. Current
- * implementation serves purpose of a kind of facade for {@link WebScraper}
- * instance that is obtained during invocation of
- * {@link #execute(org.webharvest.Harvester.ContextInitCallback)} method. Class
- * constructors are Guice aware and the dependencies are ment to be
- * automatically created. Unfortunately since this instance is produced by a
- * factory, it is not itself a dependency to other container objects.
+ * Default {@link Harvester} implementation that executes a {@link WebScraper}
+ * inside a per-execution {@link ScraperScope}.
+ *
+ * <p>Each execution resolves a scraper from its provider, creates a
+ * {@link DynamicScopeContext}, invokes the initialization callback, and then
+ * runs the scraper. The scraper scope is exited in a {@code finally} block.
+ * When an {@link ExecutionScopeContext} provider is configured, that context
+ * is activated before resolving the scraper so scoped subscribers can register
+ * during injection, and is closed before the scraper scope is exited.</p>
+ *
+ * <p>If an EventBus is available, the dynamic context is associated with a
+ * {@link ScraperSession}; the session is marked running, completed, or failed
+ * according to the execution outcome. A harvester instance admits only one
+ * active execution body at a time. Execution-generation methods coordinate
+ * this lifetime with the {@link Scraping} interceptor.</p>
  *
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT
@@ -87,8 +93,17 @@ public class ScrapingHarvester implements Harvester {
     private boolean executionBodyEntered;
 
     /**
-     * Compatibility constructor for direct callers that manage scope activation
-     * themselves. Runtime factory construction supplies the execution-scope provider.
+     * Creates a harvester without the optional execution-scope context provider.
+     *
+     * <p>This compatibility overload delegates to the full constructor with no
+     * {@link ExecutionScopeContext} provider. The scraper scope is still entered
+     * and exited by {@link #execute(Harvester.ContextInitCallback)}.</p>
+     *
+     * @param scraperProvider provider used to obtain the scraper for each execution
+     * @param contextFactory factory used to create the execution context from {@code config}
+     * @param eventBusProvider optional EventBus provider; may be {@code null} to disable session/event-bus association
+     * @param scraperScope scope entered for each execution
+     * @param config configuration used to create the execution context
      */
     @Inject
     public ScrapingHarvester(final Provider<WebScraper> scraperProvider,
@@ -100,8 +115,18 @@ public class ScrapingHarvester implements Harvester {
     }
 
     /**
-     * Creates a harvester whose default-factory execution owns its scoped
-     * subscriber registrations from before WebScraper resolution until teardown.
+     * Creates a harvester with optional execution-scope subscriber ownership.
+     *
+     * <p>When {@code executionScopeProvider} is non-null, its context is begun
+     * before {@code scraperProvider} is resolved and closed before the scraper
+     * scope is exited.</p>
+     *
+     * @param scraperProvider provider used to obtain the scraper for each execution
+     * @param contextFactory factory used to create the execution context from {@code config}
+     * @param eventBusProvider optional EventBus provider; may be {@code null} to disable session/event-bus association
+     * @param scraperScope scope entered for each execution
+     * @param config configuration used to create the execution context
+     * @param executionScopeProvider optional provider for the execution-scope subscriber owner; may be {@code null}
      */
     public ScrapingHarvester(final Provider<WebScraper> scraperProvider,
             final ContextFactory contextFactory,
@@ -118,7 +143,13 @@ public class ScrapingHarvester implements Harvester {
     }
 
     /**
-     * {@inheritDoc}
+     * Begins an exclusive execution generation for this harvester instance.
+     *
+     * <p>The generation is strictly increasing and remains the most recently
+     * started generation after it is ended.</p>
+     *
+     * @return positive generation assigned to this execution
+     * @throws IllegalStateException if another generation is already active
      */
     @Override
     public synchronized long beginExecutionGeneration() {
@@ -131,11 +162,25 @@ public class ScrapingHarvester implements Harvester {
         return activeExecutionGeneration;
     }
 
+    /**
+     * Returns the generation number of the most recently started execution.
+     *
+     * @return zero before the first execution, otherwise the latest positive generation
+     */
     @Override
     public long getExecutionGeneration() {
         return executionGeneration.get();
     }
 
+    /**
+     * Ends the active generation after the execution body and its scope teardown complete.
+     *
+     * <p>Only the thread that began the active generation may end it.</p>
+     *
+     * @param generation positive generation previously returned by {@link #beginExecutionGeneration()}
+     * @throws IllegalStateException if the value is non-positive, is not the active generation,
+     *         or the calling thread does not own that generation
+     */
     @Override
     public synchronized void endExecutionGeneration(final long generation) {
         if (generation <= 0L || activeExecutionGeneration != generation
@@ -149,6 +194,14 @@ public class ScrapingHarvester implements Harvester {
 
     /**
      * {@inheritDoc}
+     *
+     * <p>Execution is guarded by a generation: a direct call starts and ends its
+     * own generation, while an intercepted call uses the generation established
+     * by the interceptor. Only the owning thread may enter the execution body,
+     * and the body may be entered once per generation.</p>
+     *
+     * @throws IllegalStateException if another thread owns the active generation
+     *         or the execution body has already been entered
      */
     @Override
     @Scraping
