@@ -24,7 +24,7 @@ public class HttpResponseMetadataTest {
     public void metadataSnapshotPreservesRepeatedValuesAndProtectsSensitiveHeaderValues() {
         HttpResponse response = new LegacyResponse() {
             @Override
-            public List<String> getHeaderValues(String name) {
+            public List<String> getHeaderValues(final String name) {
                 if ("set-cookie".equalsIgnoreCase(name)) {
                     return List.of("session=secret-one", "session=secret-two");
                 }
@@ -76,7 +76,7 @@ public class HttpResponseMetadataTest {
         }
 
         @Override
-        public String getHeader(String name) {
+        public String getHeader(final String name) {
             if (name == null) {
                 return null;
             }
