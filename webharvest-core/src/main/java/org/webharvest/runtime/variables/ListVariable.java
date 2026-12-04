@@ -157,6 +157,12 @@ public class ListVariable extends Variable implements Iterable {
         return baos.toByteArray();
     }
 
+    /**
+     * Concatenates the binary representation of each element using its default conversion.
+     * No separator is inserted between elements.
+     *
+     * @return concatenated element bytes
+     */
     public byte[] toBinary() {
         return toBinary(null);
     }
