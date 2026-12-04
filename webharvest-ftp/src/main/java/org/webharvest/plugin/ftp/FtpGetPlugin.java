@@ -272,7 +272,7 @@ public class FtpGetPlugin extends AbstractPlugin {
      *
      * @param context execution context providing the FTP resource and charset
      * @return downloaded file contents as a node variable
-     * @throws InterruptedException if evaluating the body for a missing remote path is interrupted
+     * @throws InterruptedException if body evaluation or the FTP operation is interrupted or cancelled
      * @throws RuntimeException if FTP connection, authentication or file download fails
      */
     @Override
@@ -327,9 +327,11 @@ public class FtpGetPlugin extends AbstractPlugin {
             return new NodeVariable(new String(fileData, charset));
             
         } catch (IOException e) {
+            FtpPlugin.rethrowControlFlow(e);
             LOGGER.error("FTP Get Plugin - IOException", e);
             throw new RuntimeException("FTP Get failed: " + e.getMessage(), e);
         } catch (Exception e) {
+            FtpPlugin.rethrowControlFlow(e);
             LOGGER.error("FTP Get Plugin - Unexpected error", e);
             throw new RuntimeException("FTP Get failed: " + e.getMessage(), e);
         }

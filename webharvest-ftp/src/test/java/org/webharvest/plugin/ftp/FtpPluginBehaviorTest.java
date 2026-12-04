@@ -43,6 +43,7 @@ import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
@@ -232,6 +233,29 @@ public class FtpPluginBehaviorTest {
             assertTrue(((ListVariable) result).contains("download.txt"));
         } finally {
             Locale.setDefault(originalLocale);
+        }
+    }
+
+    @Test
+    public void readOnlyControlFlowRecoveryPreservesCancellationSignals() throws Exception {
+        org.webharvest.exception.ScraperExecutionExitException executionExit =
+                new org.webharvest.exception.ScraperExecutionExitException("requested exit");
+        try {
+            FtpPlugin.rethrowControlFlow(new IOException("FTP socket closed", executionExit));
+            fail("Expected the original execution-exit signal");
+        } catch (org.webharvest.exception.ScraperExecutionExitException actual) {
+            assertTrue(actual == executionExit);
+        }
+
+        InterruptedException interruption = new InterruptedException("owner cancelled");
+        try {
+            FtpPlugin.rethrowControlFlow(new IOException("FTP socket closed", interruption));
+            fail("Expected the original interruption");
+        } catch (InterruptedException actual) {
+            assertTrue(actual == interruption);
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
         }
     }
 
