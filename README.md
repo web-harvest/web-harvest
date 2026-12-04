@@ -1,6 +1,6 @@
 # WebHarvest
 
-WebHarvest is an open-source Java framework for extracting and transforming web data with XML workflow configurations, a Core execution runtime, an extensible plugin architecture, a command-line runner and an optional IDE.
+WebHarvest is an open-source data acquisition and integration platform with an embeddable Java Core, an extensible plugin architecture, XML workflow compatibility, a command-line client and an optional IDE. It connects multiple data sources to multiple targets through a coherent runtime and independently consumable integrations.
 
 **Canonical repository:** https://github.com/web-harvest/web-harvest  
 **Website source:** https://github.com/web-harvest/website  
@@ -56,8 +56,8 @@ The current production Groovy runtime is Apache Groovy 5.1.3 through the JSR-223
 
 Core includes built-in processors and preserves documented legacy compatibility such as the `<set-var>` alias alongside `<def>`. Optional integrations currently exist as Maven modules in this repository.
 
-The project direction is to:
-1. finish and test a deliberately small, coherent Core plugin set;
+The project direction is Core-first:
+1. maintain a small, self-sufficient, IoC-neutral Core kernel and a deliberately coherent built-in plugin set;
 2. stabilize a versioned public Plugin SPI, descriptor and discovery/registration contract;
 3. prove an independently built plugin outside the WebHarvest source tree;
 4. move company-maintained optional plugins to a separate Git repository and Maven release train only after those gates pass;
