@@ -108,8 +108,8 @@ public final class WorkAdmissionLimits {
                 WorkAdmissionException.Reason.SESSION_CAPACITY, requested, Math.max(0, sessionAvailable));
         }
 
-        return Math.min(policy.getMaxConcurrentPartitions(),
-            Math.min(maxConcurrentPartitionsPerRuntime, maxConcurrentPartitionsPerSession));
+        return Math.min(plan.getPartitionCount(), Math.min(policy.getMaxConcurrentPartitions(),
+            Math.min(maxConcurrentPartitionsPerRuntime, maxConcurrentPartitionsPerSession)));
     }
 
     /**
