@@ -74,7 +74,7 @@ public class FtpPluginException extends PluginException {
 
     private final TransferDisposition transferDisposition;
 
-    static TransferDisposition disposition(boolean started, boolean confirmed, boolean failed) {
+    static TransferDisposition disposition(final boolean started, final boolean confirmed, final boolean failed) {
         if (confirmed) {
             return TransferDisposition.CONFIRMED;
         }
@@ -89,7 +89,7 @@ public class FtpPluginException extends PluginException {
      *
      * @param message description of the FTP operation failure
      */
-    public FtpPluginException(String message) {
+    public FtpPluginException(final String message) {
         super(message);
         this.transferDisposition = null;
     }
@@ -99,7 +99,7 @@ public class FtpPluginException extends PluginException {
      *
      * @param cause underlying cause of the FTP operation failure
      */
-    public FtpPluginException(Throwable cause) {
+    public FtpPluginException(final Throwable cause) {
         super(cause);
         this.transferDisposition = null;
     }
@@ -110,7 +110,7 @@ public class FtpPluginException extends PluginException {
      * @param message description of the FTP operation failure
      * @param cause underlying cause of the FTP operation failure
      */
-    public FtpPluginException(String message, Throwable cause) {
+    public FtpPluginException(final String message, final Throwable cause) {
         super(message, cause);
         this.transferDisposition = null;
     }
@@ -123,7 +123,7 @@ public class FtpPluginException extends PluginException {
      * @param cause underlying transport or plugin failure, or {@code null}
      * @throws NullPointerException if {@code transferDisposition} is {@code null}
      */
-    public FtpPluginException(String message, TransferDisposition transferDisposition, Throwable cause) {
+    public FtpPluginException(final String message, final TransferDisposition disposition, final Throwable cause) {
         super(message, cause);
         this.transferDisposition = Objects.requireNonNull(transferDisposition, "transferDisposition");
     }
