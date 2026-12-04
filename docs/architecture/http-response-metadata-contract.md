@@ -95,7 +95,7 @@ The metadata binding makes validators observable; it does not make WebHarvest a 
 
 - The workflow or host may read ETag / Last-Modified and store them in its own state.
 - A later execution may send If-None-Match / If-Modified-Since through the existing request-header mechanism.
-- A 304 is a successful HTTP response with no new representation body; the workflow can branch on its status if the selected expression mechanism supports the metadata binding.
+- A 304 is a valid conditional response with no new representation body; the workflow can branch on its status if the selected expression mechanism supports the metadata binding.
 - Retry-After is exposed as a raw header value only. Parsing the HTTP-date and delta-seconds forms, waiting, retry budgets and retry policy are separate decisions.
 - No automatic retries are introduced.
 - No validator persistence, scheduler, daemon, persistent job manager, cross-runtime per-origin coordinator or push ingress is introduced into Core.
