@@ -1923,12 +1923,16 @@ public class FilePlugin extends AbstractPlugin {
             addFileDispositionEvidence(interrupted, ExternalEffectDisposition.NOT_STARTED);
             Thread.currentThread().interrupt();
             throw interrupted;
-        } catch (FileWriteFailure fileFailure) {
+        } catch (FileWriteIOException fileFailure) {
+            rethrowExecutionExitIfPresent(fileFailure);
+            throw new FilePluginException("Failed to write file: " + path,
+                    fileFailure.getExternalEffectDisposition(), fileFailure);
+        } catch (FilePluginException fileFailure) {
             rethrowExecutionExitIfPresent(fileFailure);
             throw fileFailure;
         } catch (FileException fileFailure) {
             rethrowExecutionExitIfPresent(fileFailure);
-            throw new FileWriteFailure("Failed to write file: " + path,
+            throw new FilePluginException("Failed to write file: " + path,
                     ExternalEffectDisposition.NOT_STARTED, fileFailure);
         } catch (Exception e) {
             rethrowExecutionExitIfPresent(e);
@@ -1943,7 +1947,7 @@ public class FilePlugin extends AbstractPlugin {
                 throw interruption;
             }
             LOGGER.error("Error writing file: " + path, e);
-            throw new FileWriteFailure("Failed to write file: " + path,
+            throw new FilePluginException("Failed to write file: " + path,
                     ExternalEffectDisposition.NOT_STARTED, e);
         }
     }
@@ -1992,20 +1996,40 @@ public class FilePlugin extends AbstractPlugin {
      */
     private static void addFileDispositionEvidence(Throwable controlFlow,
             ExternalEffectDisposition disposition) {
-        controlFlow.addSuppressed(new FileWriteFailure(
+        controlFlow.addSuppressed(new FilePluginException(
                 "File write effect disposition: " + disposition, disposition, null));
     }
 
     /**
-     * File write failure carrying the best-known effect state. Kept private so
-     * existing FileException APIs and their serialized form remain unchanged.
+     * Plugin-facing file failure carrying the best-known effect state. Kept private
+     * so the existing FileException API and serialized form remain unchanged.
      */
-    private static final class FileWriteFailure extends FileException
+    private static final class FilePluginException extends FileException
             implements ExternalEffectDispositionAware {
         private static final long serialVersionUID = 1L;
         private final ExternalEffectDisposition disposition;
 
-        private FileWriteFailure(String message, ExternalEffectDisposition disposition, Throwable cause) {
+        private FilePluginException(String message, ExternalEffectDisposition disposition, Throwable cause) {
+            super(message, cause);
+            this.disposition = disposition;
+        }
+
+        @Override
+        public ExternalEffectDisposition getExternalEffectDisposition() {
+            return disposition;
+        }
+    }
+
+    /**
+     * Checked failure used by the low-level writer to carry the outcome to the
+     * plugin boundary without changing the existing FileException hierarchy.
+     */
+    private static final class FileWriteIOException extends IOException
+            implements ExternalEffectDispositionAware {
+        private static final long serialVersionUID = 1L;
+        private final ExternalEffectDisposition disposition;
+
+        private FileWriteIOException(String message, ExternalEffectDisposition disposition, Throwable cause) {
             super(message, cause);
             this.disposition = disposition;
         }
@@ -2058,7 +2082,7 @@ public class FilePlugin extends AbstractPlugin {
             } catch (IOException openFailure) {
                 // Opening in APPEND mode may create the target before the provider
                 // reports a failure, so the resulting target state is inconclusive.
-                throw new FileWriteFailure("Failed to open file for append: " + target,
+                throw new FileWriteIOException("Failed to open file for append: " + target,
                         ExternalEffectDisposition.UNKNOWN, openFailure);
             }
 
@@ -2080,7 +2104,7 @@ public class FilePlugin extends AbstractPlugin {
                     throw new FileWriteFailure("Failed while appending to file: " + target,
                             ExternalEffectDisposition.FAILED, writeFailure);
                 }
-            } catch (FileWriteFailure writeFailure) {
+            } catch (FileWriteIOException writeFailure) {
                 throw writeFailure;
             } catch (IOException closeFailure) {
                 throw new FileWriteFailure("Failed to close appended file: " + target,
