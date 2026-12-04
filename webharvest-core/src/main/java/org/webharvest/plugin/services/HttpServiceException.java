@@ -33,15 +33,23 @@
 
 package org.webharvest.plugin.services;
 
+import java.util.Objects;
+
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
+
 /**
  * Exception thrown when HTTP service operations fail.
  * 
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT
  */
-public class HttpServiceException extends Exception {
+public class HttpServiceException extends Exception implements ExternalEffectDispositionAware {
     
     private static final long serialVersionUID = 1L;
+
+    private final ExternalEffectDisposition externalEffectDisposition;
+    private final Integer responseStatusCode;
     
     /**
      * Creates a new HttpServiceException with the specified message.
@@ -50,6 +58,8 @@ public class HttpServiceException extends Exception {
      */
     public HttpServiceException(String message) {
         super(message);
+        this.externalEffectDisposition = ExternalEffectDisposition.NOT_STARTED;
+        this.responseStatusCode = null;
     }
     
     /**
@@ -60,6 +70,45 @@ public class HttpServiceException extends Exception {
      */
     public HttpServiceException(String message, Throwable cause) {
         super(message, cause);
+        this.externalEffectDisposition = ExternalEffectDisposition.NOT_STARTED;
+        this.responseStatusCode = null;
+    }
+
+    /**
+     * Creates an HTTP failure with the known remote-effect disposition.
+     *
+     * @param message the detail message
+     * @param disposition known or uncertain remote-effect disposition
+     * @param responseStatusCode received HTTP status, or {@code null} when no response arrived
+     * @param cause the transport or response-processing failure
+     * @throws NullPointerException if {@code disposition} is {@code null}
+     */
+    public HttpServiceException(String message, ExternalEffectDisposition disposition,
+            Integer responseStatusCode, Throwable cause) {
+        super(message, cause);
+        this.externalEffectDisposition = Objects.requireNonNull(disposition, "disposition");
+        this.responseStatusCode = responseStatusCode;
+    }
+
+    /**
+     * Returns what is known about the remote effect of the request.
+     *
+     * @return the request effect disposition; never {@code null}
+     */
+    @Override
+    public ExternalEffectDisposition getExternalEffectDisposition() {
+        // Older serialized instances predate this field and deserialize it as null.
+        return externalEffectDisposition == null
+            ? ExternalEffectDisposition.NOT_STARTED : externalEffectDisposition;
+    }
+
+    /**
+     * Returns the HTTP status received before response processing failed.
+     *
+     * @return response status code, or {@code null} when no response was received
+     */
+    public Integer getResponseStatusCode() {
+        return responseStatusCode;
     }
 }
 
