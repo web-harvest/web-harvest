@@ -46,7 +46,7 @@ When `metadata-var` is present:
 1. The HTTP request executes normally.
 2. The normal body result remains the plugin's primary result.
 3. An immutable public metadata value is bound under the configured variable name in the current workflow scope.
-4. The value is available to script processors through the existing `ScriptingVariable` unwrapping contract.
+4. The value is available to script processors through the existing variable conversion contract (`getWrappedObject()`).
 5. The plugin does not automatically retry, persist validators or schedule another execution.
 
 The attribute name is a candidate and must be checked against existing plugin naming conventions before implementation.
