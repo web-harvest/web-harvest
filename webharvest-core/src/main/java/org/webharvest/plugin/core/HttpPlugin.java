@@ -123,6 +123,16 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
  * &lt;/config&gt;
  * }</pre>
  *
+ * <h3>Example 3: Capture response metadata</h3>
+ * <pre>{@code
+ * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+ *   &lt;http url="https://example.com/feed.xml" response-var="feedResponse"/&gt;
+ * &lt;/config&gt;
+ * }</pre>
+ * <p>The HTTP body remains the plugin result. Script expressions can inspect
+ * {@code feedResponse.getStatusCode()} and
+ * {@code feedResponse.getHeaderValues("ETag")} without changing body handling.</p>
+ *
  * <h3>Attributes</h3>
  * <ul>
  *   <li><strong>{@code url}</strong> (required): Target URL; templated with {@link BaseTemplater}</li>
