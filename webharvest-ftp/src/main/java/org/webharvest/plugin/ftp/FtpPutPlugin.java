@@ -33,11 +33,11 @@
 
 package org.webharvest.plugin.ftp;
 
-import org.webharvest.plugin.ExternalEffectDisposition;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+
+import org.webharvest.plugin.ExternalEffectDisposition;
 
 import org.apache.commons.net.ftp.FTPClient;
 import org.webharvest.plugin.AbstractPlugin;
