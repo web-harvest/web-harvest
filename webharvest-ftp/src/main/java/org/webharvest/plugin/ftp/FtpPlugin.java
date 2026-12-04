@@ -444,8 +444,8 @@ public class FtpPlugin extends AbstractPlugin {
      * @param disposition best-known outcome of the remote upload
      * @throws InterruptedException when cancellation is present in the cause chain or thread state
      */
-    static void rethrowControlFlowWithDisposition(Throwable failure,
-            FtpPluginException.TransferDisposition disposition) throws InterruptedException {
+    static void rethrowControlFlowWithDisposition(final Throwable failure,
+            final FtpPluginException.TransferDisposition disposition) throws InterruptedException {
         FtpPluginException evidence = new FtpPluginException(
                 "FTP PUT transfer disposition: " + disposition, disposition, null);
         org.webharvest.exception.ScraperExecutionExitException executionExit =
@@ -465,8 +465,9 @@ public class FtpPlugin extends AbstractPlugin {
         }
     }
 
-    private Variable executeAction(FTPClient ftpClient, String action, String remotePath, String localPath,
-            DynamicScopeContext context, FtpPutTransferState putTransferState)
+    private Variable executeAction(final FTPClient ftpClient, final String action, final String remotePath,
+            final String localPath, final DynamicScopeContext context,
+            final FtpPutTransferState putTransferState)
             throws IOException, InterruptedException, PluginException {
         switch (action.toLowerCase(Locale.ROOT)) {
             case "get":
