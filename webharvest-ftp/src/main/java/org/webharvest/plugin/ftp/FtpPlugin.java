@@ -512,8 +512,8 @@ public class FtpPlugin extends AbstractPlugin {
         }
     }
 
-    private Variable handleFtpPut(FTPClient ftpClient, String remotePath, String localPath,
-            DynamicScopeContext context, FtpPutTransferState transferState)
+    private Variable handleFtpPut(final FTPClient ftpClient, final String remotePath, final String localPath,
+            final DynamicScopeContext context, final FtpPutTransferState transferState)
             throws IOException, InterruptedException, PluginException {
         LOGGER.debug("FTP PUT - Remote: {}, Local: {}", remotePath, localPath);
         
