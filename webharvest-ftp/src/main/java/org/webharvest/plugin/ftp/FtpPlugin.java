@@ -33,14 +33,14 @@
 
 package org.webharvest.plugin.ftp;
 
-import org.webharvest.plugin.ExternalEffectDisposition;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+
+import org.webharvest.plugin.ExternalEffectDisposition;
 
 import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
