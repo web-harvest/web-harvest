@@ -36,7 +36,6 @@ package org.webharvest.plugin.mail;
 import java.io.IOException;
 import java.time.Duration;
 
-import org.webharvest.plugin.ExternalEffectDisposition;
 
 import javax.activation.DataSource;
 
@@ -48,6 +47,7 @@ import org.apache.commons.mail.SimpleEmail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
