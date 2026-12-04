@@ -12,9 +12,9 @@ import java.util.Set;
 
 import org.testng.annotations.Test;
 import org.webharvest.exception.FileException;
+import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.ExternalEffectDispositionAware;
-import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.runtime.ScraperContext;
 
 import static org.testng.Assert.assertTrue;
