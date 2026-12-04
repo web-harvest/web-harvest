@@ -112,6 +112,7 @@ public class FtpPluginException extends PluginException implements ExternalEffec
     public FtpPluginException(final Throwable cause) {
         super(cause);
         this.transferDisposition = null;
+        this.externalEffectDisposition = null;
     }
 
     /**
@@ -123,6 +124,7 @@ public class FtpPluginException extends PluginException implements ExternalEffec
     public FtpPluginException(final String message, final Throwable cause) {
         super(message, cause);
         this.transferDisposition = null;
+        this.externalEffectDisposition = null;
     }
 
     /**
