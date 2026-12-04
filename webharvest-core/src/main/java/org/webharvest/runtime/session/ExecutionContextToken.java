@@ -11,8 +11,8 @@ import java.util.function.Function;
 
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
-import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.execution.ExecutionWorkAccess;
+import org.webharvest.runtime.resource.ExecutionResourceAccess;
 
 import com.google.common.eventbus.EventBus;
 
@@ -41,15 +41,15 @@ public final class ExecutionContextToken {
     private final EventBus eventBus;
     private final ScraperSession session;
 
-    private ExecutionContextToken(ExecutionOwner owner,
-                                  ExecutionDeadline deadline,
-                                  ExecutionResourceAccess resourceAccess,
-                                  ExecutionWorkAccess workAccess,
-                                  ChildExecutionAdmission admission,
-                                  ImmutableExecutionInputs inputs,
-                                  Config config,
-                                  EventBus eventBus,
-                                  ScraperSession session) {
+    private ExecutionContextToken(final ExecutionOwner owner,
+                                  final ExecutionDeadline deadline,
+                                  final ExecutionResourceAccess resourceAccess,
+                                  final ExecutionWorkAccess workAccess,
+                                  final ChildExecutionAdmission admission,
+                                  final ImmutableExecutionInputs inputs,
+                                  final Config config,
+                                  final EventBus eventBus,
+                                  final ScraperSession session) {
         this.owner = Objects.requireNonNull(owner, "Owner cannot be null");
         this.deadline = Objects.requireNonNull(deadline, "Deadline cannot be null");
         this.resourceAccess = resourceAccess;
@@ -90,7 +90,7 @@ public final class ExecutionContextToken {
      * @return inert token; no lease is acquired
      * @throws ChildExecutionAdmissionException when no active capture binding is installed
      */
-    public static ExecutionContextToken capture(ImmutableExecutionInputs inputs) {
+    public static ExecutionContextToken capture(final ImmutableExecutionInputs inputs) {
         ActiveExecutionCapture active = ActiveExecutionCapture.current();
         if (active == null) {
             throw new ChildExecutionAdmissionException(
@@ -121,11 +121,11 @@ public final class ExecutionContextToken {
      * @param inputs explicit immutable scalar inputs, or {@code null} for empty
      * @return inert token; no lease is acquired
      */
-    public static ExecutionContextToken of(ExecutionOwner owner,
-                                           ExecutionDeadline deadline,
-                                           ExecutionResourceAccess resourceAccess,
-                                           ChildExecutionAdmission admission,
-                                           ImmutableExecutionInputs inputs) {
+    public static ExecutionContextToken of(final ExecutionOwner owner,
+                                           final ExecutionDeadline deadline,
+                                           final ExecutionResourceAccess resourceAccess,
+                                           final ChildExecutionAdmission admission,
+                                           final ImmutableExecutionInputs inputs) {
         return of(owner, deadline, resourceAccess, null, admission, inputs);
     }
 
@@ -140,12 +140,12 @@ public final class ExecutionContextToken {
      * @param inputs explicit immutable scalar inputs, or {@code null} for empty
      * @return inert token; no lease is acquired
      */
-    public static ExecutionContextToken of(ExecutionOwner owner,
-                                           ExecutionDeadline deadline,
-                                           ExecutionResourceAccess resourceAccess,
-                                           ExecutionWorkAccess workAccess,
-                                           ChildExecutionAdmission admission,
-                                           ImmutableExecutionInputs inputs) {
+    public static ExecutionContextToken of(final ExecutionOwner owner,
+                                           final ExecutionDeadline deadline,
+                                           final ExecutionResourceAccess resourceAccess,
+                                           final ExecutionWorkAccess workAccess,
+                                           final ChildExecutionAdmission admission,
+                                           final ImmutableExecutionInputs inputs) {
         return new ExecutionContextToken(owner, deadline, resourceAccess, workAccess, admission, inputs,
             null, null, null);
     }
@@ -272,7 +272,7 @@ public final class ExecutionContextToken {
      * @param runnable work to run inside an installed child scope
      * @return wrapper that installs on start and releases on exit
      */
-    public Runnable wrap(Runnable runnable) {
+    public Runnable wrap(final Runnable runnable) {
         Objects.requireNonNull(runnable, "Runnable cannot be null");
         return () -> {
             try (ChildExecutionScope scope = install()) {
@@ -289,7 +289,7 @@ public final class ExecutionContextToken {
      * @param callable work to run inside an installed child scope
      * @return wrapper that installs on start and releases on exit
      */
-    public <V> Callable<V> wrap(Callable<V> callable) {
+    public <V> Callable<V> wrap(final Callable<V> callable) {
         Objects.requireNonNull(callable, "Callable cannot be null");
         return () -> {
             try (ChildExecutionScope scope = install()) {
@@ -304,7 +304,7 @@ public final class ExecutionContextToken {
      *
      * @param action callback receiving the installed child scope
      */
-    public void run(Consumer<ChildExecutionScope> action) {
+    public void run(final Consumer<ChildExecutionScope> action) {
         Objects.requireNonNull(action, "Action cannot be null");
         try (ChildExecutionScope scope = install()) {
             action.accept(scope);
@@ -319,7 +319,7 @@ public final class ExecutionContextToken {
      * @param action callback receiving the installed child scope
      * @return callback result
      */
-    public <V> V call(Function<ChildExecutionScope, V> action) {
+    public <V> V call(final Function<ChildExecutionScope, V> action) {
         Objects.requireNonNull(action, "Action cannot be null");
         try (ChildExecutionScope scope = install()) {
             return action.apply(scope);
