@@ -33,6 +33,8 @@
 
 package org.webharvest.plugin.services;
 
+import java.util.Objects;
+
 /**
  * Exception thrown when HTTP service operations fail.
  * 
@@ -40,8 +42,25 @@ package org.webharvest.plugin.services;
  * @since 2.1.0-SNAPSHOT
  */
 public class HttpServiceException extends Exception {
-    
+
     private static final long serialVersionUID = 1L;
+
+    /** Describes what is known about the remote effect of an HTTP request. */
+    public enum EffectDisposition {
+        /** Request dispatch did not begin. */
+        NOT_STARTED,
+        /** The server accepted the request for asynchronous processing. */
+        IN_PROGRESS,
+        /** The server returned a successful response status. */
+        CONFIRMED,
+        /** The server returned a client or server error status; partial effects may remain. */
+        FAILED,
+        /** Request dispatch began but no conclusive response was observed. */
+        UNKNOWN
+    }
+
+    private final EffectDisposition effectDisposition;
+    private final Integer responseStatusCode;
     
     /**
      * Creates a new HttpServiceException with the specified message.
@@ -50,6 +69,8 @@ public class HttpServiceException extends Exception {
      */
     public HttpServiceException(String message) {
         super(message);
+        this.effectDisposition = EffectDisposition.NOT_STARTED;
+        this.responseStatusCode = null;
     }
     
     /**
@@ -60,6 +81,42 @@ public class HttpServiceException extends Exception {
      */
     public HttpServiceException(String message, Throwable cause) {
         super(message, cause);
+        this.effectDisposition = EffectDisposition.NOT_STARTED;
+        this.responseStatusCode = null;
+    }
+
+    /**
+     * Creates an HTTP failure with the known remote-effect disposition.
+     *
+     * @param message the detail message
+     * @param effectDisposition known or uncertain remote-effect disposition
+     * @param responseStatusCode received HTTP status, or {@code null} when no response arrived
+     * @param cause the transport or response-processing failure
+     * @throws NullPointerException if {@code effectDisposition} is {@code null}
+     */
+    public HttpServiceException(String message, EffectDisposition effectDisposition,
+            Integer responseStatusCode, Throwable cause) {
+        super(message, cause);
+        this.effectDisposition = Objects.requireNonNull(effectDisposition, "effectDisposition");
+        this.responseStatusCode = responseStatusCode;
+    }
+
+    /**
+     * Returns what is known about the remote effect of the request.
+     *
+     * @return the request effect disposition
+     */
+    public EffectDisposition getEffectDisposition() {
+        return effectDisposition;
+    }
+
+    /**
+     * Returns the HTTP status received before response processing failed.
+     *
+     * @return response status code, or {@code null} when no response was received
+     */
+    public Integer getResponseStatusCode() {
+        return responseStatusCode;
     }
 }
 
