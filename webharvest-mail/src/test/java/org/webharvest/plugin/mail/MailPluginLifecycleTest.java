@@ -18,8 +18,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.testng.annotations.Test;
-import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.plugin.DefaultPluginConfiguration;
+import org.webharvest.plugin.ExternalEffectDisposition;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.NodeVariable;
