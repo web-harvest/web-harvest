@@ -407,6 +407,7 @@
                 </div>
                 <div class="window-content">
                     <pre><code class="language-xml">&lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+    &lt;def var="rssFeedUrl" value="https://example.com/feed.xml"/&gt;
     &lt;xpath expression="//*[local-name()='item']/*[local-name()='title']/text()"&gt;
         &lt;xml&gt;
             &lt;http url="${rssFeedUrl}"/&gt;
@@ -433,6 +434,7 @@
                 </div>
                 <div class="window-content">
                     <pre><code class="language-xml">&lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
+    &lt;def var="atomFeedUrl" value="https://example.com/atom.xml"/&gt;
     &lt;xpath expression="//*[local-name()='entry' and namespace-uri()='http://www.w3.org/2005/Atom']/*[local-name()='title' and namespace-uri()='http://www.w3.org/2005/Atom']/text()"&gt;
         &lt;xml&gt;
             &lt;http url="${atomFeedUrl}"/&gt;
@@ -449,7 +451,8 @@
             </p>
             <div class="code-window">
                 <div class="window-content">
-                    <pre><code class="language-xml">&lt;xpath expression="//*[local-name()='entry' and namespace-uri()='http://www.w3.org/2005/Atom']/*[local-name()='link' and namespace-uri()='http://www.w3.org/2005/Atom']/@href"&gt;
+                    <pre><code class="language-xml">&lt;def var="atomFeedUrl" value="https://example.com/atom.xml"/&gt;
+&lt;xpath expression="//*[local-name()='entry' and namespace-uri()='http://www.w3.org/2005/Atom']/*[local-name()='link' and namespace-uri()='http://www.w3.org/2005/Atom']/@href"&gt;
     &lt;xml&gt;
         &lt;http url="${atomFeedUrl}"/&gt;
     &lt;/xml&gt;
