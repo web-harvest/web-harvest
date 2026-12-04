@@ -295,6 +295,9 @@ public class FtpPutPlugin extends AbstractPlugin {
         }
         
         LOGGER.debug("FTP Put Plugin - Host: " + host + ":" + port + ", User: " + username + ", Path: " + path);
+        boolean transferStarted = false;
+        boolean transferConfirmed = false;
+        boolean transferFailed = false;
         
         try (FtpClientResource ftpResource = FtpClientResource.open(context)) {
             // Create FTP connection
@@ -315,25 +318,41 @@ public class FtpPutPlugin extends AbstractPlugin {
             
             // Upload file
             ByteArrayInputStream inputStream = new ByteArrayInputStream(fileData);
+            transferStarted = true;
             boolean success = ftpClient.storeFile(path, inputStream);
             
             if (!success) {
-                throw new PluginException("Failed to upload file: " + path);
+                transferFailed = true;
+                throw new FtpPluginException("Failed to upload file: " + path,
+                    FtpPluginException.TransferDisposition.FAILED, null);
             }
-            
+            transferConfirmed = true;
             LOGGER.debug("FTP Put Plugin - Uploaded " + fileData.length + " bytes to " + path);
             
             return new NodeVariable("File uploaded successfully to " + path);
             
         } catch (InterruptedException interrupted) {
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                transferStarted, transferConfirmed, transferFailed);
+            interrupted.addSuppressed(new FtpPluginException(
+                "FTP PUT transfer disposition: " + disposition, disposition, interrupted));
             Thread.currentThread().interrupt();
             throw interrupted;
         } catch (IOException e) {
             LOGGER.error("FTP Put Plugin - IOException", e);
-            throw new RuntimeException("FTP Put failed: " + e.getMessage(), e);
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                transferStarted, transferConfirmed, transferFailed);
+            throw new RuntimeException("FTP Put failed: " + e.getMessage(),
+                new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
         } catch (Exception e) {
             LOGGER.error("FTP Put Plugin - Unexpected error", e);
-            throw new RuntimeException("FTP Put failed: " + e.getMessage(), e);
+            if (e instanceof FtpPluginException) {
+                throw new RuntimeException("FTP Put failed: " + e.getMessage(), e);
+            }
+            FtpPluginException.TransferDisposition disposition = FtpPluginException.disposition(
+                transferStarted, transferConfirmed, transferFailed);
+            throw new RuntimeException("FTP Put failed: " + e.getMessage(),
+                new FtpPluginException("FTP PUT transfer disposition: " + disposition, disposition, e));
         }
     }
 
