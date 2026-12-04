@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Presentation hints for grouping a plugin in the UI, selecting its icon, and
- * describing it with searchable tags.
+ * associating tags with it.
  *
  * <p>The palette group and icon are retained as supplied. Tags are stored in an
  * immutable defensive copy; a {@code null} tags list is normalized to empty.</p>
