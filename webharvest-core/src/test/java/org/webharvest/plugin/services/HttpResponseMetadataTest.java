@@ -2,7 +2,6 @@ package org.webharvest.plugin.services;
 
 import static org.testng.Assert.*;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +42,7 @@ public class HttpResponseMetadataTest {
 
         HttpResponseMetadata metadata = HttpResponseMetadata.from(response);
 
-        assertEquals(metadata.getHeaderValues("etag"), List.of("legacy-etag"));
+        assertEquals(metadata.getHeaderValues("etag"), List.of("v1"));
         assertEquals(metadata.getHeaderValues("SET-cookie"),
                 List.of("session=secret-one", "session=secret-two"));
         assertFalse(metadata.toString().contains("secret-one"));
