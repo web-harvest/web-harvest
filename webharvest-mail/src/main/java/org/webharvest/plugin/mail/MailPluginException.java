@@ -33,6 +33,9 @@
 
 package org.webharvest.plugin.mail;
 
+import java.util.Objects;
+import org.webharvest.plugin.ExternalEffectDisposition;
+import org.webharvest.plugin.ExternalEffectDispositionAware;
 import org.webharvest.plugin.exceptions.PluginException;
 
 /**
@@ -41,14 +44,20 @@ import org.webharvest.plugin.exceptions.PluginException;
  * @author Robert Bala
  * @since 2.1.0
  */
-public class MailPluginException extends PluginException {
+public class MailPluginException extends PluginException implements ExternalEffectDispositionAware {
+
+    /** Preserves the serialized form of the legacy exception class. */
+    private static final long serialVersionUID = -8718915210210195420L;
 
     /**
      * Best-known disposition of the external SMTP side effect.
      *
      * <p>UNKNOWN means the client cannot establish whether the remote server
      * accepted the message. It must not be interpreted as a safe retry signal.</p>
+     *
+     * @deprecated Use {@link ExternalEffectDisposition}.
      */
+    @Deprecated
     public enum DeliveryDisposition {
         /** The SMTP send operation had not started when the failure occurred. */
         NOT_STARTED,
@@ -67,6 +76,7 @@ public class MailPluginException extends PluginException {
      * created through legacy constructors that do not carry delivery-phase information.
      */
     private final DeliveryDisposition deliveryDisposition;
+    private final ExternalEffectDisposition externalEffectDisposition;
 
     /**
      * Creates a mail plugin exception with a detail message and no delivery disposition.
@@ -74,7 +84,7 @@ public class MailPluginException extends PluginException {
      * @param message description of the mail operation failure
      */
     public MailPluginException(String message) {
-        this(message, null, null);
+        this(message, (ExternalEffectDisposition) null, null, true);
     }
 
     /**
@@ -83,7 +93,7 @@ public class MailPluginException extends PluginException {
      * @param cause underlying cause of the mail operation failure
      */
     public MailPluginException(Throwable cause) {
-        this(cause == null ? null : cause.getMessage(), null, cause);
+        this(cause == null ? null : cause.getMessage(), (ExternalEffectDisposition) null, cause, true);
     }
 
     /**
@@ -94,7 +104,7 @@ public class MailPluginException extends PluginException {
      * @param cause underlying cause of the mail operation failure
      */
     public MailPluginException(String message, Throwable cause) {
-        this(message, null, cause);
+        this(message, (ExternalEffectDisposition) null, cause, true);
     }
 
     /**
@@ -103,10 +113,36 @@ public class MailPluginException extends PluginException {
      * @param message description of the mail operation failure
      * @param deliveryDisposition best-known state of the external SMTP side effect
      * @param cause underlying cause of the mail operation failure
+     * @deprecated Use {@link #withDisposition(String, ExternalEffectDisposition, Throwable)}.
      */
+    @Deprecated
     public MailPluginException(String message, DeliveryDisposition deliveryDisposition, Throwable cause) {
+        this(message, toExternalDisposition(deliveryDisposition), cause, true);
+    }
+
+    private MailPluginException(String message, ExternalEffectDisposition disposition,
+            Throwable cause, boolean sharedContract) {
         super(message, cause);
-        this.deliveryDisposition = deliveryDisposition;
+        this.externalEffectDisposition = disposition;
+        this.deliveryDisposition = disposition == null ? null : DeliveryDisposition.valueOf(disposition.name());
+    }
+
+    /**
+     * Creates a mail plugin exception carrying the shared external-effect outcome.
+     *
+     * @param message description of the mail operation failure
+     * @param disposition best-known outcome of SMTP delivery
+     * @param cause underlying transport or plugin failure, or {@code null}
+     * @return an exception exposing the shared disposition contract
+     * @throws NullPointerException if {@code disposition} is {@code null}
+     */
+    public static MailPluginException withDisposition(String message,
+            ExternalEffectDisposition disposition, Throwable cause) {
+        return new MailPluginException(message, Objects.requireNonNull(disposition, "disposition"), cause, true);
+    }
+
+    private static ExternalEffectDisposition toExternalDisposition(DeliveryDisposition disposition) {
+        return disposition == null ? null : ExternalEffectDisposition.valueOf(disposition.name());
     }
 
     /**
@@ -114,9 +150,23 @@ public class MailPluginException extends PluginException {
      * exceptions created without delivery-phase information.
      *
      * @return the recorded disposition, or {@code null} when no disposition was supplied
+     * @deprecated Use {@link #getExternalEffectDisposition()}.
      */
+    @Deprecated
     public DeliveryDisposition getDeliveryDisposition() {
-        return deliveryDisposition;
+        return deliveryDisposition != null ? deliveryDisposition
+            : externalEffectDisposition == null ? null : DeliveryDisposition.valueOf(externalEffectDisposition.name());
+    }
+
+    /**
+     * Returns the shared external-effect outcome for this SMTP operation.
+     *
+     * @return the shared disposition, or {@code null} when no disposition was recorded
+     */
+    @Override
+    public ExternalEffectDisposition getExternalEffectDisposition() {
+        return externalEffectDisposition != null ? externalEffectDisposition
+            : deliveryDisposition == null ? null : ExternalEffectDisposition.valueOf(deliveryDisposition.name());
     }
 }
 
