@@ -205,6 +205,7 @@ public final class PluginMetadataValidator {
             return isError;
         }
         
+        /** {@inheritDoc} */
         @Override
         public String toString() {
             return String.format("%s [%s]: %s", 
