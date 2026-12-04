@@ -2004,7 +2004,11 @@ public class FilePlugin extends AbstractPlugin {
      * suppressed {@link ExternalEffectDispositionAware} marker records the target-content
      * outcome for the plugin execution boundary.</p>
      *
-     * @throws InterruptedException if cancellation is observed before publishing a replacement
+     * @param target requested target path
+     * @param content bytes to write
+     * @param append whether to append rather than replace the target contents
+     * @throws IOException if the filesystem reports a write or publication failure
+     * @throws InterruptedException if cancellation is observed before writing or publishing target contents
      */
     static void writeFileContent(Path target, byte[] content, boolean append)
             throws IOException, InterruptedException {
