@@ -1994,7 +1994,7 @@ public class FilePlugin extends AbstractPlugin {
      * @param controlFlow original interruption or execution-exit signal
      * @param disposition best-known state of the target file operation
      */
-    private static void addFileDispositionEvidence(Throwable controlFlow,
+    static void addFileDispositionEvidence(Throwable controlFlow,
             ExternalEffectDisposition disposition) {
         for (Throwable suppressed : controlFlow.getSuppressed()) {
             if (suppressed instanceof ExternalEffectDispositionAware
