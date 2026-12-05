@@ -137,9 +137,9 @@ public class SetVarPlugin extends AbstractPlugin {
     }
 
     /**
-     * Returns the configuration schema for the {@code set-var} element.
+     * Returns the configuration schema for the historical {@code set} and compatibility {@code set-var} elements.
      *
-     * @return schema allowing body text and optional {@code name}, {@code var}, {@code value}
+     * @return schema allowing body text and optional {@code name}, {@code var}, {@code value}, {@code default}
      */
     public PluginConfigurationSchema getConfigurationSchema() {
         return new PluginConfigurationSchema() {
