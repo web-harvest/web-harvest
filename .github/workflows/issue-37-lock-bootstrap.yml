@@ -8,8 +8,7 @@ on:
       - ".github/workflows/issue-37-lock-bootstrap.yml"
 
 permissions:
-  contents: write
-  workflows: write
+  contents: read
 
 jobs:
   generate:
@@ -39,16 +38,19 @@ jobs:
         run: |
           gh extension install github/gh-actions-lock --pin v0.5.0
           gh actions-lock
-      - name: Commit generated lockfiles to implementation branch
+      - name: Emit generated lockfiles for API commit
         working-directory: target
         run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add webharvest-ide/frontend/package-lock.json .github/workflows/actions.lock
-          if git diff --cached --quiet; then
-            echo "No lockfile changes were generated."
-            exit 0
-          fi
-          git commit -m "build(ide): lock Playwright frontend dependencies"
-          git push origin HEAD:ide/issue-37-playwright-e2e-recovery
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for label, path in (
+              ("PACKAGE_LOCK", Path("webharvest-ide/frontend/package-lock.json")),
+              ("ACTIONS_LOCK", Path(".github/workflows/actions.lock")),
+          ):
+              encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+              print(f"LOCKFILE_BEGIN:{label}:{len(encoded)}")
+              for offset in range(0, len(encoded), 2000):
+                  print(f"LOCKFILE_CHUNK:{label}:{offset // 2000}:{encoded[offset:offset + 2000]}")
+              print(f"LOCKFILE_END:{label}")
+          PY
