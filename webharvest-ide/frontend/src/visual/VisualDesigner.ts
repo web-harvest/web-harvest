@@ -44,6 +44,7 @@ import { D3ConnectionRenderer } from './D3ConnectionRenderer';
 import type { IConnectionRenderer } from './IConnectionRenderer';
 import { ConnectionDragHandler } from './ConnectionDragHandler';
 import { ConnectionPointsRenderer } from './ConnectionPointsRenderer';
+import { computeCycleSafeLayers } from './LayoutLayering';
 type DesignerSnapshot = {
     nodes: VisualNode[];
     connections: ManualConnection[];
@@ -1206,68 +1207,7 @@ export class VisualDesigner {
         connections: Array<{ from: string; to: string }>,
         executionOrder: VisualNode[]
     ): Map<string, number> {
-        const layers = new Map<string, number>();
-        const nodeMap = new Map(nodes.map(n => [n.id, n]));
-        const adjacency = new Map<string, Set<string>>();
-        const reverseAdjacency = new Map<string, Set<string>>();
-
-        // Buduj graf
-        nodes.forEach(node => {
-            adjacency.set(node.id, new Set());
-            reverseAdjacency.set(node.id, new Set());
-        });
-
-        connections.forEach(conn => {
-            if (conn.from === conn.to || !adjacency.has(conn.from) || !adjacency.has(conn.to)) {
-                return;
-            }
-            adjacency.get(conn.from)!.add(conn.to);
-            reverseAdjacency.get(conn.to)!.add(conn.from);
-        });
-
-        // Longest Path Algorithm (Sugiyama framework)
-        const longestPath = new Map<string, number>();
-
-        // Oblicz najdłuższą ścieżkę od źródła do każdego węzła
-        const computeLongestPath = (nodeId: string): number => {
-            if (longestPath.has(nodeId)) {
-                return longestPath.get(nodeId)!;
-            }
-
-            const predecessors = reverseAdjacency.get(nodeId);
-            if (!predecessors || predecessors.size === 0) {
-                longestPath.set(nodeId, 0);
-                return 0;
-            }
-
-            let maxPath = 0;
-            predecessors.forEach(predId => {
-                const pathLength = computeLongestPath(predId) + 1;
-                maxPath = Math.max(maxPath, pathLength);
-            });
-
-            longestPath.set(nodeId, maxPath);
-            return maxPath;
-        };
-
-        // Oblicz dla wszystkich węzłów
-        executionOrder.forEach(node => {
-            computeLongestPath(node.id);
-        });
-
-        // Użyj najdłuższej ścieżki jako warstwy
-        longestPath.forEach((layer, nodeId) => {
-            layers.set(nodeId, layer);
-        });
-
-        // Upewnij się, że wszystkie węzły mają warstwę
-        nodes.forEach(node => {
-            if (!layers.has(node.id)) {
-                layers.set(node.id, 0);
-            }
-        });
-
-        return layers;
+        return computeCycleSafeLayers(nodes, connections, executionOrder);
     }
 
     private buildLayoutConnections(nodes: VisualNode[]): Array<{ from: string; to: string }> {
