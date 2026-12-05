@@ -189,6 +189,20 @@ public interface ScraperSession {
      * 
      * @param context the execution context
      */
+    /**
+     * Reaches the next host-controlled safe execution boundary.
+     *
+     * <p>Legacy sessions may retain the no-op default. Runtime-managed sessions can
+     * delegate this checkpoint to a host controller without introducing host or IDE
+     * dependencies into Core.</p>
+     *
+     * @throws InterruptedException when execution is stopped or interrupted while
+     *         waiting at a checkpoint
+     */
+    default void checkpointExecution() throws InterruptedException {
+        // Compatibility default for sessions without host execution control.
+    }
+
     void markRunning(DynamicScopeContext context);
     
     /**
