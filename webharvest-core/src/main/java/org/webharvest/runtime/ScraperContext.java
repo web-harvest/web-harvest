@@ -124,6 +124,20 @@ public class ScraperContext implements DynamicScopeContext {
      * Creates an empty execution context with one root variable scope frame.
      */
     public ScraperContext() {
+        this(null);
+    }
+
+    /**
+     * Creates an empty execution context with an explicitly supplied script engine factory.
+     *
+     * <p>This constructor supports framework-neutral composition. Hosts using an IoC
+     * container may continue to use the no-argument constructor and inject the factory.</p>
+     *
+     * @param scriptEngineFactory script engine factory for this context, or {@code null}
+     *        when scripting is not configured
+     */
+    public ScraperContext(ScriptEngineFactory scriptEngineFactory) {
+        this.scriptEngineFactory = scriptEngineFactory;
         scopeStack.push(new ScopeFrame());
     }
 
