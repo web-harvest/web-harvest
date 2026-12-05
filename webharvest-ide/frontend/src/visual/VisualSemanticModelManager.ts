@@ -4256,7 +4256,7 @@ export class VisualSemanticModelManager {
             return null;
         }
 
-        const connection = connectionManager.createConnection(fromNodeId, toNodeId, type);
+        const connection = connectionManager.createConnection(fromNodeId, toNodeId, type, undefined, fromPortId, toPortId);
 
         // Odśwież model
         this.notifyUpdate();
