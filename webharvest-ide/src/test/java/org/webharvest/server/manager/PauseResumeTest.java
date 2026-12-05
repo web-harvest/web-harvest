@@ -96,7 +96,7 @@ public class PauseResumeTest {
                     upgradeRequest).get(5, TimeUnit.SECONDS);
 
             // The configured sleep keeps the worker active while the pause request is accepted.
-            Thread.sleep(250);
+            Thread.sleep(500);
             HttpResponse<String> pauseResponse = httpClient.send(
                     HttpRequest.newBuilder()
                             .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/pause"))
@@ -186,7 +186,7 @@ public class PauseResumeTest {
             wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
                     upgradeRequest).get(5, TimeUnit.SECONDS);
 
-            Thread.sleep(250);
+            Thread.sleep(500);
             HttpResponse<String> pauseResponse = httpClient.send(
                     HttpRequest.newBuilder()
                             .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/pause"))
