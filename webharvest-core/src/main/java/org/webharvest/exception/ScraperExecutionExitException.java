@@ -40,6 +40,11 @@ public final class ScraperExecutionExitException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Creates the normal-exit control-flow signal.
+     *
+     * @param message optional exit detail; null is normalized to an empty message
+     */
     public ScraperExecutionExitException(String message) {
         super(message == null ? "" : message);
     }
