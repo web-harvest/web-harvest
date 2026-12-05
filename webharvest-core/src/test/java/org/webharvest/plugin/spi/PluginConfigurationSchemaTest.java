@@ -79,6 +79,11 @@ public class PluginConfigurationSchemaTest {
                 () -> new PluginConfigurationSchema.Property("password",
                         PluginConfigurationSchema.ValueType.STRING, true,
                         Set.of(PluginConfigurationSchema.ValueSource.SECRET_REFERENCE), "do-not-store"));
+        expectThrows(IllegalArgumentException.class,
+                () -> new PluginConfigurationSchema.Property("credential",
+                        PluginConfigurationSchema.ValueType.STRING, true,
+                        Set.of(PluginConfigurationSchema.ValueSource.INITIALIZATION_VALUE,
+                                PluginConfigurationSchema.ValueSource.SECRET_REFERENCE), "do-not-store"));
     }
 
     @Test
