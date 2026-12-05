@@ -296,8 +296,8 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         DynamicScopeContext ctx = executeXmlStringFromTest(xml);
         Variable result = ctx.getVar("result");
         assertNotNull(result, "CallPlugin should define the result variable");
-        assertTrue(result instanceof EmptyVariable || result.isEmpty(),
-            "A non-existent function should resolve to an empty result");
+        assertTrue(result instanceof EmptyVariable,
+            "A non-existent function must resolve to EmptyVariable");
         
         LOG.info("✓ Call to non-existent function handled");
     }
@@ -411,6 +411,108 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         assertNotNull(result, "The call result variable should exist");
         assertTrue(result instanceof EmptyVariable || result.isEmpty(),
                 "An explicit empty return must override an earlier body expression");
+    }
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testDuplicateExactCallParameterNameUsesLastXmlValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"echo\">" +
+            "    <call-param name=\"value\">first</call-param>" +
+            "    <call-param name=\"value\">second</call-param>" +
+            "  </call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "second",
+                "Duplicate exact names are replaced by the later XML child during collection");
+    }
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testParameterNamesDifferingOnlyByInitialCaseShareCurrentBinding() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"readBoth\">" +
+            "    <def var=\"lower\"><call-param name=\"foo\"/></def>" +
+            "    <def var=\"upper\"><call-param name=\"Foo\"/></def>" +
+            "    <template>${lower}|${upper}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"readBoth\">" +
+            "    <call-param name=\"foo\">lower-value</call-param>" +
+            "    <call-param name=\"Foo\">upper-value</call-param>" +
+            "  </call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        String[] values = ctx.getVar("result").toString().split("\\|", -1);
+        assertEquals(values.length, 2, "Both parameter reads must produce a result");
+        assertEquals(values[0], values[1],
+                "Names differing only by initial case currently resolve through the same callParam binding");
+        assertTrue("lower-value".equals(values[0]) || "upper-value".equals(values[0]),
+                "The shared binding must contain one of the two supplied values");
+    }
+
+    @Test(groups = {"integration", "function", "call", "multiple-calls"})
+    public void testNestedCallsKeepSameNamedParametersIsolated() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <function name=\"outer\">" +
+            "    <def var=\"first\"><call name=\"echo\"><call-param name=\"value\">inner-one</call-param></call></def>" +
+            "    <def var=\"second\"><call name=\"echo\"><call-param name=\"value\">inner-two</call-param></call></def>" +
+            "    <template>${first}|${second}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"outer\"/></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "inner-one|inner-two",
+                "Nested invocations must not leak the first call's parameter into the second");
+    }
+
+    @Test(groups = {"integration", "function", "call", "lookup"})
+    public void testFunctionLookupFindsFunctionNestedInAnotherFunction() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"outer\">" +
+            "    <function name=\"nestedEcho\">" +
+            "      <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "      <template>${value}</template>" +
+            "    </function>" +
+            "    <def var=\"result\"><call name=\"nestedEcho\"><call-param name=\"value\">nested-value</call-param></call></def>" +
+            "    <template>${result}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"outer\"/></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "nested-value",
+                "Function lookup must recurse through nested configuration-tree children");
+    }
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testCallParamWithoutNameIsIgnoredAndFunctionReceivesEmptyValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"echo\"><call-param>ignored</call-param></call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        Variable result = ctx.getVar("result");
+        assertNotNull(result, "The call result variable should be present");
+        assertTrue(result instanceof EmptyVariable,
+                "A call-param child without a name is ignored, leaving the requested value empty");
     }
 
     /**
