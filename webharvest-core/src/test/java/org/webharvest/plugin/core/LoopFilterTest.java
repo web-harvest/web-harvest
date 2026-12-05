@@ -68,7 +68,7 @@ public class LoopFilterTest {
     }
 
     @Test
-    public void unknownFilterIsRejected() {
+    public void unknownFilterIsRejected() throws Exception {
         try {
             LoopFilter.apply("distinct", Arrays.<Variable>asList(new NodeVariable("a")));
             fail("Unknown Loop filter must be rejected");
