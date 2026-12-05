@@ -40,7 +40,6 @@ import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -56,7 +55,6 @@ import org.webharvest.definition.ConfigSource;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.ioc.GuicePluginConstructionPort;
-import org.webharvest.ioc.InjectorHelper;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.DefaultPluginBodyExecutor;
 import org.webharvest.plugin.DefaultPluginConfiguration;
@@ -86,13 +84,8 @@ import com.google.inject.Injector;
  */
 public class RuntimeExecutionIntegrationTest {
 
-    private final List<Object> previousInjectorHolder = new ArrayList<>();
-
     @BeforeMethod
-    public void setUp() throws Exception {
-        previousInjectorHolder.clear();
-        previousInjectorHolder.add(readInjectorHelper());
-        writeInjectorHelper(Guice.createInjector());
+    public void setUp() {
         CorePluginRegistry.getInstance().clear();
         TrackingChildPlugin.ROOT_FACTORY.set(null);
         TrackingChildPlugin.NESTED_FACTORY.set(null);
@@ -101,8 +94,7 @@ public class RuntimeExecutionIntegrationTest {
     }
 
     @AfterMethod
-    public void tearDown() throws Exception {
-        writeInjectorHelper(previousInjectorHolder.isEmpty() ? null : previousInjectorHolder.get(0));
+    public void tearDown() {
         CorePluginRegistry.getInstance().clear();
         TrackingChildPlugin.ROOT_FACTORY.set(null);
         TrackingChildPlugin.NESTED_FACTORY.set(null);
@@ -292,9 +284,7 @@ public class RuntimeExecutionIntegrationTest {
     }
 
     @Test
-    public void guiceConstructionPortInjectsDependenciesWithoutInjectorHelper() throws Exception {
-        writeInjectorHelper(null);
-        assertTrue(readInjectorHelper() == null);
+    public void guiceConstructionPortInjectsDependenciesThroughExplicitProvider() throws Exception {
 
         final String token = "host-token-" + System.nanoTime();
         Injector injector = Guice.createInjector(new AbstractModule() {
@@ -332,7 +322,6 @@ public class RuntimeExecutionIntegrationTest {
             new Scraper(runtime).execute(context);
 
             assertEquals(DependencyProbePlugin.INJECTED_TOKEN.get(), token);
-            assertTrue(readInjectorHelper() == null);
         }
     }
 
@@ -478,18 +467,6 @@ public class RuntimeExecutionIntegrationTest {
         context.setConfig(new StubConfig(rootTree));
         context.setEventPort(new SynchronousRuntimeEventPort());
         new Scraper(runtime).execute(context);
-    }
-
-    private static Object readInjectorHelper() throws Exception {
-        Field field = InjectorHelper.class.getDeclaredField("injector");
-        field.setAccessible(true);
-        return field.get(null);
-    }
-
-    private static void writeInjectorHelper(Object injector) throws Exception {
-        Field field = InjectorHelper.class.getDeclaredField("injector");
-        field.setAccessible(true);
-        field.set(null, injector);
     }
 
     private static final class StubConfig implements Config {
