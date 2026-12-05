@@ -245,7 +245,15 @@ public class ExecutionManager {
 
     private void executeJob(ExecutionJob job) {
         try {
-            // v2.2: Set ThreadLocal for pause/resume access
+            job.setPauseAcknowledgedListener(() -> {
+                if (job.isPaused()) {
+                    sendLog(job.getId(), "WARN", "Execution paused at a safe checkpoint");
+                    sendUpdate(job.getId(), "PAUSED",
+                        "Execution paused at a safe checkpoint", job.getProgress(), null);
+                }
+            });
+
+            // Legacy ThreadLocal remains for external integrations; Core uses the context contract.
             CURRENT_JOB.set(job);
             job.setExecutionThread(Thread.currentThread());
             
@@ -273,6 +281,7 @@ public class ExecutionManager {
             // Create execution context
             DynamicScopeContext context = new ScraperContext();
             context.setConfig(config);
+            context.setExecutionControl(job);
             
             // Create one EventBus shared by the session and a borrowed RuntimeEventPort
             // on the context. Session lifecycle events must reach plugin subscribers
@@ -398,22 +407,38 @@ public class ExecutionManager {
                 sendLog(job.getId(), "INFO", "═══════════════════════");
             }
             
+        } catch (InterruptedException interruption) {
+            Thread.currentThread().interrupt();
+            if (job.isStopped()) {
+                // stop() already published STOPPED and cancelled the session.
+                job.setStatus("STOPPED");
+                LOG.info("Execution stopped at a cooperative checkpoint: {}", job.getId());
+            } else {
+                LOG.error("Execution interrupted unexpectedly: {}", job.getId(), interruption);
+                if (job.getSession() != null) {
+                    job.getSession().markFailed(interruption);
+                }
+                job.setStatus("FAILED");
+                sendLog(job.getId(), "ERROR", "Execution interrupted: " + interruption.getMessage());
+                sendUpdate(job.getId(), "FAILED", "Execution interrupted", 0, null);
+            }
         } catch (Exception e) {
             LOG.error("Execution error: {}", job.getId(), e);
             sendLog(job.getId(), "ERROR", "Execution failed: " + e.getMessage());
             sendLog(job.getId(), "ERROR", "Exception: " + e.getClass().getSimpleName());
-            
+
             // v2.2: Mark session as failed
             if (job.getSession() != null) {
                 job.getSession().markFailed(e);
                 LOG.info("✓ Session marked as failed");
             }
-            
+
             job.setStatus("FAILED");
             sendUpdate(job.getId(), "FAILED", e.getMessage(), 0, null);
         } finally {
-            // v2.2: Clean up ThreadLocal
+            // Clear the legacy bridge and consume cancellation at the executor boundary.
             CURRENT_JOB.remove();
+            Thread.interrupted();
         }
     }
     
@@ -590,7 +615,7 @@ public class ExecutionManager {
      * Pauses running execution.
      * 
      * @param executionId the execution ID
-     * @return true if paused, false if execution not found or not running
+     * @return true if a pause was requested, false if execution not found or not running
      * @since 2.2.0
      */
     public boolean pause(String executionId) {
@@ -608,8 +633,9 @@ public class ExecutionManager {
         
         LOG.info("Pausing execution: {}", executionId);
         job.pause();
-        sendLog(executionId, "WARN", "⏸ Execution paused by user");
-        sendUpdate(executionId, "PAUSED", "Execution paused", job.getProgress(), null);
+        sendLog(executionId, "WARN", "⏸ Pause requested; waiting for the next safe checkpoint");
+        sendUpdate(executionId, "PAUSE_REQUESTED",
+            "Pause requested; execution will pause at the next safe checkpoint", job.getProgress(), null);
         return true;
     }
     
@@ -627,8 +653,8 @@ public class ExecutionManager {
             return false;
         }
         
-        if (!job.isPaused()) {
-            LOG.warn("Cannot resume - execution not paused: {} (status: {})", 
+        if (!job.isPauseRequested()) {
+            LOG.warn("Cannot resume - execution has no pending pause request: {} (status: {})", 
                     executionId, job.getStatus());
             return false;
         }
