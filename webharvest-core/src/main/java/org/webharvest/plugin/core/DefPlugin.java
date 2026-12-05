@@ -778,9 +778,13 @@ public class DefPlugin extends AbstractPlugin {
                 // Use value from attribute WITH template interpolation (v2.2.x FIX)
                 LOGGER.debug("DefPlugin.doExecute: Processing value attribute with template interpolation");
                 // Check if BaseTemplater is available (it might be null in unit tests)
-                if (hasDefault(defaultAttr) && isSimpleVariableExpression(valueAttr)
-                        && context.getVar(extractVariableName(valueAttr)) == null) {
-                    value = EmptyVariable.INSTANCE;
+                if (isSimpleVariableExpression(valueAttr)) {
+                    Variable referenced = context.getVar(extractVariableName(valueAttr));
+                    if (referenced == null && !hasDefault(defaultAttr)) {
+                        throw new RuntimeException("Variable '" + extractVariableName(valueAttr)
+                            + "' is not defined");
+                    }
+                    value = referenced == null ? EmptyVariable.INSTANCE : referenced;
                 } else if (BaseTemplater.scriptEngineFactory != null) {
                     Variable interpolated = BaseTemplater.evaluateToVariable(valueAttr,
                                                                              context.getScriptingLanguage(),
