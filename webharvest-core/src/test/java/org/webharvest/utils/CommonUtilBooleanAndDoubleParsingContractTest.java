@@ -47,10 +47,8 @@ public class CommonUtilBooleanAndDoubleParsingContractTest {
         assertEquals(CommonUtil.getDoubleValue("+1.5", 0.0d), 1.5d, 0.0d);
         assertEquals(CommonUtil.getDoubleValue("1.25e2", 0.0d), 125.0d, 0.0d);
         assertTrue(Double.isNaN(CommonUtil.getDoubleValue("NaN", 1.0d)));
-        assertEquals(CommonUtil.getDoubleValue("Infinity", 1.0d),
-                Double.POSITIVE_INFINITY, 0.0d);
-        assertEquals(CommonUtil.getDoubleValue("-Infinity", 1.0d),
-                Double.NEGATIVE_INFINITY, 0.0d);
+        assertTrue(CommonUtil.getDoubleValue("Infinity", 1.0d) == Double.POSITIVE_INFINITY);
+        assertTrue(CommonUtil.getDoubleValue("-Infinity", 1.0d) == Double.NEGATIVE_INFINITY);
     }
 
     @Test
