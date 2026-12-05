@@ -49,6 +49,18 @@ public class ExecutionManagerSessionLifecycleTest {
     }
 
     @Test
+    public void explicitlyRecordedZeroByteRequestRemainsARequest() {
+        SessionMetrics metrics = new SessionMetrics();
+        TokenTrackerImpl tracker = new TokenTrackerImpl("zero-byte-session", "test-client");
+        tracker.record(ResourceType.HTTP_REQUEST, 1);
+
+        ExecutionManager.copyExplicitHttpMetrics(tracker, metrics);
+
+        assertEquals(metrics.getHttpRequestCount(), 1L);
+        assertEquals(metrics.getHttpBytesDownloaded(), 0L);
+    }
+
+    @Test
     public void explicitlyRecordedHttpTotalsAreCopiedWithoutLoss() {
         SessionMetrics metrics = new SessionMetrics();
         TokenTrackerImpl tracker = new TokenTrackerImpl("measured-tracker-session", "test-client");
