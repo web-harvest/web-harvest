@@ -52,6 +52,39 @@ describe('manual connection port identity', () => {
         expect(connection.toPortId).toBeUndefined();
     });
 
+    it('passes the selected endpoint IDs through addManualConnection', () => {
+        const connectionManager = new ConnectionManager();
+        const nodes = [
+            { id: 'source-node', type: 'if', attributes: {}, body: null, children: [] },
+            { id: 'target-node', type: 'xpath', attributes: {}, body: null, children: [] }
+        ];
+        const designer = {
+            getAllNodes: () => nodes,
+            getNodes: () => nodes,
+            connectionManager
+        } as unknown as VisualDesigner;
+        const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
+        jest.spyOn(semanticManager as any, 'notifyUpdate').mockImplementation(() => {});
+        const createConnection = jest.spyOn(connectionManager, 'createConnection');
+
+        semanticManager.addManualConnection(
+            'source-node',
+            'target-node',
+            'output-else',
+            'input-default',
+            'conditional'
+        );
+
+        expect(createConnection).toHaveBeenCalledWith(
+            'source-node',
+            'target-node',
+            'conditional',
+            undefined,
+            'output-else',
+            'input-default'
+        );
+    });
+
     it('passes endpoint port IDs into the semantic connection builder', () => {
         const connectionManager = new ConnectionManager();
         const connection = connectionManager.createConnection(
@@ -73,8 +106,9 @@ describe('manual connection port identity', () => {
 
         semanticManager.buildModel();
 
-        const modelConnections = buildConnectionStates.mock.calls[0][0] as Array<Record<string, unknown>>;
-        expect(modelConnections.find(item => item.id === connection.id)).toMatchObject({
+        const modelConnections = buildConnectionStates.mock.calls[0]?.[0] as Array<Record<string, unknown>> | undefined;
+        expect(modelConnections).toBeDefined();
+        expect(modelConnections?.find(item => item.id === connection.id)).toMatchObject({
             fromPortId: 'output-else',
             toPortId: 'input-default'
         });
