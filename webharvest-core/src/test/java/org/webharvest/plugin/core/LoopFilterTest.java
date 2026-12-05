@@ -1,7 +1,6 @@
 package org.webharvest.plugin.core;
 
 import net.sf.saxon.Configuration;
-import net.sf.saxon.om.Item;
 import net.sf.saxon.query.DynamicQueryContext;
 import net.sf.saxon.query.StaticQueryContext;
 import net.sf.saxon.query.XQueryExpression;
@@ -12,7 +11,6 @@ import org.webharvest.utils.XmlUtil;
 import javax.xml.transform.stream.StreamSource;
 import java.io.StringReader;
 import java.util.ArrayList;
-import java.util.Properties;
 
 import org.testng.annotations.Test;
 import org.webharvest.runtime.variables.NodeVariable;
