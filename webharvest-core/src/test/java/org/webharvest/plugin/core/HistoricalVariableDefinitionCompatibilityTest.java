@@ -10,7 +10,6 @@ import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
 import org.webharvest.runtime.templaters.BaseTemplater;
-import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
@@ -135,8 +134,7 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         ScraperContext context = context();
         NodeVariable existing = new NodeVariable("existing");
         context.setLocalVar("x", existing);
-        DefaultPluginConfiguration configuration = configuration("x");
-        configuration.setElementName("var-def");
+        DefaultPluginConfiguration configuration = configuration("x", "var-def");
         configuration.setProperty("overwrite", "false");
         configuration.setProperty("_textContent", "replacement");
 
@@ -155,8 +153,7 @@ public class HistoricalVariableDefinitionCompatibilityTest {
     public void varDefDefaultsToOverwrite() throws Exception {
         ScraperContext context = context();
         context.setLocalVar("x", new NodeVariable("existing"));
-        DefaultPluginConfiguration configuration = configuration("x");
-        configuration.setElementName("var-def");
+        DefaultPluginConfiguration configuration = configuration("x", "var-def");
         configuration.setProperty("_textContent", "replacement");
 
         Variable result = execute(configuration, context);
@@ -172,8 +169,12 @@ public class HistoricalVariableDefinitionCompatibilityTest {
     }
 
     private DefaultPluginConfiguration configuration(String variableName) {
+        return configuration(variableName, "def");
+    }
+
+    private DefaultPluginConfiguration configuration(String variableName, String elementName) {
         DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
-            "variable-definition", "http://org.webharvest/schema/2.1/core", "def");
+            "variable-definition", "http://org.webharvest/schema/2.1/core", elementName);
         configuration.setProperty("var", variableName);
         return configuration;
     }
