@@ -23,17 +23,17 @@ public class PluginProviderDescriptorTest {
 
         assertTrue(component.aliases().isEmpty());
         assertEquals(descriptor.components().size(), 1);
-        assertThrows(UnsupportedOperationException.class,
+        expectThrows(UnsupportedOperationException.class,
                 () -> descriptor.components().add(component));
     }
 
     @Test
     public void descriptorRejectsBlankIdentityAndEmptyComponents() {
-        assertThrows(IllegalArgumentException.class,
+        expectThrows(IllegalArgumentException.class,
                 () -> new PluginProviderDescriptor(" ", "1.0.0", "1", "1",
                         new PluginProviderDescriptor.VersionRange("2.3.1", ""),
                         "http-provider", "sha256:abc", List.of(component("http.fetch", "http"))));
-        assertThrows(IllegalArgumentException.class,
+        expectThrows(IllegalArgumentException.class,
                 () -> new PluginProviderDescriptor("provider.http", "1.0.0", "1", "1",
                         new PluginProviderDescriptor.VersionRange("2.3.1", ""),
                         "http-provider", "sha256:abc", List.of()));
@@ -41,11 +41,25 @@ public class PluginProviderDescriptorTest {
 
     @Test
     public void componentRejectsDuplicateCapabilitiesAndDependencies() {
-        assertThrows(IllegalArgumentException.class,
+        expectThrows(IllegalArgumentException.class,
                 () -> new PluginProviderDescriptor.Component("http.fetch", "factory",
                         new PluginProviderDescriptor.XmlName("", "http"),
                         List.of(), List.of("network", "network"), List.of(),
                         Set.of(), PluginProviderDescriptor.InvocationMode.SERIALIZED));
+    }
+
+    private static <T extends Throwable> void expectThrows(Class<T> expectedType, Runnable action) {
+        Throwable actual = null;
+        try {
+            action.run();
+        } catch (Throwable thrown) {
+            actual = thrown;
+        }
+        if (actual == null) {
+            fail("Expected " + expectedType.getName() + " to be thrown");
+        }
+        assertTrue(expectedType.isInstance(actual),
+                "Expected " + expectedType.getName() + " but caught " + actual.getClass().getName());
     }
 
     private static PluginProviderDescriptor descriptor(
