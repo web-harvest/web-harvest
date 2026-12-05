@@ -124,6 +124,9 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
     public Variable executeBody(PluginConfiguration config, DynamicScopeContext context)
             throws InterruptedException {
 
+        if (context != null && context.getSession() != null) {
+            context.getSession().checkpointExecution();
+        }
         if (config == null || !config.hasChildren()) {
             LOGGER.debug("No children to execute in configuration");
             return EmptyVariable.INSTANCE;
