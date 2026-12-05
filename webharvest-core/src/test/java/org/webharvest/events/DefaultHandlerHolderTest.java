@@ -18,10 +18,10 @@ import org.webharvest.Harvester;
 import org.webharvest.Registry;
 import org.webharvest.ScrapingAware;
 import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
-import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
+import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Guice;
