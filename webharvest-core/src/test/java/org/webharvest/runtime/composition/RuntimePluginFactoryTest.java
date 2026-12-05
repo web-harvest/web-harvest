@@ -241,6 +241,65 @@ public class RuntimePluginFactoryTest {
     }
 
     @Test
+    public void coversHistoricalDefinitionOverwriteAndValidationBranches() throws Exception {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("variable-overwrite-branches");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(factory);
+        context.setLocalVar("overwriteTarget", new org.webharvest.runtime.variables.NodeVariable("before"));
+
+        DefaultPluginConfiguration overwriteTrue = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        overwriteTrue.setProperty("var", "overwriteTarget");
+        overwriteTrue.setProperty("value", "after");
+        overwriteTrue.setProperty("overwrite", "true");
+
+        DefaultPluginConfiguration overwriteFalseWithoutExisting = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        overwriteFalseWithoutExisting.setProperty("name", "createdWithoutExisting");
+        overwriteFalseWithoutExisting.setProperty("_textContent", "created");
+        overwriteFalseWithoutExisting.setProperty("overwrite", "false");
+
+        DefaultPluginConfiguration conflictingNames = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        conflictingNames.setProperty("name", "legacyName");
+        conflictingNames.setProperty("var", "currentName");
+
+        DefaultPluginConfiguration missingReference = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        missingReference.setProperty("var", "missingReference");
+        missingReference.setProperty("value", "${notDefined}");
+
+        DefaultPluginConfiguration literalValue = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        literalValue.setProperty("var", "literalValue");
+        literalValue.setProperty("value", "literal");
+
+        assertEquals(factory.create("def", overwriteTrue).execute(context).toString(), "after");
+        assertEquals(context.getVar("overwriteTarget").toString(), "after");
+        assertEquals(factory.create("var-def", overwriteFalseWithoutExisting).execute(context).toString(), "created");
+        assertEquals(context.getVar("createdWithoutExisting").toString(), "created");
+
+        try {
+            factory.create("var-def", conflictingNames);
+            fail("Conflicting historical and current variable attributes must be rejected");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage() != null);
+        }
+
+        try {
+            factory.create("def", missingReference).execute(context);
+            fail("A missing direct variable reference without a default must fail");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage() != null);
+        }
+
+        assertEquals(factory.create("def", literalValue).execute(context).toString(), "literal");
+    }
+
+    @Test
     public void rejectsUnmappedElementNamesDeterministically() {
         ImmutablePluginDispatchGeneration generation =
             ImmutablePluginDispatchGeneration.builder()
