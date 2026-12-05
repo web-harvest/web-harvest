@@ -183,13 +183,6 @@ public interface ScraperSession {
     Throwable getError();
     
     /**
-     * Marks the session as running with the provided execution context.
-     * 
-     * <p>Transitions session from PENDING to RUNNING status and starts timing metrics.</p>
-     * 
-     * @param context the execution context
-     */
-    /**
      * Reaches the next host-controlled safe execution boundary.
      *
      * <p>Legacy sessions may retain the no-op default. Runtime-managed sessions can
@@ -220,6 +213,13 @@ public interface ScraperSession {
         }
     }
 
+    /**
+     * Marks the session as running with the provided execution context.
+     *
+     * <p>Transitions session from PENDING to RUNNING status and starts timing metrics.</p>
+     *
+     * @param context the execution context
+     */
     void markRunning(DynamicScopeContext context);
     
     /**
