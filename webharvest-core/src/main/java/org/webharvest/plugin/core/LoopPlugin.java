@@ -237,6 +237,9 @@ public class LoopPlugin extends AbstractPlugin {
 
             int executedIterations = 0;
             for (int i = 0; i < availableItems; i++) {
+                if (context.getSession() != null) {
+                    context.getSession().checkpointExecution();
+                }
                 if (maxIterations >= 0 && executedIterations >= maxIterations) {
                     break;
                 }
