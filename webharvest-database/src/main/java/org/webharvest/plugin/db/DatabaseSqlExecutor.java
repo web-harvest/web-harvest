@@ -35,7 +35,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
-
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -63,8 +62,8 @@ final class DatabaseSqlExecutor {
      * @return query result XML or the affected-row count
      * @throws SQLException if statement execution or cleanup fails
      */
-    static Variable execute(Connection connection, String sql, int queryTimeoutSeconds,
-                            ExecutionResourceAccess resourceAccess) throws SQLException {
+    static Variable execute(final Connection connection, final String sql, final int queryTimeoutSeconds,
+                            final ExecutionResourceAccess resourceAccess) throws SQLException {
         PreparedStatement statement = null;
         ResultSet resultSet = null;
         ExecutionResourceAccess.OperationResource statementResource = null;
@@ -100,7 +99,7 @@ final class DatabaseSqlExecutor {
                 resultSet = statement.executeQuery();
                 StringBuilder result = new StringBuilder();
                 result.append("<results>");
-                
+
                 while (resultSet.next()) {
                     result.append("<row>");
                     int columnCount = resultSet.getMetaData().getColumnCount();
@@ -115,16 +114,16 @@ final class DatabaseSqlExecutor {
                     }
                     result.append("</row>");
                 }
-                
+
                 result.append("</results>");
                 return new NodeVariable(result.toString());
-                
+
             } else {
                 // Update/Insert/Delete operation
                 int rowsAffected = statement.executeUpdate();
                 return new NodeVariable("Rows affected: " + rowsAffected);
             }
-            
+
         } catch (SQLException failure) {
             primaryFailure = failure;
             throw failure;
@@ -204,8 +203,8 @@ final class DatabaseSqlExecutor {
      * publication. The provider latch is signalled before the ledger marks the
      * registration CLOSED, so observing the latch alone is not a retirement proof.
      */
-    static void awaitResourceClose(ExecutionResourceAccess.ResourceHandle resource,
-                                    CountDownLatch providerCloseCompleted) {
+    static void awaitResourceClose(final ExecutionResourceAccess.ResourceHandle resource,
+                                    final CountDownLatch providerCloseCompleted) {
         if (resource == null || providerCloseCompleted == null) {
             return;
         }
@@ -246,7 +245,7 @@ final class DatabaseSqlExecutor {
      * @param value value to escape
      * @return XML-safe text
      */
-    private static String escapeXml(String value) {
+    private static String escapeXml(final String value) {
         return value.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
