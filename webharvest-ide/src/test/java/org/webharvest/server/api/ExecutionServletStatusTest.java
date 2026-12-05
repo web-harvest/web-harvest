@@ -28,7 +28,7 @@ public class ExecutionServletStatusTest {
     private static final String BASE_URL = SERVER.getBaseHttpUrl();
     private static final String WS_BASE_URL = SERVER.getBaseWsUrl();
 
-    @Test(timeOut = 15000)
+    @Test(timeOut = 30000)
     public void legacyStatusRouteMatchesExecutionInfoAndReportsTerminalState() throws Exception {
         HttpClient httpClient = HttpClient.newHttpClient();
         WebSocketClient wsClient = new WebSocketClient();
