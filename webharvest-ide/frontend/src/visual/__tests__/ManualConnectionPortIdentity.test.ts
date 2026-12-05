@@ -154,4 +154,93 @@ describe('manual connection port identity', () => {
         expect(selected).toBeNull();
     });
 
+
+    it('recalculates pending manual connections against their selected DOM anchor IDs', () => {
+        const designer = { getAllNodes: () => [], getNodes: () => [] } as unknown as VisualDesigner;
+        const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
+        const sourcePort = { id: 'output-else', type: 'output' };
+        const targetPort = { id: 'input-default', type: 'input' };
+        const connection = {
+            connectionId: 'connection-1',
+            fromNodeId: 'source-node',
+            toNodeId: 'target-node',
+            fromPortId: 'output-else',
+            toPortId: 'input-default',
+            type: 'conditional',
+            anchors: {
+                from: { nodeId: 'source-node', connectionPointId: 'output-else', position: { x: 0, y: 0 } },
+                to: { nodeId: 'target-node', connectionPointId: 'input-default', position: { x: 0, y: 0 } }
+            }
+        };
+        (semanticManager as any).model = {
+            workflow: {
+                connections: new Map([['connection-1', connection]]),
+                allNodes: new Map([
+                    ['source-node', { nodeId: 'source-node', connectionPoints: { outputs: [sourcePort], inputs: [] } }],
+                    ['target-node', { nodeId: 'target-node', connectionPoints: { outputs: [], inputs: [targetPort] } }]
+                ])
+            }
+        };
+        const anchorLookup = { get: jest.fn(() => null) };
+        (semanticManager as any).anchorElements = anchorLookup;
+        const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
+        globalThis.requestAnimationFrame = jest.fn(() => 0);
+
+        try {
+            (semanticManager as any)._recalculateSingleConnection('connection-1');
+        } finally {
+            globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+        }
+
+        expect(anchorLookup.get).toHaveBeenNthCalledWith(1, 'source-node/output-else');
+        expect(anchorLookup.get).toHaveBeenNthCalledWith(2, 'target-node/input-default');
+        expect((semanticManager as any).pendingConnectionsData.get('connection-1')).toMatchObject({
+            fromPortId: 'output-else',
+            toPortId: 'input-default'
+        });
+    });
+
+    it('keeps center-anchor fallback for legacy connections during recalculation', () => {
+        const designer = { getAllNodes: () => [], getNodes: () => [] } as unknown as VisualDesigner;
+        const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
+        const sourceCenter = { id: 'output-center', type: 'output' };
+        const targetCenter = { id: 'input-center', type: 'input' };
+        const connection = {
+            connectionId: 'legacy-connection',
+            fromNodeId: 'source-node',
+            toNodeId: 'target-node',
+            type: 'sequential',
+            anchors: {
+                from: { nodeId: 'source-node', connectionPointId: 'output-center', position: { x: 0, y: 0 } },
+                to: { nodeId: 'target-node', connectionPointId: 'input-center', position: { x: 0, y: 0 } }
+            }
+        };
+        (semanticManager as any).model = {
+            workflow: {
+                connections: new Map([['legacy-connection', connection]]),
+                allNodes: new Map([
+                    ['source-node', { nodeId: 'source-node', connectionPoints: { outputs: [sourceCenter], inputs: [] } }],
+                    ['target-node', { nodeId: 'target-node', connectionPoints: { outputs: [], inputs: [targetCenter] } }]
+                ])
+            }
+        };
+        const anchorLookup = { get: jest.fn(() => null) };
+        (semanticManager as any).anchorElements = anchorLookup;
+        const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
+        globalThis.requestAnimationFrame = jest.fn(() => 0);
+
+        try {
+            (semanticManager as any)._recalculateSingleConnection('legacy-connection');
+        } finally {
+            globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+        }
+
+        expect(anchorLookup.get).toHaveBeenNthCalledWith(1, 'source-node/output-center');
+        expect(anchorLookup.get).toHaveBeenNthCalledWith(2, 'target-node/input-center');
+        expect((semanticManager as any).pendingConnectionsData.get('legacy-connection')).toMatchObject({
+            fromPortId: undefined,
+            toPortId: undefined
+        });
+    });
+
 });
