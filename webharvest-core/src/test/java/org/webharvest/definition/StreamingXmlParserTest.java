@@ -297,4 +297,35 @@ public class StreamingXmlParserTest {
         }
     }
 
+    /**
+     * Preserves the approved Loop filter attributes and nested Loop configuration in the parsed tree.
+     */
+    @Test(groups = {"unit", "v3", "parser", "loop-contract"})
+    public void testParseNestedLoopsWithUniqueAndXPathFilters() throws Exception {
+        String xml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
+            + "<loop items=\"a,b,a\" filter=\"unique\" empty=\"true\" maxloops=\"2\">"
+            + "  <body>"
+            + "    <loop items=\"x,y\" filter=\"xpath:@active = 'true'\">"
+            + "      <body><template>${item}</template></body>"
+            + "    </loop>"
+            + "  </body>"
+            + "</loop>"
+            + "</config>";
+
+        PluginConfigurationTree tree = parser.parseToTree(new BufferConfigSource(xml));
+
+        assertEquals(tree.getChildCount(), 1);
+        PluginConfiguration outerLoop = tree.getChildren().get(0).getConfiguration();
+        assertEquals(outerLoop.getProperty("filter"), "unique");
+        assertEquals(outerLoop.getProperty("empty"), "true");
+        assertEquals(outerLoop.getProperty("maxloops"), "2");
+        assertEquals(outerLoop.getChildren().size(), 1);
+        assertEquals(outerLoop.getChildren().get(0).getElementName(), "body");
+
+        PluginConfiguration innerLoop = outerLoop.getChildren().get(0).getChildren().get(0);
+        assertEquals(innerLoop.getElementName(), "loop");
+        assertEquals(innerLoop.getProperty("filter"), "xpath:@active = 'true'");
+        assertEquals(innerLoop.getChildren().get(0).getElementName(), "body");
+    }
+
 }

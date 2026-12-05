@@ -145,7 +145,9 @@ import org.webharvest.runtime.variables.Variable;
  *       newline for inline text by default)</li>
  *   <li><strong>{@code empty}</strong> — when {@code true}, skip items for which
  *       {@link Variable#isEmpty()} is {@code true} (default {@code false})</li>
- *   <li><strong>{@code filter}</strong> — reserved; non-empty values are logged and ignored</li>
+ *   <li><strong>{@code filter}</strong> — optional {@code unique} stable de-duplication or
+ *       {@code xpath:<predicate>} for XML-node items. Filtering runs after source resolution and
+ *       before {@code empty}; retained items keep their original zero-based source indexes.</li>
  * </ul>
  *
  * <h3>Return Value</h3>
@@ -214,10 +216,7 @@ public class LoopPlugin extends AbstractPlugin {
         final String indexVarName = index == null || index.isBlank() ? "_index" : index.trim();
 
         try {
-            if (filter != null && !filter.isBlank()) {
-                LOGGER.warn("Loop filter is not yet supported and will be ignored: {}", filter);
-            }
-
+            LoopFilter.validate(filter);
             final int maxIterations = resolveMaxLoops(maxloops, context);
             if (maxIterations == 0) {
                 return new NodeVariable("");
@@ -225,7 +224,9 @@ public class LoopPlugin extends AbstractPlugin {
 
             final LoopInputSourceResolver.ResolvedInput input =
                 LoopInputSourceResolver.resolve(config, context);
-            final int availableItems = input.hasSource() ? input.getItems().size()
+            final java.util.List<LoopFilter.FilteredItem> filteredItems =
+                LoopFilter.apply(filter, input.getItems());
+            final int availableItems = input.hasSource() ? filteredItems.size()
                 : (maxIterations < 0 ? 0 : maxIterations);
 
             final DefaultPluginConfiguration bodyConfiguration = new DefaultPluginConfiguration(
@@ -241,9 +242,11 @@ public class LoopPlugin extends AbstractPlugin {
                     break;
                 }
 
-                final int currentIndex = i;
-                final Variable currentItem = input.hasSource()
-                    ? input.getItems().get(i) : emptyItem;
+                final LoopFilter.FilteredItem filteredItem = input.hasSource()
+                    ? filteredItems.get(i) : null;
+                final int currentIndex = filteredItem == null ? i : filteredItem.getSourceIndex();
+                final Variable currentItem = filteredItem == null
+                    ? emptyItem : filteredItem.getItem();
                 final NodeVariable currentIndexVariable =
                     new NodeVariable(String.valueOf(currentIndex));
 
@@ -787,6 +790,6 @@ public class LoopPlugin extends AbstractPlugin {
      */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
-        // No validation needed for now
+        LoopFilter.validate(configuration.getProperty("filter", ""));
     }
 }

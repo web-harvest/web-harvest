@@ -50,6 +50,12 @@ public class XmlNodeWrapper {
     private String stringValue;
     private Properties outputProperties;
 
+    /**
+     * Creates a wrapper for a Saxon item and its serialization properties.
+     *
+     * @param item Saxon item to wrap
+     * @param properties serialization properties used when converting the item to text
+     */
     public XmlNodeWrapper(Item item, Properties properties) {
         this.item = item;
         this.outputProperties = properties;
@@ -68,10 +74,29 @@ public class XmlNodeWrapper {
         return stringValue;
     }
 
+    /**
+     * Returns the underlying Saxon item for identity comparisons and context-item evaluation.
+     *
+     * @return wrapped Saxon item
+     */
+    public Item getItem() {
+        return item;
+    }
+
+    /**
+     * Reports whether the serialized item has an empty string value.
+     *
+     * @return {@code true} when serialization is empty
+     */
     public boolean isEmpty() {
         return StringUtils.isEmpty(asString());
     }
 
+    /**
+     * Serializes the wrapped Saxon item using the configured output properties.
+     *
+     * @return serialized item
+     */
     public String toString() {
         return asString();
     }
