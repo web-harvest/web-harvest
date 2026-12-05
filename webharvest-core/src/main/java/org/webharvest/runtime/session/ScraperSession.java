@@ -203,6 +203,13 @@ public interface ScraperSession {
         // Compatibility default for sessions without host execution control.
     }
 
+    default void setExecutionControl(ExecutionControl control) {
+        if (control != null) {
+            throw new UnsupportedOperationException(
+                "This session does not support host execution control");
+        }
+    }
+
     void markRunning(DynamicScopeContext context);
     
     /**
