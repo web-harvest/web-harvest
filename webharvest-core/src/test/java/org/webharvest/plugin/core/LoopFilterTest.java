@@ -9,6 +9,9 @@ import java.util.List;
 
 import static org.testng.Assert.*;
 
+/**
+ * Tests the supported Loop filter grammar, equality rules and source-index preservation.
+ */
 public class LoopFilterTest {
 
     @Test
@@ -86,4 +89,24 @@ public class LoopFilterTest {
         assertEquals(filtered.get(0).getSourceIndex(), 0);
         assertEquals(filtered.get(1).getSourceIndex(), 1);
     }
+    @Test
+    public void invalidFilterIsRejectedDuringConfigurationValidation() {
+        try {
+            LoopFilter.validate("not-a-filter");
+            fail("Unknown Loop filter must fail validation before iteration begins");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Invalid Loop filter"));
+        }
+    }
+
+    @Test
+    public void malformedXPathPredicateIsRejectedBeforeSourceResolution() {
+        try {
+            LoopFilter.validate("xpath:[");
+            fail("Malformed XPath filter must fail before source resolution");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Invalid Loop XPath filter predicate"));
+        }
+    }
+
 }
