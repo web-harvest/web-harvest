@@ -100,7 +100,18 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         // quiescence. The borrowed host EventBus remains owned by its host.
         final RuntimeEventSubscription subscription =
             provider.get().subscribe(HarvesterEvent.class, this::onHarvesterEvent);
-        registrationCoordinator.registerSubscription(subscription);
+        try {
+            registrationCoordinator.registerSubscription(subscription);
+        } catch (RuntimeException | Error registrationFailure) {
+            try {
+                subscription.close();
+            } catch (RuntimeException | Error closeFailure) {
+                if (closeFailure != registrationFailure) {
+                    registrationFailure.addSuppressed(closeFailure);
+                }
+            }
+            throw registrationFailure;
+        }
     }
 
     /**
