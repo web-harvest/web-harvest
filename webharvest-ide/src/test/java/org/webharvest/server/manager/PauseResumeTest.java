@@ -7,8 +7,8 @@ import org.eclipse.jetty.ee9.websocket.client.ClientUpgradeRequest;
 import org.eclipse.jetty.ee9.websocket.client.WebSocketClient;
 import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginRegistry;
-import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.plugin.core.SleepPlugin;
+import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.server.support.EmbeddedIdeTestServer;
@@ -39,6 +39,7 @@ import static org.testng.Assert.*;
  * @author Robert Bala
  * @since 2.2.0
  */
+@Test(singleThreaded = true)
 public class PauseResumeTest {
     
     private static final EmbeddedIdeTestServer SERVER = EmbeddedIdeTestServer.getInstance();
