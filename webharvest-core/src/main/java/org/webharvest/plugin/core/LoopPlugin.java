@@ -216,6 +216,7 @@ public class LoopPlugin extends AbstractPlugin {
         final String indexVarName = index == null || index.isBlank() ? "_index" : index.trim();
 
         try {
+            LoopFilter.validate(filter);
             final int maxIterations = resolveMaxLoops(maxloops, context);
             if (maxIterations == 0) {
                 return new NodeVariable("");
