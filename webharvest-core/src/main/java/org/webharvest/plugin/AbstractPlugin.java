@@ -356,6 +356,9 @@ public abstract class AbstractPlugin implements Plugin {
             LOGGER.warn("Context is null in executeBody()");
             return EmptyVariable.INSTANCE;
         }
+        if (context.getSession() != null) {
+            context.getSession().checkpointExecution();
+        }
         
         // v2.2.x ULTRA-LEAN: Use PluginBodyExecutor with PluginConfiguration.getChildren()
         if (configuration != null && Boolean.TRUE.equals(configuration.hasChildren())) {
