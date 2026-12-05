@@ -49,7 +49,7 @@ import org.webharvest.AlreadyBoundException;
 import org.webharvest.Harvester;
 import org.webharvest.Registry;
 import org.webharvest.ScrapingAware;
-import org.webharvest.ioc.RuntimeRegistrationCoordinator;
+import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
 
@@ -93,7 +93,7 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
     @Inject
     public DefaultHandlerHolder(final Registry<Harvester, RuntimeEventPort> registry,
                                  final Provider<RuntimeEventPort> provider,
-                                 final RuntimeRegistrationCoordinator registrationCoordinator) {
+                                 final RuntimeEventSubscriptionRegistry registrationCoordinator) {
         this.registry = registry;
         this.provider = provider;
         // The runtime owner closes this exact subscription after execution/resource
