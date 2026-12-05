@@ -421,7 +421,7 @@ public class DatabasePlugin extends AbstractPlugin {
             try {
                 if (inlineResource != null) {
                     inlineResource.close();
-                    awaitResourceClose(inlineResource, inlineCloseCompleted);
+                    DatabaseSqlExecutor.awaitResourceClose(inlineResource, inlineCloseCompleted);
                     if (inlineResource.getState() != ExecutionResourceAccess.ResourceState.CLOSED) {
                         Throwable closeFailure = inlineResource.getCloseFailure();
                         LOGGER.warn("Inline JDBC resource {} ended in state {}",
