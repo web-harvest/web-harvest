@@ -113,8 +113,6 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     private final ExecutionOwner executionOwner;
     private volatile ExecutionControl executionControl;
 
-
-    
     private volatile SessionStatus status;
     private volatile DynamicScopeContext context;
     private volatile Throwable error;
