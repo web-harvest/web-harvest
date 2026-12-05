@@ -227,6 +227,40 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     ScraperSession getSession();
 
     /**
+     * Returns the optional host-owned execution controller.
+     *
+     * @return bound execution control, or the no-op control for legacy contexts
+     */
+    default ExecutionControl getExecutionControl() {
+        return ExecutionControl.NO_OP;
+    }
+
+    /**
+     * Binds the host-owned execution controller before execution publication.
+     * The compatibility implementation accepts only {@code null} or the no-op control.
+     *
+     * @param executionControl host-owned cooperative execution controller
+     * @throws UnsupportedOperationException when this context cannot bind a non-no-op controller
+     */
+    default void setExecutionControl(ExecutionControl executionControl) {
+        if (executionControl != null && executionControl != ExecutionControl.NO_OP) {
+            throw new UnsupportedOperationException("This context does not support execution control");
+        }
+    }
+
+    /**
+     * Reaches the current execution's cooperative checkpoint.
+     *
+     * @throws InterruptedException when the host requests cancellation or the thread is interrupted
+     */
+    default void checkpointExecution() throws InterruptedException {
+        ExecutionControl control = getExecutionControl();
+        if (control != null) {
+            control.checkpoint();
+        }
+    }
+
+    /**
      * Returns the immutable owner of this service-managed execution, when bound.
      * Legacy and externally supplied contexts may return {@code null}.
      *
