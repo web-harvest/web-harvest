@@ -99,6 +99,24 @@ public class DefaultHandlerHolderTest {
         verify(registrationCoordinator).registerSubscription(subscription);
     }
 
+
+    @Test
+    public void rejectedRuntimeOwnershipClosesNewSubscription() {
+        RuntimeEventSubscription rejectedSubscription = mock(RuntimeEventSubscription.class);
+        when(eventPort.subscribe(eq(HarvesterEvent.class), any())).thenReturn(rejectedSubscription);
+        doThrow(new IllegalStateException("runtime is closing"))
+            .when(registrationCoordinator).registerSubscription(rejectedSubscription);
+
+        try {
+            new DefaultHandlerHolder(registry, provider, registrationCoordinator);
+            fail("A closing runtime must reject new subscriptions");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "runtime is closing");
+        }
+
+        verify(rejectedSubscription).close();
+    }
+
     @Test
     public void registerRetainsHandlerWithoutPerSessionPortPublication() {
         RecordingHandler handler = new RecordingHandler();
