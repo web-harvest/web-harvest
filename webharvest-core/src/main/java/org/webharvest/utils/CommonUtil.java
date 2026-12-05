@@ -396,8 +396,9 @@ public class CommonUtil {
      *
      * @param value text to parse
      * @param defaultValue value returned when the text is not recognized
-     * @return {@code true} for {@code "1"}, {@code "true"} or {@code "yes"}; {@code false}
-     *         for {@code "0"}, {@code "false"} or {@code "no"}; otherwise {@code defaultValue}
+     * @return {@code true} for {@code "1"}, {@code "true"} or {@code "yes"} (case-insensitive
+     *         for words); {@code false} for {@code "0"}, {@code "false"} or {@code "no"} (case-insensitive
+     *         for words); otherwise {@code defaultValue}
      */
     public static Boolean getBooleanValue(String value, Boolean defaultValue) {
         if ("1".equals(value) || "true".equalsIgnoreCase(value) || "yes".equalsIgnoreCase(value)) {
