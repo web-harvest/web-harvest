@@ -205,6 +205,11 @@ public class RuntimePluginFactoryTest {
         defaultedAssignment.setProperty("value", "${missing}");
         defaultedAssignment.setProperty("default", "fallback");
 
+        DefaultPluginConfiguration bodyAssignment = new DefaultPluginConfiguration(
+            "set", "http://web-harvest.sourceforge.net/schema/2.0/core", "set");
+        bodyAssignment.setProperty("var", "body-target");
+        bodyAssignment.setChildren(Collections.singletonList(textConfiguration("body-value")));
+
         try {
             assertEquals(factory.create("var-def", definition).execute(context).toString(), "original");
             assertEquals(context.getVar("kept").toString(), "original");
@@ -212,6 +217,8 @@ public class RuntimePluginFactoryTest {
             assertEquals(context.getVar("defined-with-default").toString(), "fallback");
             assertEquals(factory.create("set", defaultedAssignment).execute(context).toString(), "fallback");
             assertEquals(context.getVar("kept").toString(), "fallback");
+            assertEquals(factory.create("set", bodyAssignment).execute(context).toString(), "body-value");
+            assertEquals(context.getVar("body-target").toString(), "body-value");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new AssertionError("Historical variable default/overwrite execution was interrupted", interrupted);
