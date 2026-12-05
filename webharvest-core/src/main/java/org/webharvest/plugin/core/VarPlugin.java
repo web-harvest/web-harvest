@@ -48,11 +48,11 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * Legacy variable reference processor using the {@code name} attribute (prefer {@link DefPlugin}).
+ * Legacy variable reference processor accepting the historical {@code name} and current {@code var} attributes.
  *
  * <p>
  * The {@code &lt;var&gt;} element first attempts {@link DynamicScopeContext#getVar(String)}
- * for the {@code name} attribute. When a non-empty value exists, it returns that
+ * for the {@code name} or {@code var} attribute. When a non-empty value exists, it returns that
  * {@link Variable} unchanged. Otherwise it executes child body content and, when non-empty,
  * stores the result with {@link DynamicScopeContext#setLocalVar(String, Variable)} in the
  * current scope only.
@@ -101,7 +101,7 @@ public class VarPlugin extends AbstractPlugin {
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginConfiguration config = getConfiguration();
-        String varName = config.getProperty("name", "");
+        String varName = resolveVariableName(config);
         
         if (varName.isEmpty()) {
             LOGGER.warn("No variable name specified for var plugin");
@@ -134,6 +134,23 @@ public class VarPlugin extends AbstractPlugin {
             LOGGER.error("Error in VarPlugin: {}", e.getMessage(), e);
             return EmptyVariable.INSTANCE;
         }
+    }
+
+    /**
+     * Resolves the historical and current spellings of the variable-name attribute.
+     *
+     * @param configuration parsed variable configuration
+     * @return configured variable name, or an empty string when absent
+     * @throws IllegalArgumentException when both spellings conflict
+     */
+    private String resolveVariableName(PluginConfiguration configuration) {
+        String legacyName = configuration.getProperty("name", "");
+        String currentName = configuration.getProperty("var", "");
+        if (!legacyName.isEmpty() && !currentName.isEmpty() && !legacyName.equals(currentName)) {
+            throw new IllegalArgumentException(
+                "Conflicting 'name' and 'var' attributes on <var>; provide one or use the same value");
+        }
+        return currentName.isEmpty() ? legacyName : currentName;
     }
 
     /**
@@ -239,7 +256,7 @@ public class VarPlugin extends AbstractPlugin {
 
                     @Override
                     public String[] getOptionalAttributes() {
-                        return new String[]{"name"};
+                        return new String[]{"name", "var"};
                     }
 
                     @Override
@@ -249,7 +266,7 @@ public class VarPlugin extends AbstractPlugin {
 
                     @Override
                     public void validate(PluginConfiguration configuration) throws org.webharvest.plugin.exceptions.PluginValidationException {
-                        String name = configuration.getProperty("name", "");
+                        String name = resolveVariableName(configuration);
                         if (name.isEmpty()) {
                             throw new org.webharvest.plugin.exceptions.PluginValidationException("Variable name is required");
                         }
@@ -270,7 +287,7 @@ public class VarPlugin extends AbstractPlugin {
     }
 
     /**
-     * Ensures the {@code name} attribute is present before execution.
+     * Ensures either supported variable-name attribute is present before execution.
      *
      * @param configuration configuration to validate
      * @throws IllegalArgumentException when {@code name} is blank
