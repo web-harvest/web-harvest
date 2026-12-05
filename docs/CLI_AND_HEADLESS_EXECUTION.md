@@ -1,6 +1,6 @@
 # CLI and headless execution: architecture decision
 
-**Status:** Maintainer-approved direction; implementation and compatibility assessment in progress (2026-11-22).  
+**Status:** Assessment complete (2026-12-05); minimal headless launcher retained as the approved direction. Implementation remains compatibility-gated.  
 **Decision record:** [Issue #327](https://github.com/web-harvest/web-harvest/issues/327).  
 **Scope:** Product role, integration boundary and deployment model of `webharvest-cli`. This document does not authorize a breaking change.
 
@@ -100,3 +100,37 @@ The current artifact must continue to be represented accurately in SBOM, license
 ## 7. Documentation policy
 
 This decision record is the authoritative architecture rationale. `README.md`, `docs/MONOREPO.md` and `docs/PROJECT_DIRECTION.md` link here for the concise product direction. The historical `docs/web/cli.html` page must be revised separately to distinguish verified current behavior from planned/unsupported claims; generated Javadoc must be updated alongside any source/API changes, not used as a substitute for this product decision.
+
+
+## 8. Assessment result — 2026-12-05
+
+The read-only assessment in [Issue #327](https://github.com/web-harvest/web-harvest/issues/327) is complete. The outcome is **B — retain an optional headless launcher, with a staged path toward a minimal adapter**. This is not authorization to change the current distribution in place.
+
+### Verified current state
+
+- The current CLI is a shaded, one-shot batch process with `WebHarvestCLI` as its main class. It is not a server.
+- Its POM directly bundles Core plus Database, FTP, Mail, WebBrowser and ZIP, along with Guice and CLI/logging dependencies. The current package is therefore materially broader than the future minimal-launcher target.
+- The production `WebHarvestCLI.main` uses its own legacy `name=value` parser. It does **not** call `CommandLineParser` or `WebHarvestSettings.loadDefault()`.
+- The separate Commons CLI parser supports modern flags and additional settings, but its tests exercise the parser/settings objects rather than launching the production entry point. They do not prove that modern flags or settings-file precedence work in the executable.
+- The executable applies the legacy config, workdir, logging, debug, database-driver and initial-variable paths. Proxy parsing is commented out; the advertised `plugins=` option is not consumed by the entry point.
+- Help exits with status 0 and a missing config exits with status 1. Execution failures do not have a demonstrated, explicit result-to-exit-code contract; the returned context from `Harvester.execute` is ignored.
+- The Core facade exposes `Harvest.getHarvester(ConfigSource, callback)` and `Harvester.execute(callback)`. Core remains the primary integration boundary, although current runtime composition still uses Guice through `ScraperModule`; the container-neutral Core work remains separately tracked.
+- IDE is a separate application with an embedded Jetty server. The CLI has no direct Jetty Server dependency; Jetty client classes in its shaded artifact arrive through the HtmlUnit browser integration. Do not conflate these two uses.
+- The repository has no GitHub Releases and no root Dockerfile commit history. Current Git tags include historical `2.1.0rc1`, `2.2.0` and an archived `2.3.x` tag. The CLI module first appears in the imported repository history in September 2025.
+- Historical SourceForge pages advertise downloadable CLI distributions and broader capabilities, but they are stale and are not evidence of a current supported distribution or active consumer. No named current external consumer was identified in this assessment.
+
+### Decision and compatibility boundary
+
+1. **Retain the CLI as an optional process adapter.** It remains useful for batch/cron/CI and non-Java hosts that want a process boundary; Core embedding remains the preferred Java integration.
+2. **Do not retire the module or change its artifact coordinates now.** No reliable inventory of external scripts/consumers exists, and the legacy argument syntax is the only proven production invocation contract.
+3. **Do not build a first-party Docker image or daemon.** No named consumer or operational requirement justifies either.
+4. **Do not slim the shaded dependency set yet.** Optional integrations are currently bundled directly, and a safe selectable distribution depends on the versioned Plugin SPI/registry and extension activation work. Until those contracts are complete, preserve the current package and describe it truthfully in SBOM/provenance.
+5. **Before any launcher refactor**, add executable-boundary tests for the actual `main` path, record the legacy option contract, define success/failure exit codes and shutdown behavior, and only then decide whether/how to wire the separate modern parser/settings model. Do not infer executable behavior from parser unit tests.
+
+### Remaining unknowns
+
+- Whether any current customer/consumer still invokes the CLI or relies on its broad bundled modules.
+- Whether a historical CLI artifact was published under legacy Maven coordinates or distributed outside the current GitHub repository. The repository tags and stale SourceForge pages do not settle this.
+- Whether the separate modern parser was intended to replace the legacy parser or was left as an unfinished migration.
+
+These unknowns are compatibility reasons to preserve the current executable, not reasons to build new CLI/server/Docker features. Any implementation that changes the existing CLI contract requires a separate reviewed migration proposal.
