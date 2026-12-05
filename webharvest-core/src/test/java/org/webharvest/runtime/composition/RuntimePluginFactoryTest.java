@@ -45,8 +45,12 @@ import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.core.BodyProcessorPlugin;
+import org.webharvest.plugin.core.DefPlugin;
+import org.webharvest.plugin.core.GetVarPlugin;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.scripting.ScriptingLanguage;
+import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 
 /**
@@ -128,6 +132,34 @@ public class RuntimePluginFactoryTest {
         configuration.setProperty("_textContent", text);
         return configuration;
     }
+    @Test
+    public void createsHistoricalVariableAliasesWithStrictReadAndOverwriteSemantics() throws Exception {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("variable-alias-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        context.setScriptingLanguage(ScriptingLanguage.GROOVY);
+        context.setLocalVar("legacy", new NodeVariable("existing"));
+
+        DefaultPluginConfiguration definition = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        definition.setProperty("var", "legacy");
+        definition.setProperty("overwrite", "false");
+        definition.setProperty("_textContent", "replacement");
+        Plugin varDef = factory.create("var-def", definition);
+        assertTrue(varDef instanceof DefPlugin);
+        assertEquals(varDef.execute(context).toString(), "existing");
+        assertEquals(context.getVar("legacy").toString(), "existing");
+
+        DefaultPluginConfiguration read = new DefaultPluginConfiguration(
+            "var", "http://web-harvest.sourceforge.net/schema/1.0/config", "var");
+        read.setProperty("var", "legacy");
+        Plugin variable = factory.create("var", read);
+        assertTrue(variable instanceof GetVarPlugin);
+        assertEquals(variable.execute(context).toString(), "existing");
+    }
+
     @Test
     public void rejectsUnmappedElementNamesDeterministically() {
         ImmutablePluginDispatchGeneration generation =
