@@ -76,9 +76,14 @@ jobs:
           cp scripts/sweep_examples.ts "$baseline_script"
           trap 'cp "$baseline_script" scripts/sweep_examples.ts; rm -f "$baseline_script"' EXIT
 
+          cat > "$RUNNER_TEMP/ide-node-globals.cjs" <<'JS'
+          const { JSDOM } = require(`${process.env.GITHUB_WORKSPACE}/webharvest-ide/node_modules/jsdom`);
+          global.Node = new JSDOM('').window.Node;
+          JS
+
           git show "$BASE_SHA:webharvest-ide/scripts/sweep_examples.ts" > scripts/sweep_examples.ts
           set +e
-          npm run sweep:examples 2>&1 | tee "$RUNNER_TEMP/ide-xml-sweep-baseline.log"
+          NODE_OPTIONS="--require=$RUNNER_TEMP/ide-node-globals.cjs" npm run sweep:examples 2>&1 | tee "$RUNNER_TEMP/ide-xml-sweep-baseline.log"
           baseline_status=${PIPESTATUS[0]}
           set -e
           echo "Baseline sweep exit code: $baseline_status"
