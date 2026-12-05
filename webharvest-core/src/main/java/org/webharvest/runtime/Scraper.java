@@ -154,6 +154,9 @@ public class Scraper implements WebScraper {
                     if ("config".equals(rootConfig.getElementName())) {
                         rootExecutor.execute(tree, context);
                     } else if (pluginFactory != null) {
+                        if (context.getSession() != null) {
+                            context.getSession().checkpointExecution();
+                        }
                         Plugin plugin = pluginFactory.create(rootConfig.getElementName(), rootConfig);
                         plugin.execute(context);
                     } else {
@@ -161,6 +164,9 @@ public class Scraper implements WebScraper {
                         Class<? extends Plugin> pluginClass = registry.getPluginClass(rootConfig.getElementName());
 
                         if (pluginClass != null) {
+                            if (context.getSession() != null) {
+                                context.getSession().checkpointExecution();
+                            }
                             Plugin plugin = pluginClass.newInstance();
                             plugin.initialize(rootConfig);
                             plugin.execute(context);

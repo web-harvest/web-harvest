@@ -13,6 +13,7 @@ import org.webharvest.ioc.ScraperModule;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.core.EmptyPlugin;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.NodeVariable;
@@ -25,6 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.testng.Assert.*;
+import static org.mockito.Mockito.*;
 
 /**
  * Unit tests for DefaultPluginBodyExecutor.
@@ -99,6 +101,20 @@ public class DefaultPluginBodyExecutorTest {
         assertTrue(result instanceof EmptyVariable || result instanceof ListVariable);
     }
     
+    @Test(expectedExceptions = InterruptedException.class)
+    public void childDispatchStopsBeforePluginConstructionWhenCheckpointInterrupts() throws Exception {
+        ScraperSession session = mock(ScraperSession.class);
+        doThrow(new InterruptedException("pause checkpoint stopped execution"))
+            .when(session).checkpointExecution();
+        context.setSession(session);
+
+        List<PluginConfiguration> children = new ArrayList<>();
+        children.add(new DefaultPluginConfiguration(
+            "child", "http://org.webharvest/schema/2.1/core", "empty"));
+
+        executor.executeChildren(children, context);
+    }
+
     @Test
     public void testExecuteBody_withMultipleChildren() throws InterruptedException {
         DefaultPluginConfiguration parentConfig = new DefaultPluginConfiguration("parent", "http://org.webharvest/schema/2.1/core", "config");

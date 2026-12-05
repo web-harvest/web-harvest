@@ -1,12 +1,27 @@
-# Pause/Resume Execution — Not Currently Supported
+# Pause/Resume Execution
 
+**Current status:** Pause and resume are connected to the Core execution path through runtime-owned execution checkpoints. A pause request is acknowledged only when the worker reaches a safe checkpoint; an accepted request is not itself proof that the worker is already paused.
 
-**Current status:** The IDE exposes pause/resume REST endpoints and stores pause state, but the execution loop does not call the pause checkpoint. A `PAUSED` response therefore does not prove that scraper execution has stopped.
+## Runtime behavior
 
-- The API surface is implemented in `ExecutionControlServlet` and `ExecutionManager`.
-- `ExecutionJob.checkPauseOrStop()` exists, but no execution-loop call site was found in the current IDE/Core execution path.
-- The current integration test is not sufficient evidence that the worker thread actually blocks and resumes.
+- The IDE binds each execution job to the Core session through the host-neutral `ExecutionControl` contract. Core does not depend on the IDE module.
+- Checkpoints are reached before child-plugin dispatch, before direct root-plugin dispatch, and at the plugin body-execution boundary. Loop body executions therefore reach a checkpoint at their normal iteration boundary.
+- A pause request first enters `PAUSE_REQUESTED`. The job reports `PAUSED` only after the worker reaches a checkpoint and blocks.
+- Resume releases the worker, which continues from the next safe execution boundary.
+- Stop while paused wakes and interrupts the worker; the execution is reported as `STOPPED`, not as a failed execution caused by the control-flow interruption.
+- Custom `ScraperSession` implementations that do not provide an execution controller retain the no-op compatibility behavior.
 
-**Do not rely on pause/resume for live execution.** The implementation gap is tracked in [Issue #167](https://github.com/web-harvest/web-harvest/issues/167).
+## Limits
 
-The former v2.2.0 guide is preserved as a historical record at [`docs/archive/PAUSE_RESUME_GUIDE-2.2.0.md`](docs/archive/PAUSE_RESUME_GUIDE-2.2.0.md). It describes intended behavior, not verified current behavior.
+Pause is cooperative. It does **not** suspend a plugin while that plugin is inside blocking I/O or another operation that does not reach a Core checkpoint. The pause request remains pending until execution reaches the next checkpoint. Stop responsiveness during external blocking work depends on that operation's own interruption/cancellation behavior.
+
+Nested Loop bodies use the same plugin-body checkpoints on each normal body invocation. A long-running plugin body cannot be paused in the middle unless it explicitly cooperates with the execution-control contract.
+
+## Operational guidance
+
+- Treat `PAUSE_REQUESTED` as a pending request, not as proof that execution has stopped.
+- Treat `PAUSED` as the worker's checkpoint acknowledgement.
+- After resume, expect execution to continue at the next safe boundary; in-flight work is not replayed.
+- Stop is supported while paused and releases the waiting worker.
+
+The former v2.2.0 guide is preserved as a historical record at [`docs/archive/PAUSE_RESUME_GUIDE-2.2.0.md`](docs/archive/PAUSE_RESUME_GUIDE-2.2.0.md).

@@ -446,6 +446,9 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
     private Variable executeChildPlugin(PluginConfiguration childConfig, DynamicScopeContext context)
             throws InterruptedException {
 
+        if (context != null && context.getSession() != null) {
+            context.getSession().checkpointExecution();
+        }
         LOGGER.debug("Executing child plugin: {}", childConfig.getElementName());
         Plugin childPlugin = createChildPlugin(childConfig, context);
 
