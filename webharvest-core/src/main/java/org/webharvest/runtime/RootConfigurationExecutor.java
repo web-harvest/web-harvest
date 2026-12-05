@@ -52,7 +52,7 @@ import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
- 
+
 /**
  * Executes the root {@code <config>} element without relying on the legacy ConfigPlugin.
  * Responsible for applying runtime settings (charset, scripting language) and
@@ -75,8 +75,8 @@ class RootConfigurationExecutor {
     private Provider<Injector> injectorProvider;
 
     /**
-     * Creates a legacy executor that constructs nested plugins through the
-     * process-global registry path.
+     * Creates a legacy executor that uses its injected host provider when Guice-managed,
+     * or the registry and reflective fallback when used without an IoC container.
      */
     RootConfigurationExecutor() {
         this.bodyExecutor = null;
