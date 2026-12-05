@@ -84,9 +84,9 @@ import java.util.Stack;
  * <h3>How It Works</h3>
  * <pre>{@code
  * // XML:
- * <config>
+ * &lt;config&gt;
  *     <http url="http://example.com" method="GET"/>
- * </config>
+ * &lt;/config&gt;
  * 
  * // OLD way creates:
  * XmlNode("http") → HttpDef → HttpPlugin
