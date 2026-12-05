@@ -140,11 +140,15 @@ public class RuntimePluginFactoryTest {
         DefaultPluginConfiguration definition = new DefaultPluginConfiguration(
             "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
         definition.setProperty("name", "legacy");
-        definition.setProperty("value", "defined-value");
+        definition.setProperty("_textContent", "defined-value");
 
         DefaultPluginConfiguration reference = new DefaultPluginConfiguration(
             "var", "http://org.webharvest/schema/2.1/core", "var");
         reference.setProperty("var", "legacy");
+
+        DefaultPluginConfiguration legacyReference = new DefaultPluginConfiguration(
+            "var", "http://web-harvest.sourceforge.net/schema/1.0/config", "var");
+        legacyReference.setProperty("name", "legacy");
 
         DefaultPluginConfiguration assignment = new DefaultPluginConfiguration(
             "set", "http://web-harvest/schema/2.0/core", "set");
@@ -154,14 +158,17 @@ public class RuntimePluginFactoryTest {
         try {
             Plugin definePlugin = factory.create("var-def", definition);
             Plugin referencePlugin = factory.create("var", reference);
+            Plugin legacyReferencePlugin = factory.create("var", legacyReference);
             Plugin setPlugin = factory.create("set", assignment);
 
             assertTrue(definePlugin instanceof org.webharvest.plugin.core.DefPlugin);
             assertTrue(referencePlugin instanceof org.webharvest.plugin.core.VarPlugin);
+            assertTrue(legacyReferencePlugin instanceof org.webharvest.plugin.core.VarPlugin);
             assertTrue(setPlugin instanceof SetVarPlugin);
 
             assertEquals(definePlugin.execute(context).toString(), "defined-value");
             assertEquals(referencePlugin.execute(context).toString(), "defined-value");
+            assertEquals(legacyReferencePlugin.execute(context).toString(), "defined-value");
             assertEquals(setPlugin.execute(context).toString(), "updated-value");
             assertEquals(context.getVar("legacy").toString(), "updated-value");
         } catch (InterruptedException interrupted) {
@@ -183,7 +190,7 @@ public class RuntimePluginFactoryTest {
         DefaultPluginConfiguration definition = new DefaultPluginConfiguration(
             "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
         definition.setProperty("name", "kept");
-        definition.setProperty("value", "replacement");
+        definition.setProperty("_textContent", "replacement");
         definition.setProperty("overwrite", "false");
 
         DefaultPluginConfiguration defaultedDefinition = new DefaultPluginConfiguration(
