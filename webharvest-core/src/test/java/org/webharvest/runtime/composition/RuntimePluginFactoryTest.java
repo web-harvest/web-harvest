@@ -207,7 +207,7 @@ public class RuntimePluginFactoryTest {
 
         DefaultPluginConfiguration defaultedDefinition = new DefaultPluginConfiguration(
             "def", "http://org.webharvest/schema/2.1/core", "def");
-        defaultedDefinition.setProperty("var", "defined-with-default");
+        defaultedDefinition.setProperty("var", "definedWithDefault");
         defaultedDefinition.setProperty("value", "${missing}");
         defaultedDefinition.setProperty("default", "fallback");
 
@@ -219,7 +219,7 @@ public class RuntimePluginFactoryTest {
 
         DefaultPluginConfiguration bodyAssignment = new DefaultPluginConfiguration(
             "set", "http://web-harvest.sourceforge.net/schema/2.0/core", "set");
-        bodyAssignment.setProperty("var", "body-target");
+        bodyAssignment.setProperty("var", "bodyTarget");
         bodyAssignment.setChildren(Collections.singletonList(textConfiguration("body-value")));
 
         try {
@@ -229,11 +229,11 @@ public class RuntimePluginFactoryTest {
             assertEquals(factory.create("def", emptyReferenceDefault).execute(context).toString(), "fallback");
             assertEquals(context.getVar("emptyReference").toString(), "fallback");
             assertEquals(factory.create("def", defaultedDefinition).execute(context).toString(), "fallback");
-            assertEquals(context.getVar("defined-with-default").toString(), "fallback");
+            assertEquals(context.getVar("definedWithDefault").toString(), "fallback");
             assertEquals(factory.create("set", defaultedAssignment).execute(context).toString(), "fallback");
             assertEquals(context.getVar("kept").toString(), "fallback");
             assertEquals(factory.create("set", bodyAssignment).execute(context).toString(), "body-value");
-            assertEquals(context.getVar("body-target").toString(), "body-value");
+            assertEquals(context.getVar("bodyTarget").toString(), "body-value");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new AssertionError("Historical variable default/overwrite execution was interrupted", interrupted);
