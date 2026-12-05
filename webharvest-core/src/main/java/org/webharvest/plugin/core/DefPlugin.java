@@ -740,7 +740,11 @@ public class DefPlugin extends AbstractPlugin {
         }
 
         try {
-            String valueAttr = config.getProperty("value", "");
+            String valueAttr = config.getProperty("value");
+            boolean valueAttributePresent = valueAttr != null;
+            if (valueAttr == null) {
+                valueAttr = "";
+            }
             String defaultAttr = config.getProperty("default", "");
             Variable value;
 
@@ -758,7 +762,7 @@ public class DefPlugin extends AbstractPlugin {
             }
 
             if (value.isEmpty() && !defaultAttr.isEmpty()) {
-                if (valueAttr.isEmpty() && !hasBodySource(config)) {
+                if (!valueAttributePresent && !hasBodySource(config)) {
                     Variable existing = context.getVar(varName);
                     if (existing != null && !existing.isEmpty()) {
                         value = existing;
