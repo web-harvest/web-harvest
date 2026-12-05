@@ -106,15 +106,15 @@
                             <npmVersion>10.2.3</npmVersion>
                         </configuration>
                     </execution>
-                    <!-- npm install -->
+                    <!-- Reproducible frontend dependency installation -->
                     <execution>
-                        <id>npm install</id>
+                        <id>npm ci</id>
                         <goals>
                             <goal>npm</goal>
                         </goals>
                         <phase>generate-resources</phase>
                         <configuration>
-                            <arguments>install</arguments>
+                            <arguments>ci</arguments>
                         </configuration>
                     </execution>
                     <!-- npm run build -->
