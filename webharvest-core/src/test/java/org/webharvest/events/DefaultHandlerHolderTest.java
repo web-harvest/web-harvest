@@ -272,7 +272,7 @@ public class DefaultHandlerHolderTest {
     public void sharedEventPortPublishDispatchesThroughHarvesterRoute() {
         EventBus sharedBus = new EventBus();
         RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort, mock(RuntimeEventSubscriptionRegistry.class));
 
         Harvester harvester = mock(Harvester.class);
         RecordingHandler handler = new RecordingHandler();
@@ -352,7 +352,7 @@ public class DefaultHandlerHolderTest {
         EventBus sharedBus = new EventBus();
         RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
         DefaultHandlerHolder dispatcher =
-            new DefaultHandlerHolder(registry, () -> sharedPort);
+            new DefaultHandlerHolder(registry, () -> sharedPort, mock(RuntimeEventSubscriptionRegistry.class));
         when(registry.lookup(first)).thenReturn(sharedPort);
         when(registry.lookup(second)).thenReturn(sharedPort);
         dispatcher.onBeforeScraping(first);
@@ -406,7 +406,7 @@ public class DefaultHandlerHolderTest {
         throws InterruptedException {
         EventBus sharedBus = new EventBus();
         RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort, mock(RuntimeEventSubscriptionRegistry.class));
         Harvester harvester = mock(Harvester.class);
         when(registry.lookup(harvester)).thenReturn(sharedPort);
         dispatcher.onBeforeScraping(harvester);
@@ -456,7 +456,7 @@ public class DefaultHandlerHolderTest {
         throws InterruptedException {
         EventBus sharedBus = new EventBus();
         RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort, mock(RuntimeEventSubscriptionRegistry.class));
         Harvester harvester = mock(Harvester.class);
         dispatcher.onBeforeScraping(harvester);
 
@@ -501,7 +501,7 @@ public class DefaultHandlerHolderTest {
         throws AlreadyBoundException, InterruptedException {
         EventBus sharedBus = new EventBus();
         RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort, mock(RuntimeEventSubscriptionRegistry.class));
         Harvester harvester = mock(Harvester.class);
         RecordingHandler handler = new RecordingHandler();
         dispatcher.register(handler);
@@ -552,7 +552,7 @@ public class DefaultHandlerHolderTest {
         throws AlreadyBoundException, InterruptedException {
         EventBus sharedBus = new EventBus();
         RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort, mock(RuntimeEventSubscriptionRegistry.class));
         Harvester harvester = mock(Harvester.class);
         when(registry.lookup(harvester)).thenReturn(sharedPort);
         dispatcher.onBeforeScraping(harvester);
