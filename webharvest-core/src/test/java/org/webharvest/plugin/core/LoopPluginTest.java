@@ -461,4 +461,40 @@ public class LoopPluginTest {
             "The nested collection structure must remain intact");
     }
 
+    @Test(description = "Unique filtering preserves original indexes and applies before empty handling")
+    public void testUniqueFilterPreservesSourceIndexesAndEmptySemantics() throws Exception {
+        ScraperContext sourceContext = new ScraperContext();
+        ListVariable source = new ListVariable(java.util.Arrays.asList(
+            new NodeVariable(""),
+            new NodeVariable("first"),
+            new NodeVariable("first"),
+            new NodeVariable("second")));
+        sourceContext.setLocalVar("source", source);
+
+        java.util.List<String> observedIndexes = new java.util.ArrayList<>();
+        java.util.List<String> observedItems = new java.util.ArrayList<>();
+        LoopPlugin observingLoop = new LoopPlugin() {
+            @Override
+            protected Variable executeBody(DynamicScopeContext executionContext) {
+                observedIndexes.add(executionContext.getVar("_index").toString());
+                observedItems.add(executionContext.getVar("_item").toString());
+                return EmptyVariable.INSTANCE;
+            }
+        };
+
+        Map<String, String> properties = new HashMap<>();
+        properties.put("items", "${source}");
+        properties.put("filter", "unique");
+        properties.put("empty", "true");
+        properties.put("maxloops", "2");
+        observingLoop.initialize(new DefaultPluginConfiguration(
+            "loop", "http://org.webharvest/schema/2.1/core", "loop", properties));
+
+        observingLoop.execute(sourceContext);
+
+        assertEquals(observedItems, java.util.Arrays.asList("first", "second"));
+        assertEquals(observedIndexes, java.util.Arrays.asList("1", "3"),
+            "Filtering and empty skipping must not renumber original source positions");
+    }
+
 }
