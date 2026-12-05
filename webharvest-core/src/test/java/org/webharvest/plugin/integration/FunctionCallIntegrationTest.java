@@ -415,7 +415,7 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
 
     @Test(groups = {"integration", "function", "call", "parameters"})
     public void testDuplicateExactCallParameterNameUsesLastXmlValue() throws Exception {
-        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
             "  <function name=\"echo\">" +
             "    <def var=\"value\"><call-param name=\"value\"/></def>" +
@@ -434,7 +434,7 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
 
     @Test(groups = {"integration", "function", "call", "parameters"})
     public void testParameterNamesDifferingOnlyByInitialCaseShareCurrentBinding() throws Exception {
-        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
             "  <function name=\"readBoth\">" +
             "    <def var=\"lower\"><call-param name=\"foo\"/></def>" +
@@ -458,7 +458,7 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
 
     @Test(groups = {"integration", "function", "call", "multiple-calls"})
     public void testNestedCallsKeepSameNamedParametersIsolated() throws Exception {
-        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
             "  <function name=\"echo\">" +
             "    <def var=\"value\"><call-param name=\"value\"/></def>" +
@@ -479,7 +479,7 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
 
     @Test(groups = {"integration", "function", "call", "lookup"})
     public void testFunctionLookupFindsFunctionNestedInAnotherFunction() throws Exception {
-        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
             "  <function name=\"outer\">" +
             "    <function name=\"nestedEcho\">" +
@@ -499,7 +499,7 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
 
     @Test(groups = {"integration", "function", "call", "parameters"})
     public void testCallParamWithoutNameIsIgnoredAndFunctionReceivesEmptyValue() throws Exception {
-        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n" +
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
             "  <function name=\"echo\">" +
             "    <def var=\"value\"><call-param name=\"value\"/></def>" +
