@@ -54,3 +54,5 @@ jobs:
                   print(f"LOCKFILE_CHUNK:{label}:{offset // 2000}:{encoded[offset:offset + 2000]}")
               print(f"LOCKFILE_END:{label}")
           PY
+
+# Trigger a fresh lock generation for the updated frontend package manifest.
