@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Deterministic validation for immutable provider contribution descriptors.
@@ -36,7 +37,7 @@ public final class PluginProviderDescriptorValidator {
         Map<String, PluginProviderDescriptor> providers = new TreeMap<>();
         Map<String, PluginProviderDescriptor.Component> components = new TreeMap<>();
         Map<String, String> xmlOwners = new TreeMap<>();
-        Map<String, List<String>> dependencies = new TreeMap<>();
+        Map<String, Set<String>> dependencies = new TreeMap<>();
 
         for (PluginProviderDescriptor descriptor : descriptors) {
             if (descriptor == null) {
@@ -57,7 +58,8 @@ public final class PluginProviderDescriptorValidator {
                     issues.add(issue("DUPLICATE_PLUGIN_ID", component.pluginId(),
                             "Logical plugin identity is declared more than once"));
                 }
-                dependencies.putIfAbsent(component.pluginId(), component.dependencies());
+                dependencies.computeIfAbsent(component.pluginId(), key -> new TreeSet<>())
+                        .addAll(component.dependencies());
                 registerXmlName(xmlOwners, component.xmlName(), component.pluginId(), issues);
                 for (PluginProviderDescriptor.XmlName alias : component.aliases()) {
                     registerXmlName(xmlOwners, alias, component.pluginId(), issues);
@@ -65,7 +67,9 @@ public final class PluginProviderDescriptorValidator {
             }
         }
 
-        for (Map.Entry<String, List<String>> entry : dependencies.entrySet()) {
+        reportXmlNameCollisions(xmlOwners, issues);
+
+        for (Map.Entry<String, Set<String>> entry : dependencies.entrySet()) {
             for (String dependency : entry.getValue()) {
                 if (!components.containsKey(dependency)) {
                     issues.add(issue("MISSING_DEPENDENCY", entry.getKey(),
@@ -89,21 +93,37 @@ public final class PluginProviderDescriptorValidator {
      * @param pluginId logical plugin identity claiming the name
      * @param issues diagnostics collected during validation
      */
-    private static void registerXmlName(Map<String, String> owners,
+    private static void registerXmlName(Map<String, List<String>> owners,
             PluginProviderDescriptor.XmlName name, String pluginId,
             List<ValidationIssue> issues) {
         String key = name.namespaceUri() + "\u0000" + name.localName();
-        String previousOwner = owners.putIfAbsent(key, pluginId);
-        if (previousOwner != null) {
-            String first = previousOwner.compareTo(pluginId) <= 0 ? previousOwner : pluginId;
-            String second = previousOwner.compareTo(pluginId) <= 0 ? pluginId : previousOwner;
-            issues.add(issue("XML_NAME_COLLISION", second,
-                    "XML name " + display(name) + " is shared by " + first + " and " + second));
-        }
+        owners.computeIfAbsent(key, ignored -> new ArrayList<>()).add(pluginId);
     }
 
-    private static String display(PluginProviderDescriptor.XmlName name) {
-        return "{" + name.namespaceUri() + "}" + name.localName();
+    /**
+     * Emits one stable diagnostic for every pair of claims to the same XML name.
+     *
+     * @param owners XML expanded names mapped to all claiming plugin identities
+     * @param issues diagnostics collected during validation
+     */
+    private static void reportXmlNameCollisions(Map<String, List<String>> owners,
+            List<ValidationIssue> issues) {
+        for (Map.Entry<String, List<String>> entry : owners.entrySet()) {
+            List<String> claimants = entry.getValue().stream().sorted().toList();
+            int separator = entry.getKey().indexOf('\u0000');
+            String expandedName = "{" + entry.getKey().substring(0, separator) + "}"
+                    + entry.getKey().substring(separator + 1);
+            for (int firstIndex = 0; firstIndex < claimants.size(); firstIndex++) {
+                for (int secondIndex = firstIndex + 1; secondIndex < claimants.size(); secondIndex++) {
+                    String first = claimants.get(firstIndex);
+                    String second = claimants.get(secondIndex);
+                    String message = first.equals(second)
+                            ? "XML name " + expandedName + " is declared more than once by " + first
+                            : "XML name " + expandedName + " is shared by " + first + " and " + second;
+                    issues.add(issue("XML_NAME_COLLISION", second, message));
+                }
+            }
+        }
     }
 
     /**
@@ -112,7 +132,7 @@ public final class PluginProviderDescriptorValidator {
      * @param dependencies plugin IDs mapped to their required plugin IDs
      * @param issues diagnostics collected during validation
      */
-    private static void detectCycles(Map<String, List<String>> dependencies,
+    private static void detectCycles(Map<String, Set<String>> dependencies,
             List<ValidationIssue> issues) {
         Set<String> visited = new HashSet<>();
         Set<String> active = new HashSet<>();
@@ -132,7 +152,7 @@ public final class PluginProviderDescriptorValidator {
      * @param reported cycle identities already reported
      * @param issues diagnostics collected during validation
      */
-    private static void visit(String pluginId, Map<String, List<String>> dependencies,
+    private static void visit(String pluginId, Map<String, Set<String>> dependencies,
             Set<String> visited, Set<String> active, Set<String> reported,
             List<ValidationIssue> issues) {
         if (visited.contains(pluginId)) {
@@ -145,7 +165,7 @@ public final class PluginProviderDescriptorValidator {
             }
             return;
         }
-        for (String dependency : dependencies.getOrDefault(pluginId, List.of())) {
+        for (String dependency : dependencies.getOrDefault(pluginId, Set.of())) {
             if (dependencies.containsKey(dependency)) {
                 visit(dependency, dependencies, visited, active, reported, issues);
             }
