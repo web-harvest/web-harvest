@@ -12,6 +12,10 @@ export interface Connection {
     from: string; // source node ID
     to: string; // target node ID
     type: ConnectionType;
+    /** Exact source output point selected for a manual connection. */
+    fromPortId?: string;
+    /** Exact target input point selected for a manual connection. */
+    toPortId?: string;
     label?: string;
     condition?: string; // for conditional connections
 }
@@ -27,12 +31,21 @@ export class ConnectionManager {
     /**
      * Create new connection
      */
-    createConnection(fromNodeId: string, toNodeId: string, type: ConnectionType, label?: string): Connection {
+    createConnection(
+        fromNodeId: string,
+        toNodeId: string,
+        type: ConnectionType,
+        label?: string,
+        fromPortId?: string,
+        toPortId?: string
+    ): Connection {
         const connection: Connection = {
             id: `conn-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             from: fromNodeId,
             to: toNodeId,
             type,
+            fromPortId,
+            toPortId,
             label
         };
 
