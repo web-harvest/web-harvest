@@ -103,6 +103,89 @@ public class ExecutionServletStatusTest {
         }
     }
 
+    @Test(timeOut = 30000)
+    public void legacyControlAliasesReturnActualPostActionState() throws Exception {
+        HttpClient httpClient = HttpClient.newHttpClient();
+        WebSocketClient wsClient = new WebSocketClient();
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch stopped = new CountDownLatch(1);
+        String executionId = null;
+
+        try {
+            String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
+                + "<sleep millis=\"10000\"/></config>";
+            JsonObject requestBody = new JsonObject();
+            requestBody.addProperty("configName", "legacy-control-test.xml");
+            requestBody.addProperty("configXml", configXml);
+
+            HttpResponse<String> startResponse = httpClient.send(
+                HttpRequest.newBuilder()
+                    .uri(URI.create(BASE_URL + "/api/execute"))
+                    .header("Origin", BASE_URL)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody.toString()))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(startResponse.statusCode(), 200);
+            executionId = JsonParser.parseString(startResponse.body()).getAsJsonObject()
+                .get("executionId").getAsString();
+
+            WebSocketAdapter socket = new WebSocketAdapter() {
+                @Override
+                public void onWebSocketText(String message) {
+                    JsonObject update = JsonParser.parseString(message).getAsJsonObject();
+                    if (update.has("status")) {
+                        String status = update.get("status").getAsString();
+                        if ("RUNNING".equals(status)) {
+                            running.countDown();
+                        } else if ("STOPPED".equals(status)) {
+                            stopped.countDown();
+                        }
+                    }
+                }
+            };
+            wsClient.start();
+            ClientUpgradeRequest upgradeRequest = new ClientUpgradeRequest();
+            upgradeRequest.setHeader("Origin", BASE_URL);
+            wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
+                upgradeRequest).get(5, TimeUnit.SECONDS);
+
+            assertTrue(running.await(5, TimeUnit.SECONDS), "Execution must be running before control actions");
+
+            HttpResponse<String> pauseResponse = post(httpClient,
+                "/api/execute/" + executionId + "/pause");
+            assertEquals(pauseResponse.statusCode(), 200);
+            String pauseStatus = JsonParser.parseString(pauseResponse.body()).getAsJsonObject()
+                .get("status").getAsString();
+            assertTrue("PAUSED".equals(pauseStatus) || "PAUSE_REQUESTED".equals(pauseStatus),
+                "Pause alias must return the actual manager state, not a synthetic status");
+            JsonObject statusAfterPause = getJson(httpClient, "/api/execute/" + executionId + "/status");
+            assertEquals(statusAfterPause.get("status").getAsString(), pauseStatus);
+
+            HttpResponse<String> resumeResponse = post(httpClient,
+                "/api/execute/" + executionId + "/resume");
+            assertEquals(resumeResponse.statusCode(), 200);
+            assertEquals(JsonParser.parseString(resumeResponse.body()).getAsJsonObject()
+                .get("status").getAsString(), "RUNNING");
+
+            HttpResponse<String> stopResponse = post(httpClient,
+                "/api/execute/" + executionId + "/stop");
+            assertEquals(stopResponse.statusCode(), 200);
+            assertEquals(JsonParser.parseString(stopResponse.body()).getAsJsonObject()
+                .get("status").getAsString(), "STOPPED");
+            assertTrue(stopped.await(5, TimeUnit.SECONDS), "Stop alias should publish STOPPED");
+            assertEquals(getJson(httpClient, "/api/execute/" + executionId + "/status")
+                .get("status").getAsString(), "STOPPED");
+        } finally {
+            if (executionId != null) {
+                post(httpClient, "/api/execute/" + executionId + "/stop");
+            }
+            if (wsClient.isStarted()) {
+                wsClient.stop();
+            }
+        }
+    }
+
     @Test
     public void unknownExecutionStatusReturnsNotFound() throws Exception {
         HttpResponse<String> response = HttpClient.newHttpClient().send(
