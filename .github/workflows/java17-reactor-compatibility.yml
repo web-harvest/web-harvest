@@ -46,7 +46,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  java17-reactor:
+  ide-xml-roundtrip-diagnostic:
+    if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'fix/ide-') || startsWith(github.head_ref, 'feature/ide-'))
+    name: IDE XML example round-trip diagnostic
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout full history for baseline comparison
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Verify Node.js toolchain
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          node -e 'if (Number(process.versions.node.split(".")[0]) < 20) throw new Error("The IDE sweep requires Node.js 20 or newer (jsdom 27).")'
+      - name: Install the IDE sweep tooling
+        working-directory: webharvest-ide
+        run: npm install --ignore-scripts --no-audit --no-fund --no-package-lock
+      - name: Compare baseline and structural XML sweeps
+        working-directory: webharvest-ide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline_script="$(mktemp)"
+          cp scripts/sweep_examples.ts "$baseline_script"
+          trap 'cp "$baseline_script" scripts/sweep_examples.ts; rm -f "$baseline_script"' EXIT
+
+          git show "$BASE_SHA:webharvest-ide/scripts/sweep_examples.ts" > scripts/sweep_examples.ts
+          set +e
+          npm run sweep:examples 2>&1 | tee "$RUNNER_TEMP/ide-xml-sweep-baseline.log"
+          baseline_status=${PIPESTATUS[0]}
+          set -e
+          echo "Baseline sweep exit code: $baseline_status"
+
+          cp "$baseline_script" scripts/sweep_examples.ts
+          echo "Running structural diagnostic sweep from the PR head."
+          npm run sweep:examples
     name: Full reactor tests + static analysis (Temurin 17)
     runs-on: ubuntu-latest
     timeout-minutes: 90
