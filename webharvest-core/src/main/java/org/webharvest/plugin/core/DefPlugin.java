@@ -522,7 +522,7 @@ public class DefPlugin extends AbstractPlugin {
         public AccessibilityMetadata getAccessibility() {
             return new AccessibilityMetadata(
                 "Define Variable Plugin",
-                "Defines or updates variables in the execution context. Variable value can come from value attribute, child processors, or text content.",
+                "Defines or updates variables from value, child processors, text, or a default fallback.",
                 new String[]{"Tab", "Enter", "Escape"}
             );
         }
@@ -603,6 +603,7 @@ public class DefPlugin extends AbstractPlugin {
                 @Override public String getPattern() { return null; }
             };
         }
+
         /**
          * Looks up a single attribute definition by name.
          *
