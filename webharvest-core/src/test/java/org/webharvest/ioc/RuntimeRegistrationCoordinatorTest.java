@@ -48,6 +48,7 @@ import org.webharvest.ScrapingAware;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
+import org.webharvest.runtime.composition.RuntimeEventSubscription;
 import org.webharvest.runtime.service.WebHarvestService;
 
 import com.google.common.eventbus.EventBus;
@@ -616,4 +617,41 @@ public class RuntimeRegistrationCoordinatorTest {
         assertTrue(rejected, "Registration after close must be rejected");
         assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
     }
+
+    @Test
+    public void runtimePortSubscriptionIsRetiredWithoutClosingHostEventBus() {
+        EventBus hostEventBus = new EventBus();
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(hostEventBus,
+                new ScrapingInterceptor.ScrapingAwareHelper());
+        Subscriber hostSubscriber = new Subscriber();
+        hostEventBus.register(hostSubscriber);
+
+        GuavaEventBusRuntimeEventPort borrowedPort =
+            GuavaEventBusRuntimeEventPort.borrow(hostEventBus);
+        AtomicInteger portDeliveries = new AtomicInteger();
+        RuntimeEventSubscription subscription = borrowedPort.subscribe(
+            String.class, event -> portDeliveries.incrementAndGet());
+        coordinator.registerSubscription(subscription);
+
+        hostEventBus.post("before-retirement");
+        assertEquals(portDeliveries.get(), 1);
+        assertEquals(hostSubscriber.events.get(), 1);
+        assertEquals(coordinator.getSubscriptionRegistrationCount(), 1);
+
+        coordinator.close();
+
+        hostEventBus.post("after-retirement");
+        assertEquals(portDeliveries.get(), 1,
+            "Retiring the runtime must detach its exact RuntimeEventPort bridge");
+        assertEquals(hostSubscriber.events.get(), 2,
+            "Retiring a borrowed subscription must leave the host EventBus usable");
+        assertEquals(coordinator.getSubscriptionRegistrationCount(), 0);
+
+        borrowedPort.close();
+        hostEventBus.post("after-adapter-close");
+        assertEquals(hostSubscriber.events.get(), 3,
+            "Closing the borrowed adapter must not close the host-owned EventBus");
+    }
+
 }
