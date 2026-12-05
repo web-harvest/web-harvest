@@ -1,6 +1,11 @@
 name: Frontend lockfile bootstrap (temporary)
 
 on:
+  push:
+    branches: [build/issue-332-frontend-npm-lockfile]
+    paths:
+      - '.github/workflows/frontend-lockfile-bootstrap.yml'
+      - 'webharvest-ide/frontend/package.json'
   pull_request:
     branches: [main]
     paths:
