@@ -37,8 +37,11 @@
 package org.webharvest.plugin.exceptions;
 
 /**
- * Base exception for all plugin-related errors.
- * 
+ * Base checked exception for failures reported by plugin APIs.
+ *
+ * <p>Specialized plugin exceptions may add structured details while retaining
+ * this common checked-exception type.</p>
+ *
  * @author Robert Bala
  * @since 2.1.0
  */
@@ -46,14 +49,30 @@ public class PluginException extends Exception {
 
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Creates a plugin failure with a detail message.
+     *
+     * @param message human-readable failure message; may be {@code null}
+     */
     public PluginException(String message) {
         super(message);
     }
 
+    /**
+     * Creates a plugin failure with a detail message and underlying cause.
+     *
+     * @param message human-readable failure message; may be {@code null}
+     * @param cause underlying cause; may be {@code null}
+     */
     public PluginException(String message, Throwable cause) {
         super(message, cause);
     }
 
+    /**
+     * Creates a plugin failure with an underlying cause.
+     *
+     * @param cause underlying cause; may be {@code null}
+     */
     public PluginException(Throwable cause) {
         super(cause);
     }
