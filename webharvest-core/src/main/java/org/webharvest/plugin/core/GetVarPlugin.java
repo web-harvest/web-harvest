@@ -134,7 +134,8 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li>{@link DefPlugin} - define or update variables (preferred)</li>
  *   <li>{@link SetVarPlugin} - legacy in-place assignment</li>
- *   <li>{@link VarPlugin} - legacy {@code name} attribute syntax</li>
+ *   <li>{@code &lt;var&gt;} - historical strict-read alias; the 1.0 {@code name} attribute is normalized to {@code var}</li>
+ *   <li>{@link VarPlugin} - deprecated read-or-define helper, not the Core XML dispatch target</li>
  * </ul>
  *
  * @author WebHarvest Team
