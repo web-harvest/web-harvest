@@ -50,8 +50,8 @@ import org.webharvest.plugin.core.GetVarPlugin;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
-import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.variables.NodeVariable;
 
 /**
  * Contracts for generation-bound runtime plugin construction.
@@ -132,6 +132,7 @@ public class RuntimePluginFactoryTest {
         configuration.setProperty("_textContent", text);
         return configuration;
     }
+
     @Test
     public void createsHistoricalVariableAliasesWithStrictReadAndOverwriteSemantics() throws Exception {
         ImmutablePluginDispatchGeneration generation =
