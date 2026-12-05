@@ -40,8 +40,24 @@ final class LoopFilter {
      * @return filtered items with their original source positions
      * @throws InterruptedException when the current thread is interrupted
      */
+    static void validate(String configuredFilter) {
+        String filter = configuredFilter == null ? "" : configuredFilter.trim();
+        if (filter.isEmpty() || UNIQUE.equals(filter)) {
+            return;
+        }
+        if (!filter.startsWith(XPATH_PREFIX)) {
+            throw invalidFilter(configuredFilter, "supported values are unique and xpath:<predicate>");
+        }
+        String predicate = filter.substring(XPATH_PREFIX.length()).trim();
+        if (predicate.isEmpty()) {
+            throw invalidFilter(configuredFilter, "XPath predicate must not be empty");
+        }
+        compileXPath(predicate);
+    }
+
     static List<FilteredItem> apply(String configuredFilter, List<Variable> sourceItems)
             throws InterruptedException {
+        validate(configuredFilter);
         String filter = configuredFilter == null ? "" : configuredFilter.trim();
         if (filter.isEmpty()) {
             return indexed(sourceItems);
@@ -50,11 +66,7 @@ final class LoopFilter {
             return unique(sourceItems);
         }
         if (filter.startsWith(XPATH_PREFIX)) {
-            String predicate = filter.substring(XPATH_PREFIX.length()).trim();
-            if (predicate.isEmpty()) {
-                throw invalidFilter(configuredFilter, "XPath predicate must not be empty");
-            }
-            return xpath(predicate, sourceItems);
+            return xpath(filter.substring(XPATH_PREFIX.length()).trim(), sourceItems);
         }
         throw invalidFilter(configuredFilter,
             "supported values are 'unique' and 'xpath:<predicate>'");
@@ -120,19 +132,23 @@ final class LoopFilter {
         return Objects.equals(leftValue, rightValue);
     }
 
-    private static List<FilteredItem> xpath(String predicate, List<Variable> sourceItems)
-            throws InterruptedException {
-        List<FilteredItem> result = new ArrayList<>();
+    private static XQueryExpression compileXPath(String predicate) {
         Configuration saxonConfiguration = new Configuration();
         StaticQueryContext staticContext = new StaticQueryContext(saxonConfiguration);
-        final XQueryExpression expression;
         try {
-            expression = staticContext.compileQuery(
+            return staticContext.compileQuery(
                 "boolean(self::node()[" + stripOuterBrackets(predicate) + "])");
         } catch (XPathException exception) {
             throw new IllegalArgumentException("Invalid Loop XPath filter predicate: "
                 + predicate, exception);
         }
+    }
+
+    private static List<FilteredItem> xpath(String predicate, List<Variable> sourceItems)
+            throws InterruptedException {
+        List<FilteredItem> result = new ArrayList<>();
+        Configuration saxonConfiguration = new Configuration();
+        XQueryExpression expression = compileXPath(predicate);
 
         for (int i = 0; i < sourceItems.size(); i++) {
             if (Thread.currentThread().isInterrupted()) {
