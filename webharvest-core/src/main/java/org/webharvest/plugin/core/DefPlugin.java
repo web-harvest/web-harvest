@@ -87,8 +87,10 @@ import org.slf4j.LoggerFactory;
  *   <li><strong>Child processors:</strong> Result of executing nested processors</li>
  *   <li><strong>Text content:</strong> Plain text or text with variable interpolation</li>
  *   <li><strong>default attribute:</strong> Fallback when the selected value is empty; default-only syntax
+ *       preserves an existing non-empty binding</li>
  * </ol>
  * <p>The historical {@code &lt;var-def&gt;} alias also supports {@code overwrite="false"} to preserve
+ * an existing binding.</p>
  *
  * <h3>Template Interpolation (v2.2.x Enhancement)</h3>
  * <p>
