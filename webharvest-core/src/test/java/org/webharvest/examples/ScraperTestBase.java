@@ -89,7 +89,7 @@ public abstract class ScraperTestBase {
         session.markRunning(context);
         
         // Execute scraper
-        Scraper scraper = new Scraper();
+        Scraper scraper = injector.getInstance(Scraper.class);
         scraper.execute(context);
         
         LOG.info("XML configuration executed successfully");
