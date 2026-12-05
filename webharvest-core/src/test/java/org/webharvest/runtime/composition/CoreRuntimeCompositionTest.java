@@ -79,7 +79,7 @@ public class CoreRuntimeCompositionTest {
                 .build()) {
             assertTrue(runtime.isOpen());
             assertEquals(runtime.getRuntimeId(), "plain-boot");
-            assertEquals(runtime.getDispatchGeneration().size(), 46);
+            assertEquals(runtime.getDispatchGeneration().size(), 48);
             assertEquals(
                 runtime.getDispatchGeneration().getPluginClass("set-var"),
                 SetVarPlugin.class);
@@ -278,7 +278,7 @@ public class CoreRuntimeCompositionTest {
     public void coreDispatchBuilderMatchesLegacySingletonBootstrapCount() {
         ImmutablePluginDispatchGeneration generation =
             CorePluginsRegistrar.coreDispatchBuilder().build();
-        assertEquals(generation.size(), 46);
+        assertEquals(generation.size(), 48);
         assertEquals(generation.getPluginClass("set-var"), SetVarPlugin.class);
         assertEquals(generation.getGenerationId().getRuntimeId(), "core-dispatch");
     }
