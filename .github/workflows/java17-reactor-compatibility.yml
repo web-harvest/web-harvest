@@ -61,11 +61,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --rm \\
-            --volume "$GITHUB_WORKSPACE/webharvest-ide/frontend:/workspace" \\
-            --workdir /workspace \\
-            node:18.19.0-bookworm \\
-            bash -euo pipefail -c '
+          docker run --rm --volume "$GITHUB_WORKSPACE/webharvest-ide/frontend:/workspace" --workdir /workspace node:18.19.0-bookworm bash -euo pipefail -c '
               test "$(node --version)" = "v18.19.0"
               test "$(npm --version)" = "10.2.3"
               npm install --package-lock-only --ignore-scripts --no-audit --no-fund
