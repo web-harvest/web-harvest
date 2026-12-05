@@ -119,6 +119,7 @@ public class ScraperContext implements DynamicScopeContext {
     private volatile ExecutionDeadline executionDeadline;
     private volatile ExecutionResourceAccess resourceAccess;
     private volatile RuntimePluginFactory pluginFactory;
+    private volatile ExecutionControl executionControl = ExecutionControl.NO_OP;
 
     /**
      * Creates an empty execution context with one root variable scope frame.
@@ -512,6 +513,34 @@ public class ScraperContext implements DynamicScopeContext {
     @Override
     public ScraperSession getSession() {
         return session;
+    }
+
+    /**
+     * Returns the host-owned cooperative execution controller.
+     *
+     * @return bound execution controller, or the no-op controller for standalone execution
+     */
+    @Override
+    public ExecutionControl getExecutionControl() {
+        return executionControl;
+    }
+
+    /**
+     * Binds one host-owned execution controller before context publication.
+     *
+     * @param executionControl cooperative execution controller; {@code null} is a compatibility no-op
+     * @throws IllegalStateException when a different controller is already bound or bindings are frozen
+     */
+    @Override
+    public synchronized void setExecutionControl(ExecutionControl executionControl) {
+        ensureExecutionBindingsMutable();
+        if (executionControl == null || executionControl == ExecutionControl.NO_OP) {
+            return;
+        }
+        if (this.executionControl != ExecutionControl.NO_OP && this.executionControl != executionControl) {
+            throw new IllegalStateException("Execution control is already bound to this context");
+        }
+        this.executionControl = executionControl;
     }
 
     /**
