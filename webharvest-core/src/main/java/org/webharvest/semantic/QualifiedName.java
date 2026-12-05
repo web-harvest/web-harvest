@@ -58,7 +58,7 @@ public final class QualifiedName {
     /**
      * Returns the expanded name in Clark notation.
      *
-     * @return {@code {namespaceUri}localName}
+     * @return Clark-notation name with the namespace URI in braces followed by the local name
      */
     public String expandedName() {
         return "{" + namespaceUri + "}" + localName;
