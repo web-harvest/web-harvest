@@ -6,6 +6,14 @@ import org.eclipse.jetty.ee9.websocket.api.WebSocketAdapter;
 import org.eclipse.jetty.ee9.websocket.client.ClientUpgradeRequest;
 import org.eclipse.jetty.ee9.websocket.client.WebSocketClient;
 import org.testng.annotations.Test;
+import org.webharvest.definition.CorePluginRegistry;
+import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.PluginConfiguration;
+import org.webharvest.exception.PluginException;
+import org.webharvest.plugin.exceptions.PluginValidationException;
+import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.variables.EmptyVariable;
+import org.webharvest.runtime.variables.Variable;
 import org.webharvest.server.support.EmbeddedIdeTestServer;
 
 import java.net.URI;
@@ -53,9 +61,10 @@ public class PauseResumeTest {
      */
     @Test
     public void testPauseExecution() throws Exception {
+        prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
                 "<def var=\"step1\">Starting</def>" +
-                "<sleep millis=\"2000\"/>" +
+                "<pause-test-blocking/>" +
                 "<def var=\"step2\">Must wait until resume</def>" +
                 "</config>";
 
@@ -94,8 +103,8 @@ public class PauseResumeTest {
             wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
                     upgradeRequest).get(5, TimeUnit.SECONDS);
 
-            // The configured sleep keeps the worker active while the pause request is accepted.
-            Thread.sleep(500);
+            assertTrue(BlockingPlugin.awaitEntered(5, TimeUnit.SECONDS),
+                    "The registered blocking test plugin must be executing before pause is requested");
             HttpResponse<String> pauseResponse = httpClient.send(
                     HttpRequest.newBuilder()
                             .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/pause"))
@@ -104,6 +113,7 @@ public class PauseResumeTest {
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertEquals(pauseResponse.statusCode(), 200, "Pause request must be accepted");
+            BlockingPlugin.release();
             assertTrue(pausedLatch.await(5, TimeUnit.SECONDS),
                     "Worker must publish PAUSED only after reaching a safe checkpoint");
 
@@ -128,6 +138,7 @@ public class PauseResumeTest {
             assertEquals(stopResponse.statusCode(), 200,
                     "The paused worker must be stoppable so the test leaves no suspended execution behind");
         } finally {
+            BlockingPlugin.release();
             wsClient.stop();
         }
     }
@@ -146,9 +157,10 @@ public class PauseResumeTest {
      */
     @Test
     public void testResumeExecution() throws Exception {
+        prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
                 "<def var=\"before\">Before pause</def>" +
-                "<sleep millis=\"3000\"/>" +
+                "<pause-test-blocking/>" +
                 "<def var=\"after\">After resume</def>" +
                 "</config>";
 
@@ -171,12 +183,14 @@ public class PauseResumeTest {
         WebSocketClient wsClient = new WebSocketClient();
         wsClient.start();
         List<String> statusUpdates = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<JsonObject> messages = new java.util.concurrent.CopyOnWriteArrayList<>();
         CountDownLatch pausedLatch = new CountDownLatch(1);
         CountDownLatch completedLatch = new CountDownLatch(1);
         WebSocketAdapter socket = new WebSocketAdapter() {
             @Override
             public void onWebSocketText(String message) {
                 JsonObject json = JsonParser.parseString(message).getAsJsonObject();
+                messages.add(json);
                 if (json.has("status")) {
                     String status = json.get("status").getAsString();
                     statusUpdates.add(status);
@@ -195,7 +209,8 @@ public class PauseResumeTest {
             wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
                     upgradeRequest).get(5, TimeUnit.SECONDS);
 
-            Thread.sleep(500);
+            assertTrue(BlockingPlugin.awaitEntered(5, TimeUnit.SECONDS),
+                    "The registered blocking test plugin must be executing before pause is requested");
             HttpResponse<String> pauseResponse = httpClient.send(
                     HttpRequest.newBuilder()
                             .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/pause"))
@@ -204,6 +219,7 @@ public class PauseResumeTest {
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertEquals(pauseResponse.statusCode(), 200, "Pause request must be accepted");
+            BlockingPlugin.release();
             assertTrue(pausedLatch.await(5, TimeUnit.SECONDS),
                     "Worker must acknowledge PAUSED before resume is requested");
 
@@ -234,7 +250,17 @@ public class PauseResumeTest {
             assertTrue(pausedIndex >= 0, "PAUSED status must be published");
             assertTrue(resumedIndex > pausedIndex, "RUNNING must follow PAUSED");
             assertTrue(completedIndex > resumedIndex, "COMPLETED must follow RUNNING");
+
+            JsonObject completed = messages.stream()
+                    .filter(message -> message.has("status")
+                            && "COMPLETED".equals(message.get("status").getAsString()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("Completion message must be received"));
+            JsonObject results = completed.getAsJsonObject("results");
+            assertTrue(results.has("before"), "Variables created before pause must survive resume");
+            assertTrue(results.has("after"), "Execution must continue with the same context after resume");
         } finally {
+            BlockingPlugin.release();
             wsClient.stop();
         }
     }
@@ -244,75 +270,111 @@ public class PauseResumeTest {
      */
     @Test
     public void testStopExecution() throws Exception {
-        System.out.println("\n========================================");
-        System.out.println("🧪 TDD: Stop Execution Test");
-        System.out.println("========================================\n");
-        
+        prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
-                "<sleep millis=\"5000\"/>" +
+                "<pause-test-blocking/>" +
                 "<def var=\"shouldNotExecute\">After stop</def>" +
                 "</config>";
-        
+
         JsonObject requestBody = new JsonObject();
         requestBody.addProperty("configName", "stop-test.xml");
         requestBody.addProperty("configXml", configXml);
-        
         HttpClient httpClient = HttpClient.newHttpClient();
-        
-        // Start execution
-        System.out.println("1️⃣  Starting execution...");
+
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(BASE_URL + "/api/execute"))
                 .header("Origin", BASE_URL)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody.toString()))
                 .build();
-        
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        String executionId = JsonParser.parseString(response.body())
-                .getAsJsonObject().get("executionId").getAsString();
-        
-        Thread.sleep(500);
-        
-        // Stop
-        System.out.println("\n2️⃣  Stopping execution...");
-        HttpRequest stopRequest = HttpRequest.newBuilder()
-                .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/stop"))
-                .header("Origin", BASE_URL)
-                .POST(HttpRequest.BodyPublishers.noBody())
-                .build();
-        
-        HttpResponse<String> stopResponse = httpClient.send(stopRequest, 
-                HttpResponse.BodyHandlers.ofString());
-        
-        if (stopResponse.statusCode() == 200) {
-            System.out.println("   ✓ Stop request accepted");
-            
-            // Verify session status is CANCELLED or STOPPED
-            Thread.sleep(1000);
-            
-            HttpRequest infoRequest = HttpRequest.newBuilder()
-                    .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/info"))
-                    .header("Origin", BASE_URL)
-                    .GET()
-                    .build();
-            
-            HttpResponse<String> infoResponse = httpClient.send(infoRequest, 
+        assertEquals(response.statusCode(), 200, "Execution must start successfully");
+        String executionId = JsonParser.parseString(response.body()).getAsJsonObject()
+                .get("executionId").getAsString();
+
+        try {
+            assertTrue(BlockingPlugin.awaitEntered(5, TimeUnit.SECONDS),
+                    "The blocking test plugin must be executing before stop is requested");
+            HttpResponse<String> stopResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/stop"))
+                            .header("Origin", BASE_URL)
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
                     HttpResponse.BodyHandlers.ofString());
-            
+            assertEquals(stopResponse.statusCode(), 200, "Stop request must be accepted");
+
+            HttpResponse<String> infoResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/info"))
+                            .header("Origin", BASE_URL)
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
             JsonObject info = JsonParser.parseString(infoResponse.body()).getAsJsonObject();
-            String status = info.get("status").getAsString();
-            
-            assertTrue(status.equals("STOPPED") || status.equals("CANCELLED"), 
-                      "Status should be STOPPED or CANCELLED");
-            
-            System.out.println("   ✓ Status: " + status);
-            System.out.println("\n✅ STOP TEST PASSED!");
-        } else {
-            System.out.println("\n⚠️  Stop not yet implemented (expected for RED phase)");
-            System.out.println("\n⚠️  STOP test - execution may have finished too quickly");
-            // Don't fail - this is acceptable if execution completed before stop
+            assertEquals(info.get("status").getAsString(), "STOPPED");
+
+            HttpResponse<String> resumeResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/resume"))
+                            .header("Origin", BASE_URL)
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(resumeResponse.statusCode(), 400,
+                    "A stopped execution must not be resumable");
+        } finally {
+            BlockingPlugin.release();
         }
     }
+
+    private void prepareBlockingPlugin() {
+        BlockingPlugin.prepare();
+        CorePluginRegistry.getInstance().registerMapping(
+                null, BlockingPlugin.class, "pause-test-blocking");
+    }
+
+    /**
+     * Test-only plugin that holds an execution thread at a deterministic in-flight boundary.
+     */
+    public static final class BlockingPlugin extends AbstractPlugin {
+
+        private static volatile CountDownLatch entered = new CountDownLatch(0);
+        private static volatile CountDownLatch release = new CountDownLatch(0);
+
+        static void prepare() {
+            entered = new CountDownLatch(1);
+            release = new CountDownLatch(1);
+        }
+
+        static boolean awaitEntered(long timeout, TimeUnit unit) throws InterruptedException {
+            return entered.await(timeout, unit);
+        }
+
+        static void release() {
+            release.countDown();
+        }
+
+        @Override
+        protected void doInitialize(PluginConfiguration configuration) throws PluginException {
+            // No initialization is required by this test-only processor.
+        }
+
+        @Override
+        protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
+            entered.countDown();
+            if (!release.await(10, TimeUnit.SECONDS)) {
+                throw new InterruptedException("Timed out waiting for the test to release the blocking plugin");
+            }
+            return EmptyVariable.INSTANCE;
+        }
+
+        @Override
+        protected void doValidateConfiguration(PluginConfiguration configuration)
+                throws PluginValidationException {
+            // No configuration attributes are required by this test-only processor.
+        }
+    }
+
 }
 
