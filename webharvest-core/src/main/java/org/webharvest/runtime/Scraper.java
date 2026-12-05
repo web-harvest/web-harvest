@@ -154,21 +154,21 @@ public class Scraper implements WebScraper {
                     if ("config".equals(rootConfig.getElementName())) {
                         rootExecutor.execute(tree, context);
                     } else if (pluginFactory != null) {
-                        Plugin plugin = pluginFactory.create(rootConfig.getElementName(), rootConfig);
                         if (context.getSession() != null) {
                             context.getSession().checkpointExecution();
                         }
+                        Plugin plugin = pluginFactory.create(rootConfig.getElementName(), rootConfig);
                         plugin.execute(context);
                     } else {
                         CorePluginRegistry registry = CorePluginRegistry.getInstance();
                         Class<? extends Plugin> pluginClass = registry.getPluginClass(rootConfig.getElementName());
 
                         if (pluginClass != null) {
-                            Plugin plugin = pluginClass.newInstance();
-                            plugin.initialize(rootConfig);
                             if (context.getSession() != null) {
                                 context.getSession().checkpointExecution();
                             }
+                            Plugin plugin = pluginClass.newInstance();
+                            plugin.initialize(rootConfig);
                             plugin.execute(context);
                         } else {
                             LOG.warn("Plugin class not found for root element: {}", rootConfig.getElementName());
