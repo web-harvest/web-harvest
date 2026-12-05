@@ -108,7 +108,10 @@ public abstract class AbstractPlugin implements Plugin {
         if (context == null) {
             throw new IllegalArgumentException("Context cannot be null");
         }
-        
+
+        // Host cancellation/pause is observed before this plugin lifecycle starts.
+        context.checkpointExecution();
+
         // Bug #24: Event Sourcing - Get event port and Session from context
         final RuntimeEventPort eventPort = context.getEventPort();
         final ScraperSession session = context.getSession();
