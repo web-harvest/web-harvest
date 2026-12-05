@@ -9,6 +9,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.CallParamPlugin;
 import org.webharvest.plugin.core.CallPlugin;
 import org.webharvest.plugin.core.CasePlugin;
@@ -61,7 +62,8 @@ import static org.testng.Assert.assertTrue;
  * Exhaustive contract for the XML element names registered by the default Core runtime.
  *
  * <p>This intentionally verifies the executable registrar, not the separate metadata
- * scanner/catalog. The expected set includes the legacy {@code set-var} alias.</p>
+ * scanner/catalog. The expected set includes the legacy {@code set-var} alias and historical
+ * {@code body}/{@code then} wrappers.</p>
  */
 public class CorePluginsRegistrarContractTest {
 
@@ -81,7 +83,7 @@ public class CorePluginsRegistrarContractTest {
         Map<String, Class<? extends Plugin>> expected = expectedMappings();
         CorePluginRegistry registry = CorePluginRegistry.getInstance();
 
-        assertEquals(expected.size(), 44, "The reviewed Core XML mapping baseline contains 44 entries");
+        assertEquals(expected.size(), 46, "The reviewed Core XML mapping baseline contains 46 entries");
         Set<String> registeredNames = registry.getRegisteredElementNames();
         assertTrue(registeredNames.equals(expected.keySet()),
                 "The default registrar must register exactly the reviewed XML element names");
@@ -94,6 +96,7 @@ public class CorePluginsRegistrarContractTest {
 
     private Map<String, Class<? extends Plugin>> expectedMappings() {
         Map<String, Class<? extends Plugin>> mappings = new LinkedHashMap<>();
+        mappings.put("body", BodyProcessorPlugin.class);
         mappings.put("call", CallPlugin.class);
         mappings.put("call-param", CallParamPlugin.class);
         mappings.put("case", CasePlugin.class);
@@ -129,6 +132,7 @@ public class CorePluginsRegistrarContractTest {
         mappings.put("stylesheet", StylesheetPlugin.class);
         mappings.put("template", TemplatePlugin.class);
         mappings.put("text", TextPlugin.class);
+        mappings.put("then", BodyProcessorPlugin.class);
         mappings.put("tokenize", TokenizePlugin.class);
         mappings.put("try", TryPlugin.class);
         mappings.put("while", WhilePlugin.class);

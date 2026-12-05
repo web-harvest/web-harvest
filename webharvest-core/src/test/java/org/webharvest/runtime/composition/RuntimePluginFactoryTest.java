@@ -37,13 +37,16 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.SetVarPlugin;
+import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 
 /**
@@ -73,6 +76,58 @@ public class RuntimePluginFactoryTest {
         assertEquals(factory.getGeneration().getGenerationId().getRuntimeId(), "factory-test");
     }
 
+    @Test
+    public void createsHistoricalBodyAndThenWrappersThroughPinnedGeneration() {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("wrapper-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        DefaultPluginConfiguration bodyConfig = new DefaultPluginConfiguration(
+            "body", "http://web-harvest.sourceforge.net/schema/2.0/core", "body");
+        DefaultPluginConfiguration thenConfig = new DefaultPluginConfiguration(
+            "then", "http://web-harvest.sourceforge.net/schema/1.0/config", "then");
+
+        bodyConfig.setChildren(Collections.singletonList(textConfiguration("body-result")));
+        thenConfig.setChildren(Collections.singletonList(textConfiguration("then-result")));
+
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(factory);
+
+        Plugin body = factory.create("body", bodyConfig);
+        Plugin then = factory.create("then", thenConfig);
+        assertTrue(body instanceof BodyProcessorPlugin);
+        assertTrue(then instanceof BodyProcessorPlugin);
+
+        try {
+            assertEquals(body.execute(context).toString(), "body-result");
+            assertEquals(then.execute(context).toString(), "then-result");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Historical body wrapper execution was interrupted", interrupted);
+        }
+        DefaultPluginConfiguration ifConfig = new DefaultPluginConfiguration(
+            "if", "http://web-harvest.sourceforge.net/schema/1.0/config", "if");
+        ifConfig.setProperty("condition", "true");
+        ifConfig.setChildren(Collections.singletonList(thenConfig));
+        DefaultPluginConfiguration tryConfig = new DefaultPluginConfiguration(
+            "try", "http://web-harvest.sourceforge.net/schema/2.0/core", "try");
+        tryConfig.setChildren(Collections.singletonList(bodyConfig));
+
+        try {
+            assertEquals(factory.create("if", ifConfig).execute(context).toString(), "then-result");
+            assertEquals(factory.create("try", tryConfig).execute(context).toString(), "body-result");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Historical parent branch execution was interrupted", interrupted);
+        }
+    }
+
+    private DefaultPluginConfiguration textConfiguration(String text) {
+        DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
+            "constant", "http://org.webharvest/schema/2.1/core", "constant");
+        configuration.setProperty("_textContent", text);
+        return configuration;
+    }
     @Test
     public void rejectsUnmappedElementNamesDeterministically() {
         ImmutablePluginDispatchGeneration generation =
