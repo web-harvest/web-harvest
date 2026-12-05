@@ -328,7 +328,7 @@ public class DefPlugin extends AbstractPlugin {
          */
         @Override
         public String getDescription() { 
-            return "Defines a variable binding in the current execution scope. A nested-scope definition shadows rather than updates an enclosing binding. Values can come from the value attribute, child processors, or text content, with template interpolation.";
+            return "Defines a variable binding in the current execution scope. A nested-scope definition shadows rather than updates an enclosing binding. Values can come from the value attribute, child processors, text, or a default fallback, with template interpolation.";
         }
         
         /**
