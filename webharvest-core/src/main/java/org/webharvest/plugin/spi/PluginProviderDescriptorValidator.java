@@ -36,7 +36,7 @@ public final class PluginProviderDescriptorValidator {
         List<ValidationIssue> issues = new ArrayList<>();
         Map<String, PluginProviderDescriptor> providers = new TreeMap<>();
         Map<String, PluginProviderDescriptor.Component> components = new TreeMap<>();
-        Map<String, String> xmlOwners = new TreeMap<>();
+        Map<String, List<String>> xmlOwners = new TreeMap<>();
         Map<String, Set<String>> dependencies = new TreeMap<>();
 
         for (PluginProviderDescriptor descriptor : descriptors) {
@@ -60,9 +60,9 @@ public final class PluginProviderDescriptorValidator {
                 }
                 dependencies.computeIfAbsent(component.pluginId(), key -> new TreeSet<>())
                         .addAll(component.dependencies());
-                registerXmlName(xmlOwners, component.xmlName(), component.pluginId(), issues);
+                registerXmlName(xmlOwners, component.xmlName(), component.pluginId());
                 for (PluginProviderDescriptor.XmlName alias : component.aliases()) {
-                    registerXmlName(xmlOwners, alias, component.pluginId(), issues);
+                    registerXmlName(xmlOwners, alias, component.pluginId());
                 }
             }
         }
@@ -94,8 +94,7 @@ public final class PluginProviderDescriptorValidator {
      * @param issues diagnostics collected during validation
      */
     private static void registerXmlName(Map<String, List<String>> owners,
-            PluginProviderDescriptor.XmlName name, String pluginId,
-            List<ValidationIssue> issues) {
+            PluginProviderDescriptor.XmlName name, String pluginId) {
         String key = name.namespaceUri() + "\u0000" + name.localName();
         owners.computeIfAbsent(key, ignored -> new ArrayList<>()).add(pluginId);
     }
