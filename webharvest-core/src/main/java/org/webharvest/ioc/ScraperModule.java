@@ -162,10 +162,10 @@ public final class ScraperModule extends AbstractModule {
         bindListener(Matchers.any(), new PostConstructListener());
         bind(ElementsRegistry.class).to(ElementsRegistryImpl.class);
         
-        // Registry bindings
-        bind(new TypeLiteral<Registry<Harvester, EventBus>>() {})
-                .toInstance(new LockedRegistry<Harvester, EventBus>(
-                        new AbstractRegistry<Harvester, EventBus>() { }));
+        // Registry bindings — Harvester routes bind to the runtime event port.
+        bind(new TypeLiteral<Registry<Harvester, RuntimeEventPort>>() {})
+                .toInstance(new LockedRegistry<Harvester, RuntimeEventPort>(
+                        new AbstractRegistry<Harvester, RuntimeEventPort>() { }));
         
         bind(AttributeHolder.class).to(ScopeAttributeHolder.class);
         bind(Harvest.class).to(DefaultHarvest.class).in(Singleton.class);

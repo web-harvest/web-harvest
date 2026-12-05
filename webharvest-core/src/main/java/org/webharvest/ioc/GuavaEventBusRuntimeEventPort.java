@@ -44,6 +44,7 @@ import org.webharvest.runtime.composition.RuntimeEventListener;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
 
+import com.google.common.eventbus.AllowConcurrentEvents;
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 
@@ -55,7 +56,9 @@ import com.google.common.eventbus.Subscribe;
  * forwards to {@link EventBus#post(Object)}. Each {@link #subscribe(Class,
  * RuntimeEventListener)} call registers one Guava subscriber that filters by
  * assignable type and isolates listener failures so remaining listeners still
- * receive the same event.</p>
+ * receive the same event. Bridge subscribers allow concurrent delivery so
+ * independent publishers are not globally serialized by Guava's default
+ * per-subscriber lock.</p>
  *
  * <p><strong>Ownership:</strong></p>
  * <ul>
@@ -215,6 +218,7 @@ public final class GuavaEventBusRuntimeEventPort implements RuntimeEventPort {
         }
 
         @Subscribe
+        @AllowConcurrentEvents
         public void onEvent(Object event) {
             if (event == null || !eventType.isAssignableFrom(event.getClass())) {
                 return;

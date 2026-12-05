@@ -49,9 +49,8 @@ import org.webharvest.AlreadyBoundException;
 import org.webharvest.Harvester;
 import org.webharvest.Registry;
 import org.webharvest.ScrapingAware;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 
-import com.google.common.eventbus.AllowConcurrentEvents;
-import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import com.google.inject.Inject;
 import com.google.inject.Provider;
@@ -59,11 +58,12 @@ import com.google.inject.Provider;
 /**
  * Runtime-wide handler catalogue and HarvesterEvent router.
  *
- * <p>Handlers are retained once per runtime. The shared runtime EventBus
- * delivers HarvesterEvents to this dispatcher, which admits each dispatch only
- * while the event's Harvester route is active. Dispatches admitted before route
- * closure may finish after unbinding; the route remains reserved until those
- * dispatch leases drain, so the same Harvester cannot be rebound prematurely.</p>
+ * <p>Handlers are retained once per runtime. The shared runtime
+ * {@link RuntimeEventPort} delivers HarvesterEvents to this dispatcher, which
+ * admits each dispatch only while the event's Harvester route is active.
+ * Dispatches admitted before route closure may finish after unbinding; the route
+ * remains reserved until those dispatch leases drain, so the same Harvester
+ * cannot be rebound prematurely.</p>
  *
  * <p>Independent sessions may dispatch concurrently. Handlers must therefore
  * be safe for concurrent calls, as they were when registered on separate
@@ -75,22 +75,27 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
 
     private final CopyOnWriteArrayList<HandlerRegistration> handlers =
         new CopyOnWriteArrayList<HandlerRegistration>();
-    private final Registry<Harvester, EventBus> registry;
-    private final Provider<EventBus> provider;
+    private final Registry<Harvester, RuntimeEventPort> registry;
+    private final Provider<RuntimeEventPort> provider;
     private final ConcurrentMap<Harvester, HarvesterRoute> routes =
         new ConcurrentHashMap<Harvester, HarvesterRoute>();
 
     /**
-     * Creates the runtime-wide event dispatcher.
+     * Creates the runtime-wide event dispatcher and subscribes to HarvesterEvents
+     * on the runtime event port.
      *
-     * @param registry registry used to bind each active Harvester to its runtime event bus
-     * @param provider provider of the runtime event bus used for new Harvester routes
+     * @param registry registry used to bind each active Harvester to its runtime event port
+     * @param provider provider of the runtime event port used for new Harvester routes
      */
     @Inject
-    public DefaultHandlerHolder(final Registry<Harvester, EventBus> registry,
-                                 final Provider<EventBus> provider) {
+    public DefaultHandlerHolder(final Registry<Harvester, RuntimeEventPort> registry,
+                                 final Provider<RuntimeEventPort> provider) {
         this.registry = registry;
         this.provider = provider;
+        // Retain the subscription for the runtime lifetime; route admission, not
+        // port unsubscribe, gates per-Harvester delivery (same as the former Guava
+        // TypeListener registration that never unregistered this dispatcher).
+        provider.get().subscribe(HarvesterEvent.class, this::onHarvesterEvent);
     }
 
     /**
@@ -120,14 +125,14 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         if (harvester == null) {
             throw new IllegalArgumentException("Harvester is required");
         }
-        final EventBus eventBus = provider.get();
+        final RuntimeEventPort eventPort = provider.get();
         final HarvesterRoute route = new HarvesterRoute(
-            harvester, eventBus, harvester.getExecutionGeneration());
+            harvester, eventPort, harvester.getExecutionGeneration());
         if (routes.putIfAbsent(harvester, route) != null) {
             throw new IllegalStateException("Harvester already has an active or draining event route");
         }
         try {
-            registry.bind(harvester, eventBus);
+            registry.bind(harvester, eventPort);
         } catch (AlreadyBoundException e) {
             // The route is not active until registry binding succeeds, so no
             // dispatch lease can exist on this failed startup generation.
@@ -141,7 +146,7 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
             // binding was in progress. onAfterScraping owns unbinding/draining.
             throw new IllegalStateException("Harvester route was closed while it was being bound");
         }
-        LOG.debug("Bound harvester [{}] to runtime EventBus [{}]", harvester, eventBus);
+        LOG.debug("Bound harvester [{}] to runtime event port [{}]", harvester, eventPort);
     }
 
     /**
@@ -158,15 +163,15 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         if (harvester == null) {
             throw new IllegalArgumentException("Harvester is required");
         }
-        final EventBus eventBus = registry.lookup(harvester);
-        if (eventBus == null) {
+        final RuntimeEventPort eventPort = registry.lookup(harvester);
+        if (eventPort == null) {
             throw new IllegalStateException("Could not find active EventBus route for harvester");
         }
         final HarvesterRoute route = routes.get(harvester);
         if (route == null) {
             throw new IllegalStateException("No owned event route exists for harvester");
         }
-        if (route.eventBus != eventBus) {
+        if (route.eventPort != eventPort) {
             throw new IllegalStateException("Harvester route does not match its registered EventBus");
         }
         route.closeAdmission();
@@ -176,12 +181,12 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         if (route.markUnbound()) {
             routes.remove(harvester, route);
         }
-        LOG.debug("Unbound harvester [{}] from runtime EventBus [{}]", harvester, eventBus);
+        LOG.debug("Unbound harvester [{}] from runtime event port [{}]", harvester, eventPort);
     }
 
     /**
-     * Receives runtime-wide bus notifications and dispatches only to handlers
-     * for an active Harvester. The bus invokes this method concurrently across
+     * Receives runtime-wide port notifications and dispatches only to handlers
+     * for an active Harvester. The port may invoke this method concurrently across
      * independent sessions; no global serialization is imposed.
      *
      * @param event event to route; null events, inactive routes and stale execution
@@ -191,23 +196,25 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
      *                               a checked exception
      * @throws Error if a handler throws an error
      */
-    @Subscribe
-    @AllowConcurrentEvents
-    public void onHarvesterEvent(final HarvesterEvent event) {
-        if (event == null || event.getHarvester() == null) {
+    void onHarvesterEvent(final Object event) {
+        if (!(event instanceof HarvesterEvent)) {
             return;
         }
-        final HarvesterRoute route = routes.get(event.getHarvester());
+        final HarvesterEvent harvesterEvent = (HarvesterEvent) event;
+        if (harvesterEvent.getHarvester() == null) {
+            return;
+        }
+        final HarvesterRoute route = routes.get(harvesterEvent.getHarvester());
         if (route == null) {
             return;
         }
-        final long eventGeneration = event.getExecutionGeneration();
+        final long eventGeneration = harvesterEvent.getExecutionGeneration();
         if (eventGeneration < 0L ? route.executionGeneration != 0L
                 : eventGeneration != route.executionGeneration) {
             return;
         }
-        final EventBus activeBus = registry.lookup(event.getHarvester());
-        if (activeBus == null || activeBus != route.eventBus) {
+        final RuntimeEventPort activePort = registry.lookup(harvesterEvent.getHarvester());
+        if (activePort == null || activePort != route.eventPort) {
             return;
         }
         final DispatchLease lease = route.acquire();
@@ -219,11 +226,11 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
             Throwable firstFailure = null;
             for (HandlerRegistration registration : handlers) {
                 for (Method method : registration.subscriberMethods) {
-                    if (!method.getParameterTypes()[0].isAssignableFrom(event.getClass())) {
+                    if (!method.getParameterTypes()[0].isAssignableFrom(harvesterEvent.getClass())) {
                         continue;
                     }
                     try {
-                        method.invoke(registration.handler, event);
+                        method.invoke(registration.handler, harvesterEvent);
                     } catch (IllegalAccessException failure) {
                         firstFailure = appendFailure(firstFailure, failure);
                     } catch (InvocationTargetException failure) {
@@ -276,20 +283,20 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
     }
 
     /**
-     * One Harvester-to-runtime-bus generation. Admission closes atomically;
+     * One Harvester-to-runtime-port generation. Admission closes atomically;
      * already-admitted dispatches retain leases until their callbacks finish.
      */
     private final class HarvesterRoute {
         private final Harvester harvester;
-        private final EventBus eventBus;
+        private final RuntimeEventPort eventPort;
         private final long executionGeneration;
         private RouteState state = RouteState.STARTING;
         private boolean unbound;
         private int activeDispatches;
 
-        private HarvesterRoute(Harvester harvester, EventBus eventBus, long executionGeneration) {
+        private HarvesterRoute(Harvester harvester, RuntimeEventPort eventPort, long executionGeneration) {
             this.harvester = harvester;
-            this.eventBus = eventBus;
+            this.eventPort = eventPort;
             this.executionGeneration = executionGeneration;
         }
 

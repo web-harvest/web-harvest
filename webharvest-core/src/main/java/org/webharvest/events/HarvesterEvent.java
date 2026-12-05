@@ -38,9 +38,9 @@ import org.webharvest.Harvester;
 /**
  * Represents an event object addressed to a particular {@link Harvester}
  * instance or a state change that happened on it. Events are published on the
- * runtime-shared EventBus. The active Harvester-to-runtime route is checked by
- * {@link HarvesterEventSink}, and {@link DefaultHandlerHolder} dispatches
- * registered handlers only while that Harvester's route remains active.
+ * runtime-shared {@code RuntimeEventPort}. The active Harvester-to-runtime route
+ * is checked by {@link HarvesterEventSink}, and {@link DefaultHandlerHolder}
+ * dispatches registered handlers only while that Harvester's route remains active.
  *
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT

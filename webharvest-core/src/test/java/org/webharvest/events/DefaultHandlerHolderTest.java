@@ -1,5 +1,7 @@
 package org.webharvest.events;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.testng.Assert.*;
 
@@ -15,14 +17,15 @@ import org.webharvest.AlreadyBoundException;
 import org.webharvest.Harvester;
 import org.webharvest.Registry;
 import org.webharvest.ScrapingAware;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import org.webharvest.ioc.ScraperModule;
+import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.RuntimeEventSubscription;
 
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
-import com.google.inject.Key;
 import com.google.inject.Provider;
-import com.google.inject.TypeLiteral;
 
 /** Tests runtime-wide registration and Harvester-scoped event routing. */
 public class DefaultHandlerHolderTest {
@@ -75,25 +78,29 @@ public class DefaultHandlerHolderTest {
     }
 
     private DefaultHandlerHolder holder;
-    private Registry<Harvester, EventBus> registry;
-    private Provider<EventBus> provider;
-    private EventBus eventBus;
+    private Registry<Harvester, RuntimeEventPort> registry;
+    private Provider<RuntimeEventPort> provider;
+    private RuntimeEventPort eventPort;
 
     @BeforeMethod
+    @SuppressWarnings("unchecked")
     public void setUp() {
         registry = mock(Registry.class);
         provider = mock(Provider.class);
-        eventBus = mock(EventBus.class);
-        when(provider.get()).thenReturn(eventBus);
+        eventPort = mock(RuntimeEventPort.class);
+        when(provider.get()).thenReturn(eventPort);
+        when(eventPort.subscribe(eq(HarvesterEvent.class), any()))
+            .thenReturn(mock(RuntimeEventSubscription.class));
         holder = new DefaultHandlerHolder(registry, provider);
     }
 
     @Test
-    public void registerRetainsHandlerWithoutPerSessionBusRegistration() {
+    public void registerRetainsHandlerWithoutPerSessionPortPublication() {
         RecordingHandler handler = new RecordingHandler();
+        clearInvocations(eventPort);
         holder.register(handler);
 
-        verifyNoInteractions(eventBus);
+        verifyNoInteractions(eventPort);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
@@ -102,14 +109,14 @@ public class DefaultHandlerHolderTest {
     }
 
     @Test
-    public void beforeScrapingBindsHarvesterToSharedRuntimeBus() throws AlreadyBoundException {
+    public void beforeScrapingBindsHarvesterToSharedRuntimePort() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
 
         holder.onBeforeScraping(harvester);
 
-        verify(provider).get();
-        verify(registry).bind(harvester, eventBus);
-        verifyNoInteractions(eventBus);
+        verify(provider, atLeastOnce()).get();
+        verify(registry).bind(harvester, eventPort);
+        verify(eventPort, never()).publish(any());
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
@@ -120,11 +127,11 @@ public class DefaultHandlerHolderTest {
     @Test
     public void teardownDuringRegistryBindPreventsRouteActivation() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         doAnswer(invocation -> {
             holder.onAfterScraping(harvester);
             return null;
-        }).when(registry).bind(harvester, eventBus);
+        }).when(registry).bind(harvester, eventPort);
 
         try {
             holder.onBeforeScraping(harvester);
@@ -138,7 +145,7 @@ public class DefaultHandlerHolderTest {
     @Test
     public void beforeScrapingWrapsDuplicateHarvesterBinding() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
-        doThrow(new AlreadyBoundException("duplicate")).when(registry).bind(harvester, eventBus);
+        doThrow(new AlreadyBoundException("duplicate")).when(registry).bind(harvester, eventPort);
 
         try {
             holder.onBeforeScraping(harvester);
@@ -151,15 +158,15 @@ public class DefaultHandlerHolderTest {
     @Test
     public void afterScrapingUnbindsOnlyTheHarvesterRoute() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         holder.onBeforeScraping(harvester);
 
         holder.onAfterScraping(harvester);
 
-        verify(registry).bind(harvester, eventBus);
+        verify(registry).bind(harvester, eventPort);
         verify(registry).lookup(harvester);
         verify(registry).unbind(harvester);
-        verifyNoInteractions(eventBus);
+        verify(eventPort, never()).publish(any());
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
@@ -181,8 +188,8 @@ public class DefaultHandlerHolderTest {
         Harvester second = mock(Harvester.class);
         RecordingHandler handler = new RecordingHandler();
         holder.register(handler);
-        when(registry.lookup(first)).thenReturn(eventBus);
-        when(registry.lookup(second)).thenReturn(eventBus);
+        when(registry.lookup(first)).thenReturn(eventPort);
+        when(registry.lookup(second)).thenReturn(eventPort);
         holder.onBeforeScraping(first);
         holder.onBeforeScraping(second);
 
@@ -205,7 +212,7 @@ public class DefaultHandlerHolderTest {
     public void reusedHarvesterRejectsDelayedEventsFromPreviousGeneration() {
         Harvester harvester = mock(Harvester.class);
         when(harvester.getExecutionGeneration()).thenReturn(1L, 2L);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         RecordingHandler handler = new RecordingHandler();
         holder.register(handler);
 
@@ -226,7 +233,7 @@ public class DefaultHandlerHolderTest {
     public void generationAwareRouteRejectsLegacyEventsWithoutGeneration() {
         Harvester harvester = mock(Harvester.class);
         when(harvester.getExecutionGeneration()).thenReturn(7L);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         RecordingHandler handler = new RecordingHandler();
         holder.register(handler);
 
@@ -239,44 +246,43 @@ public class DefaultHandlerHolderTest {
     }
 
     @Test
-    public void sharedEventBusPostDispatchesThroughHarvesterRoute() {
+    public void sharedEventPortPublishDispatchesThroughHarvesterRoute() {
         EventBus sharedBus = new EventBus();
-        Provider<EventBus> sharedProvider = () -> sharedBus;
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, sharedProvider);
-        sharedBus.register(dispatcher);
+        RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
 
         Harvester harvester = mock(Harvester.class);
         RecordingHandler handler = new RecordingHandler();
         dispatcher.register(handler);
-        when(registry.lookup(harvester)).thenReturn(sharedBus);
+        when(registry.lookup(harvester)).thenReturn(sharedPort);
         dispatcher.onBeforeScraping(harvester);
 
-        sharedBus.post(new TestHarvesterEvent(harvester));
+        sharedPort.publish(new TestHarvesterEvent(harvester));
 
         assertEquals(handler.calls.get(), 1,
-            "The shared EventBus must dispatch through the active Harvester route");
+            "The shared RuntimeEventPort must dispatch through the active Harvester route");
     }
 
     @Test
-    public void guiceRegistersDispatcherOnItsOwnRuntimeEventBus() throws AlreadyBoundException {
+    public void guiceSubscribesDispatcherOnItsOwnRuntimeEventPort() throws AlreadyBoundException {
         Injector injector = Guice.createInjector(new ScraperModule("target"));
-        EventBus runtimeBus = injector.getInstance(EventBus.class);
+        RuntimeEventPort runtimePort = injector.getInstance(RuntimeEventPort.class);
         HandlerHolder injectedHolder = injector.getInstance(HandlerHolder.class);
         Harvester harvester = mock(Harvester.class);
         RecordingHandler handler = new RecordingHandler();
         injectedHolder.register(handler);
         ((ScrapingAware) injectedHolder).onBeforeScraping(harvester);
 
-        runtimeBus.post(new TestHarvesterEvent(harvester));
+        runtimePort.publish(new TestHarvesterEvent(harvester));
 
         assertEquals(handler.calls.get(), 1,
-            "The Guice type listener must register the dispatcher on this injector's bus");
+            "DefaultHandlerHolder must subscribe through this injector's RuntimeEventPort");
     }
 
     @Test
     public void continuesDispatchAndAggregatesHandlerFailures() {
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         holder.onBeforeScraping(harvester);
         RuntimeException firstFailure = new IllegalStateException("first");
         RuntimeException secondFailure = new IllegalArgumentException("second");
@@ -321,11 +327,11 @@ public class DefaultHandlerHolderTest {
         Harvester first = mock(Harvester.class);
         Harvester second = mock(Harvester.class);
         EventBus sharedBus = new EventBus();
+        RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
         DefaultHandlerHolder dispatcher =
-            new DefaultHandlerHolder(registry, () -> sharedBus);
-        sharedBus.register(dispatcher);
-        when(registry.lookup(first)).thenReturn(sharedBus);
-        when(registry.lookup(second)).thenReturn(sharedBus);
+            new DefaultHandlerHolder(registry, () -> sharedPort);
+        when(registry.lookup(first)).thenReturn(sharedPort);
+        when(registry.lookup(second)).thenReturn(sharedPort);
         dispatcher.onBeforeScraping(first);
         dispatcher.onBeforeScraping(second);
         CountDownLatch entered = new CountDownLatch(2);
@@ -352,8 +358,8 @@ public class DefaultHandlerHolderTest {
             }
         });
 
-        Thread one = new Thread(() -> post(sharedBus, new TestHarvesterEvent(first), failure));
-        Thread two = new Thread(() -> post(sharedBus, new TestHarvesterEvent(second), failure));
+        Thread one = new Thread(() -> publish(sharedPort, new TestHarvesterEvent(first), failure));
+        Thread two = new Thread(() -> publish(sharedPort, new TestHarvesterEvent(second), failure));
         one.start();
         two.start();
         try {
@@ -376,10 +382,10 @@ public class DefaultHandlerHolderTest {
     public void closesRouteAdmissionBeforeUnbindAndDrainsExistingDispatchLeases()
         throws InterruptedException {
         EventBus sharedBus = new EventBus();
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedBus);
-        sharedBus.register(dispatcher);
+        RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(sharedBus);
+        when(registry.lookup(harvester)).thenReturn(sharedPort);
         dispatcher.onBeforeScraping(harvester);
 
         CountDownLatch entered = new CountDownLatch(1);
@@ -401,7 +407,7 @@ public class DefaultHandlerHolderTest {
         });
 
         Thread admittedDispatch = new Thread(
-            () -> sharedBus.post(new TestHarvesterEvent(harvester)));
+            () -> sharedPort.publish(new TestHarvesterEvent(harvester)));
         admittedDispatch.start();
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS));
@@ -409,7 +415,7 @@ public class DefaultHandlerHolderTest {
 
             // The old route remains reserved while its admitted callback drains,
             // but no new callback can acquire a dispatch lease after close.
-            sharedBus.post(new TestHarvesterEvent(harvester));
+            sharedPort.publish(new TestHarvesterEvent(harvester));
             assertEquals(calls.get(), 1);
         } finally {
             release.countDown();
@@ -426,7 +432,8 @@ public class DefaultHandlerHolderTest {
     public void dispatchThatLookedUpRouteBeforeTeardownCannotAcquireAfterClose()
         throws InterruptedException {
         EventBus sharedBus = new EventBus();
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedBus);
+        RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
         Harvester harvester = mock(Harvester.class);
         dispatcher.onBeforeScraping(harvester);
 
@@ -438,7 +445,7 @@ public class DefaultHandlerHolderTest {
                 lookupEntered.countDown();
                 releaseLookup.await();
             }
-            return sharedBus;
+            return sharedPort;
         });
 
         AtomicInteger calls = new AtomicInteger();
@@ -470,11 +477,12 @@ public class DefaultHandlerHolderTest {
     public void doesNotAdmitEventsUntilRegistryBindingHasSucceeded()
         throws AlreadyBoundException, InterruptedException {
         EventBus sharedBus = new EventBus();
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedBus);
+        RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
         Harvester harvester = mock(Harvester.class);
         RecordingHandler handler = new RecordingHandler();
         dispatcher.register(handler);
-        when(registry.lookup(harvester)).thenReturn(sharedBus);
+        when(registry.lookup(harvester)).thenReturn(sharedPort);
 
         CountDownLatch bindEntered = new CountDownLatch(1);
         CountDownLatch releaseBind = new CountDownLatch(1);
@@ -485,7 +493,7 @@ public class DefaultHandlerHolderTest {
                 throw new IllegalStateException("Timed out waiting to release registry bind");
             }
             throw new AlreadyBoundException("duplicate binding");
-        }).when(registry).bind(harvester, sharedBus);
+        }).when(registry).bind(harvester, sharedPort);
 
         Thread binder = new Thread(() -> {
             try {
@@ -500,7 +508,7 @@ public class DefaultHandlerHolderTest {
             assertTrue(bindEntered.await(5, TimeUnit.SECONDS),
                 "Registry binding should be held while the route is still STARTING");
 
-            // Simulate a registry mapping that already points at this shared bus.
+            // Simulate a registry mapping that already points at this shared port.
             // A route visible in STARTING state must not dispatch through it.
             dispatcher.onHarvesterEvent(new TestHarvesterEvent(harvester));
             assertEquals(handler.calls.get(), 0,
@@ -520,9 +528,10 @@ public class DefaultHandlerHolderTest {
     public void keepsClosedRouteReservedUntilUnbindAndDispatchDrainBothComplete()
         throws AlreadyBoundException, InterruptedException {
         EventBus sharedBus = new EventBus();
-        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedBus);
+        RuntimeEventPort sharedPort = GuavaEventBusRuntimeEventPort.borrow(sharedBus);
+        DefaultHandlerHolder dispatcher = new DefaultHandlerHolder(registry, () -> sharedPort);
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(sharedBus);
+        when(registry.lookup(harvester)).thenReturn(sharedPort);
         dispatcher.onBeforeScraping(harvester);
 
         CountDownLatch dispatchEntered = new CountDownLatch(1);
@@ -602,7 +611,7 @@ public class DefaultHandlerHolderTest {
     @Test
     public void afterScrapingDoesNotUnbindARegistryEntryWithoutAnOwnedRoute() {
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
 
         try {
             holder.onAfterScraping(harvester);
@@ -620,7 +629,7 @@ public class DefaultHandlerHolderTest {
         holder.onHarvesterEvent(new TestHarvesterEvent(null));
         Harvester harvester = mock(Harvester.class);
         holder.onHarvesterEvent(new TestHarvesterEvent(harvester));
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         holder.onBeforeScraping(harvester);
         doReturn(null).when(registry).lookup(harvester);
         holder.onHarvesterEvent(new TestHarvesterEvent(harvester));
@@ -628,7 +637,7 @@ public class DefaultHandlerHolderTest {
     }
 
     @Test
-    public void rejectsDuplicateRouteAndMismatchedRegistryBus() throws AlreadyBoundException {
+    public void rejectsDuplicateRouteAndMismatchedRegistryPort() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
         holder.onBeforeScraping(harvester);
         try {
@@ -637,10 +646,10 @@ public class DefaultHandlerHolderTest {
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("active or draining"));
         }
-        when(registry.lookup(harvester)).thenReturn(new EventBus());
+        when(registry.lookup(harvester)).thenReturn(mock(RuntimeEventPort.class));
         try {
             holder.onAfterScraping(harvester);
-            fail("Expected registry bus mismatch rejection");
+            fail("Expected registry port mismatch rejection");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("does not match"));
         }
@@ -650,7 +659,7 @@ public class DefaultHandlerHolderTest {
     @Test
     public void skipsNonSubscriberHandlersAndAvoidsSelfSuppression() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         holder.onBeforeScraping(harvester);
         holder.register(new EventHandler<TestHarvesterEvent>() {
             @Override
@@ -691,11 +700,11 @@ public class DefaultHandlerHolderTest {
     }
 
     @Test
-    public void rejectsDispatchWhenRegistryBusChangesAfterRouteActivation() throws AlreadyBoundException {
+    public void rejectsDispatchWhenRegistryPortChangesAfterRouteActivation() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         holder.onBeforeScraping(harvester);
-        doReturn(new EventBus()).when(registry).lookup(harvester);
+        doReturn(mock(RuntimeEventPort.class)).when(registry).lookup(harvester);
         RecordingHandler handler = new RecordingHandler();
         holder.register(handler);
         holder.onHarvesterEvent(new TestHarvesterEvent(harvester));
@@ -705,7 +714,7 @@ public class DefaultHandlerHolderTest {
     @Test
     public void rethrowsFatalHandlerErrorsAfterContinuingDispatch() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         holder.onBeforeScraping(harvester);
         AssertionError fatal = new AssertionError("fatal handler");
         AtomicInteger laterCalls = new AtomicInteger();
@@ -731,7 +740,7 @@ public class DefaultHandlerHolderTest {
     @Test
     public void wrapsCheckedHandlerFailuresAfterContinuingDispatch() throws AlreadyBoundException {
         Harvester harvester = mock(Harvester.class);
-        when(registry.lookup(harvester)).thenReturn(eventBus);
+        when(registry.lookup(harvester)).thenReturn(eventPort);
         holder.onBeforeScraping(harvester);
         Exception checked = new Exception("checked handler failure");
         AtomicInteger laterCalls = new AtomicInteger();
@@ -761,10 +770,10 @@ public class DefaultHandlerHolderTest {
         throw (T) failure;
     }
 
-    private static void post(EventBus eventBus, HarvesterEvent event,
+    private static void publish(RuntimeEventPort eventPort, HarvesterEvent event,
                              AtomicReference<Throwable> failure) {
         try {
-            eventBus.post(event);
+            eventPort.publish(event);
         } catch (Throwable unexpected) {
             failure.set(unexpected);
         }

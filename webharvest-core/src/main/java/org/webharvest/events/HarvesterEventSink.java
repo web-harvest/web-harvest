@@ -37,14 +37,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.Harvester;
 import org.webharvest.Registry;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 
-import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
 
 /**
  * Implementation of {@link EventSink} for Harvester-scoped events on the
- * runtime-shared {@link EventBus}. The registry records which Harvesters have
- * an active execution route to that runtime bus. Publishing an event for an
+ * runtime-shared {@link RuntimeEventPort}. The registry records which Harvesters
+ * have an active execution route to that runtime port. Publishing an event for an
  * inactive or unknown Harvester fails with {@link IllegalStateException}.
  * The registry implementation must be thread-safe for concurrent sessions.
  *
@@ -54,25 +54,25 @@ import com.google.inject.Inject;
  * @see EventSink
  * @see Registry
  * @see Harvester
- * @see EventBus
+ * @see RuntimeEventPort
  */
 public final class HarvesterEventSink implements EventSink {
 
     private static final Logger LOG = LoggerFactory
             .getLogger(HarvesterEventSink.class);
 
-    private final Registry<Harvester, EventBus> registry;
+    private final Registry<Harvester, RuntimeEventPort> registry;
 
     /**
      * Default class constructor expecting {@link Registry} to be injected
      * possibly by IoC container.
      *
      * @param registry
-     *            reference to storage of {@link Harvester} and {@link EventBus}
-     *            assocaitions.
+     *            reference to storage of {@link Harvester} and
+     *            {@link RuntimeEventPort} associations.
      */
     @Inject
-    public HarvesterEventSink(final Registry<Harvester, EventBus> registry) {
+    public HarvesterEventSink(final Registry<Harvester, RuntimeEventPort> registry) {
         this.registry = registry;
     }
 
@@ -81,11 +81,11 @@ public final class HarvesterEventSink implements EventSink {
      */
     @Override
     public <E extends HarvesterEvent> void publish(final E event) {
-        lookup(event).post(event);
+        lookup(event).publish(event);
         LOG.debug("Posted event [{}])", event);
     }
 
-    private <E extends HarvesterEvent> EventBus lookup(final E event) {
+    private <E extends HarvesterEvent> RuntimeEventPort lookup(final E event) {
         if (event == null) {
             throw new IllegalArgumentException("Event is requried");
         }
@@ -99,12 +99,12 @@ public final class HarvesterEventSink implements EventSink {
             throw new IllegalStateException("Event execution generation does not match the current Harvester generation");
         }
 
-        final EventBus eventBus = registry.lookup(harvester);
-        if (eventBus == null) {
+        final RuntimeEventPort eventPort = registry.lookup(harvester);
+        if (eventPort == null) {
             throw new IllegalStateException("Cound not find event bus");
         }
 
-        return eventBus;
+        return eventPort;
     }
 
 }
