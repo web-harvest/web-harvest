@@ -12,14 +12,20 @@
         "test:coverage": "jest --coverage",
         "lint": "eslint src --ext .ts,.tsx",
         "type-check": "tsc --noEmit",
-        "test:e2e": "playwright test"
+        "test:e2e": "playwright test",
+        "build:packages": "bash ./scripts/build-packages.sh",
+        "pretest": "npm run build:packages",
+        "pretype-check": "npm run build:packages",
+        "prebuild": "npm run build:packages"
     },
     "dependencies": {
         "@types/d3": "^7.4.3",
         "@types/jointjs": "^1.0.5",
         "d3": "^7.9.0",
         "jointjs": "^3.7.7",
-        "monaco-editor": "^0.44.0"
+        "monaco-editor": "^0.44.0",
+        "@webharvest/metadata-client": "file:../../packages/visual-shared/metadata-client",
+        "@webharvest/xml-roundtrip": "file:../../packages/visual-shared/xml-roundtrip"
     },
     "devDependencies": {
         "@types/jest": "^29.5.8",
