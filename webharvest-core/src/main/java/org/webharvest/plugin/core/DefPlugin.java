@@ -825,8 +825,8 @@ public class DefPlugin extends AbstractPlugin {
             }
 
             // Historical var-def defaults to overwrite=true; false preserves the current binding.
-            String overwriteAttr = config.getProperty("overwrite", "");
-            if (!overwriteAttr.isEmpty()) {
+            String overwriteAttr = config.getProperty("overwrite");
+            if (overwriteAttr != null) {
                 String evaluatedOverwrite = BaseTemplater.scriptEngineFactory == null
                     ? overwriteAttr
                     : BaseTemplater.evaluateToString(overwriteAttr, null, context);
