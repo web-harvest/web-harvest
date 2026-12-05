@@ -218,9 +218,13 @@ public class SetVarPlugin extends AbstractPlugin {
             
             if (valueAttr != null && !valueAttr.isEmpty()) {
                 // Preserve the historical default fallback for a missing simple variable reference.
-                if (hasDefault(defaultAttr) && isSimpleVariableExpression(valueAttr)
-                        && context.getVar(extractVariableName(valueAttr)) == null) {
-                    value = EmptyVariable.INSTANCE;
+                if (isSimpleVariableExpression(valueAttr)) {
+                    Variable referenced = context.getVar(extractVariableName(valueAttr));
+                    if (referenced == null && !hasDefault(defaultAttr)) {
+                        throw new RuntimeException("Variable '" + extractVariableName(valueAttr)
+                            + "' is not defined");
+                    }
+                    value = referenced == null ? EmptyVariable.INSTANCE : referenced;
                 // Use value attribute and process it as template (v2.2.x FIX)
                 } else if (BaseTemplater.scriptEngineFactory != null) {
                     value = BaseTemplater.evaluateToVariable(valueAttr, context.getScriptingLanguage(), context);
