@@ -68,6 +68,41 @@ public class ScraperSessionTest {
     }
 
     @Test(groups = {"unit", "session"})
+    public void legacySessionExecutionControlDefaultsRemainCompatible() throws InterruptedException {
+        ScraperSession legacySession = mock(ScraperSession.class, CALLS_REAL_METHODS);
+
+        legacySession.checkpointExecution();
+        legacySession.setExecutionControl(null);
+
+        try {
+            legacySession.setExecutionControl(() -> { });
+            fail("A legacy session must reject an unsupported non-null execution controller");
+        } catch (UnsupportedOperationException expected) {
+            assertTrue(expected.getMessage().contains("does not support host execution control"));
+        }
+    }
+
+    @Test(groups = {"unit", "session"})
+    public void checkpointExecutionWithoutBoundControllerIsNoOp() throws InterruptedException {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+
+        session.checkpointExecution();
+    }
+
+    @Test(groups = {"unit", "session"}, expectedExceptions = IllegalArgumentException.class)
+    public void executionControlRejectsNullBinding() {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+        session.setExecutionControl(null);
+    }
+
+    @Test(groups = {"unit", "session"}, expectedExceptions = IllegalStateException.class)
+    public void executionControlRejectsDuplicateBinding() {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+        session.setExecutionControl(() -> { });
+        session.setExecutionControl(() -> { });
+    }
+
+    @Test(groups = {"unit", "session"})
     public void testSessionCreation_WithoutClientId() {
         String sessionId = "session-123";
         
