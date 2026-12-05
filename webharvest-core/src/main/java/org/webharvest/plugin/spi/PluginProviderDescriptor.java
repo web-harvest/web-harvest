@@ -64,7 +64,12 @@ public record PluginProviderDescriptor(
         }
     }
 
-    /** Expanded XML name; prefix and display spelling are intentionally excluded. */
+    /**
+     * Expanded XML name; prefix and display spelling are intentionally excluded.
+     *
+     * @param namespaceUri namespace URI, or empty for no namespace
+     * @param localName local element name
+     */
     public record XmlName(String namespaceUri, String localName) {
         /** Creates an XML expanded name. */
         public XmlName {
