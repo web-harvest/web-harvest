@@ -73,6 +73,9 @@ import org.slf4j.LoggerFactory;
  * It writes with {@link DynamicScopeContext#setLocalVar(String, Variable)}. A definition in a nested
  * scope may shadow a parent binding, but it does not update that parent binding. Values are available
  * to subsequent processors in the same scope through variable references ({@code ${varname}}).
+ * Historical {@code &lt;var-def name="..."&gt;} uses the same definition operation and supports
+ * the legacy {@code overwrite} flag. The {@code default} attribute supplies a fallback for empty
+ * values and unresolved simple variable references.
  * </p>
  *
  * <h2>Variable Value Sources</h2>
