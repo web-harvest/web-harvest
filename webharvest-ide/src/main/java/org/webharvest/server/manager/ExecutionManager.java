@@ -385,7 +385,7 @@ public class ExecutionManager {
         org.webharvest.runtime.tracking.TokenUsage usage = tracker.getUsage();
         long requests = usage.getHttpRequests();
         long bytes = usage.getHttpBytes();
-        if (requests <= 0 || bytes <= 0) {
+        if (requests <= 0) {
             return;
         }
         long bytesPerRequest = bytes / requests;
