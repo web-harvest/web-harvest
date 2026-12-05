@@ -20,7 +20,7 @@ The generated `<config>` wrapper uses the same canonical WebHarvest namespace as
 
 ## Unsupported root configuration metadata
 
-The Visual Designer currently models workflow nodes, not arbitrary attributes on the outer `<config>` element. Root attributes other than the canonical WebHarvest `xmlns` are therefore reported as **unsupported**, excluded from the workflow-structure comparison, and never described as preserved.
+The Visual Designer currently models workflow nodes, not arbitrary attributes on the outer `<config>` element. Non-namespace attributes on the outer `<config>` element are therefore reported as **unsupported**, excluded from the workflow-structure comparison, and never described as preserved. Namespace declarations are not treated as configuration metadata; their expanded namespace URIs are compared on the elements and attributes that use them.
 
 The current bundled fixture inventory contains 26 XML examples. All 26 use the canonical WebHarvest namespace; 17 declare a root-level `charset` attribute. The current Visual Designer export writes a UTF-8 XML declaration and canonical namespace, but does not retain the input root-level `charset` attribute.
 

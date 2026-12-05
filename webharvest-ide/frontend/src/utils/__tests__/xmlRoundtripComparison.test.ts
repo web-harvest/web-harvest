@@ -59,4 +59,16 @@ describe('compareXmlRoundTrip', () => {
 
         expect(compareXmlRoundTrip(original, rebuilt).equal).toBe(false);
     });
+ 
+    it('does not report namespace declarations as unsupported root configuration attributes', () => {
+        const original = `<config xmlns="${namespace}" xmlns:metadata="urn:example:metadata"><var name="x"/></config>`;
+        const rebuilt = `<config xmlns="${namespace}"><var name="x"/></config>`;
+
+        expect(compareXmlRoundTrip(original, rebuilt)).toEqual({
+            equal: true,
+            firstDifference: null,
+            unsupportedRootAttributes: []
+        });
+    });
+
 });
