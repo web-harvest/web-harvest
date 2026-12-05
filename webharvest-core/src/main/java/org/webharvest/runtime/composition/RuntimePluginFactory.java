@@ -47,7 +47,7 @@ import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
  * <p>Root and nested/document-child construction share this factory so both
  * paths resolve against the same immutable generation and the same
  * {@link PluginConstructionPort}. The factory never reads
- * {@code InjectorHelper} or the process-global {@code CorePluginRegistry}
+ * a process-global injector holder or the process-global {@code CorePluginRegistry}
  * singleton.</p>
  */
 public final class RuntimePluginFactory {
