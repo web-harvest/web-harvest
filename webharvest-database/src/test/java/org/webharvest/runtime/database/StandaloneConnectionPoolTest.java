@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.testng.annotations.Test;
 import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.session.ExecutionOwner;
@@ -34,6 +36,10 @@ import static org.testng.Assert.*;
 
 /** Integration tests for the standalone JDBC connection lifecycle. */
 public class StandaloneConnectionPoolTest {
+
+    private static RuntimeEventPort port(EventBus eventBus) {
+        return GuavaEventBusRuntimeEventPort.borrow(eventBus);
+    }
 
     private static final String DRIVER = "org.h2.Driver";
 
@@ -150,20 +156,21 @@ public class StandaloneConnectionPoolTest {
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
         try {
             pool.registerForSession(null, "session");
-            fail("A session-owned pool requires an EventBus");
+            fail("A session-owned pool requires an event port");
         } catch (IllegalArgumentException expected) {
             // Expected.
         }
         try {
-            pool.registerForSession(new EventBus(), " ");
+            pool.registerForSession(port(new EventBus()), " ");
             fail("A session-owned pool requires a non-blank session ID");
         } catch (IllegalArgumentException expected) {
             // Expected.
         }
 
         EventBus ownerBus = new EventBus();
-        pool.registerForSession(ownerBus, "session");
-        pool.registerForSession(ownerBus, "session");
+        RuntimeEventPort ownerPort = port(ownerBus);
+        pool.registerForSession(ownerPort, "session");
+        pool.registerForSession(ownerPort, "session");
         pool.closeAllConnections();
     }
 
@@ -186,14 +193,17 @@ public class StandaloneConnectionPoolTest {
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
         try {
             pool.getConnection(FailingCloseDriver.class.getName(), url, "user", "password");
-            pool.registerForSession(eventBus, "session");
+            pool.registerForSession(port(eventBus), "session");
             try {
                 pool.closeAllConnections();
                 fail("Both physical close and EventBus unregister failures must be reported");
             } catch (DatabaseException expected) {
                 assertSame(expected.getCause(), physicalCloseFailure);
-                assertEquals(expected.getSuppressed().length, 1);
-                assertSame(expected.getSuppressed()[0], unregisterFailure);
+                // Three session-event subscriptions each unregister through Guava.
+                assertEquals(expected.getSuppressed().length, 3);
+                for (Throwable suppressed : expected.getSuppressed()) {
+                    assertSame(suppressed, unregisterFailure);
+                }
             }
         } finally {
             FailingCloseDriver.connections.remove(url);
@@ -210,7 +220,7 @@ public class StandaloneConnectionPoolTest {
             }
         };
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
-        pool.registerForSession(eventBus, "session");
+        pool.registerForSession(port(eventBus), "session");
         try {
             pool.closeAllConnections();
             fail("An EventBus unregister failure must remain visible");
@@ -236,7 +246,7 @@ public class StandaloneConnectionPoolTest {
 
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
         EventBus eventBus = new EventBus();
-        pool.registerForSession(eventBus, "late-session");
+        pool.registerForSession(port(eventBus), "late-session");
         ExecutorService worker = Executors.newSingleThreadExecutor();
         try {
             Future<Connection> creation = worker.submit(() -> pool.getConnection(
@@ -258,7 +268,7 @@ public class StandaloneConnectionPoolTest {
             assertTrue(physicallyClosed.get(),
                 "The connection created after the session event must be physically closed");
 
-            pool.registerForSession(new EventBus(), "replacement-session");
+            pool.registerForSession(port(new EventBus()), "replacement-session");
         } finally {
             releaseConnection.countDown();
             worker.shutdownNow();
@@ -296,7 +306,7 @@ public class StandaloneConnectionPoolTest {
             abort.get(500, TimeUnit.MILLISECONDS);
 
             try {
-                pool.registerForSession(new EventBus(), "aborted-session");
+                pool.registerForSession(port(new EventBus()), "aborted-session");
                 throw new AssertionError("An aborted pool must reject session ownership registration");
             } catch (IllegalStateException expected) {
                 // Abort closes admission for both connections and session ownership.
@@ -363,7 +373,7 @@ public class StandaloneConnectionPoolTest {
         when(session.getMetrics()).thenReturn(mock(SessionMetrics.class));
         when(session.getSessionId()).thenReturn("pool_completed_session");
         EventBus eventBus = new EventBus();
-        pool.registerForSession(eventBus, "pool_completed_session");
+        pool.registerForSession(port(eventBus), "pool_completed_session");
 
         eventBus.post(new SessionCompletedEvent(session));
 
@@ -379,7 +389,7 @@ public class StandaloneConnectionPoolTest {
         EventBus eventBus = new EventBus();
         ScraperSession session = mock(ScraperSession.class);
         when(session.getSessionId()).thenReturn("pool_failed_session");
-        pool.registerForSession(eventBus, "pool_failed_session");
+        pool.registerForSession(port(eventBus), "pool_failed_session");
 
         eventBus.post(new SessionFailedEvent(session,
                 new IllegalStateException("expected test failure")));
@@ -396,7 +406,7 @@ public class StandaloneConnectionPoolTest {
         EventBus eventBus = new EventBus();
         ScraperSession session = mock(ScraperSession.class);
         when(session.getSessionId()).thenReturn("pool_cancelled_session");
-        pool.registerForSession(eventBus, "pool_cancelled_session");
+        pool.registerForSession(port(eventBus), "pool_cancelled_session");
 
         eventBus.post(new SessionCancelledEvent(session));
 
@@ -410,15 +420,16 @@ public class StandaloneConnectionPoolTest {
 
     @Test(expectedExceptions = IllegalArgumentException.class)
     public void rejectsOwnerlessEventBusRegistration() {
-        new StandaloneConnectionPool().registerForSession(new EventBus());
+        new StandaloneConnectionPool().registerForSession(port(new EventBus()));
     }
 
     @Test
     public void repeatedRegistrationWithSameEventBusIsIdempotent() throws Exception {
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
         EventBus eventBus = new EventBus();
-        pool.registerForSession(eventBus, "same-session");
-        pool.registerForSession(eventBus, "same-session");
+        RuntimeEventPort eventPort = port(eventBus);
+        pool.registerForSession(eventPort, "same-session");
+        pool.registerForSession(eventPort, "same-session");
         pool.closeAllConnections();
         pool.closeAllConnections();
     }
@@ -426,9 +437,9 @@ public class StandaloneConnectionPoolTest {
     @Test(expectedExceptions = IllegalStateException.class)
     public void rejectsRegistrationWithDifferentEventBus() {
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
-        pool.registerForSession(new EventBus(), "session-a");
+        pool.registerForSession(port(new EventBus()), "session-a");
         try {
-            pool.registerForSession(new EventBus(), "session-a");
+            pool.registerForSession(port(new EventBus()), "session-a");
         } finally {
             pool.closeAllConnections();
         }
@@ -438,9 +449,10 @@ public class StandaloneConnectionPoolTest {
     public void rejectsChangingOwnerOnTheSameEventBus() {
         StandaloneConnectionPool pool = new StandaloneConnectionPool();
         EventBus eventBus = new EventBus();
-        pool.registerForSession(eventBus, "session-a");
+        RuntimeEventPort eventPort = port(eventBus);
+        pool.registerForSession(eventPort, "session-a");
         try {
-            pool.registerForSession(eventBus, "session-b");
+            pool.registerForSession(eventPort, "session-b");
         } finally {
             pool.closeAllConnections();
         }
@@ -458,8 +470,9 @@ public class StandaloneConnectionPoolTest {
         Connection firstPhysical = ((ConnectionProxy) first).getTargetConnection();
         Connection secondPhysical = ((ConnectionProxy) second).getTargetConnection();
 
-        firstPool.registerForSession(eventBus, "session-a");
-        secondPool.registerForSession(eventBus, "session-b");
+        RuntimeEventPort sharedPort = port(eventBus);
+        firstPool.registerForSession(sharedPort, "session-a");
+        secondPool.registerForSession(sharedPort, "session-b");
 
         ScraperSession sessionA = mock(ScraperSession.class);
         when(sessionA.getSessionId()).thenReturn("session-a");
@@ -482,12 +495,12 @@ public class StandaloneConnectionPoolTest {
 
     @Test(expectedExceptions = IllegalArgumentException.class)
     public void rejectsNullSessionIdForOwnerRegistration() {
-        new StandaloneConnectionPool().registerForSession(new EventBus(), null);
+        new StandaloneConnectionPool().registerForSession(port(new EventBus()), null);
     }
 
     @Test(expectedExceptions = IllegalArgumentException.class)
     public void rejectsBlankSessionIdForOwnerRegistration() {
-        new StandaloneConnectionPool().registerForSession(new EventBus(), "  ");
+        new StandaloneConnectionPool().registerForSession(port(new EventBus()), "  ");
     }
 
     @Test
@@ -497,7 +510,7 @@ public class StandaloneConnectionPoolTest {
         Connection connection = pool.getConnection(DRIVER,
             "jdbc:h2:mem:pool_non_owner_events;DB_CLOSE_DELAY=-1", "sa", "");
         Connection physical = ((ConnectionProxy) connection).getTargetConnection();
-        pool.registerForSession(eventBus, "owner-session");
+        pool.registerForSession(port(eventBus), "owner-session");
 
         ScraperSession otherSession = mock(ScraperSession.class);
         when(otherSession.getSessionId()).thenReturn("different-session");
@@ -558,7 +571,7 @@ public class StandaloneConnectionPoolTest {
         FailingCloseDriver.connections.put(failingUrl, failingPhysical);
         try {
             pool.getConnection(FailingCloseDriver.class.getName(), failingUrl, "user", "password");
-            pool.registerForSession(originalBus, "original-session");
+            pool.registerForSession(port(originalBus), "original-session");
 
             ScraperSession originalSession = mock(ScraperSession.class);
             when(originalSession.getSessionId()).thenReturn("original-session");
@@ -570,7 +583,7 @@ public class StandaloneConnectionPoolTest {
             String replacementUrl = "jdbc:h2:mem:pool_reassigned;DB_CLOSE_DELAY=-1";
             Connection replacement = pool.getConnection(DRIVER, replacementUrl, "sa", "");
             Connection replacementPhysical = ((ConnectionProxy) replacement).getTargetConnection();
-            pool.registerForSession(replacementBus, "replacement-session");
+            pool.registerForSession(port(replacementBus), "replacement-session");
 
             ScraperSession staleSession = mock(ScraperSession.class);
             when(staleSession.getSessionId()).thenReturn("original-session");

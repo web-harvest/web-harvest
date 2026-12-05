@@ -63,6 +63,7 @@ import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.ScrapingHarvester;
 import org.webharvest.runtime.StatusHolder;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.WebScraper;
 import org.webharvest.runtime.service.WebHarvestService;
@@ -190,6 +191,19 @@ public final class ScraperModule extends AbstractModule {
         bind(EventBus.class).in(Singleton.class);
         bind(EventSink.class).to(HarvesterEventSink.class).in(Singleton.class);
     }
+
+    /**
+     * Exposes the injector-owned Guava {@link EventBus} as a borrowed
+     * {@link RuntimeEventPort} for Core context contracts.
+     *
+     * @param eventBus singleton EventBus bound for this injector/runtime
+     * @return borrowed adapter; closing it must not destroy the host EventBus
+     */
+    @Provides
+    @Singleton
+    RuntimeEventPort provideRuntimeEventPort(EventBus eventBus) {
+        return GuavaEventBusRuntimeEventPort.borrow(eventBus);
+    }
     
     private void bindFactories() {
         bind(ConfigFactory.class).to(DefaultConfigFactory.class).in(Singleton.class);
@@ -224,6 +238,9 @@ public final class ScraperModule extends AbstractModule {
 
     // bindDBConnectionFactory() method removed - moved to DatabaseModule in webharvest-database
 
+    /**
+     * Binds the Guice-backed {@link ContextFactory} that creates scraper contexts.
+     */
     protected void bindScraperContext() {
         bind(ContextFactory.class).toInstance(new ContextFactory() {
 
@@ -240,11 +257,17 @@ public final class ScraperModule extends AbstractModule {
         });
     }
 
+    /**
+     * Binds the named debug-file logger used by host diagnostics.
+     */
     protected void bindDebugFileLogger() {
         bind(Logger.class).annotatedWith(DebugFileLogger.class).toInstance(
                 LoggerFactory.getLogger(DebugFileLogger.NAME));
     }
 
+    /**
+     * Binds scraping-scoped status coordination (Monitor, StatusHolder, Guard).
+     */
     protected void bindStatusHolder() {
         bind(Monitor.class).in(ScrapingScope.class);
         bind(StatusHolder.class).to(EventBasedStatusHolder.class)
@@ -253,6 +276,9 @@ public final class ScraperModule extends AbstractModule {
             .in(ScrapingScope.class);
     }
 
+    /**
+     * Binds the streaming XML configuration parser used by this host module.
+     */
     protected void bindConfigParser() {
         // v2.2.x: Use StreamingXmlParser (ULTRA-LEAN architecture)
         // SAXConfigParser removed - old architecture eliminated

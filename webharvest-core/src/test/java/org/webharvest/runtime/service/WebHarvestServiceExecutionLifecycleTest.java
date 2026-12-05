@@ -511,7 +511,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
             public void onStarted(SessionStartedEvent event) {
                 ScraperContext context = (ScraperContext) event.getSession().getContext();
                 assertFrozenMutation(() -> context.setConfig(Mockito.mock(Config.class)), rejectedMutations);
-                assertFrozenMutation(() -> context.setEventBus(new EventBus()), rejectedMutations);
+                assertFrozenMutation(() -> context.setEventPort(
+                    new org.webharvest.runtime.composition.SynchronousRuntimeEventPort()), rejectedMutations);
                 assertFrozenMutation(() -> context.setSession(Mockito.mock(ScraperSession.class)), rejectedMutations);
                 ExecutionTrackedSession tracked = (ExecutionTrackedSession) event.getSession();
                 assertNotNull(context.getExecutionDeadline(),

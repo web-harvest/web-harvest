@@ -34,6 +34,7 @@
 package org.webharvest.runtime.session.events;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import com.google.common.eventbus.Subscribe;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -86,7 +87,7 @@ public class EventSourcingFullStreamBug24IntegrationTest {
         
         context = new ScraperContext();
         context.setConfig(mockConfig);
-        context.setEventBus(eventBus);
+        context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setSession(session);
     }
     

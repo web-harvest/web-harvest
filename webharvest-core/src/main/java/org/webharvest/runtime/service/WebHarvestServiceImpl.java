@@ -39,6 +39,7 @@ import com.google.inject.Injector;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.Config;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import org.webharvest.ioc.GuicePluginConstructionPort;
 import org.webharvest.ioc.RuntimeRegistrationCoordinator;
 import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
@@ -47,6 +48,7 @@ import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.PluginConstructionPort;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ChildExecutionAdmission;
@@ -97,6 +99,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private final ExecutorService executorService;
     private final SessionRegistry sessionRegistry;
     private final EventBus eventBus;
+    private final RuntimeEventPort eventPort;
     private final RuntimeRegistrationCoordinator registrationCoordinator;
     private final RuntimeResourceManager runtimeResourceManager;
     private final PluginConstructionPort pluginConstructionPort;
@@ -282,6 +285,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this.executorService = executorService;
         this.sessionRegistry = sessionRegistry;
         this.eventBus = eventBus;
+        // Context contracts use RuntimeEventPort; the Guava EventBus remains the
+        // host transport for ScraperSessionImpl and Guice subscribers.
+        this.eventPort = GuavaEventBusRuntimeEventPort.borrow(eventBus);
         this.registrationCoordinator = registrationCoordinator;
         this.runtimeResourceManager = runtimeResourceManager;
         this.pluginConstructionPort = pluginConstructionPort;
@@ -445,7 +451,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
             context = new ScraperContext();
             context.setConfig(session.getConfig());
-            context.setEventBus(eventBus);
+            context.setEventPort(eventPort);
             context.setSession(session);
             context.setExecutionOwner(owner);
             context.setExecutionDeadline(deadline);
@@ -485,7 +491,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                             task.resourceCoordinator.getAccess(),
                             task.childExecutionAdmission,
                             session.getConfig(),
-                            eventBus,
+                            eventPort,
                             session,
                             sessionRuntime.getPluginFactory())) {
                         Scraper scraper = new Scraper(eventBus, sessionRuntime);
@@ -499,7 +505,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                         task.resourceCoordinator.getAccess(),
                         task.childExecutionAdmission,
                         session.getConfig(),
-                        eventBus,
+                        eventPort,
                         session)) {
                     Scraper scraper = new Scraper(eventBus);
                     scraper.execute(context);

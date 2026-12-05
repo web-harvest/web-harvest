@@ -236,7 +236,7 @@ public class ExecutionManager {
             final String clientId, final Config config, final DynamicScopeContext context) {
         EventBus eventBus = new EventBus();
         ScraperSessionImpl session = new ScraperSessionImpl(sessionId, clientId, config, eventBus);
-        context.setEventBus(eventBus);
+        context.setEventPort(org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setSession(session);
         return session;
     }
@@ -272,9 +272,9 @@ public class ExecutionManager {
             DynamicScopeContext context = new ScraperContext();
             context.setConfig(config);
             
-            // Create one EventBus shared by the context and its session. Session
-            // lifecycle events (completed/failed/cancelled) must reach subscribers
-            // registered by plugins through context.getEventBus().
+            // Create one EventBus shared by the session and a borrowed RuntimeEventPort
+            // on the context. Session lifecycle events must reach plugin subscribers
+            // registered through context.getEventPort().
             sendLog(job.getId(), "INFO", "Creating session...");
             ScraperSessionImpl session = createSessionForContext(
                     job.getId(), "ide-client", config, context);
@@ -286,7 +286,7 @@ public class ExecutionManager {
             
             // Create and execute scraper
             sendLog(job.getId(), "INFO", "Starting execution...");
-            Scraper scraper = new Scraper(context.getEventBus());
+            Scraper scraper = new Scraper();
             scraper.execute(context);
             
             // v2.2: Check if execution was stopped during run

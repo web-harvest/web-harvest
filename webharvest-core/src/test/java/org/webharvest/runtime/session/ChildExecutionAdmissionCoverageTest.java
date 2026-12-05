@@ -158,7 +158,8 @@ public class ChildExecutionAdmissionCoverageTest {
 
         ExecutionDeadline deadline = ExecutionDeadline.unbounded(owner);
         try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
-                owner, deadline, access, admission, config, eventBus, session)) {
+                owner, deadline, access, admission, config,
+                org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), session)) {
             ExecutionContextToken emptyCapture = ExecutionContextToken.capture();
             assertSame(emptyCapture.getOwner(), owner);
             assertSame(emptyCapture.getDeadline(), deadline);

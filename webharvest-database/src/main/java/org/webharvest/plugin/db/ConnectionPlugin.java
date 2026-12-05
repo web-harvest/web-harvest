@@ -123,10 +123,10 @@ public class ConnectionPlugin extends AbstractPlugin {
                 // must remain physically open until every operation lease has drained.
                 resourceHandle = resourceAccess.registerSessionResource(
                     "jdbc/named/" + id, null, connectionFactory::closeAndRetire);
-            } else if (context.getEventBus() != null && context.getSession() != null) {
+            } else if (context.getEventPort() != null && context.getSession() != null) {
                 // Compatibility for contexts created outside the managed service.
                 connectionFactory.registerForSession(
-                    context.getEventBus(), context.getSession().getSessionId());
+                    context.getEventPort(), context.getSession().getSessionId());
             }
 
             // Store the session-owned factory and its lease token for later use.

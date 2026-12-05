@@ -9,6 +9,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import com.google.common.eventbus.EventBus;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import org.webharvest.definition.Config;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.definition.CorePluginsRegistrar;
@@ -234,7 +235,7 @@ public class WebBrowserPluginLifecycleTest {
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
-        managedContext.setEventBus(eventBus);
+        managedContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         managedContext.setSession(session);
         managedContext.setExecutionOwner(owner);
         managedContext.setResourceAccess(resources.getAccess());
@@ -417,9 +418,9 @@ public class WebBrowserPluginLifecycleTest {
                 new ScraperSessionImpl("webbrowser-session-b", null, mock(Config.class), eventBus);
         DynamicScopeContext contextA = new ScraperContext();
         DynamicScopeContext contextB = new ScraperContext();
-        contextA.setEventBus(eventBus);
+        contextA.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         contextA.setSession(sessionA);
-        contextB.setEventBus(eventBus);
+        contextB.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         contextB.setSession(sessionB);
         sessionA.markRunning(contextA);
         sessionB.markRunning(contextB);
@@ -484,7 +485,7 @@ public class WebBrowserPluginLifecycleTest {
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
-        managedContext.setEventBus(eventBus);
+        managedContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         managedContext.setSession(session);
         managedContext.setExecutionOwner(owner);
         managedContext.setResourceAccess(resources.getAccess());
@@ -548,7 +549,7 @@ public class WebBrowserPluginLifecycleTest {
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
-        managedContext.setEventBus(eventBus);
+        managedContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         managedContext.setSession(session);
         managedContext.setExecutionOwner(owner);
         managedContext.setResourceAccess(resources.getAccess());
@@ -606,11 +607,11 @@ public class WebBrowserPluginLifecycleTest {
             new LedgerExecutionResourceCoordinator(ledger, ownerB);
         DynamicScopeContext contextA = new ScraperContext();
         DynamicScopeContext contextB = new ScraperContext();
-        contextA.setEventBus(eventBus);
+        contextA.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         contextA.setSession(sessionA);
         contextA.setExecutionOwner(ownerA);
         contextA.setResourceAccess(resourcesA.getAccess());
-        contextB.setEventBus(eventBus);
+        contextB.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         contextB.setSession(sessionB);
         contextB.setExecutionOwner(ownerB);
         contextB.setResourceAccess(resourcesB.getAccess());

@@ -39,6 +39,7 @@ import java.sql.Statement;
 import java.time.Duration;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.DefaultPluginConfiguration;
@@ -404,7 +405,7 @@ public class DatabasePluginTest {
         String url = "jdbc:h2:mem:db_event_bus_inline;DB_CLOSE_DELAY=-1";
         createFixture(url);
         EventBus eventBus = new EventBus();
-        context.setEventBus(eventBus);
+        context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         ScraperSessionImpl session = new ScraperSessionImpl(
                 "database-inline-session", "test-client", mock(Config.class), eventBus);
         context.setSession(session);

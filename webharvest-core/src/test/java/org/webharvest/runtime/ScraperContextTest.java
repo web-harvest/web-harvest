@@ -345,49 +345,53 @@ public class ScraperContextTest extends UnitilsTestNG {
     }
 
     @Test
-    public void bindsEventBusExactlyOnceAndRejectsReplacement() {
-        com.google.common.eventbus.EventBus first = new com.google.common.eventbus.EventBus();
-        com.google.common.eventbus.EventBus second = new com.google.common.eventbus.EventBus();
+    public void bindsEventPortExactlyOnceAndRejectsReplacement() {
+        org.webharvest.runtime.composition.SynchronousRuntimeEventPort first =
+            new org.webharvest.runtime.composition.SynchronousRuntimeEventPort();
+        org.webharvest.runtime.composition.SynchronousRuntimeEventPort second =
+            new org.webharvest.runtime.composition.SynchronousRuntimeEventPort();
 
-        assertNull(context.getEventBus());
-        context.setEventBus(first);
-        assertSame(first, context.getEventBus());
+        assertNull(context.getEventPort());
+        context.setEventPort(first);
+        assertSame(first, context.getEventPort());
 
         try {
-            context.setEventBus(second);
-            throw new AssertionError("Expected replacing the EventBus to fail");
+            context.setEventPort(second);
+            throw new AssertionError("Expected replacing the event port to fail");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("already bound"));
         }
-        assertSame(first, context.getEventBus());
+        assertSame(first, context.getEventPort());
 
         try {
-            context.setEventBus(first);
-            throw new AssertionError("Expected repeated EventBus binding to fail");
+            context.setEventPort(first);
+            throw new AssertionError("Expected repeated event port binding to fail");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("already bound"));
         }
-        assertSame(first, context.getEventBus());
+        assertSame(first, context.getEventPort());
 
         // A legacy null setter call must not clear an established runtime binding.
-        context.setEventBus(null);
-        assertSame(first, context.getEventBus());
+        context.setEventPort(null);
+        assertSame(first, context.getEventPort());
     }
 
     @Test
-    public void eventBusBindingIsOneTimeEvenAfterExecutionOwnerIsBound() {
-        com.google.common.eventbus.EventBus first = new com.google.common.eventbus.EventBus();
-        com.google.common.eventbus.EventBus second = new com.google.common.eventbus.EventBus();
-        context.setEventBus(first);
+    public void eventPortBindingIsOneTimeEvenAfterExecutionOwnerIsBound() {
+        org.webharvest.runtime.composition.SynchronousRuntimeEventPort first =
+            new org.webharvest.runtime.composition.SynchronousRuntimeEventPort();
+        org.webharvest.runtime.composition.SynchronousRuntimeEventPort second =
+            new org.webharvest.runtime.composition.SynchronousRuntimeEventPort();
+        context.setEventPort(first);
         context.setExecutionOwner(new ExecutionOwner("runtime-a", "session-a", 1L));
 
         try {
-            context.setEventBus(second);
-            throw new AssertionError("Expected EventBus replacement after owner binding to fail");
+            context.setEventPort(second);
+            throw new AssertionError("Expected event port replacement after owner binding to fail");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("already bound"));
         }
-        assertSame(first, context.getEventBus());
+        assertSame(first, context.getEventPort());
     }
 
     @Test

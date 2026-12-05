@@ -33,7 +33,7 @@
 
 package org.webharvest.plugin;
 
-import com.google.common.eventbus.EventBus;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.runtime.session.ScraperSession;
@@ -109,16 +109,16 @@ public abstract class AbstractPlugin implements Plugin {
             throw new IllegalArgumentException("Context cannot be null");
         }
         
-        // Bug #24: Event Sourcing - Get EventBus and Session from context
-        final EventBus eventBus = context.getEventBus();
+        // Bug #24: Event Sourcing - Get event port and Session from context
+        final RuntimeEventPort eventPort = context.getEventPort();
         final ScraperSession session = context.getSession();
         final String pluginName = configuration != null ? configuration.getElementName() : getClass().getSimpleName();
         final long startTimeMs = System.currentTimeMillis();
         
         // Bug #24: Publish PluginExecutionStartedEvent
-        if (eventBus != null && session != null) {
+        if (eventPort != null && session != null) {
             try {
-                eventBus.post(new PluginExecutionStartedEvent(session, pluginName, getClass()));
+                eventPort.publish(new PluginExecutionStartedEvent(session, pluginName, getClass()));
             } catch (Exception eventEx) {
                 LOGGER.warn("Failed to publish PluginExecutionStartedEvent: {}", eventEx.getMessage());
                 // Don't fail execution due to event publishing error
@@ -185,10 +185,10 @@ public abstract class AbstractPlugin implements Plugin {
                 // suppressed cleanup failure) that the caller will observe.
                 if (executionError != null
                         && !(executionError instanceof ScraperExecutionExitException)
-                        && eventBus != null && session != null) {
+                        && eventPort != null && session != null) {
                     try {
                         long executionTimeMs = System.currentTimeMillis() - startTimeMs;
-                        eventBus.post(new PluginExecutionFailedEvent(
+                        eventPort.publish(new PluginExecutionFailedEvent(
                             session, pluginName, getClass(), executionTimeMs, executionError));
                         session.getMetrics().recordPluginExecution(pluginName, executionTimeMs);
                     } catch (RuntimeException | Error reportingFailure) {
@@ -215,10 +215,10 @@ public abstract class AbstractPlugin implements Plugin {
         }
 
         // Completion is observable only after plugin cleanup succeeds.
-        if (eventBus != null && session != null) {
+        if (eventPort != null && session != null) {
             try {
                 long executionTimeMs = System.currentTimeMillis() - startTimeMs;
-                eventBus.post(new PluginExecutionCompletedEvent(
+                eventPort.publish(new PluginExecutionCompletedEvent(
                     session, pluginName, getClass(), executionTimeMs, result));
 
                 // Record metrics

@@ -378,10 +378,10 @@ public class DatabasePlugin extends AbstractPlugin {
                             }
                         });
                     inlineLease = inlineResource.acquire();
-                } else if (context.getEventBus() != null && context.getSession() != null) {
+                } else if (context.getEventPort() != null && context.getSession() != null) {
                     // Compatibility for contexts created outside the managed service.
                     inlineFactory.registerForSession(
-                        context.getEventBus(), context.getSession().getSessionId());
+                        context.getEventPort(), context.getSession().getSessionId());
                 }
                 connection = inlineFactory.getConnection(driver, url, username, password);
             }
@@ -435,7 +435,7 @@ public class DatabasePlugin extends AbstractPlugin {
                     }
                 } else if (inlineFactory != null
                     && context.getResourceAccess() == null
-                    && (context.getEventBus() == null || context.getSession() == null)) {
+                    && (context.getEventPort() == null || context.getSession() == null)) {
                     inlineFactory.closeAllConnections();
                 }
             } catch (RuntimeException | Error failure) {
@@ -450,7 +450,7 @@ public class DatabasePlugin extends AbstractPlugin {
                 // Keep the historical physical-connection cleanup in that mode.
                 if (!connectionId.isEmpty()
                     && context.getResourceAccess() == null
-                    && (context.getEventBus() == null || context.getSession() == null)) {
+                    && (context.getEventPort() == null || context.getSession() == null)) {
                     ConnectionPlugin.closeNamedConnection(context, connectionId);
                 }
             } catch (RuntimeException | Error failure) {

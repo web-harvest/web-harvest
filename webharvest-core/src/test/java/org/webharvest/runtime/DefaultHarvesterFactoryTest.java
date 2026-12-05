@@ -51,7 +51,8 @@ public class DefaultHarvesterFactoryTest {
         verify(callback).onSuccess(context);
         verify(scraper).execute(context);
         verify(eventBusProvider).get();
-        verify(context).setEventBus(eventBus);
+        verify(context).setEventPort(org.mockito.ArgumentMatchers.any(
+            org.webharvest.runtime.composition.RuntimeEventPort.class));
 
         ArgumentCaptor<ScraperSession> sessionCaptor = ArgumentCaptor.forClass(ScraperSession.class);
         verify(context).setSession(sessionCaptor.capture());
