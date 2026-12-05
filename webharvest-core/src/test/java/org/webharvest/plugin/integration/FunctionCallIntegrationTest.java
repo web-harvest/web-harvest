@@ -475,8 +475,12 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
             "</config>";
 
         DynamicScopeContext ctx = executeXmlStringFromTest(xml);
-        assertEquals(ctx.getVar("result").toString().trim(), "inner-one|inner-two",
-                "Nested invocations must not leak the first call's parameter into the second");
+        String[] values = ctx.getVar("result").toString().split("\\|", -1);
+        assertEquals(values.length, 2, "Both nested invocations must produce a result");
+        assertEquals(values[0].trim(), "inner-one",
+                "The first nested invocation must retain its own parameter");
+        assertEquals(values[1].trim(), "inner-two",
+                "The second nested invocation must not reuse the first invocation's parameter");
     }
 
     @Test(groups = {"integration", "function", "call", "lookup"})
