@@ -61,7 +61,7 @@ public class PauseResumeTest {
         prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
                 "<def var=\"step1\">Starting</def>" +
-                "<pause-test-blocking milliseconds="1"/>" +
+                "<pause-test-blocking milliseconds=\"1\"/>" +
                 "<def var=\"step2\">Must wait until resume</def>" +
                 "</config>";
 
@@ -157,7 +157,7 @@ public class PauseResumeTest {
         prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
                 "<def var=\"before\">Before pause</def>" +
-                "<pause-test-blocking milliseconds="1"/>" +
+                "<pause-test-blocking milliseconds=\"1\"/>" +
                 "<def var=\"after\">After resume</def>" +
                 "</config>";
 
@@ -269,7 +269,7 @@ public class PauseResumeTest {
     public void testStopExecution() throws Exception {
         prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
-                "<pause-test-blocking milliseconds="1"/>" +
+                "<pause-test-blocking milliseconds=\"1\"/>" +
                 "<def var=\"shouldNotExecute\">After stop</def>" +
                 "</config>";
 
