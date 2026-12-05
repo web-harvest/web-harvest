@@ -81,7 +81,7 @@ def classify_paths(paths: list[str]) -> Plan:
             docs_only = False
             workflows_only = False
             continue
-        if path in DEPENDENCY_NAMES or path.endswith((".lock", ".versions")):
+        if pure.name in DEPENDENCY_NAMES or path.endswith((".lock", ".versions")):
             dependency_change = True
             docs_only = False
             workflows_only = False
