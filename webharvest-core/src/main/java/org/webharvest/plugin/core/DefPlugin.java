@@ -228,7 +228,7 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li><strong>Variable names:</strong> Must be valid identifiers (alphanumeric + underscore)</li>
  *   <li><strong>Within-scope overwrite:</strong> Defining an existing name replaces that binding in the current scope; a nested-scope definition does not replace a parent binding</li>
- *   <li><strong>Empty values:</strong> If no value is provided (no attribute, no body), variable is set to empty string</li>
+ *   <li><strong>Empty values:</strong> If no value, body, or default is provided, variable is set to empty string</li>
  *   <li><strong>Type preservation:</strong> Variables store the actual Variable type (NodeVariable, ListVariable, etc.)</li>
  *   <li><strong>Performance:</strong> Variable lookup is O(1), safe to use extensively</li>
  * </ul>
