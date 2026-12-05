@@ -43,6 +43,7 @@ import java.util.concurrent.CompletionStage;
 
 import org.webharvest.ScrapingAware;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
+import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 
 import com.google.common.eventbus.EventBus;
@@ -75,7 +76,7 @@ import com.google.inject.Singleton;
  * adapter's lifecycle explicitly.</p>
  */
 @Singleton
-public final class RuntimeRegistrationCoordinator implements AutoCloseable {
+public final class RuntimeRegistrationCoordinator implements AutoCloseable, RuntimeEventSubscriptionRegistry {
 
     private final EventBus eventBus;
     private final ScrapingAwareHelper scrapingAwareHelper;
@@ -131,6 +132,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
      *
      * @param subscription active subscription owned by this runtime
      */
+    @Override
     public synchronized void registerSubscription(final RuntimeEventSubscription subscription) {
         if (subscription == null) {
             throw new IllegalArgumentException("Runtime event subscription is required");
