@@ -1,5 +1,19 @@
 package org.webharvest.plugin.core;
 
+import net.sf.saxon.Configuration;
+import net.sf.saxon.om.Item;
+import net.sf.saxon.query.DynamicQueryContext;
+import net.sf.saxon.query.StaticQueryContext;
+import net.sf.saxon.query.XQueryExpression;
+import net.sf.saxon.trans.XPathException;
+import org.webharvest.runtime.variables.ListVariable;
+import org.webharvest.utils.XmlUtil;
+
+import javax.xml.transform.stream.StreamSource;
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.Properties;
+
 import org.testng.annotations.Test;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -107,6 +121,31 @@ public class LoopFilterTest {
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("Invalid Loop XPath filter predicate"));
         }
+    }
+
+    @Test
+    public void xpathPredicateFiltersXmlNodesAndPreservesSourceIndexes() throws Exception {
+        ListVariable source = createXmlItems(
+            "<root><item active='false'/><item active='true'/><item active='true'/></root>");
+        List<Variable> items = new ArrayList<>(source.getList());
+
+        List<LoopFilter.FilteredItem> filtered = LoopFilter.apply("xpath:@active = 'true'", items);
+
+        assertEquals(filtered.size(), 2);
+        assertEquals(filtered.get(0).getSourceIndex(), 1);
+        assertEquals(filtered.get(1).getSourceIndex(), 2);
+        assertSame(filtered.get(0).getItem(), items.get(1));
+        assertSame(filtered.get(1).getItem(), items.get(2));
+    }
+
+    private ListVariable createXmlItems(String xml) throws XPathException {
+        Configuration configuration = new Configuration();
+        StaticQueryContext staticContext = new StaticQueryContext(configuration);
+        DynamicQueryContext dynamicContext = new DynamicQueryContext(configuration);
+        dynamicContext.setContextItem(staticContext.buildDocument(
+            new StreamSource(new StringReader(xml))));
+        XQueryExpression expression = staticContext.compileQuery("/root/item");
+        return XmlUtil.createListOfXmlNodes(expression, dynamicContext);
     }
 
 }
