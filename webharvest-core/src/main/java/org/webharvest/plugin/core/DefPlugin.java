@@ -879,6 +879,8 @@ public class DefPlugin extends AbstractPlugin {
     private String resolveVariableName(PluginConfiguration configuration) {
         String varName = configuration.getProperty("var", "");
         String legacyName = configuration.getProperty("name", "");
+        varName = varName == null ? "" : varName;
+        legacyName = legacyName == null ? "" : legacyName;
         if (!varName.isEmpty() && !legacyName.isEmpty() && !varName.equals(legacyName)) {
             throw new IllegalArgumentException(
                 "Conflicting 'var' and historical 'name' attributes on variable definition");
