@@ -205,7 +205,8 @@ public class SetVarPlugin extends AbstractPlugin {
         PluginConfiguration config = getConfiguration();
         String varName = resolveVariableName(config);
         String valueAttr = config.getProperty("value", "");
-        
+        String defaultAttr = config.getProperty("default", "");
+
         LOGGER.debug("SetVarPlugin.doExecute: varName='" + varName + "', valueAttr='" + valueAttr + "'");
         
         if (varName.isEmpty()) {
@@ -216,8 +217,12 @@ public class SetVarPlugin extends AbstractPlugin {
             Variable value;
             
             if (valueAttr != null && !valueAttr.isEmpty()) {
+                // Preserve the historical default fallback for a missing simple variable reference.
+                if (hasDefault(defaultAttr) && isSimpleVariableExpression(valueAttr)
+                        && context.getVar(extractVariableName(valueAttr)) == null) {
+                    value = EmptyVariable.INSTANCE;
                 // Use value attribute and process it as template (v2.2.x FIX)
-                if (BaseTemplater.scriptEngineFactory != null) {
+                } else if (BaseTemplater.scriptEngineFactory != null) {
                     value = BaseTemplater.evaluateToVariable(valueAttr, context.getScriptingLanguage(), context);
                     if (value == null) {
                         value = EmptyVariable.INSTANCE;
@@ -261,6 +266,22 @@ public class SetVarPlugin extends AbstractPlugin {
                 }
             }
             
+            // The legacy default attribute preserves an existing value for the
+            // no-value/no-body shorthand, otherwise it supplies an empty result.
+            if (isEmpty(value) && (valueAttr == null || valueAttr.isEmpty())
+                    && !hasBodyContent(config) && hasDefault(defaultAttr)) {
+                Variable existing = context.getVar(varName);
+                if (!isEmpty(existing)) {
+                    value = existing;
+                }
+            }
+            if (isEmpty(value) && hasDefault(defaultAttr)) {
+                value = evaluateFallbackExpression(defaultAttr, context);
+            }
+            if (value == null) {
+                value = EmptyVariable.INSTANCE;
+            }
+
             // SetVar is an assignment operation: update an existing visible variable
             // in place so loop-body changes survive the iteration scope. A new variable
             // remains local to the current scope and is cleaned up with that scope.
@@ -334,6 +355,41 @@ public class SetVarPlugin extends AbstractPlugin {
         return hasVarName ? varName : legacyName;
     }
     
+    private boolean hasDefault(String defaultValue) {
+        return defaultValue != null && !defaultValue.trim().isEmpty();
+    }
+
+    private boolean isEmpty(Variable value) {
+        return value == null || value.isEmpty();
+    }
+
+    private boolean hasBodyContent(PluginConfiguration configuration) {
+        String text = configuration.getProperty("_textContent", "");
+        return !text.trim().isEmpty()
+            || (configuration.getChildren() != null && !configuration.getChildren().isEmpty());
+    }
+
+    private boolean isSimpleVariableExpression(String expression) {
+        if (expression == null || !expression.startsWith("${") || !expression.endsWith("}")) {
+            return false;
+        }
+        String name = extractVariableName(expression);
+        return !name.isEmpty() && name.matches("\\w+");
+    }
+
+    private String extractVariableName(String expression) {
+        return expression.substring(2, expression.length() - 1).trim();
+    }
+
+    private Variable evaluateFallbackExpression(String expression, DynamicScopeContext context) {
+        if (BaseTemplater.scriptEngineFactory != null) {
+            Variable evaluated = BaseTemplater.evaluateToVariable(
+                expression, context.getScriptingLanguage(), context);
+            return evaluated == null ? EmptyVariable.INSTANCE : evaluated;
+        }
+        return new NodeVariable(expression);
+    }
+
     /**
      * Evaluates arithmetic expressions like ${counter + 1}
      */
