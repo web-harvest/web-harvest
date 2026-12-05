@@ -129,6 +129,48 @@ public class RuntimePluginFactoryTest {
         return configuration;
     }
     @Test
+    public void executesHistoricalVariableElementSpellingsWithTheirDistinctSemantics() {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("variable-compatibility-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(factory);
+
+        DefaultPluginConfiguration definition = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        definition.setProperty("name", "legacy");
+        definition.setProperty("value", "defined-value");
+
+        DefaultPluginConfiguration reference = new DefaultPluginConfiguration(
+            "var", "http://org.webharvest/schema/2.1/core", "var");
+        reference.setProperty("var", "legacy");
+
+        DefaultPluginConfiguration assignment = new DefaultPluginConfiguration(
+            "set", "http://web-harvest/schema/2.0/core", "set");
+        assignment.setProperty("var", "legacy");
+        assignment.setProperty("value", "updated-value");
+
+        try {
+            Plugin definePlugin = factory.create("var-def", definition);
+            Plugin referencePlugin = factory.create("var", reference);
+            Plugin setPlugin = factory.create("set", assignment);
+
+            assertTrue(definePlugin instanceof org.webharvest.plugin.core.DefPlugin);
+            assertTrue(referencePlugin instanceof org.webharvest.plugin.core.VarPlugin);
+            assertTrue(setPlugin instanceof SetVarPlugin);
+
+            assertEquals(definePlugin.execute(context).toString(), "defined-value");
+            assertEquals(referencePlugin.execute(context).toString(), "defined-value");
+            assertEquals(setPlugin.execute(context).toString(), "updated-value");
+            assertEquals(context.getVar("legacy").toString(), "updated-value");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Historical variable XML execution was interrupted", interrupted);
+        }
+    }
+
+    @Test
     public void rejectsUnmappedElementNamesDeterministically() {
         ImmutablePluginDispatchGeneration generation =
             ImmutablePluginDispatchGeneration.builder()
