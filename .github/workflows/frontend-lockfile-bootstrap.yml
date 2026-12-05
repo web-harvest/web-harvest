@@ -1,0 +1,35 @@
+name: Frontend lockfile bootstrap (temporary)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'webharvest-ide/frontend/package.json'
+      - '.github/workflows/frontend-lockfile-bootstrap.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  generate-lockfile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: webharvest-ide/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18.19.0'
+      - name: Pin npm
+        run: npm install --global npm@10.2.3
+      - name: Generate lockfile without installing packages or running lifecycle scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Verify lockfile metadata
+        run: node -e "const p=require('./package-lock.json'); const m=require('./package.json'); if(p.name!==m.name || p.version!==m.version || p.lockfileVersion!==3) process.exit(1); console.log({name:p.name,version:p.version,lockfileVersion:p.lockfileVersion,rootDependencies:Object.keys(p.packages[''].dependencies||{}).length,rootDevDependencies:Object.keys(p.packages[''].devDependencies||{}).length})"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-package-lock
+          path: webharvest-ide/frontend/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
