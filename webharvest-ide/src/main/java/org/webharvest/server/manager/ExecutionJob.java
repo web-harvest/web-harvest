@@ -359,21 +359,21 @@ public class ExecutionJob implements ExecutionControl {
             if (!pauseRequested) {
                 return;
             }
+
             paused = true;
             status = "PAUSED";
             pauseLock.notifyAll();
-        }
 
-        Runnable listener = pauseAcknowledgedListener;
-        if (listener != null && isPaused()) {
-            try {
-                listener.run();
-            } catch (RuntimeException listenerFailure) {
-                addLog("WARN", "Failed to publish pause acknowledgement: " + listenerFailure.getMessage());
+            // Serialize the acknowledgement with resume so PAUSED cannot arrive after RUNNING.
+            Runnable listener = pauseAcknowledgedListener;
+            if (listener != null) {
+                try {
+                    listener.run();
+                } catch (RuntimeException listenerFailure) {
+                    addLog("WARN", "Failed to publish pause acknowledgement: " + listenerFailure.getMessage());
+                }
             }
-        }
 
-        synchronized (pauseLock) {
             while (pauseRequested && !stopped) {
                 try {
                     pauseLock.wait();
