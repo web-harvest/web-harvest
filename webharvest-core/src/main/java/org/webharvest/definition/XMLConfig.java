@@ -65,6 +65,7 @@ public final class XMLConfig implements Config {
      * 
      * @param configSource reference to configuration resource.
      * @param configParser reference to configuration parser.
+     * @throws IllegalArgumentException if either argument is {@code null}
      */
     @Inject
     public XMLConfig(final ConfigSource configSource, final ConfigParser configParser) {
