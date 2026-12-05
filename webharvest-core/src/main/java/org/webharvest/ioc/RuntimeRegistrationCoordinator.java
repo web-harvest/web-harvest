@@ -42,6 +42,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 
 import org.webharvest.ScrapingAware;
+import org.webharvest.runtime.composition.RuntimeEventSubscription;
 import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 
 import com.google.common.eventbus.EventBus;
@@ -79,6 +80,8 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
     private final EventBus eventBus;
     private final ScrapingAwareHelper scrapingAwareHelper;
     private final Map<Object, Boolean> subscribers = new IdentityHashMap<Object, Boolean>();
+    private final Map<RuntimeEventSubscription, Boolean> subscriptions =
+        new IdentityHashMap<RuntimeEventSubscription, Boolean>();
     private boolean closeInProgress;
     private final Map<ScrapingAware, ScrapingAwareHelper.ListenerRegistration> listeners =
         new IdentityHashMap<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>();
@@ -119,6 +122,24 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
         }
         eventBus.register(subscriber);
         subscribers.put(subscriber, Boolean.TRUE);
+    }
+
+    /**
+     * Registers one runtime-port subscription for retirement with this runtime.
+     * If shutdown has already started, the supplied subscription is closed before
+     * registration is rejected so the caller cannot leak an active bridge.
+     *
+     * @param subscription active subscription owned by this runtime
+     */
+    public synchronized void registerSubscription(final RuntimeEventSubscription subscription) {
+        if (subscription == null) {
+            throw new IllegalArgumentException("Runtime event subscription is required");
+        }
+        if (closeRequested) {
+            subscription.close();
+            throw new IllegalStateException("Runtime registration owner is closing or closed");
+        }
+        subscriptions.put(subscription, Boolean.TRUE);
     }
 
     /** Registers one exact ScrapingAware instance and retains its removal token. */
@@ -197,10 +218,12 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
 
     private void retireRegistrations() {
         List<Object> subscriberSnapshot;
+        List<RuntimeEventSubscription> subscriptionSnapshot;
         List<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>> listenerSnapshot;
         synchronized (this) {
             closeInProgress = true;
             subscriberSnapshot = new ArrayList<Object>(subscribers.keySet());
+            subscriptionSnapshot = new ArrayList<RuntimeEventSubscription>(subscriptions.keySet());
             listenerSnapshot = new ArrayList<Map.Entry<ScrapingAware, ScrapingAwareHelper.ListenerRegistration>>(
                 listeners.entrySet());
         }
@@ -212,6 +235,17 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
                     eventBus.unregister(subscriber);
                     synchronized (this) {
                         subscribers.remove(subscriber);
+                    }
+                } catch (RuntimeException | Error failure) {
+                    firstFailure = appendFailure(firstFailure, failure);
+                }
+            }
+
+            for (RuntimeEventSubscription subscription : subscriptionSnapshot) {
+                try {
+                    subscription.close();
+                    synchronized (this) {
+                        subscriptions.remove(subscription);
                     }
                 } catch (RuntimeException | Error failure) {
                     firstFailure = appendFailure(firstFailure, failure);
@@ -251,6 +285,10 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable {
 
     public synchronized int getSubscriberRegistrationCount() {
         return subscribers.size();
+    }
+
+    public synchronized int getSubscriptionRegistrationCount() {
+        return subscriptions.size();
     }
 
     public synchronized int getScrapingAwareRegistrationCount() {
