@@ -83,7 +83,7 @@ public abstract class ScraperTestBase {
         session.markRunning(context);
         
         // Execute scraper
-        Scraper scraper = new Scraper(eventBus);
+        Scraper scraper = new Scraper();
         scraper.execute(context);
         
         LOG.info("XML configuration executed successfully");

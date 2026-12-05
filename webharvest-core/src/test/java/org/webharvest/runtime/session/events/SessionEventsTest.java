@@ -1,5 +1,7 @@
 package org.webharvest.runtime.session.events;
 
+
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import org.testng.annotations.BeforeMethod;
@@ -36,7 +38,7 @@ public class SessionEventsTest {
     
     @Test(groups = {"unit", "events"})
     public void testSessionCreatedEvent() {
-        new ScraperSessionImpl("session-1", "client-1", mockConfig, eventBus);
+        new ScraperSessionImpl("session-1", "client-1", mockConfig, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         
         assertEquals(collector.createdEvents.size(), 1);
         SessionCreatedEvent event = collector.createdEvents.get(0);
@@ -47,7 +49,7 @@ public class SessionEventsTest {
     @Test(groups = {"unit", "events"})
     public void testSessionStartedEvent() {
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-1", "client-1", mockConfig, eventBus);
+            "session-1", "client-1", mockConfig, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         collector.createdEvents.clear(); // Reset
         
         DynamicScopeContext mockContext = mock(DynamicScopeContext.class);
@@ -61,7 +63,7 @@ public class SessionEventsTest {
     @Test(groups = {"unit", "events"})
     public void testSessionCompletedEvent() {
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-1", "client-1", mockConfig, eventBus);
+            "session-1", "client-1", mockConfig, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         DynamicScopeContext mockContext = mock(DynamicScopeContext.class);
         session.markRunning(mockContext);
         collector.clear();
@@ -77,7 +79,7 @@ public class SessionEventsTest {
     @Test(groups = {"unit", "events"})
     public void testSessionFailedEvent() {
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-1", "client-1", mockConfig, eventBus);
+            "session-1", "client-1", mockConfig, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         DynamicScopeContext mockContext = mock(DynamicScopeContext.class);
         session.markRunning(mockContext);
         collector.clear();
@@ -96,7 +98,7 @@ public class SessionEventsTest {
     @Test(groups = {"unit", "events"})
     public void testSessionCancelledEvent() {
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-1", "client-1", mockConfig, eventBus);
+            "session-1", "client-1", mockConfig, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         collector.clear();
         
         session.cancel();
@@ -109,7 +111,7 @@ public class SessionEventsTest {
     @Test(groups = {"unit", "events"})
     public void testFullSessionLifecycleEvents() {
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-1", "client-1", mockConfig, eventBus);
+            "session-1", "client-1", mockConfig, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         
         assertEquals(collector.createdEvents.size(), 1);
         
@@ -127,7 +129,7 @@ public class SessionEventsTest {
     @Test(groups = {"unit", "events"})
     public void testEventTimestamps() {
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-1", "client-1", mockConfig, eventBus);
+            "session-1", "client-1", mockConfig, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         
         SessionCreatedEvent event = collector.createdEvents.get(0);
         assertNotNull(event.getTimestamp());

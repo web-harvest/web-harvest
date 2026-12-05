@@ -33,11 +33,11 @@
 
 package org.webharvest.plugin.core;
 
-import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
 import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.ioc.ExecutionScopeContext;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -65,9 +65,9 @@ import org.webharvest.utils.CommonUtil;
  * <p>
  * The {@code &lt;exit&gt;} processor evaluates the optional {@code condition} attribute (default
  * {@code true}), and when the result is boolean-true publishes a {@link org.webharvest.events.ScraperExecutionExitEvent}
- * on the injected {@link EventBus} and throws {@link ScraperExecutionExitException}. When
+ * through the execution context {@link RuntimeEventPort} and throws {@link ScraperExecutionExitException}. When
  * {@link ExecutionScopeContext} is present, the exit event is addressed to the owning
- * {@link org.webharvest.Harvester}; otherwise a scope-neutral event is posted for legacy instances.
+ * {@link org.webharvest.Harvester}; otherwise a scope-neutral event is published for legacy instances.
  * </p>
  *
  * <h2>Usage Examples</h2>
@@ -136,9 +136,6 @@ import org.webharvest.utils.CommonUtil;
     category = "Utilities"
 )
 public class ExitPlugin extends AbstractPlugin {
-
-    @Inject
-    private EventBus eventBus;
 
     @Inject
     private ExecutionScopeContext executionScope;
@@ -884,13 +881,17 @@ public class ExitPlugin extends AbstractPlugin {
                 evaluatedMessage = "";
             }
             
-            // Post exit event
+            RuntimeEventPort eventPort = context.getEventPort();
+            if (eventPort == null) {
+                throw new IllegalStateException(
+                    "RuntimeEventPort is required to publish exit events");
+            }
             // Legacy manually-created plugin instances may not have an execution scope.
             if (executionScope == null) {
-                eventBus.post(new ScraperExecutionExitEvent(evaluatedMessage));
+                eventPort.publish(new ScraperExecutionExitEvent(evaluatedMessage));
             } else {
                 // Address the event to the exact Harvester that owns this scoped plugin.
-                eventBus.post(new ScraperExecutionExitEvent(
+                eventPort.publish(new ScraperExecutionExitEvent(
                     executionScope.getHarvester(), evaluatedMessage));
             }
             throw new ScraperExecutionExitException(evaluatedMessage);

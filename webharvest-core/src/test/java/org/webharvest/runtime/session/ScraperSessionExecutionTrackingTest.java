@@ -33,6 +33,8 @@
 
 package org.webharvest.runtime.session;
 
+
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import org.mockito.Mockito;
@@ -48,7 +50,7 @@ public class ScraperSessionExecutionTrackingTest {
 
     private ScraperSessionImpl createSession() {
         return new ScraperSessionImpl("execution-test", null,
-            Mockito.mock(org.webharvest.definition.Config.class), new EventBus());
+            Mockito.mock(org.webharvest.definition.Config.class), new org.webharvest.runtime.composition.SynchronousRuntimeEventPort());
     }
 
     @Test(groups = {"unit", "session"})
@@ -110,7 +112,7 @@ public class ScraperSessionExecutionTrackingTest {
         IllegalStateException eventFailure = new IllegalStateException("event publication failed");
         EventBus eventBus = eventBusFailingOnCancellation(eventFailure);
         ScraperSessionImpl session = new ScraperSessionImpl("execution-test", null,
-            Mockito.mock(org.webharvest.definition.Config.class), eventBus);
+            Mockito.mock(org.webharvest.definition.Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             session.cancel();
@@ -130,7 +132,7 @@ public class ScraperSessionExecutionTrackingTest {
         IllegalArgumentException eventFailure = new IllegalArgumentException("event publication failed");
         EventBus eventBus = eventBusFailingOnCancellation(eventFailure);
         ScraperSessionImpl session = new ScraperSessionImpl("execution-test", null,
-            Mockito.mock(org.webharvest.definition.Config.class), eventBus);
+            Mockito.mock(org.webharvest.definition.Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
         session.attachCancellationHandler(() -> {
             throw handlerFailure;
         });
@@ -153,7 +155,7 @@ public class ScraperSessionExecutionTrackingTest {
         IllegalStateException sharedFailure = new IllegalStateException("shared cancellation failure");
         EventBus eventBus = eventBusFailingOnCancellation(sharedFailure);
         ScraperSessionImpl session = new ScraperSessionImpl("execution-test", null,
-            Mockito.mock(org.webharvest.definition.Config.class), eventBus);
+            Mockito.mock(org.webharvest.definition.Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
         session.attachCancellationHandler(() -> {
             throw sharedFailure;
         });
@@ -181,7 +183,7 @@ public class ScraperSessionExecutionTrackingTest {
             }
         });
         ScraperSessionImpl session = new ScraperSessionImpl("execution-test", null,
-            Mockito.mock(org.webharvest.definition.Config.class), eventBus);
+            Mockito.mock(org.webharvest.definition.Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
         session.attachCancellationHandler(() -> {
             throw handlerFailure;
         });
@@ -271,7 +273,7 @@ public class ScraperSessionExecutionTrackingTest {
     }
 
     @Test(groups = {"unit", "session"}, expectedExceptions = IllegalArgumentException.class)
-    public void testNullEventBusRejected() {
+    public void testNullEventPortRejected() {
         new ScraperSessionImpl("execution-test", null,
             Mockito.mock(org.webharvest.definition.Config.class), null);
     }
@@ -286,7 +288,7 @@ public class ScraperSessionExecutionTrackingTest {
             }
         });
         ScraperSessionImpl session = new ScraperSessionImpl("execution-test", null,
-            Mockito.mock(org.webharvest.definition.Config.class), eventBus);
+            Mockito.mock(org.webharvest.definition.Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
         session.attachCancellationHandler(() -> {
             throw new IllegalStateException("resource abort failed");
         });

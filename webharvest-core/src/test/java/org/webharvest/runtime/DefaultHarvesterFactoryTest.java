@@ -1,6 +1,5 @@
 package org.webharvest.runtime;
 
-import com.google.common.eventbus.EventBus;
 import com.google.inject.OutOfScopeException;
 import com.google.inject.Provider;
 import org.mockito.ArgumentCaptor;
@@ -9,6 +8,8 @@ import org.webharvest.Harvester;
 import org.webharvest.definition.Config;
 import org.webharvest.ioc.ContextFactory;
 import org.webharvest.ioc.ScraperScope;
+import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
 import org.webharvest.runtime.session.ScraperSession;
 
 import static org.mockito.Mockito.*;
@@ -26,9 +27,9 @@ public class DefaultHarvesterFactoryTest {
         when(contextFactory.create(config)).thenReturn(context);
 
         @SuppressWarnings("unchecked")
-        Provider<EventBus> eventBusProvider = mock(Provider.class);
-        EventBus eventBus = mock(EventBus.class);
-        when(eventBusProvider.get()).thenReturn(eventBus);
+        Provider<RuntimeEventPort> eventPortProvider = mock(Provider.class);
+        RuntimeEventPort eventPort = new SynchronousRuntimeEventPort();
+        when(eventPortProvider.get()).thenReturn(eventPort);
 
         ScraperScope scraperScope = new ScraperScope();
 
@@ -37,11 +38,12 @@ public class DefaultHarvesterFactoryTest {
             return scraper;
         };
 
-        DefaultHarvesterFactory factory = new DefaultHarvesterFactory(scraperProvider, contextFactory, eventBusProvider, scraperScope);
+        DefaultHarvesterFactory factory = new DefaultHarvesterFactory(
+            scraperProvider, contextFactory, eventPortProvider, scraperScope);
         Harvester harvester = factory.create(config);
 
         assertTrue(harvester instanceof ScrapingHarvester, "Factory should create ScrapingHarvester instances");
-        verify(eventBusProvider, never()).get();
+        verify(eventPortProvider, never()).get();
 
         Harvester.ContextInitCallback callback = mock(Harvester.ContextInitCallback.class);
 
@@ -50,9 +52,8 @@ public class DefaultHarvesterFactoryTest {
         verify(contextFactory).create(config);
         verify(callback).onSuccess(context);
         verify(scraper).execute(context);
-        verify(eventBusProvider).get();
-        verify(context).setEventPort(org.mockito.ArgumentMatchers.any(
-            org.webharvest.runtime.composition.RuntimeEventPort.class));
+        verify(eventPortProvider).get();
+        verify(context).setEventPort(eventPort);
 
         ArgumentCaptor<ScraperSession> sessionCaptor = ArgumentCaptor.forClass(ScraperSession.class);
         verify(context).setSession(sessionCaptor.capture());

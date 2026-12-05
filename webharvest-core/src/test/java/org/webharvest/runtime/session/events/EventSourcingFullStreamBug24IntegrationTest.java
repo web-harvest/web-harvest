@@ -83,7 +83,7 @@ public class EventSourcingFullStreamBug24IntegrationTest {
         eventBus.register(collector);
         
         mockConfig = mock(Config.class);
-        session = new ScraperSessionImpl("test-session", "test-client", mockConfig, eventBus);
+        session = new ScraperSessionImpl("test-session", "test-client", mockConfig, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         
         context = new ScraperContext();
         context.setConfig(mockConfig);

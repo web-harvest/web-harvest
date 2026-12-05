@@ -1,5 +1,5 @@
 /*
- Copyright (c) 2006-2025 the original author or authors.
+ Copyright (c) 2006-2026 the original author or authors.
 
  Redistribution and use of this software in source and binary forms,
  with or without modification, are permitted provided that the following
@@ -33,9 +33,10 @@
 
 package org.webharvest.runtime.session;
 
-import com.google.common.eventbus.EventBus;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
 import org.webharvest.runtime.session.events.*;
 
 import java.util.ArrayList;
@@ -107,7 +108,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     private final String clientId;
     private final Config config;
     private final SessionMetrics metrics;
-    private final EventBus eventBus;
+    private final RuntimeEventPort eventPort;
     private final AtomicBoolean createdEventPublished = new AtomicBoolean();
     private final ExecutionOwner executionOwner;
     
@@ -140,20 +141,21 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
      * @throws IllegalArgumentException if sessionId is null/empty or config is null
      */
     public ScraperSessionImpl(String sessionId, String clientId, Config config) {
-        this(sessionId, clientId, config, new EventBus());
+        this(sessionId, clientId, config, new SynchronousRuntimeEventPort());
     }
-    
+
     /**
-     * Creates a new session instance with custom EventBus.
-     * 
+     * Creates a new session instance with an explicit runtime event port.
+     *
      * @param sessionId unique identifier for this session (must not be null or empty)
      * @param clientId client identifier, or null if not associated with a client
      * @param config the configuration to execute (must not be null)
-     * @param eventBus the EventBus for publishing session events (must not be null)
+     * @param eventPort port used to publish session lifecycle events (must not be null)
      * @throws IllegalArgumentException if any parameter is invalid
      */
-    public ScraperSessionImpl(String sessionId, String clientId, Config config, EventBus eventBus) {
-        this(sessionId, clientId, config, eventBus,
+    public ScraperSessionImpl(String sessionId, String clientId, Config config,
+                              RuntimeEventPort eventPort) {
+        this(sessionId, clientId, config, eventPort,
             new ExecutionOwner(UUID.randomUUID().toString(), sessionId, 1));
     }
 
@@ -163,12 +165,12 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
      * @param sessionId unique identifier for this session
      * @param clientId optional client identifier
      * @param config configuration to execute
-     * @param eventBus shared runtime EventBus
+     * @param eventPort shared runtime event port
      * @param executionOwner immutable runtime/session/generation identity
      */
     public ScraperSessionImpl(String sessionId, String clientId, Config config,
-                              EventBus eventBus, ExecutionOwner executionOwner) {
-        this(sessionId, clientId, config, eventBus, executionOwner, true);
+                              RuntimeEventPort eventPort, ExecutionOwner executionOwner) {
+        this(sessionId, clientId, config, eventPort, executionOwner, true);
     }
 
     /**
@@ -179,13 +181,13 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
      * @param sessionId unique identifier for this session
      * @param clientId optional client identifier
      * @param config configuration to execute
-     * @param eventBus shared runtime EventBus
+     * @param eventPort shared runtime event port
      * @param executionOwner immutable runtime/session/generation identity
      * @param publishCreatedEvent whether to publish the creation event during construction
      * @throws IllegalArgumentException if any required argument is invalid
      */
     public ScraperSessionImpl(String sessionId, String clientId, Config config,
-                              EventBus eventBus, ExecutionOwner executionOwner,
+                              RuntimeEventPort eventPort, ExecutionOwner executionOwner,
                               boolean publishCreatedEvent) {
         if (sessionId == null || sessionId.trim().isEmpty()) {
             throw new IllegalArgumentException("Session ID cannot be null or empty");
@@ -193,8 +195,8 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         if (config == null) {
             throw new IllegalArgumentException("Config cannot be null");
         }
-        if (eventBus == null) {
-            throw new IllegalArgumentException("EventBus cannot be null");
+        if (eventPort == null) {
+            throw new IllegalArgumentException("RuntimeEventPort cannot be null");
         }
         if (executionOwner == null || !sessionId.equals(executionOwner.getSessionId())) {
             throw new IllegalArgumentException("Execution owner must match the session ID");
@@ -204,15 +206,15 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         this.clientId = clientId;
         this.config = config;
         this.metrics = new SessionMetrics();
-        this.eventBus = eventBus;
+        this.eventPort = eventPort;
         this.executionOwner = executionOwner;
         this.status = SessionStatus.PENDING;
         this.context = null;
         this.error = null;
-        
+
         this.completionLock = new ReentrantLock();
         this.completionCondition = completionLock.newCondition();
-        
+
         if (publishCreatedEvent) {
             publishCreatedEvent();
         }
@@ -224,7 +226,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
      */
     public void publishCreatedEvent() {
         if (createdEventPublished.compareAndSet(false, true)) {
-            eventBus.post(new SessionCreatedEvent(this));
+            eventPort.publish(new SessionCreatedEvent(this));
         }
     }
 
@@ -509,7 +511,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             handler = cancellationHandler;
         }
 
-        // Cancellation callbacks and EventBus subscribers are external code.
+        // Cancellation callbacks and event listeners are external code.
         // A callback failure must not strand waiters after the terminal state
         // transition has already committed.
         Throwable failure = null;
@@ -526,7 +528,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             failure = combineFailures(failure, completionFailure);
         }
         try {
-            eventBus.post(new SessionCancelledEvent(this));
+            eventPort.publish(new SessionCancelledEvent(this));
         } catch (Throwable eventFailure) {
             failure = combineFailures(failure, eventFailure);
         }
@@ -591,7 +593,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             this.status = SessionStatus.RUNNING;
         }
         // Subscriber callbacks must not hold the session state monitor.
-        eventBus.post(new SessionStartedEvent(this));
+        eventPort.publish(new SessionStartedEvent(this));
     }
     
     /**
@@ -639,7 +641,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             metrics.markEnded();
         }
         signalCompletion();
-        eventBus.post(new SessionCompletedEvent(this));
+        eventPort.publish(new SessionCompletedEvent(this));
     }
     
     /**
@@ -665,7 +667,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
             metrics.markEnded();
         }
         signalCompletion();
-        eventBus.post(new SessionFailedEvent(this, failure));
+        eventPort.publish(new SessionFailedEvent(this, failure));
     }
     
 

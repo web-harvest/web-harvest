@@ -224,12 +224,12 @@ public class EmbeddedExamplesExecutionTest {
         
         String sessionId = UUID.randomUUID().toString();
         EventBus eventBus = new EventBus();
-        ScraperSessionImpl session = new ScraperSessionImpl(sessionId, "test-client", config, eventBus);
+        ScraperSessionImpl session = new ScraperSessionImpl(sessionId, "test-client", config, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setSession(session);
         session.markRunning(context);
 
-        Scraper scraper = new Scraper(eventBus);
+        Scraper scraper = new Scraper();
         scraper.execute(context);
 
         return context;

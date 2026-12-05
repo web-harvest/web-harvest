@@ -4,7 +4,6 @@
  */
 package org.webharvest.runtime.session;
 
-import com.google.common.eventbus.EventBus;
 import org.mockito.Mockito;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
@@ -22,9 +21,9 @@ public class SessionRegistryGenerationSafetyTest {
         ExecutionOwner originalOwner = new ExecutionOwner("runtime-a", sessionId, 1L);
         ExecutionOwner replacementOwner = new ExecutionOwner("runtime-a", sessionId, 2L);
         ScraperSessionImpl original = new ScraperSessionImpl(
-            sessionId, null, Mockito.mock(Config.class), new EventBus(), originalOwner);
+            sessionId, null, Mockito.mock(Config.class), new org.webharvest.runtime.composition.SynchronousRuntimeEventPort(), originalOwner);
         ScraperSessionImpl replacement = new ScraperSessionImpl(
-            sessionId, null, Mockito.mock(Config.class), new EventBus(), replacementOwner);
+            sessionId, null, Mockito.mock(Config.class), new org.webharvest.runtime.composition.SynchronousRuntimeEventPort(), replacementOwner);
         SessionRegistryImpl registry = new SessionRegistryImpl();
 
         registry.register(original);

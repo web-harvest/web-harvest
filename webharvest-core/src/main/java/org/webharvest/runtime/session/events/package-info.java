@@ -58,7 +58,9 @@
  * <pre>{@code
  * // Subscribe to events
  * EventBus eventBus = new EventBus();
- * eventBus.register(new Object() {
+ 
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
+* eventBus.register(new Object() {
  *     @Subscribe
  *     public void onSessionStarted(SessionStartedEvent event) {
  *         System.out.println("Session " + event.getSessionId() + " started");
@@ -80,15 +82,18 @@
  *     }
  * });
  * 
- * // Create session with this EventBus
- * ScraperSession session = new ScraperSessionImpl(sessionId, clientId, config, eventBus);
+ * // Create session with a RuntimeEventPort adapted from the host EventBus
+ * ScraperSession session = new ScraperSessionImpl(sessionId, clientId, config,
+ *     GuavaEventBusRuntimeEventPort.borrow(eventBus));
  * }</pre>
  * 
  * <h2>Integration boundary</h2>
- * <p>Consumers may subscribe to events on an {@link com.google.common.eventbus.EventBus}
- * supplied to a session implementation. The built-in {@code WebHarvestService}
- * does not expose its internal event bus, and no Kafka publisher or external
- * messaging adapter is included in this package.</p>
+ * <p>Session lifecycle publication uses {@link org.webharvest.runtime.composition.RuntimeEventPort}.
+ * Hosts that still register Guava {@code @Subscribe} listeners may supply a
+ * borrowed {@code GuavaEventBusRuntimeEventPort} over a shared EventBus.
+ * The built-in {@code WebHarvestService} does not expose its internal event
+ * transport, and no Kafka publisher or external messaging adapter is included
+ * in this package.</p>
  * 
  * @since 2.2.0
  * @author Robert Bala

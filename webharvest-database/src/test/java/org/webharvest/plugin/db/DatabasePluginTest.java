@@ -407,7 +407,7 @@ public class DatabasePluginTest {
         EventBus eventBus = new EventBus();
         context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         ScraperSessionImpl session = new ScraperSessionImpl(
-                "database-inline-session", "test-client", mock(Config.class), eventBus);
+                "database-inline-session", "test-client", mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setSession(session);
         session.markRunning(context);
 

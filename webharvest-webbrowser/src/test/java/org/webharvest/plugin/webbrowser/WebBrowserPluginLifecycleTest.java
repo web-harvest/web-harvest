@@ -231,7 +231,7 @@ public class WebBrowserPluginLifecycleTest {
         ExecutionOwner owner = new ExecutionOwner(runtimeId, sessionId, 1);
         EventBus eventBus = new EventBus();
         ScraperSessionImpl session = new ScraperSessionImpl(
-            sessionId, null, mock(Config.class), eventBus, owner);
+            sessionId, null, mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus), owner);
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
@@ -413,9 +413,9 @@ public class WebBrowserPluginLifecycleTest {
     public void browserPagesAreIsolatedAndCleanedUpPerSession() throws Exception {
         EventBus eventBus = new EventBus();
         ScraperSessionImpl sessionA =
-                new ScraperSessionImpl("webbrowser-session-a", null, mock(Config.class), eventBus);
+                new ScraperSessionImpl("webbrowser-session-a", null, mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
         ScraperSessionImpl sessionB =
-                new ScraperSessionImpl("webbrowser-session-b", null, mock(Config.class), eventBus);
+                new ScraperSessionImpl("webbrowser-session-b", null, mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
         DynamicScopeContext contextA = new ScraperContext();
         DynamicScopeContext contextB = new ScraperContext();
         contextA.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
@@ -481,7 +481,7 @@ public class WebBrowserPluginLifecycleTest {
         ExecutionOwner owner = new ExecutionOwner(runtimeId, sessionId, 1);
         EventBus eventBus = new EventBus();
         ScraperSessionImpl session = new ScraperSessionImpl(
-            sessionId, null, mock(Config.class), eventBus, owner);
+            sessionId, null, mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus), owner);
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
@@ -545,7 +545,7 @@ public class WebBrowserPluginLifecycleTest {
         ExecutionOwner owner = new ExecutionOwner(runtimeId, sessionId, 1);
         EventBus eventBus = new EventBus();
         ScraperSessionImpl session = new ScraperSessionImpl(
-            sessionId, null, mock(Config.class), eventBus, owner);
+            sessionId, null, mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus), owner);
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
@@ -598,9 +598,9 @@ public class WebBrowserPluginLifecycleTest {
         ExecutionOwner ownerA = new ExecutionOwner(runtimeId, "webbrowser-managed-a", 1);
         ExecutionOwner ownerB = new ExecutionOwner(runtimeId, "webbrowser-managed-b", 2);
         ScraperSessionImpl sessionA = new ScraperSessionImpl(
-            ownerA.getSessionId(), null, mock(Config.class), eventBus, ownerA);
+            ownerA.getSessionId(), null, mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus), ownerA);
         ScraperSessionImpl sessionB = new ScraperSessionImpl(
-            ownerB.getSessionId(), null, mock(Config.class), eventBus, ownerB);
+            ownerB.getSessionId(), null, mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus), ownerB);
         LedgerExecutionResourceCoordinator resourcesA =
             new LedgerExecutionResourceCoordinator(ledger, ownerA);
         LedgerExecutionResourceCoordinator resourcesB =

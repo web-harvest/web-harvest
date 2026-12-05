@@ -93,7 +93,7 @@ public class APIComparisonTest {
         session.markRunning(context);
 
         // Execute
-        Scraper scraper = new Scraper(eventBus);
+        Scraper scraper = new Scraper();
         scraper.execute(context);
 
         // Check if variable was set

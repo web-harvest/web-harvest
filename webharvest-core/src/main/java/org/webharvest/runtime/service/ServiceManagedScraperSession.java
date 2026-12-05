@@ -19,8 +19,8 @@ package org.webharvest.runtime.service;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import com.google.common.eventbus.EventBus;
 import org.webharvest.definition.Config;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ResourceDrainTrackedSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
@@ -34,9 +34,18 @@ final class ServiceManagedScraperSession extends ScraperSessionImpl
 
     private final CountDownLatch resourceDrainCompletion = new CountDownLatch(1);
 
+    /**
+     * Creates a service-managed session that defers creation-event publication.
+     *
+     * @param sessionId unique session identifier
+     * @param clientId optional client identifier
+     * @param config configuration to execute
+     * @param eventPort shared runtime event port
+     * @param executionOwner immutable runtime/session/generation identity
+     */
     ServiceManagedScraperSession(String sessionId, String clientId, Config config,
-                                 EventBus eventBus, ExecutionOwner executionOwner) {
-        super(sessionId, clientId, config, eventBus, executionOwner, false);
+                                 RuntimeEventPort eventPort, ExecutionOwner executionOwner) {
+        super(sessionId, clientId, config, eventPort, executionOwner, false);
     }
 
     @Override

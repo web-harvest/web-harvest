@@ -115,7 +115,8 @@ public final class GuavaEventBusRuntimeEventPort implements RuntimeEventPort {
 
     /**
      * Returns the underlying Guava EventBus. Intended for host integration that still
-     * posts or registers Guava subscribers directly (for example session lifecycle).
+     * registers Guava {@code @Subscribe} listeners or posts host-only events on the
+     * shared bus. Core session/context publication uses {@link #publish(Object)}.
      *
      * @return non-null EventBus
      * @throws IllegalStateException when this port has been closed
