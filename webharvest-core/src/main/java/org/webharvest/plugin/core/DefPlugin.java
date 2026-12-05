@@ -561,70 +561,60 @@ public class DefPlugin extends AbstractPlugin {
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[] {
-                new PluginConfigurationSchema.AttributeDefinition() {
-                    /**
-                     * Returns the XML attribute name.
-                     *
-                     * @return XML attribute name
-                     */
-                    @Override
-                    public String getName() { return "var"; }
-                    /**
-                     * Returns a description of this XML attribute's purpose.
-                     *
-                     * @return human-readable attribute description
-                     */
-                    @Override
-                    public String getDescription() { return "Variable name to define"; }
-                    /**
-                     * Returns the attribute value type.
-                     *
-                     * @return attribute type
-                     */
-                    @Override
-                    public PluginConfigurationSchema.AttributeType getType() { return PluginConfigurationSchema.AttributeType.STRING; }
-                    /**
-                     * Reports whether the attribute must be present on the element.
-                     *
-                     * @return {@code true} when required
-                     */
-                    @Override
-                    public boolean isRequired() { return true; }
-                    /**
-                     * Returns the maximum numeric constraint, if applicable.
-                     *
-                     * @return max value or {@code null} when not constrained
-                     */
-                    @Override
-                    public Number getMaxValue() { return null; }
-                    /**
-                     * Returns the minimum numeric constraint, if applicable.
-                     *
-                     * @return min value or {@code null} when not constrained
-                     */
-                    @Override
-                    public Number getMinValue() { return null; }
-                    /**
-                     * Returns enumerated allowed values when the attribute is restricted.
-                     *
-                     * @return allowed values or {@code null} when unrestricted
-                     */
-                    @Override
-                    public String[] getAllowedValues() { return null; }
-                    /**
-                     * Returns the default attribute value when omitted.
-                     *
-                     * @return default value or {@code null} when none
-                     */
-                    @Override
-                    public String getDefaultValue() { return null; }
-                    /**
-                     * Returns a validation pattern for string attributes, if any.
-                     *
-                     * @return pattern or {@code null} when not used
-                     */
-                    @Override
-                    public String getPattern() { return null; }
+                createAttributeDefinition("var", "Variable name using the current XML spelling"),
+                createAttributeDefinition("name", "Historical WebHarvest 1.0 variable name"),
+                createAttributeDefinition("value", "Optional variable value expression"),
+                createAttributeDefinition("default", "Fallback expression for an empty value"),
+                createAttributeDefinition("overwrite", "Historical var-def overwrite flag")
+            };
+        }
+
+        private PluginConfigurationSchema.AttributeDefinition createAttributeDefinition(
+                final String attributeName, final String description) {
+            return new PluginConfigurationSchema.AttributeDefinition() {
+                @Override
+                public String getName() {
+                    return attributeName;
+                }
+
+                @Override
+                public String getDescription() {
+                    return description;
+                }
+
+                @Override
+                public PluginConfigurationSchema.AttributeType getType() {
+                    return PluginConfigurationSchema.AttributeType.STRING;
+                }
+
+                @Override
+                public boolean isRequired() {
+                    return false;
+                }
+
+                @Override
+                public Number getMaxValue() {
+                    return null;
+                }
+
+                @Override
+                public Number getMinValue() {
+                    return null;
+                }
+
+                @Override
+                public String[] getAllowedValues() {
+                    return null;
+                }
+
+                @Override
+                public String getDefaultValue() {
+                    return null;
+                }
+
+                @Override
+                public String getPattern() {
+                    return null;
                 }
             };
         }
@@ -693,7 +683,7 @@ public class DefPlugin extends AbstractPlugin {
          */
         @Override
         public String[] getOptionalAttributes() {
-            return new String[]{"value"};
+            return new String[]{"var", "name", "value", "default", "overwrite"};
         }
 
         /**
@@ -703,7 +693,7 @@ public class DefPlugin extends AbstractPlugin {
          */
         @Override
         public String[] getRequiredAttributes() {
-            return new String[]{"var"};
+            return new String[0];
         }
         
         /**
