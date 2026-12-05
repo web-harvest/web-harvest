@@ -251,6 +251,10 @@ export interface VisualConnectionState {
     connectionId: string;
     fromNodeId: string;
     toNodeId: string;
+    /** Explicitly selected source output port, when the connection is manual. */
+    fromPortId?: string;
+    /** Explicitly selected target input port, when the connection is manual. */
+    toPortId?: string;
     type: ConnectionType;
     
     // Routing path (płynne linie)
