@@ -171,6 +171,47 @@ public class RuntimePluginFactoryTest {
     }
 
     @Test
+    public void preservesHistoricalVariableDefaultAndOverwriteSemantics() {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("variable-default-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(factory);
+        context.setLocalVar("kept", new org.webharvest.runtime.variables.NodeVariable("original"));
+
+        DefaultPluginConfiguration definition = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        definition.setProperty("name", "kept");
+        definition.setProperty("value", "replacement");
+        definition.setProperty("overwrite", "false");
+
+        DefaultPluginConfiguration defaultedDefinition = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        defaultedDefinition.setProperty("var", "defined-with-default");
+        defaultedDefinition.setProperty("value", "${missing}");
+        defaultedDefinition.setProperty("default", "fallback");
+
+        DefaultPluginConfiguration defaultedAssignment = new DefaultPluginConfiguration(
+            "set", "http://web-harvest.sourceforge.net/schema/2.0/core", "set");
+        defaultedAssignment.setProperty("var", "kept");
+        defaultedAssignment.setProperty("value", "${missing}");
+        defaultedAssignment.setProperty("default", "fallback");
+
+        try {
+            assertEquals(factory.create("var-def", definition).execute(context).toString(), "original");
+            assertEquals(context.getVar("kept").toString(), "original");
+            assertEquals(factory.create("def", defaultedDefinition).execute(context).toString(), "fallback");
+            assertEquals(context.getVar("defined-with-default").toString(), "fallback");
+            assertEquals(factory.create("set", defaultedAssignment).execute(context).toString(), "fallback");
+            assertEquals(context.getVar("kept").toString(), "fallback");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Historical variable default/overwrite execution was interrupted", interrupted);
+        }
+    }
+
+    @Test
     public void rejectsUnmappedElementNamesDeterministically() {
         ImmutablePluginDispatchGeneration generation =
             ImmutablePluginDispatchGeneration.builder()
