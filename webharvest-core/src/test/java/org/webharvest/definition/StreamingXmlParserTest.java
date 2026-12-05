@@ -267,14 +267,34 @@ public class StreamingXmlParserTest {
         assertEquals(tree.getChildCount(), 5);
         assertEquals(tree.getChildren().get(0).getPluginElementName(), "var-def");
         assertEquals(tree.getChildren().get(0).getConfiguration().getProperty("name"), "legacy");
+        assertEquals(tree.getChildren().get(0).getConfiguration().getProperty("var"), "legacy");
         assertEquals(tree.getChildren().get(1).getPluginElementName(), "var");
         assertEquals(tree.getChildren().get(1).getConfiguration().getProperty("name"), "legacy");
+        assertEquals(tree.getChildren().get(1).getConfiguration().getProperty("var"), "legacy");
         assertEquals(tree.getChildren().get(2).getPluginElementName(), "var-def");
         assertEquals(tree.getChildren().get(2).getConfiguration().getProperty("var"), "modern");
         assertEquals(tree.getChildren().get(3).getPluginElementName(), "var");
         assertEquals(tree.getChildren().get(3).getConfiguration().getProperty("var"), "modern");
         assertEquals(tree.getChildren().get(4).getPluginElementName(), "set");
         assertEquals(tree.getChildren().get(4).getConfiguration().getProperty("var"), "modern");
+    }
+
+    /**
+     * Rejects ambiguous 1.0 variable-name aliases instead of silently choosing one.
+     */
+    @Test(groups = {"unit", "v3", "parser", "xml-compatibility"})
+    public void testRejectsConflictingHistoricalVariableNameAttributes() throws Exception {
+        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">"
+            + "<var name=\"legacy\" var=\"current\"/>"
+            + "</config>";
+
+        try {
+            parser.parseToTree(new BufferConfigSource(xml));
+            fail("Conflicting historical name and canonical var attributes must be rejected");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getCause() instanceof org.xml.sax.SAXException);
+            assertTrue(expected.getCause().getMessage().contains("Conflicting name and var attributes"));
+        }
     }
 
 }

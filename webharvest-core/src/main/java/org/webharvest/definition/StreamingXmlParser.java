@@ -84,9 +84,9 @@ import java.util.Stack;
  * <h3>How It Works</h3>
  * <pre>{@code
  * // XML:
- * <config>
- *     <http url="http://example.com" method="GET"/>
- * </config>
+ * &lt;config&gt;
+ *     &lt;http url="http://example.com" method="GET"/&gt;
+ * &lt;/config&gt;
  * 
  * // OLD way creates:
  * XmlNode("http") → HttpDef → HttpPlugin
@@ -364,7 +364,7 @@ public class StreamingXmlParser implements ConfigParser {
             }
             
             // Extract attributes into map
-            Map<String, String> attributesMap = extractAttributes(attributes, namespace);
+            Map<String, String> attributesMap = extractAttributes(attributes, namespace, localName);
             
             // Create plugin configuration directly!
             String configId = generateConfigId(localName);
@@ -454,9 +454,16 @@ public class StreamingXmlParser implements ConfigParser {
         }
 
         /**
-         * Extracts XML attributes into a map.
+         * Extracts XML attributes and adapts the 1.0 variable-name spelling.
+         *
+         * @param attributes SAX attributes
+         * @param namespace normalized element namespace
+         * @param elementName local XML element name
+         * @return extracted attributes, including the canonical {@code var} name when applicable
+         * @throws SAXException when legacy and canonical variable names conflict
          */
-        private Map<String, String> extractAttributes(Attributes attributes, String namespace) {
+        private Map<String, String> extractAttributes(Attributes attributes, String namespace,
+                                                      String elementName) throws SAXException {
             Map<String, String> map = new HashMap<>();
             
             for (int i = 0; i < attributes.getLength(); i++) {
@@ -468,6 +475,22 @@ public class StreamingXmlParser implements ConfigParser {
                 }
             }
             
+            if (CORE_NAMESPACE_10.equals(namespace)
+                    && ("var-def".equals(elementName) || "var".equals(elementName))) {
+                String legacyName = map.get("name");
+                String canonicalName = map.get("var");
+                if (legacyName != null && canonicalName != null
+                        && !legacyName.trim().isEmpty() && !canonicalName.trim().isEmpty()
+                        && !legacyName.equals(canonicalName)) {
+                    throw new SAXException("Conflicting name and var attributes on legacy <"
+                        + elementName + "> element");
+                }
+                if (legacyName != null && !legacyName.trim().isEmpty()
+                        && (canonicalName == null || canonicalName.trim().isEmpty())) {
+                    map.put("var", legacyName);
+                }
+            }
+
             return map;
         }
 
