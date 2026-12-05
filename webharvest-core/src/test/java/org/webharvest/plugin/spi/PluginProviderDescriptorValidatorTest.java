@@ -55,6 +55,32 @@ public class PluginProviderDescriptorValidatorTest {
         assertEquals(forward.issues(), reverse.issues());
     }
 
+    @Test
+    public void reportsEveryXmlCollisionIndependentOfThreeWayInputOrder() {
+        var first = descriptor("provider.one", component("one", "shared", List.of()));
+        var second = descriptor("provider.two", component("two", "shared", List.of()));
+        var third = descriptor("provider.three", component("three", "shared", List.of()));
+
+        var forward = PluginProviderDescriptorValidator.validate(List.of(first, second, third));
+        var reverse = PluginProviderDescriptorValidator.validate(List.of(third, second, first));
+
+        assertEquals(forward.issues(), reverse.issues());
+        assertEquals(forward.issues().stream()
+                .filter(issue -> issue.code().equals("XML_NAME_COLLISION")).count(), 3L);
+    }
+
+    @Test
+    public void validatesDependenciesFromEveryDuplicatePluginDeclaration() {
+        var first = descriptor("provider.one", component("duplicate", "first", List.of()));
+        var second = descriptor("provider.two", component("duplicate", "second", List.of("missing")));
+
+        var forward = PluginProviderDescriptorValidator.validate(List.of(first, second));
+        var reverse = PluginProviderDescriptorValidator.validate(List.of(second, first));
+
+        assertEquals(forward.issues(), reverse.issues());
+        assertTrue(forward.issues().stream().anyMatch(issue -> issue.code().equals("MISSING_DEPENDENCY")));
+    }
+
     private static PluginProviderDescriptor descriptor(
             String providerId, PluginProviderDescriptor.Component component) {
         return new PluginProviderDescriptor(providerId, "1.0.0", "1", "1",
