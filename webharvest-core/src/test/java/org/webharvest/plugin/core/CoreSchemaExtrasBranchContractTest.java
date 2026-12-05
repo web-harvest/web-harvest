@@ -81,8 +81,8 @@ public class CoreSchemaExtrasBranchContractTest {
         new LogPlugin().getConfigurationSchema().validate(mock(PluginConfiguration.class));
 
         PluginConfigurationSchema defSchema = new DefPlugin().getConfigurationSchema();
-        assertEquals(defSchema.getRequiredAttributes(), new String[]{"var"});
-        assertEquals(defSchema.getOptionalAttributes(), new String[]{"value"});
+        assertEquals(defSchema.getRequiredAttributes(), new String[0]);
+        assertEquals(defSchema.getOptionalAttributes(), new String[]{"var", "name", "value", "default", "overwrite"});
 
         PluginConfiguration ok = mock(PluginConfiguration.class);
         when(ok.getProperty("var")).thenReturn("x");
