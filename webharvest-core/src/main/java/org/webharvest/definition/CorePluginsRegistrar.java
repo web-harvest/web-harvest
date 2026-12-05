@@ -58,7 +58,7 @@ import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
  * Manually registers core plugins as one immutable dispatch generation.
  *
  * <p>v2.2.x ULTRA-LEAN architecture: replaces CorePluginsPostProcessor. Bootstrap
- * builds the complete 46-entry mapping set, then publishes it atomically so
+ * builds the complete 48-entry mapping set, then publishes it atomically so
  * concurrent readers never observe a partially registered core set.</p>
  *
  * @author Robert Bala
@@ -73,7 +73,7 @@ public class CorePluginsRegistrar {
     }
 
     /**
-     * Builds the approved 46-entry core XML dispatch mapping set without publishing it.
+     * Builds the approved 48-entry core XML dispatch mapping set without publishing it.
      *
      * <p>Callers that own a runtime instance should finish the builder with
      * {@link ImmutablePluginDispatchGeneration.Builder#buildForRuntime(String)} so the
@@ -116,6 +116,9 @@ public class CorePluginsRegistrar {
             .put("list", ListPlugin.class)
             .put("log", LogPlugin.class)
             .put("value-of", ValueOfPlugin.class)
+            // Historical variable vocabulary: var is a strict read, var-def a definition.
+            .put("var", GetVarPlugin.class)
+            .put("var-def", DefPlugin.class)
             .put("xml", XMLPlugin.class)
             // Legacy XML compatibility: keep <set-var> available alongside <def>
             .put("set-var", SetVarPlugin.class)
@@ -149,7 +152,7 @@ public class CorePluginsRegistrar {
 
         CorePluginRegistry.getInstance().publish(generation);
 
-        LOG.info("Registered 46 core plugins (including historical body wrappers and legacy "
+        LOG.info("Registered 48 core plugins (including historical body wrappers and legacy "
                 + "set-var compatibility alias) as generation {}", generation.getGenerationId());
         initialized = true;
     }
