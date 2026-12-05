@@ -11,6 +11,7 @@ import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
 import org.webharvest.runtime.templaters.BaseTemplater;
+import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
@@ -69,6 +70,25 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         execute(configuration, context);
     }
 
+    /**
+     * An empty resolved variable value falls back to the configured default.
+     *
+     * @throws Exception when plugin initialization or execution fails
+     */
+    @Test
+    public void emptyResolvedValueUsesDefault() throws Exception {
+        ScraperContext context = context();
+        context.setLocalVar("empty", EmptyVariable.INSTANCE);
+        context.setLocalVar("fallback", new NodeVariable("fallback-value"));
+        DefaultPluginConfiguration configuration = configuration("x");
+        configuration.setProperty("value", "${empty}");
+        configuration.setProperty("default", "${fallback}");
+
+        Variable result = execute(configuration, context);
+
+        assertEquals(result.toString(), "fallback-value");
+        assertEquals(context.getVar("x").toString(), "fallback-value");
+    }
     /**
      * Default-only syntax preserves a previously defined non-empty variable.
      *
