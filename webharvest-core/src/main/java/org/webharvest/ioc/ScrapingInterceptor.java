@@ -75,18 +75,6 @@ public final class ScrapingInterceptor implements MethodInterceptor {
     private final Provider<Injector> injectorProvider;
 
     /**
-     * Legacy constructor retained for callers that instantiate the interceptor
-     * outside a Guice module. Runtime modules should pass their owning injector
-     * provider explicitly.
-     *
-     * @deprecated use {@link #ScrapingInterceptor(Provider)}
-     */
-    @Deprecated
-    public ScrapingInterceptor() {
-        this(InjectorHelper::getInjector);
-    }
-
-    /**
      * Creates an interceptor bound to the Guice injector that owns its binding.
      *
      * @param injectorProvider provider for the owning injector
