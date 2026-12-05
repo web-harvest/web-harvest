@@ -24,7 +24,7 @@ import org.webharvest.definition.ConfigFactory;
 import org.webharvest.definition.ConfigSourceFactory;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.plugin.AbstractPlugin;
-import org.webharvest.plugin.DefaultPluginBodyExecutor;
+import org.webharvest.runtime.Scraper;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -277,8 +277,15 @@ public class IncludePluginTest {
     }
 
     private Variable execute(Config config) throws InterruptedException {
-        return new DefaultPluginBodyExecutor(null, () -> injector).executeChildren(
-                config.getConfigurationTree().getConfiguration().getChildren(), context);
+        try {
+            injector.getInstance(Scraper.class).execute(context);
+        } catch (RuntimeException failure) {
+            if (failure.getCause() instanceof InterruptedException) {
+                throw (InterruptedException) failure.getCause();
+            }
+            throw failure;
+        }
+        return context.getVar("configResult");
     }
 
     private void write(String name, String xml) throws IOException {
