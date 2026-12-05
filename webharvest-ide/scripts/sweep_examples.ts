@@ -164,7 +164,7 @@ async function sweepExample(file: string): Promise<SweepResult> {
     });
     // Match VisualDesigner.generateXML(): it always emits the core default namespace.
     // The sweep must compare the same document shape as the actual IDE export.
-    const rebuilt = `<?xml version="1.0" encoding="UTF-8"?>\\n<config xmlns="http://org.webharvest/schema/2.1/core">\\n${regeneratedBody}\\n</config>`;
+    const rebuilt = `<?xml version="1.0" encoding="UTF-8"?>\n<config xmlns="http://org.webharvest/schema/2.1/core">\n${regeneratedBody}\n</config>`;
 
     const comparableOriginal = stripVisualDesignerMetadata(trimLeadingNoise(original));
     const comparableRebuilt = stripVisualDesignerMetadata(trimLeadingNoise(rebuilt));
