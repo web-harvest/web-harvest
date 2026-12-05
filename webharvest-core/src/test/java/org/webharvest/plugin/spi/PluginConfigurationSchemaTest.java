@@ -33,7 +33,7 @@ public class PluginConfigurationSchemaTest {
         assertEquals(schema.properties().get(2).allowedSources(),
                 Set.of(PluginConfigurationSchema.ValueSource.RUNTIME_VARIABLE_REFERENCE));
         assertEquals(schema.properties().get(3).allowedSources(),
-                Set.of(PluginConfigurationSchema.ValueSource.GLOBAL_PARAMETER_REFERENCE));
+                Set.of(PluginConfigurationSchema.ValueSource.VERSIONED_GLOBAL_PARAMETER_REFERENCE));
     }
 
     @Test
