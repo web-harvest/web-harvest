@@ -287,6 +287,11 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         assertEquals(context.getVar("x").toString(), "replacement");
     }
 
+    /**
+     * Creates a script-capable context for template fallback tests.
+     *
+     * @return configured execution context
+     */
     private ScraperContext context() {
         ScraperContext context = new ScraperContext();
         context.setConfig(mock(Config.class));
@@ -294,10 +299,23 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         return context;
     }
 
+    /**
+     * Creates a canonical definition configuration.
+     *
+     * @param variableName variable to define
+     * @return definition configuration
+     */
     private DefaultPluginConfiguration configuration(String variableName) {
         return configuration(variableName, "def");
     }
 
+    /**
+     * Creates a definition configuration using the requested XML element name.
+     *
+     * @param variableName variable to define
+     * @param elementName XML element name
+     * @return definition configuration
+     */
     private DefaultPluginConfiguration configuration(String variableName, String elementName) {
         DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
             "variable-definition", "http://org.webharvest/schema/2.1/core", elementName);
@@ -305,6 +323,14 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         return configuration;
     }
 
+    /**
+     * Initializes and executes a definition plugin.
+     *
+     * @param configuration plugin configuration
+     * @param context execution context
+     * @return execution result
+     * @throws Exception when plugin initialization or execution fails
+     */
     private Variable execute(DefaultPluginConfiguration configuration, ScraperContext context)
             throws Exception {
         DefPlugin plugin = new DefPlugin();
