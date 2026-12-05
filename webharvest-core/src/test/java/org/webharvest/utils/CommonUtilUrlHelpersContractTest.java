@@ -1,7 +1,6 @@
 package org.webharvest.utils;
 
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 import org.testng.annotations.Test;
 import org.webharvest.exception.VariableException;
@@ -86,9 +85,8 @@ public class CommonUtilUrlHelpersContractTest {
                 "https://example.com/search?value=%ZZ");
     }
 
-    @Test
+    @Test(expectedExceptions = VariableException.class)
     public void encodeUrlRejectsUnsupportedCharsetWhenAQueryValueNeedsEncoding() {
-        assertThrows(VariableException.class,
-                () -> CommonUtil.encodeUrl("https://example.com/search?value=one", "NOT_A_REAL_CHARSET"));
+        CommonUtil.encodeUrl("https://example.com/search?value=one", "NOT_A_REAL_CHARSET");
     }
 }
