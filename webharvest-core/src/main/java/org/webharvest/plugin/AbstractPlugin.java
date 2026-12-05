@@ -84,7 +84,7 @@ public abstract class AbstractPlugin implements Plugin {
      * @param context active execution context
      * @return executor that preserves this plugin's runtime composition for nested children
      */
-    protected final PluginBodyExecutor createBodyExecutor(DynamicScopeContext context) {
+    protected final DefaultPluginBodyExecutor createBodyExecutor(DynamicScopeContext context) {
         return DefaultPluginBodyExecutor.forContext(context, injectorProvider);
     }
 
