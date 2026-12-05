@@ -457,7 +457,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     /**
      * Creates and initializes a child plugin using the runtime-owned factory when
-     * available, otherwise the legacy global registry and injector path.
+     * available, otherwise the legacy global registry and reflective construction path.
      *
      * @param childConfig child plugin configuration
      * @return initialized plugin
