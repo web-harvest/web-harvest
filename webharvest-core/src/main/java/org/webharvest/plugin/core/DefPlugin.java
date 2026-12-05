@@ -842,7 +842,7 @@ public class DefPlugin extends AbstractPlugin {
      */
     private boolean isOverwriteEnabled(PluginConfiguration configuration, DynamicScopeContext context) {
         String overwriteExpression = configuration.getProperty("overwrite");
-        if (overwriteExpression == null || overwriteExpression.trim().isEmpty()) {
+        if (overwriteExpression == null || overwriteExpression.isEmpty()) {
             return true;
         }
         String evaluated = BaseTemplater.evaluateToString(overwriteExpression, context.getScriptingLanguage(), context);
