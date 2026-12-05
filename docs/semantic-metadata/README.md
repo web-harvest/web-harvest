@@ -40,7 +40,7 @@ The metadata API exposes two independent version fields:
 | Fallback `schemaVersion` | The same `PluginMetadataCatalog.getSchemaVersion()` value | A failure to project catalog descriptors falls back to the legacy plugin registry, but does not change the schema contract. |
 | Maven reactor version | `2.3.1` | Product build version; it is not proof of publication. |
 
-The IDE JAR manifest is populated by the Maven JAR plugin's implementation entries. The metadata and version endpoints therefore report the packaged product version (currently `2.3.1`) while keeping schema compatibility at `2.3.0`.
+The IDE Shade manifest transformer explicitly writes `Implementation-Version` from `${project.version}` so the value survives creation of the final shaded IDE JAR. The metadata and version endpoints therefore report the packaged product version (currently `2.3.1`) while keeping schema compatibility at `2.3.0`.
 
 ## API endpoints
 
