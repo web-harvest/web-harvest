@@ -177,7 +177,7 @@ public class ExecutionServletStatusTest {
             assertEquals(getJson(httpClient, "/api/execute/" + executionId + "/status")
                 .get("status").getAsString(), "STOPPED");
         } finally {
-            if (executionId != null) {
+            if (executionId != null && stopped.getCount() > 0) {
                 post(httpClient, "/api/execute/" + executionId + "/stop");
             }
             if (wsClient.isStarted()) {
