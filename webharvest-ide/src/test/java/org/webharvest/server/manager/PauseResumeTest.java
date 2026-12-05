@@ -28,7 +28,8 @@ import static org.testng.Assert.*;
  *   <li>POST /api/execution/{id}/pause pauses running execution</li>
  *   <li>POST /api/execution/{id}/resume resumes paused execution</li>
  *   <li>POST /api/execution/{id}/stop stops execution completely</li>
- *   <li>WebSocket sends PAUSED/RESUMED status updates</li>
+ *   <li>WebSocket reports PAUSE_REQUESTED, then PAUSED only after checkpoint acknowledgement</li>
+ *   <li>Resume reports RUNNING and continues from the next plugin boundary</li>
  *   <li>Execution state preserved during pause (variables, context)</li>
  *   <li>Resume continues from exact point where paused</li>
  * </ul>
