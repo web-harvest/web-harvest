@@ -54,7 +54,6 @@ import org.webharvest.plugin.core.XmlToJsonPlugin;
 import org.webharvest.plugin.core.XPathPlugin;
 import org.webharvest.plugin.core.XsltPlugin;
 import org.webharvest.plugin.core.ValueOfPlugin;
-import org.webharvest.plugin.core.VarPlugin;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
@@ -105,7 +104,7 @@ public class CorePluginsRegistrarContractTest {
         mappings.put("constant", ConstantPlugin.class);
         mappings.put("def", DefPlugin.class);
         mappings.put("var-def", DefPlugin.class);
-        mappings.put("var", VarPlugin.class);
+        mappings.put("var", GetVarPlugin.class);
         mappings.put("set", SetVarPlugin.class);
         mappings.put("else", ElsePlugin.class);
         mappings.put("empty", EmptyPlugin.class);
