@@ -29,18 +29,18 @@ The active scanner packages are Core, FTP, Mail, Database, ZIP and WebBrowser. O
 
 There is no active `plugin-semantics.json` override catalog or static plugin inventory used to build the current descriptors. The old curated inventory is preserved as a historical snapshot (see below).
 
-## Version fields — decision still open
+## Version fields
 
-The current implementation exposes distinct values that must not be treated as interchangeable:
+The metadata API exposes two independent version fields:
 
-| Field | Current source value | Meaning/status |
+| Field | Value/source | Contract |
 | --- | --- | --- |
-| Metadata `schemaVersion` | `2.3.0` on the normal catalog path | Returned by `PluginMetadataCatalog.getSchemaVersion()`; asserted by `PluginMetadataCatalogTest` |
-| Metadata API `version` | `2.2.0` | Hardcoded in both metadata and version endpoint responses; intended contract is unresolved in [Issue #296](https://github.com/web-harvest/web-harvest/issues/296) |
-| Fallback `schemaVersion` | `2.2.0` | Used by the servlet when catalog loading fails |
-| Maven reactor version | `2.3.1` | Build/project version; not proof of publication |
+| Metadata API `version` | Product release version from the packaged IDE JAR manifest (`Implementation-Version`) | Identifies the WebHarvest product build. It follows the Maven project version; development classpaths without a manifest value report `development`. |
+| Metadata `schemaVersion` | `2.3.0` from `PluginMetadataCatalog.getSchemaVersion()` | Identifies the metadata response schema contract and changes only for schema compatibility changes, not for every product patch release. |
+| Fallback `schemaVersion` | The same `PluginMetadataCatalog.getSchemaVersion()` value | A failure to project catalog descriptors falls back to the legacy plugin registry, but does not change the schema contract. |
+| Maven reactor version | `2.3.1` | Product build version; it is not proof of publication. |
 
-Do not infer a product/API version contract from these values. Issue #296 owns the decision and endpoint-level tests. This page intentionally does not choose between a Maven-derived product version, a retained legacy API version, or deprecation of the field.
+The IDE JAR manifest is populated by the Maven JAR plugin's implementation entries. The metadata and version endpoints therefore report the packaged product version (currently `2.3.1`) while keeping schema compatibility at `2.3.0`.
 
 ## API endpoints
 
