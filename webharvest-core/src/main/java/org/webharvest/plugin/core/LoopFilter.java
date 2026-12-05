@@ -40,6 +40,11 @@ final class LoopFilter {
      * @return filtered items with their original source positions
      * @throws InterruptedException when the current thread is interrupted
      */
+    /**
+     * Validates the filter grammar and compiles XPath predicates before source execution.
+     *
+     * @param configuredFilter configured filter attribute, or blank for no filtering
+     */
     static void validate(String configuredFilter) {
         String filter = configuredFilter == null ? "" : configuredFilter.trim();
         if (filter.isEmpty() || UNIQUE.equals(filter)) {
@@ -55,6 +60,14 @@ final class LoopFilter {
         compileXPath(predicate, new Configuration());
     }
 
+    /**
+     * Applies the validated filter without changing source order or source positions.
+     *
+     * @param configuredFilter configured filter attribute, or blank for no filtering
+     * @param sourceItems source items resolved by LoopInputSourceResolver
+     * @return retained items with their original source indexes
+     * @throws InterruptedException when XPath filtering is interrupted
+     */
     static List<FilteredItem> apply(String configuredFilter, List<Variable> sourceItems)
             throws InterruptedException {
         validate(configuredFilter);
