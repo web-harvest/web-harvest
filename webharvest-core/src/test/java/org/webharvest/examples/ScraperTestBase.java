@@ -15,6 +15,7 @@ import org.webharvest.ioc.ScraperModule;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 
 import java.io.File;
@@ -70,8 +71,13 @@ public abstract class ScraperTestBase {
         Config config = configFactory.create(configSource);
         config.reload(); // CRITICAL!
         
-        // Create execution context
-        DynamicScopeContext context = new ScraperContext();
+        // Create an execution context bound to this test runtime's factory.
+        DynamicScopeContext context = new ScraperContext() {
+            @Override
+            public ScriptEngineFactory getScriptEngineFactory() {
+                return injector.getInstance(ScriptEngineFactory.class);
+            }
+        };
         context.setConfig(config);
         
         // Create session

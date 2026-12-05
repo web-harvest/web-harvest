@@ -23,13 +23,13 @@ public class BaseTemplaterExtendedTest {
 
     @BeforeMethod
     public void setUp() {
-        context = new ScraperContext();
-        // BaseTemplater requires scripting language to be set
+        context = new ScraperContext() {
+            @Override
+            public ScriptEngineFactory getScriptEngineFactory() {
+                return new JSRScriptEngineFactory();
+            }
+        };
         context.setScriptingLanguage(ScriptingLanguage.GROOVY);
-        
-        // Always initialize scriptEngineFactory with JSRScriptEngineFactory
-        // This ensures it works even if other tests have overridden it
-        BaseTemplater.scriptEngineFactory = new JSRScriptEngineFactory();
     }
 
     @Test

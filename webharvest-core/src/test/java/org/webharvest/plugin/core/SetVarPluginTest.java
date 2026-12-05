@@ -54,18 +54,9 @@ public class SetVarPluginTest {
     public void setUp() throws PluginException {
         MockitoAnnotations.openMocks(this);
         
-        // v2.2.x CRITICAL: Initialize BaseTemplater.scriptEngineFactory via Guice
-        // AND create real ScraperContext for interpolation tests
-        com.google.inject.Injector injector;
-        if (org.webharvest.runtime.templaters.BaseTemplater.scriptEngineFactory == null) {
-            injector = com.google.inject.Guice.createInjector(
-                new org.webharvest.ioc.ScraperModule("."));
-            // Static injection happens in ScraperModule.configure()
-        } else {
-            // BaseTemplater already initialized, but we still need injector for context
-            injector = com.google.inject.Guice.createInjector(
-                new org.webharvest.ioc.ScraperModule("."));
-        }
+        // Create a real context with its runtime-owned script factory for interpolation tests.
+        com.google.inject.Injector injector = com.google.inject.Guice.createInjector(
+            new org.webharvest.ioc.ScraperModule("."));
         
         // v2.2.x: Create REAL ScraperContext for EVERY test
         // Mock context doesn't work with JSRScriptEngineAdapter.copyVariables()
@@ -264,7 +255,7 @@ public class SetVarPluginTest {
         
         // THIS TEST SHOULD FAIL NOW - showing the problem
         // In integration tests with BaseTemplater, this will work
-        // In unit tests without BaseTemplater.scriptEngineFactory, it won't interpolate
+        // In unit tests without context-owned script factory, it won't interpolate
         // We accept both outcomes (with/without interpolation) depending on test setup
     }
 

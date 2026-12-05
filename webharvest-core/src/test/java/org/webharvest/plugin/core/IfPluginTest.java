@@ -45,7 +45,9 @@ import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
+import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -868,7 +870,12 @@ public class IfPluginTest {
 
     @Test
     public void testNaNIsFalsyAndInfinitiesRemainTruthyWithGroovy() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = new ScraperContext() {
+            @Override
+            public ScriptEngineFactory getScriptEngineFactory() {
+                return new JSRScriptEngineFactory();
+            }
+        };
         context.setScriptingLanguage(ScriptingLanguage.GROOVY);
 
         assertFalse(createIfPlugin("${Double.NaN}").matchesCondition(context));

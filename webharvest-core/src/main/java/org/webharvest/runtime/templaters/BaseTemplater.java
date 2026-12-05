@@ -51,8 +51,6 @@ import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.CommonUtil;
 
-import com.google.inject.Inject;
-
 /**
  * Simple templater - replaces ${expression} sequences in string with evaluated expressions.
  * Specified script engine is used for evaluation.
@@ -60,17 +58,6 @@ import com.google.inject.Inject;
 public class BaseTemplater {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BaseTemplater.class);
-
-    /**
-     * Legacy fallback for DynamicScopeContext implementations that do not expose
-     * a runtime-owned ScriptEngineFactory. Internal ScraperContext instances use
-     * their own injected factory and never select an engine through this field.
-     *
-     * @deprecated Prefer the ScriptEngineFactory bound to the supplied context.
-     */
-    @Deprecated
-    @Inject
-    public static ScriptEngineFactory scriptEngineFactory;
 
     /** Opening delimiter used to identify an expression in a template. */
     public static String VAR_START = "${";
@@ -124,9 +111,6 @@ public class BaseTemplater {
 
     private static ScriptEngineFactory resolveScriptEngineFactory(final DynamicScopeContext context) {
         ScriptEngineFactory factory = context.getScriptEngineFactory();
-        if (factory == null) {
-            factory = scriptEngineFactory;
-        }
         if (factory == null) {
             throw new IllegalStateException("No ScriptEngineFactory is available for this context");
         }

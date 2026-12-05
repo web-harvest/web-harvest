@@ -871,7 +871,7 @@ public class TextPlugin extends AbstractPlugin {
             
             // v2.2.x FIX: Apply template interpolation to resolve ${variable} expressions
             if (textContent != null && !textContent.isEmpty() && textContent.contains("${")) {
-                if (BaseTemplater.scriptEngineFactory != null) {
+                if (context.getScriptEngineFactory() != null) {
                     LOGGER.debug("TextPlugin: Applying template interpolation");
                     Variable interpolated = BaseTemplater.evaluateToVariable(textContent, 
                                                                              context.getScriptingLanguage(), 

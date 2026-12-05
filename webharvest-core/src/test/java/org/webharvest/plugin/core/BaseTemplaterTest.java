@@ -1,6 +1,5 @@
 package org.webharvest.plugin.core;
 
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 // REMOVED in v2.2.x - old architecture classes no longer exist
 // import org.webharvest.UnitilsTestNGExtension;
@@ -54,10 +53,19 @@ public class BaseTemplaterTest {
         };
     }
 
+    private ScraperContext newContext() {
+        return new ScraperContext() {
+            @Override
+            public ScriptEngineFactory getScriptEngineFactory() {
+                return BaseTemplaterTest.this.getScriptEngineFactory();
+            }
+        };
+    }
+
     @Test
     public void testBaseTemplaterWithVariables() throws Exception {
         // Create a simple test context with variables
-        DynamicScopeContext context = new ScraperContext();
+        DynamicScopeContext context = newContext();
         
         context.setLocalVar("testVar", new NodeVariable("Hello World"));
         context.setLocalVar("number", new NodeVariable("42"));
@@ -82,7 +90,7 @@ public class BaseTemplaterTest {
     @Test
     public void testBaseTemplaterWithoutVariables() throws Exception {
         // Create a simple test context
-        DynamicScopeContext context = new ScraperContext();
+        DynamicScopeContext context = newContext();
         
         // Test text without variables
         String template = "Simple text without variables";
@@ -101,7 +109,7 @@ public class BaseTemplaterTest {
     @Test
     public void testBaseTemplaterWithMixedContent() throws Exception {
         // Create a simple test context with variables
-        DynamicScopeContext context = new ScraperContext();
+        DynamicScopeContext context = newContext();
         context.setLocalVar("name", new NodeVariable("John"));
         context.setLocalVar("age", new NodeVariable("25"));
         

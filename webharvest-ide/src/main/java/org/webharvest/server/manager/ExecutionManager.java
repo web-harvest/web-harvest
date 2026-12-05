@@ -271,7 +271,7 @@ public class ExecutionManager {
             sendLog(job.getId(), "INFO", "Configuration loaded");
             
             // Create execution context
-            DynamicScopeContext context = new ScraperContext();
+            DynamicScopeContext context = injector.getInstance(ScraperContext.class);
             context.setConfig(config);
             
             // Create one EventBus shared by the session and a borrowed RuntimeEventPort
