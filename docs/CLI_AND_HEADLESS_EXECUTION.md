@@ -117,6 +117,7 @@ The read-only assessment in [Issue #327](https://github.com/web-harvest/web-harv
 - The Core facade exposes `Harvest.getHarvester(ConfigSource, callback)` and `Harvester.execute(callback)`. Core remains the primary integration boundary, although current runtime composition still uses Guice through `ScraperModule`; the container-neutral Core work remains separately tracked.
 - IDE is a separate application with an embedded Jetty server. The CLI has no direct Jetty Server dependency; Jetty client classes in its shaded artifact arrive through the HtmlUnit browser integration. Do not conflate these two uses.
 - The repository has no GitHub Releases and no root Dockerfile commit history. Current Git tags include historical `2.1.0rc1`, `2.2.0` and an archived `2.3.x` tag. The CLI module first appears in the imported repository history in September 2025.
+- A public Sonatype record exists for the legacy coordinate `net.sourceforge.web-harvest:webharvest-core:2.1.0-RC1` ([artifact record](https://central.sonatype.com/artifact/net.sourceforge.web-harvest/webharvest-core)). This proves historical Central publication of that Core artifact only; it does not establish publication of the current `org.webharvest` CLI artifact or identify current CLI consumers.
 - Historical SourceForge pages advertise downloadable CLI distributions and broader capabilities, but they are stale and are not evidence of a current supported distribution or active consumer. No named current external consumer was identified in this assessment.
 
 ### Decision and compatibility boundary
