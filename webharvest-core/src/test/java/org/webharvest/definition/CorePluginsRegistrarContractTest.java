@@ -54,6 +54,7 @@ import org.webharvest.plugin.core.XmlToJsonPlugin;
 import org.webharvest.plugin.core.XPathPlugin;
 import org.webharvest.plugin.core.XsltPlugin;
 import org.webharvest.plugin.core.ValueOfPlugin;
+import org.webharvest.plugin.core.VarPlugin;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
@@ -62,8 +63,8 @@ import static org.testng.Assert.assertTrue;
  * Exhaustive contract for the XML element names registered by the default Core runtime.
  *
  * <p>This intentionally verifies the executable registrar, not the separate metadata
- * scanner/catalog. The expected set includes the legacy {@code set-var} alias and historical
- * {@code body}/{@code then} wrappers.</p>
+ * scanner/catalog. The expected set includes historical variable aliases, the legacy {@code set-var} alias,
+ * and historical {@code body}/{@code then} wrappers.</p>
  */
 public class CorePluginsRegistrarContractTest {
 
@@ -83,7 +84,7 @@ public class CorePluginsRegistrarContractTest {
         Map<String, Class<? extends Plugin>> expected = expectedMappings();
         CorePluginRegistry registry = CorePluginRegistry.getInstance();
 
-        assertEquals(expected.size(), 46, "The reviewed Core XML mapping baseline contains 46 entries");
+        assertEquals(expected.size(), 49, "The reviewed Core XML mapping baseline contains 49 entries");
         Set<String> registeredNames = registry.getRegisteredElementNames();
         assertTrue(registeredNames.equals(expected.keySet()),
                 "The default registrar must register exactly the reviewed XML element names");
@@ -103,6 +104,9 @@ public class CorePluginsRegistrarContractTest {
         mappings.put("catch", CatchPlugin.class);
         mappings.put("constant", ConstantPlugin.class);
         mappings.put("def", DefPlugin.class);
+        mappings.put("var-def", DefPlugin.class);
+        mappings.put("var", VarPlugin.class);
+        mappings.put("set", SetVarPlugin.class);
         mappings.put("else", ElsePlugin.class);
         mappings.put("empty", EmptyPlugin.class);
         mappings.put("exit", ExitPlugin.class);
