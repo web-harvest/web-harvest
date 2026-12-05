@@ -23,6 +23,7 @@ import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.ConfigFactory;
 import org.webharvest.definition.ConfigSourceFactory;
 import org.webharvest.ioc.ScraperModule;
+import org.webharvest.ioc.ContextFactory;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.DefaultPluginBodyExecutor;
 import org.webharvest.plugin.PluginConfiguration;
@@ -52,7 +53,7 @@ public class IncludePluginTest {
         injector = Guice.createInjector(new ScraperModule(directory.toString()));
         configFactory = injector.getInstance(ConfigFactory.class);
         configSourceFactory = injector.getInstance(ConfigSourceFactory.class);
-        context = injector.getInstance(ScraperContext.class);
+        context = (ScraperContext) injector.getInstance(ContextFactory.class).create(null);
     }
 
     @Test
