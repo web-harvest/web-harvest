@@ -797,7 +797,7 @@ public class DefPlugin extends AbstractPlugin {
             LOGGER.info("DefPlugin.doExecute: Body content result: {}", value);
             
             // If no result from child processors, try XML node (text content).
-            if (isEmpty(value)) {
+            if (value == null || value instanceof EmptyVariable) {
                 LOGGER.info("DefPlugin.doExecute: No child processors result, trying XML node");
                 value = getBodyContentFromXmlNode(context);
                 LOGGER.info("DefPlugin.doExecute: XML node result: {}", value);
