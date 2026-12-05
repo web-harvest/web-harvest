@@ -19,7 +19,13 @@ function canonicalize(node: Node, isConfigRoot = false): CanonicalNode | null {
     if (node.nodeType === 3 || node.nodeType === 4) {
         const value = node.nodeValue ?? '';
         const parent = node.parentElement;
-        if (value.trim() === '' && parent && Array.from(parent.children).length > 0) {
+        const hasMeaningfulSiblingText = parent
+            ? Array.from(parent.childNodes).some(
+                sibling => (sibling.nodeType === 3 || sibling.nodeType === 4)
+                    && (sibling.nodeValue ?? '').trim() !== ''
+            )
+            : false;
+        if (value.trim() === '' && parent && Array.from(parent.children).length > 0 && !hasMeaningfulSiblingText) {
             return null;
         }
         return { kind: 'text', value };
