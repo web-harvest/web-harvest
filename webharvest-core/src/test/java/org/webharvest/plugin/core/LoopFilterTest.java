@@ -5,17 +5,15 @@ import net.sf.saxon.query.DynamicQueryContext;
 import net.sf.saxon.query.StaticQueryContext;
 import net.sf.saxon.query.XQueryExpression;
 import net.sf.saxon.trans.XPathException;
+import org.testng.annotations.Test;
 import org.webharvest.runtime.variables.ListVariable;
+import org.webharvest.runtime.variables.NodeVariable;
+import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.XmlUtil;
 
 import javax.xml.transform.stream.StreamSource;
 import java.io.StringReader;
 import java.util.ArrayList;
-
-import org.testng.annotations.Test;
-import org.webharvest.runtime.variables.NodeVariable;
-import org.webharvest.runtime.variables.Variable;
-
 import java.util.Arrays;
 import java.util.List;
 
@@ -101,6 +99,7 @@ public class LoopFilterTest {
         assertEquals(filtered.get(0).getSourceIndex(), 0);
         assertEquals(filtered.get(1).getSourceIndex(), 1);
     }
+
     @Test
     public void invalidFilterIsRejectedDuringConfigurationValidation() {
         try {
