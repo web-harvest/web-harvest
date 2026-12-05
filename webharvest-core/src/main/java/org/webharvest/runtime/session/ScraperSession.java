@@ -203,6 +203,16 @@ public interface ScraperSession {
         // Compatibility default for sessions without host execution control.
     }
 
+    /**
+     * Binds an optional host-owned execution controller before execution starts.
+     *
+     * <p>Legacy session implementations may keep the default behavior when no
+     * controller is supplied. Implementations that cannot support a non-null
+     * controller must reject it explicitly.</p>
+     *
+     * @param control host execution controller, or {@code null} to leave control unbound
+     * @throws UnsupportedOperationException when a non-null controller is not supported
+     */
     default void setExecutionControl(ExecutionControl control) {
         if (control != null) {
             throw new UnsupportedOperationException(
