@@ -52,7 +52,7 @@ final class LoopFilter {
         if (predicate.isEmpty()) {
             throw invalidFilter(configuredFilter, "XPath predicate must not be empty");
         }
-        compileXPath(predicate);
+        compileXPath(predicate, new Configuration());
     }
 
     static List<FilteredItem> apply(String configuredFilter, List<Variable> sourceItems)
@@ -132,8 +132,7 @@ final class LoopFilter {
         return Objects.equals(leftValue, rightValue);
     }
 
-    private static XQueryExpression compileXPath(String predicate) {
-        Configuration saxonConfiguration = new Configuration();
+    private static XQueryExpression compileXPath(String predicate, Configuration saxonConfiguration) {
         StaticQueryContext staticContext = new StaticQueryContext(saxonConfiguration);
         try {
             return staticContext.compileQuery(
@@ -148,7 +147,7 @@ final class LoopFilter {
             throws InterruptedException {
         List<FilteredItem> result = new ArrayList<>();
         Configuration saxonConfiguration = new Configuration();
-        XQueryExpression expression = compileXPath(predicate);
+        XQueryExpression expression = compileXPath(predicate, saxonConfiguration);
 
         for (int i = 0; i < sourceItems.size(); i++) {
             if (Thread.currentThread().isInterrupted()) {
