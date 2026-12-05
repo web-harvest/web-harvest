@@ -17,6 +17,7 @@ import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSessionImpl;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 
 import java.io.File;
 import java.util.UUID;
@@ -79,6 +80,7 @@ public abstract class ScraperTestBase {
             }
         };
         context.setConfig(config);
+        context.setPluginFactory(injector.getInstance(RuntimePluginFactory.class));
         
         // Create session
         String sessionId = UUID.randomUUID().toString();
