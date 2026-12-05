@@ -1,9 +1,11 @@
 package org.webharvest.plugin.spi;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Immutable, data-only declaration of a plugin component's initialization schema.
@@ -73,7 +75,7 @@ public record PluginConfigurationSchema(String schemaVersion, List<Property> pro
         /** Reference resolved from the current execution's runtime variables. */
         RUNTIME_VARIABLE_REFERENCE,
         /** Reference resolved from a versioned global parameter context. */
-        GLOBAL_PARAMETER_REFERENCE,
+        VERSIONED_GLOBAL_PARAMETER_REFERENCE,
         /** Opaque reference resolved by a host-supplied secret provider. */
         SECRET_REFERENCE
     }
@@ -98,12 +100,10 @@ public record PluginConfigurationSchema(String schemaVersion, List<Property> pro
         public Property {
             name = required(name, "name");
             valueType = Objects.requireNonNull(valueType, "valueType");
-            allowedSources = Set.copyOf(Objects.requireNonNull(allowedSources, "allowedSources"));
+            allowedSources = Collections.unmodifiableSet(
+                    new TreeSet<>(Objects.requireNonNull(allowedSources, "allowedSources")));
             if (allowedSources.isEmpty()) {
                 throw new IllegalArgumentException("allowedSources must not be empty");
-            }
-            if (allowedSources.contains(null)) {
-                throw new IllegalArgumentException("allowedSources must not contain null");
             }
             if (defaultValue != null && !allowedSources.contains(ValueSource.INITIALIZATION_VALUE)) {
                 throw new IllegalArgumentException(
