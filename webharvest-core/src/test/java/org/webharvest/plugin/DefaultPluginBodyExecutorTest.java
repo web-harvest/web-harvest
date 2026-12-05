@@ -40,6 +40,7 @@ public class DefaultPluginBodyExecutorTest {
     private DefaultPluginBodyExecutor executor;
     private DynamicScopeContext context;
     private CorePluginRegistry registry;
+    private Injector injector;
     
     @AfterMethod(alwaysRun = true)
     public void clearInterruptFlagAfterTest() {
@@ -48,13 +49,13 @@ public class DefaultPluginBodyExecutorTest {
 
     @BeforeMethod
     public void setUp() {
-        executor = new DefaultPluginBodyExecutor();
-        
-        // Initialize registry
-        // Use target/ as working directory - all generated files will go to target/
+        // Initialize the runtime before binding its provider into the body executor.
         String targetDir = "target";
         new java.io.File(targetDir).mkdirs();
-        Injector injector = Guice.createInjector(new ScraperModule(targetDir));
+        injector = Guice.createInjector(new ScraperModule(targetDir));
+        executor = new DefaultPluginBodyExecutor(null, () -> injector);
+
+        // Initialize registry
         // v2.2.x: DefinitionResolver removed
         // DefinitionResolver resolver = injector.getInstance(DefinitionResolver.class);
         
@@ -64,6 +65,13 @@ public class DefaultPluginBodyExecutorTest {
         context = injector.getInstance(org.webharvest.runtime.ScraperContext.class);
     }
     
+    @Test
+    public void noArgExecutorSupportsPlainJavaPluginConstruction() {
+        Plugin child = new DefaultPluginBodyExecutor().createChildPlugin(
+            new DefaultPluginConfiguration("child", "http://org.webharvest/schema/2.1/core", "empty"));
+        assertNotNull(child, "Plain-Java construction must not require static Guice injection");
+    }
+
     @Test
     public void testExecuteBody_withNullConfiguration() throws InterruptedException {
         Variable result = executor.executeBody(null, context);
