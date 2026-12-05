@@ -536,8 +536,8 @@ export class VisualSemanticModelManager {
                     to: conn.toNodeId,
                     type: conn.type,
                     id: connId,
-                    fromPortId: conn.anchors.from.connectionPointId || undefined,
-                    toPortId: conn.anchors.to.connectionPointId || undefined
+                    fromPortId: conn.fromPortId,
+                    toPortId: conn.toPortId
                 });
             }
             return;
@@ -545,8 +545,8 @@ export class VisualSemanticModelManager {
 
         // Manual connections retain their exact port IDs; legacy connections keep center-anchor behavior.
         const pendingData = this.pendingConnectionsData.get(connId);
-        const fromPortId = conn.anchors.from.connectionPointId || pendingData?.fromPortId;
-        const toPortId = conn.anchors.to.connectionPointId || pendingData?.toPortId;
+        const fromPortId = conn.fromPortId ?? pendingData?.fromPortId;
+        const toPortId = conn.toPortId ?? pendingData?.toPortId;
         const fromPoint = fromPortId !== undefined
             ? fromNode.connectionPoints.outputs.find(p => p.id === fromPortId && p.type === 'output')
             : fromNode.connectionPoints.outputs.find(p => p.id.includes('-center'));
@@ -570,8 +570,8 @@ export class VisualSemanticModelManager {
                     to: conn.toNodeId,
                     type: conn.type,
                     id: connId,
-                    fromPortId: conn.anchors.from.connectionPointId || undefined,
-                    toPortId: conn.anchors.to.connectionPointId || undefined
+                    fromPortId: conn.fromPortId,
+                    toPortId: conn.toPortId
                 });
             }
             return;
@@ -592,8 +592,8 @@ export class VisualSemanticModelManager {
                     to: conn.toNodeId,
                     type: conn.type,
                     id: connId,
-                    fromPortId: conn.anchors.from.connectionPointId || undefined,
-                    toPortId: conn.anchors.to.connectionPointId || undefined
+                    fromPortId: conn.fromPortId,
+                    toPortId: conn.toPortId
                 });
             }
             // Schedule a retry on next RAF so we try after layout
@@ -616,8 +616,8 @@ export class VisualSemanticModelManager {
                     to: conn.toNodeId,
                     type: conn.type,
                     id: connId,
-                    fromPortId: conn.anchors.from.connectionPointId || undefined,
-                    toPortId: conn.anchors.to.connectionPointId || undefined
+                    fromPortId: conn.fromPortId,
+                    toPortId: conn.toPortId
                 });
             }
             requestAnimationFrame(() => this._recalculateSingleConnection(connId));
@@ -2075,6 +2075,8 @@ export class VisualSemanticModelManager {
                 connectionId,
                 fromNodeId: conn.from,
                 toNodeId: conn.to,
+                fromPortId: conn.fromPortId,
+                toPortId: conn.toPortId,
                 type: (conn.type as 'sequential' | 'conditional' | 'error') || 'sequential',
                 path: {
                     points: path, // PEŁNA ścieżka z wszystkich punktów - model decyduje o każdym punkcie!
