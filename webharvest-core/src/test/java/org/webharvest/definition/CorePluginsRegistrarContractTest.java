@@ -83,7 +83,7 @@ public class CorePluginsRegistrarContractTest {
         Map<String, Class<? extends Plugin>> expected = expectedMappings();
         CorePluginRegistry registry = CorePluginRegistry.getInstance();
 
-        assertEquals(expected.size(), 46, "The reviewed Core XML mapping baseline contains 46 entries");
+        assertEquals(expected.size(), 48, "The reviewed Core XML mapping baseline contains 48 entries");
         Set<String> registeredNames = registry.getRegisteredElementNames();
         assertTrue(registeredNames.equals(expected.keySet()),
                 "The default registrar must register exactly the reviewed XML element names");
@@ -126,6 +126,8 @@ public class CorePluginsRegistrarContractTest {
         mappings.put("list", ListPlugin.class);
         mappings.put("log", LogPlugin.class);
         mappings.put("value-of", ValueOfPlugin.class);
+        mappings.put("var", GetVarPlugin.class);
+        mappings.put("var-def", DefPlugin.class);
         mappings.put("xml", XMLPlugin.class);
         mappings.put("set-var", SetVarPlugin.class);
         mappings.put("sleep", SleepPlugin.class);
