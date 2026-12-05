@@ -169,6 +169,25 @@ public class HistoricalVariableDefinitionCompatibilityTest {
     }
 
     /**
+     * An explicitly empty value attribute uses the default rather than preserving an existing binding.
+     *
+     * @throws Exception when plugin initialization or execution fails
+     */
+    @Test
+    public void explicitEmptyValueUsesDefaultEvenWhenVariableExists() throws Exception {
+        ScraperContext context = context();
+        context.setLocalVar("x", new NodeVariable("existing"));
+        context.setLocalVar("fallback", new NodeVariable("fallback-value"));
+        DefaultPluginConfiguration configuration = configuration("x");
+        configuration.setProperty("value", "");
+        configuration.setProperty("default", "${fallback}");
+
+        Variable result = execute(configuration, context);
+
+        assertEquals(result.toString(), "fallback-value");
+        assertEquals(context.getVar("x").toString(), "fallback-value");
+    }
+    /**
      * A non-empty body value takes precedence over the default expression.
      *
      * @throws Exception when plugin initialization or execution fails
