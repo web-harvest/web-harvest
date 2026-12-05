@@ -61,7 +61,7 @@ DEPENDENCY_NAMES = {
 
 
 def classify_paths(paths: list[str]) -> Plan:
-    normalized = sorted({p.replace("\\", "/").lstrip("./") for p in paths if p})
+    normalized = sorted({p.replace("\\", "/").removeprefix("./") for p in paths if p})
     if not normalized:
         return Plan("full-reactor", (), ("full-reactor", "static-analysis", "security"), "No changed paths were available; fail safe.")
 
