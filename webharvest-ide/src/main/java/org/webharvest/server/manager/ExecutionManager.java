@@ -622,7 +622,9 @@ public class ExecutionManager {
         }
         
         LOG.info("Pausing execution: {}", executionId);
-        job.pause();
+        if (!job.requestPause()) {
+            return false;
+        }
         sendLog(executionId, "WARN", "⏸ Pause requested; waiting for the next safe execution checkpoint");
         sendUpdate(executionId, "PAUSE_REQUESTED", "Pause requested", job.getProgress(), null);
         return true;
@@ -649,7 +651,9 @@ public class ExecutionManager {
         }
         
         LOG.info("Resuming execution: {}", executionId);
-        job.resume();
+        if (!job.requestResume()) {
+            return false;
+        }
         sendLog(executionId, "INFO", "▶ Execution resumed");
         sendUpdate(executionId, "RUNNING", "Execution resumed", job.getProgress(), null);
         return true;
