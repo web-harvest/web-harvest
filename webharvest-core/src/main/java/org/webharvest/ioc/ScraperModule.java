@@ -124,8 +124,6 @@ public final class ScraperModule extends AbstractModule {
         bindInterceptors();
         bindAdvancedFeatures();
         
-        // Static injections
-        requestStaticInjection(InjectorHelper.class);
         // REMOVED in v2.2.x - DefinitionResolver no longer exists
         // requestStaticInjection(DefinitionResolver.class);
     }
