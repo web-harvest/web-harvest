@@ -72,7 +72,6 @@ import org.webharvest.runtime.service.WebHarvestServiceImpl;
 // Database imports moved to DatabaseModule in webharvest-database
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
-import org.webharvest.runtime.templaters.BaseTemplater;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceImpl;
 
@@ -228,7 +227,6 @@ public final class ScraperModule extends AbstractModule {
         
         // Scripting
         bind(ScriptEngineFactory.class).to(JSRScriptEngineFactory.class).in(Singleton.class);
-        requestStaticInjection(BaseTemplater.class);
         // REMOVED in v2.2.x - RuntimeConfig no longer exists
         // bind(RuntimeConfig.class).in(Singleton.class);
         
