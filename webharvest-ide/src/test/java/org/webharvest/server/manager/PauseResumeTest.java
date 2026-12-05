@@ -118,6 +118,16 @@ public class PauseResumeTest {
             JsonObject info = JsonParser.parseString(infoResponse.body()).getAsJsonObject();
             assertEquals(info.get("status").getAsString(), "PAUSED",
                     "Execution state must remain PAUSED until an explicit resume");
+
+            HttpResponse<String> stopResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/stop"))
+                            .header("Origin", BASE_URL)
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(stopResponse.statusCode(), 200,
+                    "The paused worker must be stoppable so the test leaves no suspended execution behind");
         } finally {
             wsClient.stop();
         }
