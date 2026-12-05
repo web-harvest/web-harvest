@@ -87,8 +87,10 @@ public final class PluginProviderDescriptorValidator {
         String key = name.namespaceUri() + "\u0000" + name.localName();
         String previousOwner = owners.putIfAbsent(key, pluginId);
         if (previousOwner != null) {
-            issues.add(issue("XML_NAME_COLLISION", pluginId,
-                    "XML name " + display(name) + " is already bound to " + previousOwner));
+            String first = previousOwner.compareTo(pluginId) <= 0 ? previousOwner : pluginId;
+            String second = previousOwner.compareTo(pluginId) <= 0 ? pluginId : previousOwner;
+            issues.add(issue("XML_NAME_COLLISION", second,
+                    "XML name " + display(name) + " is shared by " + first + " and " + second));
         }
     }
 
