@@ -179,8 +179,8 @@ final class LoopFilter {
             DynamicQueryContext dynamicContext = new DynamicQueryContext(saxonConfiguration);
             dynamicContext.setContextItem(contextItem);
             try {
-                Item evaluated = expression.evaluateSingle(dynamicContext);
-                if (evaluated != null && "true".equals(evaluated.getStringValue())) {
+                Object evaluated = expression.evaluateSingle(dynamicContext);
+                if (evaluated != null && Boolean.parseBoolean(evaluated.toString())) {
                     result.add(new FilteredItem(sourceItem, i));
                 }
             } catch (XPathException exception) {
