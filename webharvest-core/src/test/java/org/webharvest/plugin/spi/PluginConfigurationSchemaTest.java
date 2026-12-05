@@ -24,7 +24,7 @@ public class PluginConfigurationSchemaTest {
                 property("page-size", PluginConfigurationSchema.ValueType.INTEGER,
                         PluginConfigurationSchema.ValueSource.RUNTIME_VARIABLE_REFERENCE),
                 property("tenant", PluginConfigurationSchema.ValueType.STRING,
-                        PluginConfigurationSchema.ValueSource.GLOBAL_PARAMETER_REFERENCE)));
+                        PluginConfigurationSchema.ValueSource.VERSIONED_GLOBAL_PARAMETER_REFERENCE)));
 
         assertEquals(schema.properties().get(0).allowedSources(),
                 Set.of(PluginConfigurationSchema.ValueSource.INITIALIZATION_VALUE));
