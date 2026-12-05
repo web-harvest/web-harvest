@@ -23,8 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm \
-            -v "$GITHUB_WORKSPACE/target/webharvest-ide/frontend:/workspace" \
-            -w /workspace \
+            -v "$GITHUB_WORKSPACE/target:/repo" \
+            -w /repo/webharvest-ide/frontend \
             node:18.19.0-bookworm sh -lc '
               test "$(node --version)" = "v18.19.0"
               test "$(npm --version)" = "10.2.3"
