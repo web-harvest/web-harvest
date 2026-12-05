@@ -7,12 +7,12 @@ package org.webharvest.definition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.CallParamPlugin;
 import org.webharvest.plugin.core.CallPlugin;
 import org.webharvest.plugin.core.CasePlugin;
 import org.webharvest.plugin.core.CatchPlugin;
 import org.webharvest.plugin.core.ConstantPlugin;
-import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.DefPlugin;
 import org.webharvest.plugin.core.ElsePlugin;
 import org.webharvest.plugin.core.EmptyPlugin;
@@ -149,8 +149,8 @@ public class CorePluginsRegistrar {
 
         CorePluginRegistry.getInstance().publish(generation);
 
-        LOG.info("Registered 46 core plugins (including historical body wrappers and legacy set-var compatibility alias) as generation {}",
-            generation.getGenerationId());
+        LOG.info("Registered 46 core plugins (including historical body wrappers and legacy "
+                + "set-var compatibility alias) as generation {}", generation.getGenerationId());
         initialized = true;
     }
 
