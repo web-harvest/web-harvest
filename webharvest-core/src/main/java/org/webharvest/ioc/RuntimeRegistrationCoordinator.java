@@ -157,10 +157,7 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
         if (subscription == null) {
             throw new IllegalArgumentException("Runtime event subscription is required");
         }
-        if (closeRequested) {
-            subscription.close();
-            throw new IllegalStateException("Runtime registration owner is closing or closed");
-        }
+        requireOpen();
         subscriptions.put(subscription, Boolean.TRUE);
     }
 
