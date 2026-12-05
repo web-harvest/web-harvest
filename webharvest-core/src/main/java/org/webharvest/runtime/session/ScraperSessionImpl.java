@@ -288,6 +288,7 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
      * @throws IllegalArgumentException when the controller is null
      * @throws IllegalStateException when the session has started or a controller is already bound
      */
+    @Override
     public void setExecutionControl(ExecutionControl control) {
         if (control == null) {
             throw new IllegalArgumentException("Execution control cannot be null");
