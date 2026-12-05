@@ -256,7 +256,6 @@ public final class ScrapingInterceptor implements MethodInterceptor {
          * captured this registration.
          *
          * @param listener listener to register
-         * @param listener listener to register
          * @return token that removes this exact registration from future snapshots
          * @throws IllegalArgumentException if the listener is null
          */
