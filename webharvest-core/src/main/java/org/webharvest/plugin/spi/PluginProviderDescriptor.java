@@ -97,6 +97,7 @@ public record PluginProviderDescriptor(
      * @param dependencies logical plugin IDs required by this component
      * @param requiredPermissions host policy permission identifiers
      * @param invocationMode provider instance invocation policy
+     * @param configurationSchema typed initialization and value-source schema
      */
     public record Component(
             String pluginId,
