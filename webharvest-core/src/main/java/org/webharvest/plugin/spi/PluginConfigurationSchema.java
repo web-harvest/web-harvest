@@ -98,7 +98,7 @@ public record PluginConfigurationSchema(String schemaVersion, List<Property> pro
 
         /** Creates a validated immutable property declaration. */
         public Property {
-            name = required(name, "name");
+            name = PluginConfigurationSchema.required(name, "name");
             valueType = Objects.requireNonNull(valueType, "valueType");
             allowedSources = Collections.unmodifiableSet(
                     new TreeSet<>(Objects.requireNonNull(allowedSources, "allowedSources")));
