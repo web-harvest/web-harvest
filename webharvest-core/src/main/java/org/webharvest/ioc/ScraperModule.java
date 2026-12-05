@@ -64,6 +64,7 @@ import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.ScrapingHarvester;
 import org.webharvest.runtime.StatusHolder;
 import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.WebScraper;
 import org.webharvest.runtime.service.WebHarvestService;
@@ -158,14 +159,15 @@ public final class ScraperModule extends AbstractModule {
 
         bind(ScrapingAwareHelper.class).toInstance(new ScrapingAwareHelper());
         bind(RuntimeRegistrationCoordinator.class).in(Singleton.class);
+        bind(RuntimeEventSubscriptionRegistry.class).to(RuntimeRegistrationCoordinator.class);
         bind(RuntimeResourceManager.class).in(Singleton.class);
         bindListener(Matchers.any(), new PostConstructListener());
         bind(ElementsRegistry.class).to(ElementsRegistryImpl.class);
         
-        // Registry bindings
-        bind(new TypeLiteral<Registry<Harvester, EventBus>>() {})
-                .toInstance(new LockedRegistry<Harvester, EventBus>(
-                        new AbstractRegistry<Harvester, EventBus>() { }));
+        // Registry bindings — Harvester routes bind to the runtime event port.
+        bind(new TypeLiteral<Registry<Harvester, RuntimeEventPort>>() {})
+                .toInstance(new LockedRegistry<Harvester, RuntimeEventPort>(
+                        new AbstractRegistry<Harvester, RuntimeEventPort>() { }));
         
         bind(AttributeHolder.class).to(ScopeAttributeHolder.class);
         bind(Harvest.class).to(DefaultHarvest.class).in(Singleton.class);

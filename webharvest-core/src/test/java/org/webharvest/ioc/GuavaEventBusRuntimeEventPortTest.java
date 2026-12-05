@@ -5,13 +5,17 @@ package org.webharvest.ioc;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.testng.annotations.Test;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
@@ -205,5 +209,57 @@ public class GuavaEventBusRuntimeEventPortTest {
         eventBus.post(Integer.valueOf(9));
         port.publish("ok");
         assertEquals(stringCalls.get(), 1);
+    }
+
+    @Test
+    public void subscribedListenersMayRunConcurrentlyAcrossPublishers()
+        throws InterruptedException {
+        GuavaEventBusRuntimeEventPort port = GuavaEventBusRuntimeEventPort.own(new EventBus());
+        CountDownLatch entered = new CountDownLatch(2);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger active = new AtomicInteger();
+        AtomicInteger maximum = new AtomicInteger();
+        AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+
+        port.subscribe(String.class, event -> {
+            int current = active.incrementAndGet();
+            maximum.accumulateAndGet(current, Math::max);
+            entered.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(interrupted);
+            } finally {
+                active.decrementAndGet();
+            }
+        });
+
+        Thread one = new Thread(() -> publish(port, "one", failure));
+        Thread two = new Thread(() -> publish(port, "two", failure));
+        one.start();
+        two.start();
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS),
+                "Guava bridge subscribers must allow concurrent delivery");
+        } finally {
+            release.countDown();
+        }
+        one.join(5000);
+        two.join(5000);
+
+        assertFalse(one.isAlive());
+        assertFalse(two.isAlive());
+        assertNull(failure.get());
+        assertEquals(maximum.get(), 2);
+    }
+
+    private static void publish(GuavaEventBusRuntimeEventPort port, String event,
+                                AtomicReference<Throwable> failure) {
+        try {
+            port.publish(event);
+        } catch (Throwable unexpected) {
+            failure.set(unexpected);
+        }
     }
 }

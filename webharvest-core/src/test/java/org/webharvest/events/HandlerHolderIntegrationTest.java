@@ -46,9 +46,8 @@ import org.webharvest.Registry;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.ioc.Scraping;
 import org.webharvest.runtime.DynamicScopeContext;
-import org.webharvest.runtime.WebScraper;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 
-import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import com.google.inject.Guice;
 import com.google.inject.Inject;
@@ -103,18 +102,18 @@ public class HandlerHolderIntegrationTest {
 
     public static class MockHarvester implements Harvester {
 
-        private final Registry<Harvester, EventBus> registry;
+        private final Registry<Harvester, RuntimeEventPort> registry;
 
 
         @Inject
-        public MockHarvester(final Registry<Harvester, EventBus> registry) {
+        public MockHarvester(final Registry<Harvester, RuntimeEventPort> registry) {
             this.registry = registry;
         }
 
         @Override
         @Scraping
         public DynamicScopeContext execute(final ContextInitCallback callback) {
-            registry.lookup(this).post(
+            registry.lookup(this).publish(
                     new DummyEvent(Thread.currentThread().getId()));
 
             return null;
