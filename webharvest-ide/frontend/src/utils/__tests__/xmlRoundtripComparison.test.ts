@@ -39,6 +39,13 @@ describe('compareXmlRoundTrip', () => {
         expect(result.firstDifference).toContain('children');
     });
 
+    it('preserves whitespace around elements in mixed text content', () => {
+        const original = `<config xmlns="${namespace}"><description>before <emphasis/> after</description></config>`;
+        const rebuilt = `<config xmlns="${namespace}"><description>before<emphasis/>after</description></config>`;
+
+        expect(compareXmlRoundTrip(original, rebuilt).equal).toBe(false);
+    });
+
     it('detects a changed workflow attribute', () => {
         const original = `<config xmlns="${namespace}"><http method="GET"/></config>`;
         const rebuilt = `<config xmlns="${namespace}"><http method="POST"/></config>`;
