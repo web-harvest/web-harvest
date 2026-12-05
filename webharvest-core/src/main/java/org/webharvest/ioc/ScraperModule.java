@@ -70,6 +70,7 @@ import org.webharvest.runtime.WebScraper;
 import org.webharvest.runtime.service.WebHarvestService;
 import org.webharvest.runtime.service.WebHarvestServiceImpl;
 // Database imports moved to DatabaseModule in webharvest-database
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
 import org.webharvest.plugin.services.HttpService;
@@ -203,6 +204,20 @@ public final class ScraperModule extends AbstractModule {
     RuntimeEventPort provideRuntimeEventPort(EventBus eventBus) {
         return GuavaEventBusRuntimeEventPort.borrow(eventBus);
     }
+
+    /**
+     * Exposes a runtime-owned plugin factory backed by this Guice module's injector.
+     *
+     * @param injectorProvider provider for the injector that owns this module
+     * @return plugin factory using the currently published immutable dispatch generation
+     */
+    @Provides
+    @Singleton
+    RuntimePluginFactory provideRuntimePluginFactory(Provider<Injector> injectorProvider) {
+        return new RuntimePluginFactory(
+                CorePluginRegistry.getInstance().getPublishedGeneration(),
+                new GuicePluginConstructionPort(injectorProvider::get));
+    }
     
     private void bindFactories() {
         bind(ConfigFactory.class).to(DefaultConfigFactory.class).in(Singleton.class);
@@ -243,12 +258,14 @@ public final class ScraperModule extends AbstractModule {
         bind(ContextFactory.class).toInstance(new ContextFactory() {
 
             @Inject private Provider<ScraperContext> newProvider;
+            @Inject private Provider<RuntimePluginFactory> runtimePluginFactoryProvider;
 
             @Override
             public DynamicScopeContext create(final Config config) {
                 final DynamicScopeContext context = newProvider.get();
                 // TODO rbala So far this should be enough. Find better option to pass configuration when instantiating context
                 context.setConfig(config);
+                context.setPluginFactory(runtimePluginFactoryProvider.get());
 
                 return context;
             }
