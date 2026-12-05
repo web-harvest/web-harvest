@@ -86,12 +86,11 @@ public final class PluginProviderDescriptorValidator {
     }
 
     /**
-     * Registers an XML name and records any collision with an existing owner.
+     * Registers one claim to an XML expanded name for later collision analysis.
      *
      * @param owners XML expanded-name ownership map
      * @param name XML expanded name to register
      * @param pluginId logical plugin identity claiming the name
-     * @param issues diagnostics collected during validation
      */
     private static void registerXmlName(Map<String, List<String>> owners,
             PluginProviderDescriptor.XmlName name, String pluginId) {
