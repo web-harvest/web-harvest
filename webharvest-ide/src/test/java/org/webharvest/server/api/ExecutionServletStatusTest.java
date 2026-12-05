@@ -107,7 +107,6 @@ public class ExecutionServletStatusTest {
     public void legacyControlAliasesReturnActualPostActionState() throws Exception {
         HttpClient httpClient = HttpClient.newHttpClient();
         WebSocketClient wsClient = new WebSocketClient();
-        CountDownLatch running = new CountDownLatch(1);
         CountDownLatch stopped = new CountDownLatch(1);
         String executionId = null;
 
@@ -136,9 +135,7 @@ public class ExecutionServletStatusTest {
                     JsonObject update = JsonParser.parseString(message).getAsJsonObject();
                     if (update.has("status")) {
                         String status = update.get("status").getAsString();
-                        if ("RUNNING".equals(status)) {
-                            running.countDown();
-                        } else if ("STOPPED".equals(status)) {
+                        if ("STOPPED".equals(status)) {
                             stopped.countDown();
                         }
                     }
@@ -150,7 +147,7 @@ public class ExecutionServletStatusTest {
             wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
                 upgradeRequest).get(5, TimeUnit.SECONDS);
 
-            assertTrue(running.await(5, TimeUnit.SECONDS), "Execution must be running before control actions");
+            awaitStatus(httpClient, "/api/execute/" + executionId + "/status", "RUNNING");
 
             HttpResponse<String> pauseResponse = post(httpClient,
                 "/api/execute/" + executionId + "/pause");
@@ -209,6 +206,22 @@ public class ExecutionServletStatusTest {
         assertEquals(response.statusCode(), 404);
         assertEquals(JsonParser.parseString(response.body()).getAsJsonObject()
             .get("error").getAsString(), "Execution not found");
+    }
+
+    private static JsonObject awaitStatus(HttpClient client, String path, String expectedStatus)
+            throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        JsonObject latest;
+        do {
+            latest = getJson(client, path);
+            if (expectedStatus.equals(latest.get("status").getAsString())) {
+                return latest;
+            }
+            Thread.sleep(25);
+        } while (System.nanoTime() < deadline);
+
+        throw new AssertionError("Expected execution status " + expectedStatus
+            + " but last observed " + latest.get("status").getAsString());
     }
 
     private static JsonObject getJson(HttpClient client, String path) throws Exception {
