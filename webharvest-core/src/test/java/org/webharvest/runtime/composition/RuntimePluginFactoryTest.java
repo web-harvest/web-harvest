@@ -43,6 +43,7 @@ import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 
@@ -71,6 +72,21 @@ public class RuntimePluginFactoryTest {
         assertTrue(plugin instanceof SetVarPlugin);
         assertEquals(constructions.get(), 1);
         assertEquals(factory.getGeneration().getGenerationId().getRuntimeId(), "factory-test");
+    }
+
+    @Test
+    public void createsHistoricalBodyAndThenWrappersThroughPinnedGeneration() {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("wrapper-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        DefaultPluginConfiguration bodyConfig = new DefaultPluginConfiguration(
+            "body", "http://web-harvest.sourceforge.net/schema/2.0/core", "body");
+        DefaultPluginConfiguration thenConfig = new DefaultPluginConfiguration(
+            "then", "http://web-harvest.sourceforge.net/schema/1.0/config", "then");
+
+        assertTrue(factory.create("body", bodyConfig) instanceof BodyProcessorPlugin);
+        assertTrue(factory.create("then", thenConfig) instanceof BodyProcessorPlugin);
     }
 
     @Test
