@@ -60,10 +60,11 @@ import java.util.List;
  * {@link #forContext(DynamicScopeContext)} resolves a context-bound factory, child
  * plugins are created exclusively through that factory and its pinned dispatch
  * generation. The runtime-aware path never consults {@link CorePluginRegistry} or
- * {@link InjectorHelper}.</p>
+ * process-global injector state.</p>
  *
  * <p>The no-argument constructor remains an explicit legacy compatibility adapter that
- * still uses the process-global registry and optional Guice injector.</p>
+ * uses the process-global plugin registry and reflective construction. Hosts that require
+ * Guice-managed child plugins must provide their own injector provider explicitly.</p>
  *
  * @author Robert Bala
  * @since 2.2.0
@@ -81,7 +82,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     /**
      * Creates a legacy compatibility executor that resolves children through the
-     * process-global registry and optional Guice injector.
+     * process-global registry and reflective construction without a global injector.
      */
     public DefaultPluginBodyExecutor() {
         this(null, null);
@@ -92,7 +93,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
      * {@code pluginFactory}.
      *
      * @param pluginFactory runtime-owned factory; when {@code null}, the legacy
-     *        global registry/injector path is used
+     *        global registry and reflective construction path is used
      */
     public DefaultPluginBodyExecutor(RuntimePluginFactory pluginFactory) {
         this(pluginFactory, null);
@@ -485,7 +486,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     /**
      * Creates and initializes a child plugin using the runtime-owned factory when
-     * available, otherwise the legacy global registry and injector path.
+     * available, otherwise the legacy global registry and optional host injector provider.
      *
      * @param childConfig child plugin configuration
      * @return initialized plugin
@@ -498,7 +499,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     /**
      * Creates and initializes a child plugin, preferring the executor's factory,
-     * then a context-bound factory, and only then the legacy global path.
+     * then a context-bound factory, and only then the legacy registry/provider path.
      *
      * @param childConfig child plugin configuration
      * @param context optional execution context that may carry a runtime factory
