@@ -3,6 +3,7 @@ package org.webharvest.plugin.core;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.webharvest.definition.Config;
 import org.webharvest.exception.ScriptException;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.runtime.ScraperContext;
@@ -15,6 +16,7 @@ import org.webharvest.runtime.variables.Variable;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertSame;
+import static org.mockito.Mockito.mock;
 
 /**
  * Compatibility tests for historical variable definition and fallback semantics.
@@ -164,6 +166,7 @@ public class HistoricalVariableDefinitionCompatibilityTest {
 
     private ScraperContext context() {
         ScraperContext context = new ScraperContext();
+        context.setConfig(mock(Config.class));
         context.setScriptingLanguage(ScriptingLanguage.GROOVY);
         return context;
     }
