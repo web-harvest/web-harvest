@@ -20,7 +20,6 @@ import java.util.Set;
  * @param artifactId stable artifact coordinate or host-defined artifact identity
  * @param artifactDigest content digest of the immutable provider artifact
  * @param components logical plugin contributions supplied by this provider
- * @since 2.4.0
  */
 public record PluginProviderDescriptor(
         String providerId,
