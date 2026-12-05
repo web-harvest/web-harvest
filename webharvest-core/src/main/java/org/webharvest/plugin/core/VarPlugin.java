@@ -146,6 +146,8 @@ public class VarPlugin extends AbstractPlugin {
     private String resolveVariableName(PluginConfiguration configuration) {
         String legacyName = configuration.getProperty("name", "");
         String currentName = configuration.getProperty("var", "");
+        legacyName = legacyName == null ? "" : legacyName;
+        currentName = currentName == null ? "" : currentName;
         if (!legacyName.isEmpty() && !currentName.isEmpty() && !legacyName.equals(currentName)) {
             throw new IllegalArgumentException(
                 "Conflicting 'name' and 'var' attributes on <var>; provide one or use the same value");
