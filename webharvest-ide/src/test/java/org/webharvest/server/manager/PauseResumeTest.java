@@ -55,116 +55,75 @@ public class PauseResumeTest {
      */
     @Test
     public void testPauseExecution() throws Exception {
-        System.out.println("\n========================================");
-        System.out.println("🧪 TDD: Pause Execution Test");
-        System.out.println("========================================\n");
-        
-        // Configuration with slow operation to give time for pause
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
                 "<def var=\"step1\">Starting</def>" +
-                "<sleep millis=\"2000\"/>" +  // 2 second sleep - gives time to pause
-                "<def var=\"step2\">Should not execute if paused</def>" +
+                "<sleep millis=\"2000\"/>" +
+                "<def var=\"step2\">Must wait until resume</def>" +
                 "</config>";
-        
+
         JsonObject requestBody = new JsonObject();
         requestBody.addProperty("configName", "pause-test.xml");
         requestBody.addProperty("configXml", configXml);
-        
         HttpClient httpClient = HttpClient.newHttpClient();
-        
-        // Step 1: Start execution
-        System.out.println("1️⃣  Starting execution...");
+
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(BASE_URL + "/api/execute"))
                 .header("Origin", BASE_URL)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody.toString()))
                 .build();
-        
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        JsonObject result = JsonParser.parseString(response.body()).getAsJsonObject();
-        String executionId = result.get("executionId").getAsString();
-        System.out.println("   ✓ ExecutionId: " + executionId.substring(0, 8) + "...");
-        
-        // Step 2: Connect WebSocket
-        System.out.println("\n2️⃣  Connecting WebSocket...");
-        String wsUrl = WS_BASE_URL + "/ws/execution?id=" + executionId;
+        assertEquals(response.statusCode(), 200, "Execution must start successfully");
+        String executionId = JsonParser.parseString(response.body()).getAsJsonObject()
+                .get("executionId").getAsString();
+
         WebSocketClient wsClient = new WebSocketClient();
         wsClient.start();
-        
-        List<JsonObject> receivedMessages = new ArrayList<>();
         CountDownLatch pausedLatch = new CountDownLatch(1);
-        
         WebSocketAdapter socket = new WebSocketAdapter() {
             @Override
             public void onWebSocketText(String message) {
                 JsonObject json = JsonParser.parseString(message).getAsJsonObject();
-                receivedMessages.add(json);
-                System.out.println("   📨 Received: " + json.get("status"));
-                
                 if (json.has("status") && "PAUSED".equals(json.get("status").getAsString())) {
                     pausedLatch.countDown();
                 }
             }
         };
-        
+
         try {
             ClientUpgradeRequest upgradeRequest = new ClientUpgradeRequest();
             upgradeRequest.setHeader("Origin", BASE_URL);
-            wsClient.connect(socket, URI.create(wsUrl), upgradeRequest).get(5, TimeUnit.SECONDS);
-            
-            // Step 3: Wait for execution to start, then pause
-            Thread.sleep(1000);  // Let execution start longer
-            
-            System.out.println("\n3️⃣  Sending pause command...");
-            HttpRequest pauseRequest = HttpRequest.newBuilder()
-                    .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/pause"))
-                    .header("Origin", BASE_URL)
-                    .POST(HttpRequest.BodyPublishers.noBody())
-                    .build();
-            
-            HttpResponse<String> pauseResponse = httpClient.send(pauseRequest, 
+            wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
+                    upgradeRequest).get(5, TimeUnit.SECONDS);
+
+            // The configured sleep keeps the worker active while the pause request is accepted.
+            Thread.sleep(250);
+            HttpResponse<String> pauseResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/pause"))
+                            .header("Origin", BASE_URL)
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
                     HttpResponse.BodyHandlers.ofString());
-            
-            // Accept both 200 (successful pause) and 400 (already finished - acceptable for test)
-            assertTrue(pauseResponse.statusCode() == 200 || pauseResponse.statusCode() == 400, 
-                    "Pause should return 200 or 400, got: " + pauseResponse.statusCode());
-            
-            if (pauseResponse.statusCode() == 200) {
-                System.out.println("   ✓ Pause request sent successfully");
-            } else {
-                System.out.println("   ⚠ Execution already finished - cannot pause (expected)");
-            }
-            
-            // Step 4: Verify PAUSED status received
-            System.out.println("\n4️⃣  Waiting for PAUSED status...");
-            boolean paused = pausedLatch.await(5, TimeUnit.SECONDS);
-            
-            if (paused) {
-                System.out.println("   ✓ PAUSED status received!");
-                
-                // Verify execution actually paused (step2 variable should not exist)
-                Thread.sleep(3000);  // Wait longer than sleep duration
-                
-                // Check if step2 was executed
-                boolean hasStep2 = receivedMessages.stream()
-                    .anyMatch(msg -> msg.has("results") && 
-                             msg.getAsJsonObject("results").has("step2"));
-                
-                assertFalse(hasStep2, "step2 should NOT execute after pause");
-                System.out.println("   ✓ Execution paused successfully (step2 not executed)");
-                
-                System.out.println("\n✅ PAUSE TEST PASSED!");
-            } else {
-                System.out.println("\n⚠️  PAUSED status not received - execution may have finished too quickly");
-                // Don't fail - this is acceptable if execution completed before pause
-            }
-            
+            assertEquals(pauseResponse.statusCode(), 200, "Pause request must be accepted");
+            assertTrue(pausedLatch.await(5, TimeUnit.SECONDS),
+                    "Worker must publish PAUSED only after reaching a safe checkpoint");
+
+            HttpResponse<String> infoResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/info"))
+                            .header("Origin", BASE_URL)
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            JsonObject info = JsonParser.parseString(infoResponse.body()).getAsJsonObject();
+            assertEquals(info.get("status").getAsString(), "PAUSED",
+                    "Execution state must remain PAUSED until an explicit resume");
         } finally {
             wsClient.stop();
         }
     }
-    
+
     /**
      * Test: Resume paused execution
      * 
@@ -179,43 +138,33 @@ public class PauseResumeTest {
      */
     @Test
     public void testResumeExecution() throws Exception {
-        System.out.println("\n========================================");
-        System.out.println("🧪 TDD: Resume Execution Test");
-        System.out.println("========================================\n");
-        
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
                 "<def var=\"before\">Before pause</def>" +
                 "<sleep millis=\"3000\"/>" +
                 "<def var=\"after\">After resume</def>" +
                 "</config>";
-        
+
         JsonObject requestBody = new JsonObject();
         requestBody.addProperty("configName", "resume-test.xml");
         requestBody.addProperty("configXml", configXml);
-        
         HttpClient httpClient = HttpClient.newHttpClient();
-        
-        // Start execution
-        System.out.println("1️⃣  Starting execution...");
+
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(BASE_URL + "/api/execute"))
                 .header("Origin", BASE_URL)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody.toString()))
                 .build();
-        
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        JsonObject result = JsonParser.parseString(response.body()).getAsJsonObject();
-        String executionId = result.get("executionId").getAsString();
-        
-        // Connect WebSocket
-        String wsUrl = WS_BASE_URL + "/ws/execution?id=" + executionId;
+        assertEquals(response.statusCode(), 200, "Execution must start successfully");
+        String executionId = JsonParser.parseString(response.body()).getAsJsonObject()
+                .get("executionId").getAsString();
+
         WebSocketClient wsClient = new WebSocketClient();
         wsClient.start();
-        
-        List<String> statusUpdates = new ArrayList<>();
+        List<String> statusUpdates = new java.util.concurrent.CopyOnWriteArrayList<>();
+        CountDownLatch pausedLatch = new CountDownLatch(1);
         CountDownLatch completedLatch = new CountDownLatch(1);
-        
         WebSocketAdapter socket = new WebSocketAdapter() {
             @Override
             public void onWebSocketText(String message) {
@@ -223,77 +172,66 @@ public class PauseResumeTest {
                 if (json.has("status")) {
                     String status = json.get("status").getAsString();
                     statusUpdates.add(status);
-                    System.out.println("   📨 Status: " + status);
-                    
-                    if ("COMPLETED".equals(status)) {
+                    if ("PAUSED".equals(status)) {
+                        pausedLatch.countDown();
+                    } else if ("COMPLETED".equals(status)) {
                         completedLatch.countDown();
                     }
                 }
             }
         };
-        
+
         try {
             ClientUpgradeRequest upgradeRequest = new ClientUpgradeRequest();
             upgradeRequest.setHeader("Origin", BASE_URL);
-            wsClient.connect(socket, URI.create(wsUrl), upgradeRequest).get(5, TimeUnit.SECONDS);
-            Thread.sleep(500);
-            
-            // Pause
-            System.out.println("\n2️⃣  Pausing execution...");
-            httpClient.send(
-                HttpRequest.newBuilder()
-                    .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/pause"))
-                    .header("Origin", BASE_URL)
-                    .POST(HttpRequest.BodyPublishers.noBody())
-                    .build(),
-                HttpResponse.BodyHandlers.ofString()
-            );
-            
-            Thread.sleep(2000);  // Wait while paused
-            System.out.println("   ✓ Waited 2s while paused");
-            
-            // Resume
-            System.out.println("\n3️⃣  Resuming execution...");
-            HttpRequest resumeRequest = HttpRequest.newBuilder()
-                    .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/resume"))
-                    .header("Origin", BASE_URL)
-                    .POST(HttpRequest.BodyPublishers.noBody())
-                    .build();
-            
-            HttpResponse<String> resumeResponse = httpClient.send(resumeRequest, 
+            wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
+                    upgradeRequest).get(5, TimeUnit.SECONDS);
+
+            Thread.sleep(250);
+            HttpResponse<String> pauseResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/pause"))
+                            .header("Origin", BASE_URL)
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
                     HttpResponse.BodyHandlers.ofString());
-            
-            // Accept both 200 (successful resume) and 400 (already finished - acceptable for test)
-            assertTrue(resumeResponse.statusCode() == 200 || resumeResponse.statusCode() == 400, 
-                    "Resume should return 200 or 400, got: " + resumeResponse.statusCode());
-            System.out.println("   ✓ Resume request sent");
-            
-            // Wait for completion
-            System.out.println("\n4️⃣  Waiting for completion...");
-            boolean completed = completedLatch.await(10, TimeUnit.SECONDS);
-            
-            if (completed && statusUpdates.contains("PAUSED") && statusUpdates.contains("RUNNING")) {
-                System.out.println("   ✓ Execution resumed and completed!");
-                
-                // Verify proper status sequence: STARTED → PAUSED → RUNNING → COMPLETED
-                assertTrue(statusUpdates.contains("STARTED"), "Should have STARTED");
-                assertTrue(statusUpdates.contains("PAUSED"), "Should have PAUSED");
-                assertTrue(statusUpdates.indexOf("PAUSED") < statusUpdates.indexOf("COMPLETED"), 
-                          "PAUSED should come before COMPLETED");
-                
-                System.out.println("\n✅ RESUME TEST PASSED!");
-                System.out.println("   Status sequence: " + String.join(" → ", statusUpdates));
-            } else {
-                System.out.println("\n⚠️  Resume not yet implemented (expected for RED phase)");
-                System.out.println("\n⚠️  RESUME test - execution may have finished too quickly");
-                // Don't fail - this is acceptable if execution completed before resume
-            }
-            
+            assertEquals(pauseResponse.statusCode(), 200, "Pause request must be accepted");
+            assertTrue(pausedLatch.await(5, TimeUnit.SECONDS),
+                    "Worker must acknowledge PAUSED before resume is requested");
+
+            HttpResponse<String> infoResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/info"))
+                            .header("Origin", BASE_URL)
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            JsonObject info = JsonParser.parseString(infoResponse.body()).getAsJsonObject();
+            assertEquals(info.get("status").getAsString(), "PAUSED");
+
+            HttpResponse<String> resumeResponse = httpClient.send(
+                    HttpRequest.newBuilder()
+                            .uri(URI.create(BASE_URL + "/api/execution/" + executionId + "/resume"))
+                            .header("Origin", BASE_URL)
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(resumeResponse.statusCode(), 200, "Resume request must be accepted");
+            assertTrue(completedLatch.await(10, TimeUnit.SECONDS),
+                    "Execution must complete after resume");
+
+            int pausedIndex = statusUpdates.indexOf("PAUSED");
+            int resumedIndex = statusUpdates.indexOf("RUNNING");
+            int completedIndex = statusUpdates.indexOf("COMPLETED");
+            assertTrue(statusUpdates.contains("STARTED"), "STARTED status must be published");
+            assertTrue(pausedIndex >= 0, "PAUSED status must be published");
+            assertTrue(resumedIndex > pausedIndex, "RUNNING must follow PAUSED");
+            assertTrue(completedIndex > resumedIndex, "COMPLETED must follow RUNNING");
         } finally {
             wsClient.stop();
         }
     }
-    
+
     /**
      * Test: Stop execution (cannot resume after stop)
      */
