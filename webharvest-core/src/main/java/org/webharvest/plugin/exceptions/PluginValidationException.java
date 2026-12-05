@@ -164,7 +164,7 @@ public class PluginValidationException extends PluginException {
          *
          * @return value supplied to the constructor, possibly {@code null}
          */
-        public Object getValue() {}
+        public Object getValue() {
             return value;
         }
 
