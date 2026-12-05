@@ -45,8 +45,8 @@ import com.google.inject.Injector;
  * Optional Guice adapter for {@link PluginConstructionPort}.
  *
  * <p>Core composition contracts remain Guice-free. Hosts that already own an
- * {@link Injector} supply it explicitly to this adapter. The adapter never reads
- * {@link InjectorHelper} or any other process-global injector holder.</p>
+ * {@link Injector} supply it explicitly to this adapter. No process-global
+ * injector holder is consulted.</p>
  */
 public final class GuicePluginConstructionPort implements PluginConstructionPort {
 
