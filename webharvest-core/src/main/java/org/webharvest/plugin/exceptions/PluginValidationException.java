@@ -168,6 +168,11 @@ public class PluginValidationException extends PluginException {
             return value;
         }
 
+        /**
+         * Returns a formatted representation of this field-level validation error.
+         *
+         * @return formatted field, message and value description
+         */
         @Override
         public String toString() {
             return String.format("Field '%s': %s (value: %s)", field, message, value);
