@@ -310,7 +310,7 @@ public class LoopPlugin extends AbstractPlugin {
         String resolvedValue = configuredValue;
 
         if (configuredValue != null && configuredValue.contains(BaseTemplater.VAR_START)) {
-            if (BaseTemplater.scriptEngineFactory != null && context.getScriptingLanguage() != null) {
+            if (context.getScriptEngineFactory() != null && context.getScriptingLanguage() != null) {
                 resolvedValue = BaseTemplater.evaluateToString(
                     configuredValue, context.getScriptingLanguage(), context);
             }
