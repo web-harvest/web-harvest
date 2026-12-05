@@ -60,127 +60,43 @@ import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
- * Email sending processor - SMTP email support with HTML, attachments, and authentication.
- * 
+ * Sends plain-text or HTML email through an SMTP server.
+ *
  * <p>
- * The {@code <mail>} processor sends emails via SMTP servers. Supports plain text and HTML
- * emails with authentication for Gmail, Office365, and custom SMTP servers.
+ * The current implementation supports unauthenticated SMTP only. It configures
+ * the server host and port but does not enable SMTP authentication, STARTTLS,
+ * or implicit TLS/SSL. Selecting a conventional TLS port does not enable
+ * transport security.
  * </p>
- * 
- * <h2>Usage Examples</h2>
- * 
- * <h3>Example 1: Simple text email with friendly sender name (Bug #4)</h3>
+ *
+ * <h2>Usage</h2>
  * <pre>
- * &lt;mail smtp-host="smtp.gmail.com"
- *       smtp-port="587"
- *       username="user@gmail.com"
- *       password="app-password"
+ * &lt;mail smtp-host="localhost"
+ *       smtp-port="25"
  *       from="scraper@example.com"
- *       from-name="WebHarvest Scraper"
  *       to="admin@example.com"
  *       subject="Scraping completed"&gt;
- *     
  *     Scraping job completed successfully.
- *     Products extracted: 150
- *     Time: ${_date}
  * &lt;/mail&gt;
- * &lt;!-- Recipient sees: "WebHarvest Scraper &lt;scraper@example.com&gt;" --&gt;
  * </pre>
- * 
- * <h3>Example 2: HTML email with scraping results</h3>
- * <pre>
- * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
- * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;def var="products"&gt;
- *   &lt;xpath expression="//product"&gt;
- *     &lt;html-to-xml&gt;
- *       &lt;http url="https://example.com/products"/&gt;
- *     &lt;/html-to-xml&gt;
- *   &lt;/xpath&gt;
- * &lt;/def&gt;
- * 
- * &lt;mail smtp-host="smtp.gmail.com"
- *       smtp-port="587"
- *       username="user@gmail.com"
- *       password="app-password"
- *       from="scraper@example.com"
- *       to="admin@example.com"
- *       subject="Daily Product Report"
- *       type="html"&gt;
- *     
- *     &lt;template&gt;
- *       &lt;![CDATA[
- *       &lt;html&gt;
- *         &lt;body&gt;
- *           &lt;h2&gt;Daily Scraping Report&lt;/h2&gt;
- *           &lt;p&gt;&lt;strong&gt;Products found:&lt;/strong&gt; ${productCount}&lt;/p&gt;
- *           &lt;p&gt;&lt;strong&gt;Timestamp:&lt;/strong&gt; ${_date}&lt;/p&gt;
- *         &lt;/body&gt;
- *       &lt;/html&gt;
- *       ]]&gt;
- *     &lt;/template&gt;
- * &lt;/mail&gt;
- * &lt;/config&gt;
- * </pre>
- * 
- * <h3>Example 3: Error notification email</h3>
- * <pre>
- * &lt;?xml version="1.0" encoding="UTF-8"?&gt;
- * &lt;config xmlns="http://org.webharvest/schema/2.1/core"&gt;
- * &lt;try&gt;
- *   &lt;http url="https://api.example.com/data"/&gt;
- * &lt;/try&gt;
- * &lt;catch&gt;
- *   &lt;mail smtp-host="smtp.example.com"
- *         from="scraper@example.com"
- *         to="admin@example.com"
- *         subject="[ERROR] Scraping Failed"&gt;
- *       
- *       Scraping job failed with error:
- *       ${_error}
- *       
- *       Time: ${_date}
- *   &lt;/mail&gt;
- *   &lt;exit/&gt;
- * &lt;/catch&gt;
- * &lt;/config&gt;
- * </pre>
- * 
- * <h2>Parameters</h2>
+ *
+ * <h2>Supported parameters</h2>
  * <ul>
  *   <li><strong>smtp-host:</strong> SMTP server hostname (required)</li>
- *   <li><strong>smtp-port:</strong> SMTP port (default: 25, use 587 for TLS)</li>
- *   <li><strong>username:</strong> SMTP authentication username</li>
- *   <li><strong>password:</strong> SMTP authentication password</li>
+ *   <li><strong>smtp-port:</strong> SMTP server port (default: 25)</li>
  *   <li><strong>from:</strong> Sender email address (required)</li>
- *   <li><strong>from-name:</strong> Friendly sender name (Bug #4, v2.2.0) - displayed as "Name &lt;email@example.com&gt;"</li>
+ *   <li><strong>from-name:</strong> Optional friendly sender name</li>
  *   <li><strong>to:</strong> Recipient email address (required)</li>
  *   <li><strong>subject:</strong> Email subject (required)</li>
- *   <li><strong>type:</strong> Email type: "text" or "html" (default: text)</li>
+ *   <li><strong>type:</strong> Email type, "text" or "html" (default: text)</li>
  * </ul>
- * 
- * <h2>SMTP Servers</h2>
- * <ul>
- *   <li><strong>Gmail:</strong> smtp.gmail.com:587 (requires App Password)</li>
- *   <li><strong>Office365:</strong> smtp.office365.com:587</li>
- *   <li><strong>Custom:</strong> Any SMTP server with authentication</li>
- * </ul>
- * 
- * <h2>Important Notes</h2>
- * <ul>
- *   <li><strong>Gmail security:</strong> Use App Passwords, not account password</li>
- *   <li><strong>TLS port:</strong> Use 587 for TLS, 465 for SSL, 25 for plain</li>
- *   <li><strong>HTML emails:</strong> Set type="html" for HTML content</li>
- *   <li><strong>Template support:</strong> All attributes support variable interpolation</li>
- * </ul>
- * 
- * <h2>Related Processors</h2>
- * <ul>
- *   <li>{@code <http>} - HTTP requests</li>
- *   <li>{@code <file>} - File I/O for attachments</li>
- *   <li>{@code <template>} - HTML email generation</li>
- * </ul>
- * 
+ *
+ * <p>
+ * Authentication and encrypted SMTP transport are not currently supported.
+ * Do not pass credentials or assume TLS/SSL is active. These capabilities
+ * require a separately defined, host-integrated configuration contract.
+ * </p>
+ *
  * @author WebHarvest Team
  * @version 2.2.0
  * @since 2.0
