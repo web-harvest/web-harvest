@@ -35,12 +35,18 @@ package org.webharvest.runtime.service;
 
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
+import com.google.inject.Injector;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.Config;
+import org.webharvest.ioc.GuicePluginConstructionPort;
+import org.webharvest.ioc.RuntimeRegistrationCoordinator;
+import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
+import org.webharvest.runtime.composition.CoreRuntime;
+import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ChildExecutionAdmission;
@@ -59,8 +65,6 @@ import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.SessionResourceDiagnostic;
-import org.webharvest.ioc.RuntimeRegistrationCoordinator;
-import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -95,6 +99,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private final EventBus eventBus;
     private final RuntimeRegistrationCoordinator registrationCoordinator;
     private final RuntimeResourceManager runtimeResourceManager;
+    private final PluginConstructionPort pluginConstructionPort;
     private final ScheduledThreadPoolExecutor timeoutScheduler;
     private final ConcurrentMap<String, SessionTask> executionTasks = new ConcurrentHashMap<>();
     private final String runtimeId = UUID.randomUUID().toString();
@@ -110,18 +115,43 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private volatile String runtimeRegistrationFailureType;
 
     /**
-     * Creates a service using the EventBus owned by this Guice runtime.
+     * Creates a service using the EventBus and host Injector owned by this Guice runtime.
+     *
+     * <p>Session execution creates a per-session {@link CoreRuntime} whose plugin
+     * construction port delegates to the host-supplied injector. The service never
+     * reads {@code InjectorHelper}.</p>
+     *
+     * @param eventBus shared runtime EventBus
+     * @param registrationCoordinator injector-owned registration lifecycle
+     * @param runtimeResourceManager manager for runtime-scoped provider resources
+     * @param injector host-owned Guice injector used only at the optional IoC boundary
+     */
+    @Inject
+    public WebHarvestServiceImpl(EventBus eventBus,
+                                 RuntimeRegistrationCoordinator registrationCoordinator,
+                                 RuntimeResourceManager runtimeResourceManager,
+                                 Injector injector) {
+        this(Executors.newCachedThreadPool(new SessionThreadFactory()),
+            new SessionRegistryImpl(), eventBus, registrationCoordinator, runtimeResourceManager,
+            new GuicePluginConstructionPort(injector));
+    }
+
+    /**
+     * Compatibility constructor for Guice-style composition without an explicit injector port.
+     *
+     * <p>Keeps the legacy {@link Scraper} construction path. Prefer the injector-aware
+     * constructor for production Guice hosts.</p>
      *
      * @param eventBus shared runtime EventBus
      * @param registrationCoordinator injector-owned registration lifecycle
      * @param runtimeResourceManager manager for runtime-scoped provider resources
      */
-    @Inject
     public WebHarvestServiceImpl(EventBus eventBus,
                                  RuntimeRegistrationCoordinator registrationCoordinator,
                                  RuntimeResourceManager runtimeResourceManager) {
         this(Executors.newCachedThreadPool(new SessionThreadFactory()),
-            new SessionRegistryImpl(), eventBus, registrationCoordinator, runtimeResourceManager);
+            new SessionRegistryImpl(), eventBus, registrationCoordinator, runtimeResourceManager,
+            null);
     }
 
     /**
@@ -208,6 +238,31 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                                  EventBus eventBus,
                                  RuntimeRegistrationCoordinator registrationCoordinator,
                                  RuntimeResourceManager runtimeResourceManager) {
+        this(executorService, sessionRegistry, eventBus, registrationCoordinator,
+            runtimeResourceManager, null);
+    }
+
+    /**
+     * Creates a service with an optional host plugin construction port.
+     *
+     * <p>When {@code pluginConstructionPort} is non-null, each session creates and
+     * closes a dedicated {@link CoreRuntime}. When null, session execution keeps the
+     * legacy {@link Scraper} path as an explicit compatibility adapter.</p>
+     *
+     * @param executorService executor used for session workers
+     * @param sessionRegistry registry owned by this service runtime
+     * @param eventBus shared runtime EventBus
+     * @param registrationCoordinator injector-owned registration lifecycle
+     * @param runtimeResourceManager manager for runtime-scoped provider resources
+     * @param pluginConstructionPort optional host construction port; may be {@code null}
+     * @throws IllegalArgumentException if any required argument is null
+     */
+    public WebHarvestServiceImpl(ExecutorService executorService,
+                                 SessionRegistry sessionRegistry,
+                                 EventBus eventBus,
+                                 RuntimeRegistrationCoordinator registrationCoordinator,
+                                 RuntimeResourceManager runtimeResourceManager,
+                                 PluginConstructionPort pluginConstructionPort) {
         if (executorService == null) {
             throw new IllegalArgumentException("ExecutorService cannot be null");
         }
@@ -229,6 +284,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this.eventBus = eventBus;
         this.registrationCoordinator = registrationCoordinator;
         this.runtimeResourceManager = runtimeResourceManager;
+        this.pluginConstructionPort = pluginConstructionPort;
         this.timeoutScheduler = createTimeoutScheduler();
     }
 
@@ -417,16 +473,37 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 throw new InterruptedException("Session cancellation or deadline reached before scraper entry");
             }
 
-            try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
-                    owner,
-                    deadline,
-                    task.resourceCoordinator.getAccess(),
-                    task.childExecutionAdmission,
-                    session.getConfig(),
-                    eventBus,
-                    session)) {
-                Scraper scraper = new Scraper(eventBus);
-                scraper.execute(context);
+            if (pluginConstructionPort != null) {
+                try (CoreRuntime sessionRuntime = CoreRuntime.builder()
+                        .runtimeId(runtimeId + "-session-" + session.getSessionId())
+                        .constructionPort(pluginConstructionPort)
+                        .build()) {
+                    context.setPluginFactory(sessionRuntime.getPluginFactory());
+                    try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
+                            owner,
+                            deadline,
+                            task.resourceCoordinator.getAccess(),
+                            task.childExecutionAdmission,
+                            session.getConfig(),
+                            eventBus,
+                            session,
+                            sessionRuntime.getPluginFactory())) {
+                        Scraper scraper = new Scraper(eventBus, sessionRuntime);
+                        scraper.execute(context);
+                    }
+                }
+            } else {
+                try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
+                        owner,
+                        deadline,
+                        task.resourceCoordinator.getAccess(),
+                        task.childExecutionAdmission,
+                        session.getConfig(),
+                        eventBus,
+                        session)) {
+                    Scraper scraper = new Scraper(eventBus);
+                    scraper.execute(context);
+                }
             }
             // The execution engine has stopped using mutable context state. Release
             // before publishing terminal status so observers can inspect final values.

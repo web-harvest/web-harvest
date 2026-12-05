@@ -1017,7 +1017,7 @@ public class CallPlugin extends AbstractPlugin {
                 context.setLocalVar("functionResult", EmptyVariable.INSTANCE);
                 
                 // Execute function body using PluginBodyExecutor
-                PluginBodyExecutor executor = new DefaultPluginBodyExecutor();
+                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context);
                 Variable bodyResult = executor.executeBody(functionConfig, context);
                 LOGGER.info("CallPlugin: Function '{}' body executed, bodyResult type: {}, isEmpty: {}, toString: '{}'", 
                     new Object[]{

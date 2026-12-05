@@ -39,9 +39,10 @@
  * requiring an IoC container. Optional Guice or other host adapters may
  * implement the same ports; they must not become the kernel composition root.</p>
  *
- * <p>This is the first #422 foundation slice. Follow-up work migrates
- * {@code Scraper}/{@code DefaultPluginBodyExecutor} call sites onto the
- * runtime-owned factory and retires process-global {@code InjectorHelper}
- * lookup from the execution path.</p>
+ * <p>Sprint 2 integrates {@code Scraper}/{@code DefaultPluginBodyExecutor} onto
+ * the runtime-owned factory for the runtime-aware path. Legacy constructors remain
+ * explicit compatibility adapters. Guice hosts supply construction through
+ * {@code org.webharvest.ioc.GuicePluginConstructionPort} without importing Guice
+ * into this package.</p>
  */
 package org.webharvest.runtime.composition;

@@ -51,6 +51,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.Config;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
@@ -116,11 +117,18 @@ public class ScraperContext implements DynamicScopeContext {
     private volatile ExecutionOwner executionOwner;
     private volatile ExecutionDeadline executionDeadline;
     private volatile ExecutionResourceAccess resourceAccess;
+    private volatile RuntimePluginFactory pluginFactory;
 
+    /**
+     * Creates an empty execution context with one root variable scope frame.
+     */
     public ScraperContext() {
         scopeStack.push(new ScopeFrame());
     }
 
+    /**
+     * Initializes built-in system variables after construction or Guice injection.
+     */
     @PostConstruct
     public void initContext() {
         setLocalVar("sys", new ScriptingVariable(new SystemUtilities(this)));
@@ -128,11 +136,20 @@ public class ScraperContext implements DynamicScopeContext {
         // ${http} variable no longer available
     }
 
+    /**
+     * Converts {@code value} to a variable and defines it in the current scope.
+     *
+     * @param name variable name
+     * @param value object to convert and store
+     */
     public void setLocalVar(String name, Object value) {
         assertVariableAccessOwner();
         setLocalVar(name, CommonUtil.createVariable(value));
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void setLocalVar(String name, Variable variable) {
         assertVariableAccessOwner();
@@ -157,6 +174,9 @@ public class ScraperContext implements DynamicScopeContext {
         // Trace logging removed - use debugger instead
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @SuppressWarnings({"ConstantConditions"})
     public Variable replaceExistingVar(String name, Variable variable) {
@@ -168,6 +188,9 @@ public class ScraperContext implements DynamicScopeContext {
         return variableValueStack.replaceTop((Variable) ObjectUtils.defaultIfNull(variable, EmptyVariable.INSTANCE));
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Variable getVar(String name) {
         assertVariableAccessOwner();
@@ -179,11 +202,17 @@ public class ScraperContext implements DynamicScopeContext {
         return result;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean containsVar(String name) {
         return getVar(name) != null;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @SuppressWarnings({"unchecked"})
     public Iterator<KeyValuePair<Variable>> iterator() {
@@ -218,6 +247,9 @@ public class ScraperContext implements DynamicScopeContext {
         };
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public <R> R executeWithinNewContext(Callable<R> callable) throws InterruptedException {
         assertVariableAccessOwner();
@@ -261,6 +293,9 @@ public class ScraperContext implements DynamicScopeContext {
      * after execution stops using this context. A second confinement attempt is rejected.
      * Variable objects returned by this context are not deep-frozen and must not be
      * shared for concurrent mutation.
+     *
+     * @return confinement lease owned by the calling thread
+     * @throws IllegalStateException when this context is already confined
      */
     public ThreadConfinement confineVariableAccessToCurrentThread() {
         Thread current = Thread.currentThread();
@@ -287,6 +322,11 @@ public class ScraperContext implements DynamicScopeContext {
             this.owner = owner;
         }
 
+        /**
+         * Releases confinement for this context on the installing worker thread.
+         *
+         * @throws IllegalStateException when closed off-thread or out of ownership order
+         */
         @Override
         public void close() {
             synchronized (ScraperContext.this) {
@@ -304,6 +344,9 @@ public class ScraperContext implements DynamicScopeContext {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void checkExecutionThreadAccess() {
         assertVariableAccessOwner();
@@ -329,6 +372,9 @@ public class ScraperContext implements DynamicScopeContext {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     // TODO Add unit test
     public void setLocalVar(final Map<String, Object> map) {
@@ -381,17 +427,25 @@ public class ScraperContext implements DynamicScopeContext {
 
     /**
      * Returns the script engine factory injected by this context's runtime.
+     *
+     * @return runtime-owned script-engine factory, or {@code null} when unset
      */
     @Override
     public ScriptEngineFactory getScriptEngineFactory() {
         return scriptEngineFactory;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Config getConfig() {
         return config;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Deprecated
     public synchronized void setConfig(final Config config) {
@@ -402,6 +456,8 @@ public class ScraperContext implements DynamicScopeContext {
     /**
      * Freezes service-managed execution bindings before the context is published
      * to session listeners or plugins.
+     *
+     * @throws IllegalStateException when required bindings are missing or inconsistent
      */
     public synchronized void freezeExecutionBindings() {
         if (executionBindingsFrozen) {
@@ -457,13 +513,23 @@ public class ScraperContext implements DynamicScopeContext {
         return session;
     }
 
-    /** Returns the immutable owner bound before this context is published. */
+    /**
+     * Returns the immutable owner bound before this context is published.
+     *
+     * @return execution owner, or {@code null} when unbound
+     */
     @Override
     public ExecutionOwner getExecutionOwner() {
         return executionOwner;
     }
 
-    /** Binds this context exactly once to its service-managed execution owner. */
+    /**
+     * Binds this context exactly once to its service-managed execution owner.
+     *
+     * @param owner immutable execution owner
+     * @throws IllegalArgumentException when {@code owner} is null or conflicts with the session
+     * @throws IllegalStateException when an owner is already bound or bindings are frozen
+     */
     @Override
     public synchronized void setExecutionOwner(ExecutionOwner owner) {
         ensureExecutionBindingsMutable();
@@ -483,13 +549,24 @@ public class ScraperContext implements DynamicScopeContext {
         executionOwner = owner;
     }
 
-    /** Returns the immutable deadline shared by nested work in this execution. */
+    /**
+     * Returns the immutable deadline shared by nested work in this execution.
+     *
+     * @return execution deadline, or {@code null} when unbound
+     */
     @Override
     public ExecutionDeadline getExecutionDeadline() {
         return executionDeadline;
     }
 
-    /** Binds one owner-matching monotonic deadline before context publication. */
+    /**
+     * Binds one owner-matching monotonic deadline before context publication.
+     *
+     * @param deadline owner-bound monotonic deadline
+     * @throws IllegalArgumentException when {@code deadline} is null or owned by another execution
+     * @throws IllegalStateException when a deadline is already bound, the owner is missing, or
+     *         bindings are frozen
+     */
     @Override
     public synchronized void setExecutionDeadline(ExecutionDeadline deadline) {
         ensureExecutionBindingsMutable();
@@ -506,13 +583,23 @@ public class ScraperContext implements DynamicScopeContext {
         executionDeadline = deadline;
     }
 
-    /** Returns the host-owned resource facade bound to this execution. */
+    /**
+     * Returns the host-owned resource facade bound to this execution.
+     *
+     * @return resource access facade, or {@code null} when unbound
+     */
     @Override
     public ExecutionResourceAccess getResourceAccess() {
         return resourceAccess;
     }
 
-    /** Binds one resource facade whose immutable owner must match this context. */
+    /**
+     * Binds one resource facade whose immutable owner must match this context.
+     *
+     * @param resourceAccess host-owned resource facade
+     * @throws IllegalArgumentException when {@code resourceAccess} is null or owned elsewhere
+     * @throws IllegalStateException when resource access is already bound or bindings are frozen
+     */
     @Override
     public synchronized void setResourceAccess(ExecutionResourceAccess resourceAccess) {
         ensureExecutionBindingsMutable();
@@ -543,6 +630,33 @@ public class ScraperContext implements DynamicScopeContext {
             throw new IllegalArgumentException("Context session identity does not match its execution owner");
         }
         this.session = session;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public RuntimePluginFactory getPluginFactory() {
+        return pluginFactory;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Factory binding is allowed after execution publication so a per-session
+     * {@code CoreRuntime} can install its factory immediately before scrape entry.
+     * A conflicting second bind is rejected.</p>
+     */
+    @Override
+    public synchronized void setPluginFactory(RuntimePluginFactory pluginFactory) {
+        if (pluginFactory == null) {
+            return;
+        }
+        if (this.pluginFactory != null && this.pluginFactory != pluginFactory) {
+            throw new IllegalStateException(
+                "Runtime plugin factory is already bound to this context");
+        }
+        this.pluginFactory = pluginFactory;
     }
 
 }

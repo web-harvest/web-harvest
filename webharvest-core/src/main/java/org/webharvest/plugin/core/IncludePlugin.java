@@ -827,7 +827,7 @@ public class IncludePlugin extends AbstractPlugin {
             context.setConfig(includedConfig);
             try {
                 LOGGER.debug("Executing included configuration: {}", includedSource.getLocation());
-                return new DefaultPluginBodyExecutor().executeChildren(
+                return DefaultPluginBodyExecutor.forContext(context).executeChildren(
                         tree.getConfiguration().getChildren(), context);
             } finally {
                 context.setConfig(parentConfig);

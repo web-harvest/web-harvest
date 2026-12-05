@@ -358,7 +358,8 @@ public class RegexpPlugin extends AbstractPlugin {
             if (resultConfig != null && resultConfig.hasChildren()) {
                 // Process the result template by executing child elements
                 // Use PluginBodyExecutor to execute regexp-result children
-                org.webharvest.plugin.PluginBodyExecutor executor = new org.webharvest.plugin.DefaultPluginBodyExecutor();
+                org.webharvest.plugin.PluginBodyExecutor executor =
+                    org.webharvest.plugin.DefaultPluginBodyExecutor.forContext(context);
                 Variable execResult = executor.executeBody(resultConfig, context);
                 return execResult != null ? execResult.toString() : template;
             }
@@ -881,7 +882,7 @@ public class RegexpPlugin extends AbstractPlugin {
             return direct;
         }
 
-        DefaultPluginBodyExecutor executor = new DefaultPluginBodyExecutor();
+        DefaultPluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context);
         Variable evaluated = executor.getBodyTextContent(child, context);
         if (evaluated == null || evaluated instanceof EmptyVariable) {
             return "";

@@ -9,6 +9,7 @@ import java.util.Deque;
 import java.util.Objects;
 
 import org.webharvest.definition.Config;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 
 import com.google.common.eventbus.EventBus;
@@ -33,6 +34,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
     private final Config config;
     private final EventBus eventBus;
     private final ScraperSession session;
+    private final RuntimePluginFactory pluginFactory;
     private final Thread ownerThread;
     private boolean closed;
 
@@ -42,7 +44,8 @@ public final class ActiveExecutionCapture implements AutoCloseable {
                                    ChildExecutionAdmission admission,
                                    Config config,
                                    EventBus eventBus,
-                                   ScraperSession session) {
+                                   ScraperSession session,
+                                   RuntimePluginFactory pluginFactory) {
         this.owner = Objects.requireNonNull(owner, "Owner cannot be null");
         this.deadline = Objects.requireNonNull(deadline, "Deadline cannot be null");
         this.resourceAccess = resourceAccess;
@@ -50,6 +53,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
         this.config = config;
         this.eventBus = eventBus;
         this.session = session;
+        this.pluginFactory = pluginFactory;
         this.ownerThread = Thread.currentThread();
         deadline.requireOwner(owner);
         if (!owner.equals(admission.getOwner())) {
@@ -79,8 +83,32 @@ public final class ActiveExecutionCapture implements AutoCloseable {
                                                  Config config,
                                                  EventBus eventBus,
                                                  ScraperSession session) {
+        return install(owner, deadline, resourceAccess, admission, config, eventBus, session, null);
+    }
+
+    /**
+     * Installs a capture binding that also propagates a runtime-owned plugin factory.
+     *
+     * @param owner immutable execution owner
+     * @param deadline owner-bound monotonic deadline
+     * @param resourceAccess optional owner-bound resource facade
+     * @param admission per-owner child-execution admission coordinator
+     * @param config optional configuration snapshot for child contexts
+     * @param eventBus optional event bus for child contexts
+     * @param session optional session for child contexts
+     * @param pluginFactory optional runtime-owned factory for child contexts
+     * @return installed binding that must be closed on the same thread
+     */
+    public static ActiveExecutionCapture install(ExecutionOwner owner,
+                                                 ExecutionDeadline deadline,
+                                                 ExecutionResourceAccess resourceAccess,
+                                                 ChildExecutionAdmission admission,
+                                                 Config config,
+                                                 EventBus eventBus,
+                                                 ScraperSession session,
+                                                 RuntimePluginFactory pluginFactory) {
         ActiveExecutionCapture binding = new ActiveExecutionCapture(
-            owner, deadline, resourceAccess, admission, config, eventBus, session);
+            owner, deadline, resourceAccess, admission, config, eventBus, session, pluginFactory);
         Deque<ActiveExecutionCapture> stack = CURRENT.get();
         if (stack == null) {
             stack = new ArrayDeque<>();
@@ -164,6 +192,15 @@ public final class ActiveExecutionCapture implements AutoCloseable {
      */
     public ScraperSession getSession() {
         return session;
+    }
+
+    /**
+     * Returns the optional runtime-owned plugin factory captured for child contexts.
+     *
+     * @return plugin factory, or {@code null} on the legacy path
+     */
+    public RuntimePluginFactory getPluginFactory() {
+        return pluginFactory;
     }
 
     /**

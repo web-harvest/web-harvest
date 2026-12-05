@@ -51,10 +51,10 @@ import org.webharvest.runtime.resource.RuntimeResourceManager;
  * from the service/admission facade ({@code WebHarvestService}) and does not
  * require a Guice {@code Injector}.</p>
  *
- * <p><strong>Current scope (#422 foundation):</strong> bootstrap, isolation,
- * factory parity and deterministic shutdown. Follow-up increments migrate
- * {@code Scraper} and {@code DefaultPluginBodyExecutor} onto this owner and
- * retire process-global injector/registry lookups from the execution path.</p>
+ * <p><strong>Current scope (#422 execution integration):</strong> hosts may
+ * compose a {@code Scraper} with this runtime so root and nested plugins share
+ * one factory and pinned generation. Guice remains an optional host adapter via
+ * {@link PluginConstructionPort}, not a kernel requirement.</p>
  */
 public final class CoreRuntime implements AutoCloseable {
 
