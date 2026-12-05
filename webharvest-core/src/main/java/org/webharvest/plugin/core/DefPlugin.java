@@ -58,6 +58,7 @@ import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
+import org.webharvest.utils.CommonUtil;
 import org.webharvest.runtime.templaters.BaseTemplater;
 // REMOVED in v2.2.x
 import org.webharvest.definition.XmlNode;
@@ -777,9 +778,12 @@ public class DefPlugin extends AbstractPlugin {
                 // Use value from attribute WITH template interpolation (v2.2.x FIX)
                 LOGGER.debug("DefPlugin.doExecute: Processing value attribute with template interpolation");
                 // Check if BaseTemplater is available (it might be null in unit tests)
-                if (BaseTemplater.scriptEngineFactory != null) {
-                    Variable interpolated = BaseTemplater.evaluateToVariable(valueAttr, 
-                                                                             context.getScriptingLanguage(), 
+                if (hasDefault(defaultAttr) && isSimpleVariableExpression(valueAttr)
+                        && context.getVar(extractVariableName(valueAttr)) == null) {
+                    value = EmptyVariable.INSTANCE;
+                } else if (BaseTemplater.scriptEngineFactory != null) {
+                    Variable interpolated = BaseTemplater.evaluateToVariable(valueAttr,
+                                                                             context.getScriptingLanguage(),
                                                                              context);
                     value = interpolated;
                     LOGGER.debug("DefPlugin.doExecute: Interpolated value attribute: {}", value);
@@ -794,11 +798,40 @@ public class DefPlugin extends AbstractPlugin {
             }
             LOGGER.info("DefPlugin.doExecute: Body content result: {}", value);
             
-            // If no result from child processors, try XML node (text content)
-            if (value == null || value instanceof EmptyVariable) {
+            // If no result from child processors, try XML node (text content).
+            if (isEmpty(value)) {
                 LOGGER.info("DefPlugin.doExecute: No child processors result, trying XML node");
                 value = getBodyContentFromXmlNode(context);
                 LOGGER.info("DefPlugin.doExecute: XML node result: {}", value);
+            }
+
+            // The historical default attribute is applied only after value and body resolution.
+            if (isEmpty(value) && !hasBodyContent(config) && valueAttr.isEmpty()
+                    && hasDefault(defaultAttr)) {
+                Variable existing = context.getVar(varName);
+                if (!isEmpty(existing)) {
+                    value = existing;
+                }
+            }
+            if (isEmpty(value) && hasDefault(defaultAttr)) {
+                value = evaluateFallbackExpression(defaultAttr, context);
+            }
+            if (value == null) {
+                value = EmptyVariable.INSTANCE;
+            }
+
+            // Historical var-def defaults to overwrite=true; false preserves the current binding.
+            String overwriteAttr = config.getProperty("overwrite", "");
+            if (!overwriteAttr.isEmpty()) {
+                String evaluatedOverwrite = BaseTemplater.scriptEngineFactory == null
+                    ? overwriteAttr
+                    : BaseTemplater.evaluateToString(overwriteAttr, null, context);
+                if (!CommonUtil.isBooleanTrue(evaluatedOverwrite)) {
+                    Variable existing = context.getVar(varName);
+                    if (existing != null) {
+                        return existing;
+                    }
+                }
             }
 
             // Set the variable in the context
@@ -847,6 +880,41 @@ public class DefPlugin extends AbstractPlugin {
                 "Conflicting 'var' and historical 'name' attributes on variable definition");
         }
         return varName.isEmpty() ? legacyName : varName;
+    }
+
+    private boolean hasDefault(String defaultValue) {
+        return defaultValue != null && !defaultValue.trim().isEmpty();
+    }
+
+    private boolean isEmpty(Variable value) {
+        return value == null || value.isEmpty();
+    }
+
+    private boolean hasBodyContent(PluginConfiguration configuration) {
+        String text = configuration.getProperty("_textContent", "");
+        return !text.trim().isEmpty()
+            || (configuration.getChildren() != null && !configuration.getChildren().isEmpty());
+    }
+
+    private boolean isSimpleVariableExpression(String expression) {
+        if (expression == null || !expression.startsWith("\${") || !expression.endsWith("}")) {
+            return false;
+        }
+        String name = extractVariableName(expression);
+        return !name.isEmpty() && name.matches("\\w+");
+    }
+
+    private String extractVariableName(String expression) {
+        return expression.substring(2, expression.length() - 1).trim();
+    }
+
+    private Variable evaluateFallbackExpression(String expression, DynamicScopeContext context) {
+        if (BaseTemplater.scriptEngineFactory != null) {
+            Variable evaluated = BaseTemplater.evaluateToVariable(
+                expression, context.getScriptingLanguage(), context);
+            return evaluated == null ? EmptyVariable.INSTANCE : evaluated;
+        }
+        return new NodeVariable(expression);
     }
 
     /**
