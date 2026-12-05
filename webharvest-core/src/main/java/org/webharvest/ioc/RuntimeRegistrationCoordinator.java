@@ -89,6 +89,13 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
     private boolean closeRequested;
     private CompletableFuture<Void> closeCompletion;
 
+    /**
+     * Creates the runtime registration owner for one Guice injector.
+     *
+     * @param eventBus host EventBus used for Guice-discovered subscribers
+     * @param scrapingAwareHelper owner of ScrapingAware listener registrations
+     * @throws IllegalArgumentException if either dependency is {@code null}
+     */
     @Inject
     public RuntimeRegistrationCoordinator(final EventBus eventBus,
                                           final ScrapingAwareHelper scrapingAwareHelper) {
@@ -102,6 +109,11 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
     /**
      * Registers a subscriber for exactly one intercepted execution scope.
      * The scope owns unregistration; it must already be bound to a Harvester.
+     *
+     * @param subscriber subscriber instance to attach to the execution scope
+     * @param executionScope active scope that owns the registration
+     * @throws IllegalArgumentException if either argument is {@code null}
+     * @throws IllegalStateException if runtime retirement has started
      */
     public synchronized void registerExecutionSubscriber(
             final Object subscriber, final ExecutionScopeContext executionScope) {
@@ -112,7 +124,13 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
         executionScope.register(eventBus, subscriber);
     }
 
-    /** Registers one exact subscriber instance for this runtime's lifetime. */
+    /**
+     * Registers one exact subscriber instance for this runtime's lifetime.
+     *
+     * @param subscriber subscriber instance to register
+     * @throws IllegalArgumentException if the subscriber is {@code null}
+     * @throws IllegalStateException if runtime retirement has started
+     */
     public synchronized void registerSubscriber(final Object subscriber) {
         requireOpen();
         if (subscriber == null) {
@@ -146,7 +164,13 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
         subscriptions.put(subscription, Boolean.TRUE);
     }
 
-    /** Registers one exact ScrapingAware instance and retains its removal token. */
+    /**
+     * Registers one exact ScrapingAware instance and retains its removal token.
+     *
+     * @param listener listener instance to register
+     * @throws IllegalArgumentException if the listener is {@code null}
+     * @throws IllegalStateException if runtime retirement has started
+     */
     public synchronized void registerScrapingAware(final ScrapingAware listener) {
         requireOpen();
         if (listener == null) {
@@ -165,6 +189,8 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
      * stage completes only after every registration has either been retired
      * or its failure has been published. A failed attempt leaves failed tokens
      * tracked and permits a later call to retry them.
+     *
+     * @return a completion stage that completes after registration retirement
      */
     public CompletionStage<Void> closeAsync() {
         synchronized (this) {
@@ -196,6 +222,9 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
     /**
      * Synchronous compatibility API. Runtime shutdown uses {@link #closeAsync()}
      * and applies its own shared deadline rather than blocking this caller.
+     *
+     * @throws IllegalStateException if one or more registrations cannot be retired
+     * @throws Error if a fatal registration-retirement failure occurs
      */
     @Override
     public void close() {
@@ -283,10 +312,20 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
         }
     }
 
+    /**
+     * Returns whether runtime shutdown has stopped new registration admission.
+     *
+     * @return {@code true} after shutdown has been requested
+     */
     public synchronized boolean isCloseRequested() {
         return closeRequested;
     }
 
+    /**
+     * Returns the number of Guava subscribers still awaiting retirement.
+     *
+     * @return number of retained subscriber instances
+     */
     public synchronized int getSubscriberRegistrationCount() {
         return subscribers.size();
     }
@@ -300,6 +339,11 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
         return subscriptions.size();
     }
 
+    /**
+     * Returns the number of ScrapingAware listeners still awaiting retirement.
+     *
+     * @return number of retained listener registrations
+     */
     public synchronized int getScrapingAwareRegistrationCount() {
         return listeners.size();
     }
