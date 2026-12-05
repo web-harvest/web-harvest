@@ -39,8 +39,11 @@ package org.webharvest.plugin.exceptions;
 import java.util.List;
 
 /**
- * Exception thrown when plugin configuration validation fails.
- * 
+ * Checked exception indicating that plugin configuration validation failed.
+ *
+ * <p>Structured validation details are optional. Constructors that do not
+ * receive a validation-error list leave {@link #getValidationErrors()} null.</p>
+ *
  * @author Robert Bala
  * @since 2.1.0
  */
@@ -50,70 +53,126 @@ public class PluginValidationException extends PluginException {
     
     private final List<ValidationError> validationErrors;
 
+    /**
+     * Creates a validation failure with a message and no structured error list.
+     *
+     * @param message human-readable validation failure message; may be {@code null}
+     */
     public PluginValidationException(String message) {
         super(message);
         this.validationErrors = null;
     }
 
+    /**
+     * Creates a validation failure with a message and underlying cause.
+     *
+     * @param message human-readable validation failure message; may be {@code null}
+     * @param cause underlying validation failure; may be {@code null}
+     */
     public PluginValidationException(String message, Throwable cause) {
         super(message, cause);
         this.validationErrors = null;
     }
 
+    /**
+     * Creates a validation failure whose message includes the supplied error count.
+     *
+     * <p>The supplied list is retained by reference rather than copied.</p>
+     *
+     * @param validationErrors structured validation errors
+     * @throws NullPointerException if {@code validationErrors} is {@code null}
+     */
     public PluginValidationException(List<ValidationError> validationErrors) {
         super("Plugin configuration validation failed: " + validationErrors.size() + " errors");
         this.validationErrors = validationErrors;
     }
 
+    /**
+     * Creates a validation failure with a message and optional structured errors.
+     *
+     * <p>The supplied list is retained by reference rather than copied.</p>
+     *
+     * @param message human-readable validation failure message; may be {@code null}
+     * @param validationErrors structured validation errors, or {@code null} when unavailable
+     */
     public PluginValidationException(String message, List<ValidationError> validationErrors) {
         super(message);
         this.validationErrors = validationErrors;
     }
 
     /**
-     * Gets the list of validation errors.
-     * 
-     * @return list of validation errors
+     * Returns the structured validation errors supplied to the constructor.
+     *
+     * <p>The original list reference is returned; it is not copied or wrapped.</p>
+     *
+     * @return supplied validation-error list, or {@code null} when no list was supplied
      */
     public List<ValidationError> getValidationErrors() {
         return validationErrors;
     }
 
     /**
-     * Checks if there are validation errors.
-     * 
-     * @return true if there are validation errors, false otherwise
+     * Reports whether this exception contains at least one structured validation error.
+     *
+     * @return {@code true} when the supplied list is non-null and non-empty
      */
     public boolean hasValidationErrors() {
         return validationErrors != null && !validationErrors.isEmpty();
     }
 
     /**
-     * Represents a single validation error.
+     * Describes one field-level plugin configuration validation error.
      */
     public static class ValidationError {
         private final String field;
         private final String message;
         private final Object value;
 
+        /**
+         * Creates a field-level validation error.
+         *
+         * @param field configuration field name; may be {@code null}
+         * @param message explanation of the validation failure; may be {@code null}
+         * @param value value associated with the failure; may be {@code null}
+         */
         public ValidationError(String field, String message, Object value) {
             this.field = field;
             this.message = message;
             this.value = value;
         }
 
+        /**
+         * Returns the configuration field associated with this error.
+         *
+         * @return field name supplied to the constructor, possibly {@code null}
+         */
         public String getField() {
             return field;
         }
 
+        /**
+         * Returns the validation message.
+         *
+         * @return message supplied to the constructor, possibly {@code null}
+         */
         public String getMessage() {
             return message;
         }
 
+        /**
+         * Returns the value associated with this validation error.
+         *
+         * @return value supplied to the constructor, possibly {@code null}
+         */
         public Object getValue() {
             return value;
         }
 
+        /**
+         * Returns a formatted representation of this field-level validation error.
+         *
+         * @return formatted field, message and value description
+         */
         @Override
         public String toString() {
             return String.format("Field '%s': %s (value: %s)", field, message, value);
