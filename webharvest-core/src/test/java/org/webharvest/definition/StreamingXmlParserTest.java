@@ -267,8 +267,10 @@ public class StreamingXmlParserTest {
         assertEquals(tree.getChildCount(), 5);
         assertEquals(tree.getChildren().get(0).getPluginElementName(), "var-def");
         assertEquals(tree.getChildren().get(0).getConfiguration().getProperty("name"), "legacy");
+        assertEquals(tree.getChildren().get(0).getConfiguration().getProperty("var"), "legacy");
         assertEquals(tree.getChildren().get(1).getPluginElementName(), "var");
         assertEquals(tree.getChildren().get(1).getConfiguration().getProperty("name"), "legacy");
+        assertEquals(tree.getChildren().get(1).getConfiguration().getProperty("var"), "legacy");
         assertEquals(tree.getChildren().get(2).getPluginElementName(), "var-def");
         assertEquals(tree.getChildren().get(2).getConfiguration().getProperty("var"), "modern");
         assertEquals(tree.getChildren().get(3).getPluginElementName(), "var");
