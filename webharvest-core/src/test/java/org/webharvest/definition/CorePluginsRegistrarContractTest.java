@@ -9,12 +9,12 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.CallParamPlugin;
 import org.webharvest.plugin.core.CallPlugin;
 import org.webharvest.plugin.core.CasePlugin;
 import org.webharvest.plugin.core.CatchPlugin;
 import org.webharvest.plugin.core.ConstantPlugin;
-import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.DefPlugin;
 import org.webharvest.plugin.core.ElsePlugin;
 import org.webharvest.plugin.core.EmptyPlugin;
@@ -62,7 +62,8 @@ import static org.testng.Assert.assertTrue;
  * Exhaustive contract for the XML element names registered by the default Core runtime.
  *
  * <p>This intentionally verifies the executable registrar, not the separate metadata
- * scanner/catalog. The expected set includes the legacy {@code set-var} alias and historical {@code body}/{@code then} wrappers.</p>
+ * scanner/catalog. The expected set includes the legacy {@code set-var} alias and historical
+ * {@code body}/{@code then} wrappers.</p>
  */
 public class CorePluginsRegistrarContractTest {
 
