@@ -465,10 +465,12 @@ public class LoopPluginTest {
     public void testUniqueFilterPreservesSourceIndexesAndEmptySemantics() throws Exception {
         ScraperContext sourceContext = new ScraperContext();
         ListVariable source = new ListVariable(java.util.Arrays.asList(
-            new NodeVariable(""),
             new NodeVariable("first"),
             new NodeVariable("first"),
             new NodeVariable("second")));
+        // ListVariable's constructor intentionally omits empty members; insert one directly
+        // to characterize Loop's empty-item handling without changing that collection contract.
+        source.toList().add(0, new NodeVariable(""));
         sourceContext.setLocalVar("source", source);
 
         java.util.List<String> observedIndexes = new java.util.ArrayList<>();
