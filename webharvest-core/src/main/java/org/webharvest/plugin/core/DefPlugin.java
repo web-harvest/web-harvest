@@ -498,7 +498,7 @@ public class DefPlugin extends AbstractPlugin {
          */
         @Override
         public String getTooltip() {
-            return "Defines or updates variables in the execution context. Variable value can come from value attribute, child processors, or text content. Supports template interpolation with ${var} syntax.";
+            return "Defines or updates variables from value, child processors, text, or a default fallback. Supports template interpolation with ${var} syntax.";
         }
         
         /**
