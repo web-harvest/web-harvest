@@ -68,6 +68,15 @@ public class XmlNodeWrapper {
         return stringValue;
     }
 
+    /**
+     * Returns the underlying Saxon item for identity comparisons and context-item evaluation.
+     *
+     * @return wrapped Saxon item
+     */
+    public Item getItem() {
+        return item;
+    }
+
     public boolean isEmpty() {
         return StringUtils.isEmpty(asString());
     }
