@@ -3,7 +3,11 @@ package org.webharvest.plugin.integration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testng.annotations.Test;
+import org.webharvest.plugin.DefaultPluginConfiguration;
+import org.webharvest.plugin.core.CallPlugin;
+import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -282,6 +286,35 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
      * Expected:
      * - Should throw exception or return EmptyVariable
      */
+    @Test(groups = {"integration", "function", "call", "validation"})
+    public void testBlankFunctionNameIsRejectedDuringInitialization() throws Exception {
+        DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
+                "call", "http://org.webharvest/schema/2.1/core", "call");
+        configuration.setProperty("name", " ");
+
+        try {
+            new CallPlugin().initialize(configuration);
+            fail("A blank function name must be rejected during initialization");
+        } catch (PluginValidationException expected) {
+            assertEquals(expected.getMessage(), "Name attribute is required");
+        }
+    }
+
+    @Test(groups = {"integration", "function", "call", "error-handling"})
+    public void testCallWithoutConfigurationTreeReturnsExactEmptyValue() throws Exception {
+        DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
+                "call", "http://org.webharvest/schema/2.1/core", "call");
+        configuration.setProperty("name", "missingTree");
+        CallPlugin plugin = new CallPlugin();
+        plugin.initialize(configuration);
+
+        Variable result = plugin.execute(new ScraperContext());
+
+        assertNotNull(result, "A call without a configuration tree must return a value");
+        assertEquals(result.toString(), "",
+                "A call without a configuration tree must return the exact empty value");
+    }
+
     @Test(groups = {"integration", "function", "call", "error-handling"})
     public void testCallNonExistentFunction() throws Exception {
         LOG.info("Testing call to non-existent function");
