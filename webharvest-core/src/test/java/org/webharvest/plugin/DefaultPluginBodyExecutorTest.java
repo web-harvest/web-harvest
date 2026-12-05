@@ -101,6 +101,18 @@ public class DefaultPluginBodyExecutorTest {
         assertTrue(result instanceof EmptyVariable || result instanceof ListVariable);
     }
     
+    @Test
+    public void bodyCheckpointRunsEvenWhenConfigurationHasNoChildren() throws Exception {
+        ScraperSession session = mock(ScraperSession.class);
+        context.setSession(session);
+        PluginConfiguration emptyBody = new DefaultPluginConfiguration(
+            "loop-body", "http://org.webharvest/schema/2.1/core", "loop");
+
+        executor.executeBody(emptyBody, context);
+
+        verify(session, times(1)).checkpointExecution();
+    }
+
     @Test(expectedExceptions = InterruptedException.class)
     public void childDispatchStopsBeforePluginConstructionWhenCheckpointInterrupts() throws Exception {
         ScraperSession session = mock(ScraperSession.class);
