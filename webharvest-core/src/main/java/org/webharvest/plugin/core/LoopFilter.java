@@ -33,14 +33,6 @@ final class LoopFilter {
     }
 
     /**
-     * Validates and applies a configured filter to source items.
-     *
-     * @param configuredFilter configured filter attribute, or blank for no filtering
-     * @param sourceItems source items in their original order
-     * @return filtered items with their original source positions
-     * @throws InterruptedException when the current thread is interrupted
-     */
-    /**
      * Validates the filter grammar and compiles XPath predicates before source execution.
      *
      * @param configuredFilter configured filter attribute, or blank for no filtering
