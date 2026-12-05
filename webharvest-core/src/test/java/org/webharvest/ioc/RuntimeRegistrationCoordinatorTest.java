@@ -47,8 +47,8 @@ import org.webharvest.Harvester;
 import org.webharvest.ScrapingAware;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
-import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
+import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.service.WebHarvestService;
 
 import com.google.common.eventbus.EventBus;
