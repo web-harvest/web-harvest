@@ -3007,20 +3007,6 @@ export class VisualSemanticModelManager {
     }
 
     /**
-     * SEMANTIC MODEL: Automatically select best connection point based on ALL elements and connections in space
-     * This is the SINGLE SOURCE OF TRUTH for connection point selection.
-     * 
-     * Model semantyczny analizuje:
-     * - Pozycje wszystkich węzłów w przestrzeni
-     * - Wszystkie istniejące połączenia
-     * - Kolizje i przecięcia
-     * - Optymalną ścieżkę routing
-     * 
-     * Warstwa wizualna używa tylko danych z modelu - nie decyduje sama o wyborze strony.
-     * 
-     * CRITICAL: For outputs, prefer opposite side to incoming connections
-     */
-    /**
      * Resolve an explicitly selected endpoint port, or delegate to automatic legacy selection.
      * Explicit IDs are never replaced with a different point when missing or directionally invalid.
      */
@@ -3066,6 +3052,20 @@ export class VisualSemanticModelManager {
         return selectedPoint;
     }
 
+    /**
+     * SEMANTIC MODEL: Automatically select best connection point based on ALL elements and connections in space
+     * This is the SINGLE SOURCE OF TRUTH for connection point selection.
+     *
+     * Model semantyczny analizuje:
+     * - Pozycje wszystkich węzłów w przestrzeni
+     * - Wszystkie istniejące połączenia
+     * - Kolizje i przecięcia
+     * - Optymalną ścieżkę routing
+     *
+     * Warstwa wizualna używa tylko danych z modelu - nie decyduje sama o wyborze strony.
+     *
+     * CRITICAL: For outputs, prefer opposite side to incoming connections
+     */
     private selectBestConnectionPoint(
         fromNode: VisualNodeState,
         toNode: VisualNodeState,
