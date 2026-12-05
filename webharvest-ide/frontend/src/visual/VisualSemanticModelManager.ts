@@ -754,13 +754,15 @@ export class VisualSemanticModelManager {
         const plannedConnections = planConnections(rootNodes, 'workflow-start', 'workflow-end');
 
         // Combine all connections - preserve original IDs from ConnectionManager
-        const connections: Array<Connection & { id?: string }> = [
+        const connections: Array<Connection & { id?: string; fromPortId?: string; toPortId?: string }> = [
             ...autoConnections,
             ...manualConnections.map((conn: any) => ({
                 id: conn.id, // CRITICAL: Preserve original ID from ConnectionManager
                 from: conn.from,
                 to: conn.to,
-                type: (conn.type || 'sequential') as 'sequential' | 'conditional' | 'error'
+                type: (conn.type || 'sequential') as 'sequential' | 'conditional' | 'error',
+                fromPortId: conn.fromPortId,
+                toPortId: conn.toPortId
             })),
             ...plannedConnections
         ];
@@ -1530,7 +1532,7 @@ export class VisualSemanticModelManager {
      * Buduj stany połączeń
      */
     private buildConnectionStates(
-        connections: Array<{ from: string; to: string; type?: string }>,
+        connections: Array<{ from: string; to: string; type?: string; id?: string; fromPortId?: string; toPortId?: string }>,
         nodeStates: VisualNodeState[]
     ): Map<string, VisualConnectionState> {
         const shouldLogBuild = process.env.NODE_ENV === 'development' || (typeof window !== 'undefined' && (window as any).__DEBUG_SEMANTIC_SELECTION__);
