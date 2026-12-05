@@ -81,12 +81,14 @@ import org.slf4j.LoggerFactory;
  * </p>
  *
  * <h2>Variable Value Sources</h2>
- * <p>Variable value can be provided in three ways (in order of precedence):</p>
+ * <p>Variable value is resolved from the following sources (in order of precedence):</p>
  * <ol>
  *   <li><strong>value attribute:</strong> Direct value assignment with template interpolation</li>
  *   <li><strong>Child processors:</strong> Result of executing nested processors</li>
  *   <li><strong>Text content:</strong> Plain text or text with variable interpolation</li>
+ *   <li><strong>default attribute:</strong> Fallback when the selected value is empty; default-only syntax preserves an existing non-empty binding</li>
  * </ol>
+ * <p>The historical {@code &lt;var-def&gt;} alias also supports {@code overwrite="false"} to preserve an existing binding.</p>
  *
  * <h3>Template Interpolation (v2.2.x Enhancement)</h3>
  * <p>
@@ -231,8 +233,8 @@ import org.slf4j.LoggerFactory;
  *
  * <h3>Related Processors</h3>
  * <ul>
- *   <li>{@code &lt;var&gt;} - Alternative syntax for variable definition</li>
- *   <li>{@code &lt;get-var&gt;} - Retrieve variable value</li>
+ *   <li>{@code &lt;var-def&gt;} - Historical variable-definition alias with overwrite control</li>
+ *   <li>{@code &lt;var&gt;} and {@code &lt;get&gt;} - Strict variable reads</li>
  *   <li>{@code &lt;set-var&gt;} - Legacy in-place update of an existing visible variable; deprecated</li>
  * </ul>
  *
@@ -717,8 +719,9 @@ public class DefPlugin extends AbstractPlugin {
     }
 
     /**
-     * Resolves the variable value from the {@code value} attribute, body processors, or
-     * interpolated text, then binds it to the {@code var} name in the current scope.
+     * Resolves the variable value from the {@code value} attribute, body processors, text,
+     * or the {@code default} fallback, then binds it to the {@code var} name. The historical
+     * {@code var-def} element may preserve an existing binding when {@code overwrite} is false.
      *
      * @param context execution context that receives the variable binding
      * @return the stored variable value
@@ -849,6 +852,7 @@ public class DefPlugin extends AbstractPlugin {
             : overwriteExpression;
         return Boolean.parseBoolean(evaluated);
     }
+
     /**
      * {@inheritDoc}
      */
