@@ -249,4 +249,46 @@ public class StreamingXmlParserTest {
         assertEquals(guarded.getChildren().get(0).getChildren().get(0).getElementName(), "text");
         assertEquals(guarded.getChildren().get(1).getElementName(), "catch");
     }
+    /**
+     * Normalizes WebHarvest 1.0 variable names without changing 2.1 loose attributes.
+     */
+    @Test(groups = {"unit", "v3", "parser", "xml-compatibility"})
+    public void testParseHistoricalVariableNameAttributes() throws Exception {
+        String legacyXml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">
+            + "<var-def name=\"x\" overwrite=\"false\">legacy</var-def>"
+            + "<var name=\"x\"/>"
+            + "</config>";
+        PluginConfigurationTree legacyTree = parser.parseToTree(new BufferConfigSource(legacyXml));
+
+        PluginConfiguration definition = legacyTree.getChildren().get(0).getConfiguration();
+        assertEquals(definition.getElementName(), "var-def");
+        assertEquals(definition.getProperty("name"), "x");
+        assertEquals(definition.getProperty("var"), "x");
+        assertEquals(definition.getProperty("overwrite"), "false");
+
+        PluginConfiguration read = legacyTree.getChildren().get(1).getConfiguration();
+        assertEquals(read.getElementName(), "var");
+        assertEquals(read.getProperty("name"), "x");
+        assertEquals(read.getProperty("var"), "x");
+
+        String looseXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">
+            + "<var-def var=\"x\" default=\"fallback\"/>"
+            + "<var var=\"x\"/>"
+            + "</config>";
+        PluginConfigurationTree looseTree = parser.parseToTree(new BufferConfigSource(looseXml));
+        assertEquals(looseTree.getChildren().get(0).getConfiguration().getProperty("var"), "x");
+        assertEquals(looseTree.getChildren().get(1).getConfiguration().getProperty("var"), "x");
+    }
+
+    /**
+     * Rejects ambiguous 1.0 variable names rather than silently selecting one.
+     */
+    @Test(groups = {"unit", "v3", "parser", "xml-compatibility"},
+          expectedExceptions = org.webharvest.exception.ParserException.class)
+    public void testRejectsConflictingLegacyVariableNameAttributes() throws Exception {
+        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">
+            + "<var name=\"left\" var=\"right\"/>"
+            + "</config>";
+        parser.parseToTree(new BufferConfigSource(xml));
+    }
 }
