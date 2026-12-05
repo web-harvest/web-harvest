@@ -57,6 +57,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Type-check frontend
         run: npm run type-check
+      - name: Build frontend
+        run: npm run build
       - name: Run frontend Jest ratchet
         shell: bash
         run: |
@@ -76,8 +78,6 @@ jobs:
           path: ${{ runner.temp }}/jest-output.txt
           if-no-files-found: warn
           retention-days: 14
-      - name: Build frontend
-        run: npm run build
 
   browser-e2e:
     name: IDE browser E2E (Playwright, Chromium)
