@@ -78,6 +78,7 @@ public final class ScrapingInterceptor implements MethodInterceptor {
      * Creates an interceptor bound to the Guice injector that owns its binding.
      *
      * @param injectorProvider provider for the owning injector
+     * @throws IllegalArgumentException if the provider is {@code null}
      */
     public ScrapingInterceptor(final Provider<Injector> injectorProvider) {
         if (injectorProvider == null) {
@@ -242,6 +243,8 @@ public final class ScrapingInterceptor implements MethodInterceptor {
          * Compatibility registration method. The registration remains active
          * for this helper's lifetime unless a caller uses {@link #registerListener(ScrapingAware)}
          * and retains its token.
+         *
+         * @param listener listener to register
          */
         public void addListener(final ScrapingAware listener) {
             registerListener(listener);
@@ -254,6 +257,7 @@ public final class ScrapingInterceptor implements MethodInterceptor {
          *
          * @param listener listener to register
          * @return token that removes this exact registration from future snapshots
+         * @throws IllegalArgumentException if the listener is {@code null}
          */
         public ListenerRegistration registerListener(final ScrapingAware listener) {
             if (listener == null) {
@@ -271,6 +275,8 @@ public final class ScrapingInterceptor implements MethodInterceptor {
          * callbacks may overlap across concurrent scraping scopes,
          * including callbacks to the same listener instance; listeners with
          * mutable state must provide their own thread safety.
+         *
+         * @param harvester harvester entering the scraping scope
          */
         public void onBeforeScraping(final Harvester harvester) {
             LOG.debug("Entering scraper scope [{}]", harvester);
@@ -304,6 +310,8 @@ public final class ScrapingInterceptor implements MethodInterceptor {
          * notification. Nested scopes are paired in LIFO order; a direct legacy
          * after call without a matching before call uses the current snapshot.
          * Failures are aggregated so one listener cannot skip later teardown.
+         *
+         * @param harvester harvester leaving the scraping scope
          */
         public void onAfterScraping(final Harvester harvester) {
             LOG.debug("Leaving scraper scope [{}]", harvester);
@@ -360,6 +368,9 @@ public final class ScrapingInterceptor implements MethodInterceptor {
                 this.listener = listener;
             }
 
+            /**
+             * Removes this registration from future listener snapshots.
+             */
             @Override
             public void close() {
                 if (closed.compareAndSet(false, true)) {
@@ -367,7 +378,11 @@ public final class ScrapingInterceptor implements MethodInterceptor {
                 }
             }
 
-            /** Returns whether this exact registration token has been closed. */
+            /**
+             * Returns whether this exact registration token has been closed.
+             *
+             * @return {@code true} when this registration has been closed
+             */
             public boolean isClosed() {
                 return closed.get();
             }
