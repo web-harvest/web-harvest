@@ -491,7 +491,7 @@ public abstract class AbstractPlugin implements Plugin {
             if (textContent != null && !textContent.trim().isEmpty()) {
                 LOGGER.debug("AbstractPlugin.getBodyTextContent: Found _textContent: '{}'", textContent);
                 // Apply template interpolation if BaseTemplater is available
-                if (org.webharvest.runtime.templaters.context.getScriptEngineFactory() != null) {
+                if (context.getScriptEngineFactory() != null) {
                     return org.webharvest.runtime.templaters.BaseTemplater.evaluateToVariable(
                         textContent, context.getScriptingLanguage(), context);
                 } else {
