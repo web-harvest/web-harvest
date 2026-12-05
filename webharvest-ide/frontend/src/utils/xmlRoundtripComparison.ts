@@ -11,12 +11,12 @@ export interface XmlRoundTripComparison {
     unsupportedRootAttributes: string[];
 }
 
-function canonicalize(node: Node, path: string, isConfigRoot = false): CanonicalNode | null {
-    if (node.nodeType === Node.COMMENT_NODE || node.nodeType === Node.PROCESSING_INSTRUCTION_NODE) {
+function canonicalize(node: Node, isConfigRoot = false): CanonicalNode | null {
+    if (node.nodeType === 8 || node.nodeType === 7) {
         return null;
     }
 
-    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
+    if (node.nodeType === 3 || node.nodeType === 4) {
         const value = node.nodeValue ?? '';
         const parent = node.parentElement;
         if (value.trim() === '' && parent && Array.from(parent.children).length > 0) {
@@ -25,7 +25,7 @@ function canonicalize(node: Node, path: string, isConfigRoot = false): Canonical
         return { kind: 'text', value };
     }
 
-    if (node.nodeType !== Node.ELEMENT_NODE) {
+    if (node.nodeType !== 1) {
         return null;
     }
 
@@ -38,7 +38,7 @@ function canonicalize(node: Node, path: string, isConfigRoot = false): Canonical
             .sort();
 
     const children = Array.from(element.childNodes)
-        .map((child, index) => canonicalize(child, `${path}.children[${index}]`))
+        .map(child => canonicalize(child))
         .filter((child): child is CanonicalNode => child !== null);
 
     return {
@@ -119,8 +119,8 @@ export function compareXmlRoundTrip(originalXml: string, rebuiltXml: string): Xm
         .map(attribute => attribute.name)
         .sort();
 
-    const originalTree = canonicalize(originalRoot, '$.original', true);
-    const rebuiltTree = canonicalize(rebuiltRoot, '$.rebuilt', true);
+    const originalTree = canonicalize(originalRoot, true);
+    const rebuiltTree = canonicalize(rebuiltRoot, true);
     const difference = firstDifference(originalTree, rebuiltTree, '$.config');
 
     return {
