@@ -296,8 +296,8 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         DynamicScopeContext ctx = executeXmlStringFromTest(xml);
         Variable result = ctx.getVar("result");
         assertNotNull(result, "CallPlugin should define the result variable");
-        assertTrue(result.isEmpty() || result.toString().trim().isEmpty(),
-            "A non-existent function must resolve to an empty value");
+        assertEquals(result.toString(), "",
+                "A non-existent function must resolve to the exact empty return value");
         
         LOG.info("✓ Call to non-existent function handled");
     }
@@ -338,8 +338,8 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         Variable result = ctx.getVar("result");
 
         assertNotNull(result, "The call result variable should exist");
-        assertTrue(result instanceof EmptyVariable || result.isEmpty(),
-                "An empty XPath result must remain an empty function result");
+        assertEquals(result.toString(), "",
+                "An empty XPath result must remain the exact empty function result");
     }
 
     @Test(groups = {"integration", "function", "call", "return-normalization"})
@@ -409,8 +409,8 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         Variable result = ctx.getVar("result");
 
         assertNotNull(result, "The call result variable should exist");
-        assertTrue(result instanceof EmptyVariable || result.isEmpty(),
-                "An explicit empty return must override an earlier body expression");
+        assertEquals(result.toString(), "",
+                "An explicit empty return must override an earlier body expression with an exact empty value");
     }
 
     @Test(groups = {"integration", "function", "call", "parameters"})
@@ -517,8 +517,8 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         DynamicScopeContext ctx = executeXmlStringFromTest(xml);
         Variable result = ctx.getVar("result");
         assertNotNull(result, "The call result variable should be present");
-        assertTrue(result.isEmpty() || result.toString().trim().isEmpty(),
-                "A call-param child without a name is ignored, leaving the requested value empty");
+        assertEquals(result.toString(), "",
+                "A call-param child without a name is ignored, leaving the requested value exactly empty");
     }
 
     /**
