@@ -1,0 +1,7 @@
+{
+  "description": "Baseline failure ratchet after D3 ESM transformation. New failures beyond these ceilings fail CI; individual suite migrations remain separate follow-up work.",
+  "maxFailedSuites": 51,
+  "maxFailedTests": 213,
+  "requiredTotalSuites": 132,
+  "requiredTotalTests": 1342
+}
