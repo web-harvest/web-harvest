@@ -344,13 +344,6 @@ public class ExecutionJob implements ExecutionControl {
     }
     
     /**
-     * Checks if execution should pause.
-     * If paused, blocks until resumed or stopped.
-     * 
-     * @return true if stopped, false if should continue
-     * @since 2.2.0
-     */
-    /**
      * Waits at a safe execution boundary until the job is resumed or stopped.
      *
      * @throws InterruptedException when the job is stopped or the worker is interrupted
