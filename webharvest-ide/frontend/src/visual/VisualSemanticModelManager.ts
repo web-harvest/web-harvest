@@ -1680,8 +1680,8 @@ export class VisualSemanticModelManager {
                 conn.fromPortId
             );
             const toPoint = this.selectConnectionPoint(
-                toNode,
                 fromNode,
+                toNode,
                 'input',
                 usedInputPoints.get(toNode.nodeId) || new Set(),
                 undefined,  // No incoming side for inputs
@@ -1832,8 +1832,8 @@ export class VisualSemanticModelManager {
                 conn.fromPortId
             );
             const toPoint = this.selectConnectionPoint(
-                toNode,
                 fromNode,
+                toNode,
                 'input',
                 usedInputPoints.get(toNode.nodeId) || new Set(),
                 undefined,  // No incoming side for inputs
