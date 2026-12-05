@@ -279,4 +279,21 @@ public class StreamingXmlParserTest {
         assertEquals(tree.getChildren().get(4).getConfiguration().getProperty("var"), "modern");
     }
 
+    /**
+     * Rejects ambiguous 1.0 variable-name aliases instead of silently choosing one.
+     */
+    @Test(groups = {"unit", "v3", "parser", "xml-compatibility"})
+    public void testRejectsConflictingHistoricalVariableNameAttributes() throws Exception {
+        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">"
+            + "<var name=\"legacy\" var=\"current\"/>"
+            + "</config>";
+
+        try {
+            parser.parseToTree(new BufferConfigSource(xml));
+            fail("Conflicting historical name and canonical var attributes must be rejected");
+        } catch (org.xml.sax.SAXException expected) {
+            assertTrue(expected.getMessage().contains("Conflicting name and var attributes"));
+        }
+    }
+
 }
