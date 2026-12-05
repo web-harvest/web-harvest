@@ -97,9 +97,7 @@ public class ExecutionServletStatusTest {
             assertEquals(JsonParser.parseString(invalidResume.body()).getAsJsonObject()
                 .get("status").getAsString(), "COMPLETED");
         } finally {
-            if (executionId != null) {
-                wsClient.stop();
-            } else if (wsClient.isStarted()) {
+            if (wsClient.isStarted()) {
                 wsClient.stop();
             }
         }
