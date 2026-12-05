@@ -113,4 +113,45 @@ describe('manual connection port identity', () => {
             toPortId: 'input-default'
         });
     });
+
+    it('uses the exact explicitly selected port instead of the automatic center point', () => {
+        const designer = { getAllNodes: () => [], getNodes: () => [] } as unknown as VisualDesigner;
+        const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
+        const sourcePort = { id: 'output-else', type: 'output', semanticSelection: {} } as any;
+        const targetPort = { id: 'input-default', type: 'input', semanticSelection: {} } as any;
+        (semanticManager as any).connectionPointsCache.set('source-node', [sourcePort]);
+        (semanticManager as any).connectionPointsCache.set('target-node', [targetPort]);
+        const updateSelection = jest.spyOn(semanticManager as any, 'updateConnectionPointSemanticSelection');
+
+        const selectedSource = (semanticManager as any).selectConnectionPoint(
+            { nodeId: 'source-node', connectionPoints: { outputs: [sourcePort], inputs: [] } },
+            { nodeId: 'target-node', connectionPoints: { inputs: [targetPort], outputs: [] } },
+            'output', new Set(), undefined, [], [], 'connection-1', 'output-else'
+        );
+        const selectedTarget = (semanticManager as any).selectConnectionPoint(
+            { nodeId: 'source-node', connectionPoints: { outputs: [sourcePort], inputs: [] } },
+            { nodeId: 'target-node', connectionPoints: { inputs: [targetPort], outputs: [] } },
+            'input', new Set(), undefined, [], [], 'connection-1', 'input-default'
+        );
+
+        expect(selectedSource).toBe(sourcePort);
+        expect(selectedTarget).toBe(targetPort);
+        expect(updateSelection).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a selected port ID that belongs to the opposite direction', () => {
+        const designer = { getAllNodes: () => [], getNodes: () => [] } as unknown as VisualDesigner;
+        const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
+        const inputPort = { id: 'input-default', type: 'input' } as any;
+        (semanticManager as any).connectionPointsCache.set('source-node', [inputPort]);
+
+        const selected = (semanticManager as any).selectConnectionPoint(
+            { nodeId: 'source-node', connectionPoints: { outputs: [], inputs: [inputPort] } },
+            { nodeId: 'target-node', connectionPoints: { inputs: [], outputs: [] } },
+            'output', new Set(), undefined, [], [], 'connection-2', 'input-default'
+        );
+
+        expect(selected).toBeNull();
+    });
+
 });
