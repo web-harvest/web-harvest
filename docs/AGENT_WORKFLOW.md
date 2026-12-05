@@ -40,6 +40,44 @@ At session start:
 5. Revalidate issue scope and evidence against current `main`.
 6. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (§8).
 
+
+### 2.1 Session startup, resume and ownership handshake
+
+Every agent session must reconstruct the current repository state before selecting or continuing work. A previous chat summary, local note, remembered branch name or assumption that another agent has finished is not evidence of current ownership.
+
+**Startup/resume inventory**
+
+1. Read `AGENTS.md`, this workflow, and `.agents/skills/webharvest-agent/SKILL.md`. Cursor sessions also read `.cursor/commands/start-or-resume.md`.
+2. Read roadmap Issue #1 and its Release Stabilization Gate.
+3. Read the current `main` SHA; enumerate open issues, open PRs and active branches. Inspect PR head/base SHAs, draft/state, linked issues, changed paths, latest comments and relevant Actions runs.
+4. Reconcile any previously used issue/PR/branch against the live state. Continue only if it is still open, not superseded, and the session's ownership is explicit.
+5. Build an ownership map: `issue → PR → head branch/SHA → changed paths → owner/status`. An open PR is active ownership even if no human assignee is set.
+
+**Claim before editing**
+
+- Post a GitHub comment on the canonical issue before implementation. Use this compact record:
+
+  ```text
+  Agent claim — <UTC timestamp>
+  Scope: <one bounded outcome>
+  Branch: <branch name, or “not created yet”>
+  Expected paths: <paths/modules>
+  Coordination: checked open PRs and branches; no conflicting owner found
+  ```
+
+- Keep the claim current with progress, branch/head SHA, PR link, verification and next action. The issue/PR thread is the durable coordination record; chat alone is insufficient.
+- If another session already has an active PR or claim for the same issue/scope, do not create a second branch or PR. Continue only on the same branch when ownership has explicitly been transferred; otherwise select independent work.
+- Different issues may proceed in parallel only when their changed files, shared contracts, build configuration and CI ownership do not overlap. Same-file overlap is a hard stop until the owners agree on exact non-overlapping hunks and record that agreement in GitHub.
+- If all obvious tasks are active, select the next independent, unblocked, ready issue using §7. Do not create a new issue simply to obtain work. Search for a canonical issue first; create one only for a proven missing deliverable.
+- Do not use stale labels or branch names as proof of ownership. Inspect latest comments and live PR/branch state. If ownership cannot be established, preserve the work and choose another task.
+
+**Resume rules**
+
+- Re-check the exact branch SHA and working tree before continuing. Never assume a previous local edit was pushed or a previous CI result still applies.
+- If the branch is merged, closed, deleted, or superseded, stop editing it and reconcile the issue/PR before selecting further work.
+- If the branch moved unexpectedly, another agent pushed, or files overlap, stop and coordinate; do not force-push or rewrite another session's commits.
+- One issue/PR owner is responsible for batching related edits, exact-head verification and closeout. Other sessions must not add commits to that PR by default.
+
 ## 3. Product priority and issue triage
 
 Product architecture priority and issue-severity labels are separate dimensions. A P0 label does not automatically make an optional adapter the next engineering task.
@@ -123,6 +161,11 @@ Do not select solely by age, convenience, title prefix, issue count pressure, ad
 - A new branch requires a genuinely new work scope or a deliberate split of independent changes.
 - Before reusing an existing branch, verify its scope, current SHA, work ownership and related PRs.
 - An agent must not overwrite or delete branches belonging to another active session.
+- Before editing, record the ownership claim in the canonical issue and compare expected paths with every open PR's changed-file set.
+- Same-file overlap is prohibited unless both owners agree on exact non-overlapping hunks and record the agreement in GitHub.
+- Batch all related changes into one logical commit; do not push one commit per file or use repeated pushes as a substitute for local verification.
+- One PR owner controls commits, rebase, CI-fix iterations and merge readiness. Other sessions must not push to that branch without explicit ownership transfer.
+- Never create a PR for work already represented by an open PR or canonical issue; update the existing thread instead.
 - PR body states issue link, problem/evidence, scope/non-goals, implementation, compatibility/security risks, tests/commands actually run, skipped/pending/environment-limited checks and exact head SHA.
 - Use `Closes #N` only when the PR fully satisfies the issue.
 - Update the canonical issue with PR link, status, dependencies, evidence and next action.
@@ -150,11 +193,12 @@ Before merge:
 
 ## 10. Fire-and-forget CI cadence
 
-1. After a commit/PR, record exact SHA and run links when available.
-2. Continue independent work rather than polling/waiting on unrelated Actions.
-3. Revisit runs at merge, Gate-completion and closeout decision points.
-4. Classify queued/in-progress/success/failure/cancelled/skipped accurately.
-5. Never merge or declare a gate satisfied without successful evidence.
+1. Batch related changes and run available local/source checks before pushing; avoid avoidable push-triggered CI fan-out.
+2. After a commit/PR, record exact SHA and run links when available.
+3. Continue independent work rather than polling/waiting on unrelated Actions.
+4. Revisit runs at merge, Gate-completion and closeout decision points.
+5. Classify queued/in-progress/success/failure/cancelled/skipped accurately.
+6. Never merge or declare a gate satisfied without successful evidence.
 
 ## 11. Dependency and security work
 
@@ -180,6 +224,8 @@ Before implementation:
 - [ ] Confirm issue validity, priority, readiness, Gate workstream/dependency and release impact.
 - [ ] Confirm evidence, scope, non-goals, acceptance and verification plan.
 - [ ] Inspect existing branches/PRs for the same work; reuse a matching active branch or justify a new one (§8).
+- [ ] Build the issue → PR → branch/SHA → changed paths → owner/status map.
+- [ ] Post or refresh the GitHub ownership claim before editing; confirm no conflicting claim or changed-file overlap.
 
 Before merge/closeout:
 - [ ] Exact current PR head SHA recorded.
@@ -195,3 +241,4 @@ Before ending every session:
 - [ ] Verify whether each own branch is merged, superseded or still needed.
 - [ ] Delete the agent's own merged branch when it is not the base of another active PR.
 - [ ] Leave unfinished work safely continuable; do not delete other sessions' branches or unverified unique work.
+- [ ] Update the canonical issue/PR with current owner, branch/head SHA, changed paths, exact CI state and next action.

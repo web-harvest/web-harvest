@@ -6,12 +6,21 @@ The canonical operating contract is [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW
 
 ## Mandatory startup
 
-1. Read this file and `docs/AGENT_WORKFLOW.md`.
-2. Read roadmap Issue #1, especially its Release Stabilization Gate section, and inspect current open PRs.
-3. Inspect the target issue and its comments, linked/superseding work, current `main`, and affected code/tests.
-4. Confirm the issue is current, not fixed or superseded, and sufficiently specified.
+1. Read this file, `docs/AGENT_WORKFLOW.md`, and the repository skill at `.agents/skills/webharvest-agent/SKILL.md` (if present). Cursor sessions must also follow `.cursor/commands/start-or-resume.md` when starting or resuming work.
+2. Read roadmap Issue #1, especially its Release Stabilization Gate section; inspect current `main`, all open PRs, relevant open issues and active branches.
+3. Inspect the target issue and its comments, linked/superseding work, changed-file sets of open PRs, current `main`, and affected code/tests.
+4. Confirm the issue is current, not fixed or superseded, sufficiently specified, and not already owned by another active session.
 5. Use GitHub as the sole source of truth. Never use SourceForge as upstream, reference, fetch, sync, or fallback source.
-6. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (see Branch reuse below). Do not create a parallel branch for the same work.
+6. Before creating a branch, complete the ownership handshake in `docs/AGENT_WORKFLOW.md` §2.1 and inspect existing branches/open PRs. Reuse an active matching branch only when ownership explicitly matches; never create a parallel branch for the same task.
+
+## Session coordination
+
+- At the start of **every new or resumed task**, reconstruct live state from GitHub; do not rely on prior chat summaries, stale local notes, branch names, or assumptions about other agents.
+- Build an ownership map: issue → active PR(s) → head branch/SHA → changed paths → latest owner/status comment. Treat an open PR as owned work even when its author is a bot or the assignee is empty.
+- Before implementation, post a concise claim comment on the canonical issue naming the bounded scope, branch, expected files, and current UTC timestamp. Update that comment/thread when the scope or status materially changes. If another active claim or PR owns the same scope, do not claim it.
+- A different issue may proceed in parallel only when its files/contracts and required CI/configuration changes do not overlap. If shared-file overlap is unavoidable, coordinate explicitly in the affected PR before editing; otherwise select another task.
+- When all obvious tasks are active, select the next independent, ready issue in the Core-first dependency order. Do not create a new issue merely to obtain work. Create one only after searching for an existing canonical issue and proving a genuinely missing deliverable.
+- Never commit to another session's branch, force-push it, or add “small” fixes to another agent's PR without explicit coordination and ownership transfer.
 
 ## Branch reuse
 
@@ -22,7 +31,7 @@ Prevent branch proliferation across agent sessions. Before creating a branch, ev
 3. Continue an existing branch when the scope and work ownership match.
 4. Not create another branch merely because a previous test or CI attempt failed.
 
-Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) §8. Do not invent a parallel workflow.
+Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) §§2.1 and 8. Do not invent a parallel workflow. Batch related file edits into one logical commit; do not create one commit/push per file.
 
 ## Goal and work selection
 
