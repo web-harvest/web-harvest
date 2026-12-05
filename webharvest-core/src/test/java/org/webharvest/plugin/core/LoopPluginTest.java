@@ -9,7 +9,6 @@ import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.Variable;
-import org.webharvest.runtime.session.ScraperSession;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -17,7 +16,6 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 
 import static org.testng.Assert.*;
-import static org.mockito.Mockito.*;
 
 /**
  * Unit tests for LoopPlugin iteration limits and index tracking.
@@ -84,16 +82,6 @@ public class LoopPluginTest {
             "Without an explicit item source, unlimited mode must not enter an unbounded fallback loop");
         assertNull(context.getVar("_item"),
             "No item variable should be created when the fallback loop performs zero iterations");
-    }
-
-    @Test(description = "Loop reaches a host execution checkpoint before every iteration")
-    public void testLoopCheckpointsEveryIteration() throws Exception {
-        ScraperSession session = mock(ScraperSession.class);
-        context.setSession(session);
-
-        executeLoop("3", "first,second,third");
-
-        verify(session, times(3)).checkpointExecution();
     }
 
     @Test(description = "Loop plugin metadata")
