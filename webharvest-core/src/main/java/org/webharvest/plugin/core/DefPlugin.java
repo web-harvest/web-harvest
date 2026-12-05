@@ -760,7 +760,7 @@ public class DefPlugin extends AbstractPlugin {
         PluginConfiguration config = getConfiguration();
         LOGGER.info("DefPlugin.doExecute: config: {}", config);
 
-        String varName = config.getProperty("var", "");
+        String varName = resolveVariableName(config);
         LOGGER.info("DefPlugin.doExecute: varName = '{}'", varName);
 
         if (varName.isEmpty()) {
@@ -826,10 +826,27 @@ public class DefPlugin extends AbstractPlugin {
             throw new PluginValidationException("Configuration cannot be null");
         }
         
-        String varName = configuration.getProperty("var", "");
+        String varName = resolveVariableName(configuration);
         if (varName.isEmpty()) {
-            throw new PluginValidationException("Variable name 'var' is required");
+            throw new PluginValidationException("Variable name is required: provide 'var' or historical 'name'");
         }
+    }
+
+    /**
+     * Resolves the current {@code var} spelling and the historical 1.0 {@code name} spelling.
+     *
+     * @param configuration plugin configuration
+     * @return the configured variable name
+     * @throws IllegalArgumentException when both spellings conflict
+     */
+    private String resolveVariableName(PluginConfiguration configuration) {
+        String varName = configuration.getProperty("var", "");
+        String legacyName = configuration.getProperty("name", "");
+        if (!varName.isEmpty() && !legacyName.isEmpty() && !varName.equals(legacyName)) {
+            throw new IllegalArgumentException(
+                "Conflicting 'var' and historical 'name' attributes on variable definition");
+        }
+        return varName.isEmpty() ? legacyName : varName;
     }
 
     /**
