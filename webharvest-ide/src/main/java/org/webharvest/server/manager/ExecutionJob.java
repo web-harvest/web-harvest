@@ -93,8 +93,8 @@ public class ExecutionJob implements ExecutionControl {
     /**
      * Returns the current execution status label.
      *
-     * @return current status, such as {@code PENDING}, {@code RUNNING}, {@code PAUSED},
-     *         {@code STOPPED} or a terminal result
+     * @return current status, such as {@code PENDING}, {@code RUNNING},
+     *         {@code PAUSE_REQUESTED}, {@code PAUSED}, {@code STOPPED} or a terminal result
      */
     public String getStatus() {
         return status;
