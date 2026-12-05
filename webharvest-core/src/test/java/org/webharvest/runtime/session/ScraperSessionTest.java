@@ -8,6 +8,7 @@ import org.webharvest.runtime.DynamicScopeContext;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.testng.Assert.*;
 import static org.mockito.Mockito.*;
@@ -47,6 +48,25 @@ public class ScraperSessionTest {
         assertNull(session.getError(), "Error should be null initially");
     }
     
+    @Test(groups = {"unit", "session"})
+    public void checkpointExecutionDelegatesToBoundHostControl() throws InterruptedException {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+        AtomicInteger checkpoints = new AtomicInteger();
+        session.setExecutionControl(checkpoints::incrementAndGet);
+
+        session.checkpointExecution();
+        session.checkpointExecution();
+
+        assertEquals(checkpoints.get(), 2);
+    }
+
+    @Test(groups = {"unit", "session"}, expectedExceptions = IllegalStateException.class)
+    public void executionControlCannotBeBoundAfterSessionStarts() {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+        session.markRunning(mockContext);
+        session.setExecutionControl(() -> { });
+    }
+
     @Test(groups = {"unit", "session"})
     public void testSessionCreation_WithoutClientId() {
         String sessionId = "session-123";
