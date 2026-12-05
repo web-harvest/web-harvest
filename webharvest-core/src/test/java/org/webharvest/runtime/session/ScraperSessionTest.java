@@ -8,6 +8,7 @@ import org.webharvest.runtime.DynamicScopeContext;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.testng.Assert.*;
 import static org.mockito.Mockito.*;
@@ -47,6 +48,60 @@ public class ScraperSessionTest {
         assertNull(session.getError(), "Error should be null initially");
     }
     
+    @Test(groups = {"unit", "session"})
+    public void checkpointExecutionDelegatesToBoundHostControl() throws InterruptedException {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+        AtomicInteger checkpoints = new AtomicInteger();
+        session.setExecutionControl(checkpoints::incrementAndGet);
+
+        session.checkpointExecution();
+        session.checkpointExecution();
+
+        assertEquals(checkpoints.get(), 2);
+    }
+
+    @Test(groups = {"unit", "session"}, expectedExceptions = IllegalStateException.class)
+    public void executionControlCannotBeBoundAfterSessionStarts() {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+        session.markRunning(mockContext);
+        session.setExecutionControl(() -> { });
+    }
+
+    @Test(groups = {"unit", "session"})
+    public void legacySessionExecutionControlDefaultsRemainCompatible() throws InterruptedException {
+        ScraperSession legacySession = mock(ScraperSession.class, CALLS_REAL_METHODS);
+
+        legacySession.checkpointExecution();
+        legacySession.setExecutionControl(null);
+
+        try {
+            legacySession.setExecutionControl(() -> { });
+            fail("A legacy session must reject an unsupported non-null execution controller");
+        } catch (UnsupportedOperationException expected) {
+            assertTrue(expected.getMessage().contains("does not support host execution control"));
+        }
+    }
+
+    @Test(groups = {"unit", "session"})
+    public void checkpointExecutionWithoutBoundControllerIsNoOp() throws InterruptedException {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+
+        session.checkpointExecution();
+    }
+
+    @Test(groups = {"unit", "session"}, expectedExceptions = IllegalArgumentException.class)
+    public void executionControlRejectsNullBinding() {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+        session.setExecutionControl(null);
+    }
+
+    @Test(groups = {"unit", "session"}, expectedExceptions = IllegalStateException.class)
+    public void executionControlRejectsDuplicateBinding() {
+        ScraperSessionImpl session = new ScraperSessionImpl("session-control", null, mockConfig);
+        session.setExecutionControl(() -> { });
+        session.setExecutionControl(() -> { });
+    }
+
     @Test(groups = {"unit", "session"})
     public void testSessionCreation_WithoutClientId() {
         String sessionId = "session-123";

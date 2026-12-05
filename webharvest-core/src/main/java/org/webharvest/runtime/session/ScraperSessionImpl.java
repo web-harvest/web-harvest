@@ -111,7 +111,8 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
     private final RuntimeEventPort eventPort;
     private final AtomicBoolean createdEventPublished = new AtomicBoolean();
     private final ExecutionOwner executionOwner;
-    
+    private volatile ExecutionControl executionControl;
+
     private volatile SessionStatus status;
     private volatile DynamicScopeContext context;
     private volatile Throwable error;
@@ -278,6 +279,38 @@ public class ScraperSessionImpl implements ExecutionTrackedSession {
         return error;
     }
     
+    /**
+     * Binds the host-owned execution controller before this session starts.
+     *
+     * @param control execution controller to use at plugin boundaries
+     * @throws IllegalArgumentException when the controller is null
+     * @throws IllegalStateException when the session has started or a controller is already bound
+     */
+    @Override
+    public void setExecutionControl(ExecutionControl control) {
+        if (control == null) {
+            throw new IllegalArgumentException("Execution control cannot be null");
+        }
+        synchronized (this) {
+            if (status != SessionStatus.PENDING) {
+                throw new IllegalStateException("Execution control must be bound before the session starts");
+            }
+            if (executionControl != null) {
+                throw new IllegalStateException("Execution control is already bound");
+            }
+            executionControl = control;
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void checkpointExecution() throws InterruptedException {
+        ExecutionControl control = executionControl;
+        if (control != null) {
+            control.checkpoint();
+        }
+    }
+
     /**
      * Attaches the service-owned task cancellation callback. If cancellation
      * happened during session-created event delivery, the callback is invoked

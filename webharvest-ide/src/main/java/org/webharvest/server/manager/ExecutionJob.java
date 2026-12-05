@@ -1,5 +1,6 @@
 package org.webharvest.server.manager;
 
+import org.webharvest.runtime.session.ExecutionControl;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionMetrics;
 import org.webharvest.runtime.tracking.TokenTracker;
@@ -26,7 +27,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * @author Robert Bala
  * @since 2.2.0
  */
-public class ExecutionJob {
+public class ExecutionJob implements ExecutionControl {
     
     private final String id;
     private final String configName;
@@ -41,6 +42,7 @@ public class ExecutionJob {
     private volatile boolean stopped = false;
     private final Object pauseLock = new Object();
     private volatile Thread executionThread;  // For interruption
+    private volatile Runnable pauseAcknowledgement;
     
     // v2.2: Per-job storage (Apple HIG - each document has own state)
     private final List<LogEntry> logs = new CopyOnWriteArrayList<>();
@@ -272,14 +274,38 @@ public class ExecutionJob {
     // ========== Execution Control (v2.2.0) ==========
     
     /**
-     * Pauses execution.
-     * Next checkPaused() call will block until resumed.
-     * 
+     * Requests that execution pause at its next safe Core checkpoint.
+     * The status becomes {@code PAUSED} only after the worker acknowledges the wait.
+     *
      * @since 2.2.0
      */
     public void pause() {
-        this.paused = true;
-        this.status = "PAUSED";
+        requestPause();
+    }
+
+    /**
+     * Atomically requests a pause unless the job is stopped or already paused.
+     *
+     * @return {@code true} when a new pause request was accepted
+     */
+    public boolean requestPause() {
+        synchronized (pauseLock) {
+            if (stopped || paused) {
+                return false;
+            }
+            paused = true;
+            status = "PAUSE_REQUESTED";
+            return true;
+        }
+    }
+
+    /**
+     * Installs the callback used to publish an acknowledged pause to the host.
+     *
+     * @param acknowledgement callback invoked when the worker enters the paused wait
+     */
+    public void setPauseAcknowledgement(Runnable acknowledgement) {
+        this.pauseAcknowledgement = acknowledgement;
     }
     
     /**
@@ -288,10 +314,23 @@ public class ExecutionJob {
      * @since 2.2.0
      */
     public void resume() {
+        requestResume();
+    }
+
+    /**
+     * Atomically resumes a pending or acknowledged pause request.
+     *
+     * @return {@code true} when the pending pause was cleared
+     */
+    public boolean requestResume() {
         synchronized (pauseLock) {
-            this.paused = false;
-            this.status = "RUNNING";
+            if (!paused || stopped) {
+                return false;
+            }
+            paused = false;
+            status = "RUNNING";
             pauseLock.notifyAll();
+            return true;
         }
     }
     
@@ -301,14 +340,16 @@ public class ExecutionJob {
      * @since 2.2.0
      */
     public void stop() {
-        this.stopped = true;
-        this.status = "STOPPED";
         synchronized (pauseLock) {
-            pauseLock.notifyAll();  // Wake up if paused
+            stopped = true;
+            paused = false;
+            status = "STOPPED";
+            pauseLock.notifyAll();
         }
-        // Interrupt execution thread to break out of sleep/wait
-        if (executionThread != null) {
-            executionThread.interrupt();
+        // Interrupt in-flight blocking work and preserve the stop request at checkpoints.
+        Thread worker = executionThread;
+        if (worker != null) {
+            worker.interrupt();
         }
     }
     
@@ -323,31 +364,61 @@ public class ExecutionJob {
     }
     
     /**
-     * Checks if execution should pause.
-     * If paused, blocks until resumed or stopped.
-     * 
-     * @return true if stopped, false if should continue
-     * @since 2.2.0
+     * Waits at a safe execution boundary until the job is resumed or stopped.
+     *
+     * @throws InterruptedException when the job is stopped or the worker is interrupted
      */
-    public boolean checkPauseOrStop() {
-        if (stopped) {
-            return true;  // Signal to stop
-        }
-        
-        if (paused) {
-            synchronized (pauseLock) {
-                while (paused && !stopped) {
-                    try {
-                        pauseLock.wait();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        return true;  // Interrupted - stop execution
-                    }
+    @Override
+    public void checkpoint() throws InterruptedException {
+        synchronized (pauseLock) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("Execution checkpoint interrupted");
+            }
+            if (stopped) {
+                throw new InterruptedException("Execution stopped");
+            }
+            if (!paused) {
+                return;
+            }
+
+            status = "PAUSED";
+            Runnable acknowledgement = pauseAcknowledgement;
+            if (acknowledgement != null) {
+                acknowledgement.run();
+            }
+            while (paused && !stopped) {
+                try {
+                    pauseLock.wait();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw interrupted;
                 }
             }
+            if (stopped) {
+                throw new InterruptedException("Execution stopped while paused");
+            }
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("Execution checkpoint interrupted");
+            }
         }
-        
-        return stopped;  // Return true if stopped while paused
+    }
+
+    /**
+     * Legacy compatibility bridge for callers that still poll for stop state.
+     * New Core dispatch uses the session-bound {@link #checkpoint()} contract.
+     *
+     * @return {@code true} when execution was stopped or interrupted
+     * @deprecated use the session-bound execution checkpoint
+     */
+    @Deprecated
+    public boolean checkPauseOrStop() {
+        try {
+            checkpoint();
+            return false;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return true;
+        }
     }
     
     /**

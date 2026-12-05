@@ -17,6 +17,15 @@ import org.webharvest.WHConstants;
 public final class NamespaceAliasTable {
     private final Map<String, String> aliasesToCanonical;
 
+    /**
+     * Creates an immutable snapshot of the supplied alias-to-canonical mappings.
+     *
+     * <p>Entries with null or empty alias keys are ignored. Canonical values for
+     * retained entries must be non-null.</p>
+     *
+     * @param aliasesToCanonical namespace aliases mapped to canonical namespace URIs
+     * @throws NullPointerException if the map or a retained entry's canonical value is null
+     */
     public NamespaceAliasTable(Map<String, String> aliasesToCanonical) {
         Objects.requireNonNull(aliasesToCanonical, "aliasesToCanonical");
         Map<String, String> copy = new LinkedHashMap<>();
@@ -30,8 +39,12 @@ public final class NamespaceAliasTable {
     }
 
     /**
-     * Core Stage-1 defaults: WH 1.0 aliases → {@link WHConstants#XMLNS_CORE_10};
-     * empty/null → {@link WHConstants#XMLNS_CORE_10}.
+     * Returns the standard Core 1.0 namespace aliases.
+     *
+     * <p>Every URI in {@link WHConstants#XMLNS_CORE_10_ALIASES} maps to
+     * {@link WHConstants#XMLNS_CORE_10}. The 2.1 namespace is not included.</p>
+     *
+     * @return namespace table containing the Core 1.0 compatibility aliases
      */
     public static NamespaceAliasTable coreDefaults() {
         Map<String, String> map = new LinkedHashMap<>();
@@ -41,7 +54,14 @@ public final class NamespaceAliasTable {
         return new NamespaceAliasTable(map);
     }
 
-    /** Empty table: only empty/null collapse to {@link WHConstants#XMLNS_CORE_10}. */
+    /**
+     * Returns a table with no explicit namespace aliases.
+     *
+     * <p>{@link #canonicalize(String)} still maps null and empty namespace URIs
+     * to {@link WHConstants#XMLNS_CORE_10}.</p>
+     *
+     * @return namespace table with an empty alias map
+     */
     public static NamespaceAliasTable empty() {
         return new NamespaceAliasTable(Map.of());
     }
@@ -54,6 +74,9 @@ public final class NamespaceAliasTable {
      *   <li>known alias → its canonical target</li>
      *   <li>otherwise the URI is returned unchanged (including {@link WHConstants#XMLNS_CORE})</li>
      * </ul>
+     *
+     * @param namespaceUri document or catalog namespace URI; may be {@code null}
+     * @return canonical namespace URI, using the Core 1.0 URI for null or empty input
      */
     public String canonicalize(String namespaceUri) {
         if (namespaceUri == null || namespaceUri.isEmpty()) {
@@ -63,6 +86,11 @@ public final class NamespaceAliasTable {
         return mapped != null ? mapped : namespaceUri;
     }
 
+    /**
+     * Returns the immutable alias-to-canonical mapping snapshot.
+     *
+     * @return unmodifiable map of explicit namespace aliases
+     */
     public Map<String, String> asMap() {
         return aliasesToCanonical;
     }
