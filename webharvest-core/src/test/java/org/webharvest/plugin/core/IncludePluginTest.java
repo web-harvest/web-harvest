@@ -277,7 +277,7 @@ public class IncludePluginTest {
     }
 
     private Variable execute(Config config) throws InterruptedException {
-        return new DefaultPluginBodyExecutor().executeChildren(
+        return new DefaultPluginBodyExecutor(null, () -> injector).executeChildren(
                 config.getConfigurationTree().getConfiguration().getChildren(), context);
     }
 
