@@ -225,4 +225,28 @@ public class StreamingXmlParserTest {
         assertEquals(body.getChildren().get(0).getElementName(), "template");
     }
 
+    /**
+     * Preserves historical 1.0 branch and body wrappers for runtime dispatch.
+     */
+    @Test(groups = {"unit", "v3", "parser", "xml-compatibility"})
+    public void testParseHistoricalIfThenAndTryBodyWrappers() throws Exception {
+        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">
+            + "<if condition=\"true\"><then><text>selected</text></then></if>"
+            + "<try><body><text>guarded</text></body><catch><text>recovered</text></catch></try>"
+            + "</config>";
+
+        PluginConfigurationTree tree = parser.parseToTree(new BufferConfigSource(xml));
+
+        assertEquals(tree.getChildCount(), 2);
+        PluginConfiguration conditional = tree.getChildren().get(0).getConfiguration();
+        assertEquals(conditional.getElementName(), "if");
+        assertEquals(conditional.getChildren().get(0).getElementName(), "then");
+        assertEquals(conditional.getChildren().get(0).getChildren().get(0).getElementName(), "text");
+
+        PluginConfiguration guarded = tree.getChildren().get(1).getConfiguration();
+        assertEquals(guarded.getElementName(), "try");
+        assertEquals(guarded.getChildren().get(0).getElementName(), "body");
+        assertEquals(guarded.getChildren().get(0).getChildren().get(0).getElementName(), "text");
+        assertEquals(guarded.getChildren().get(1).getElementName(), "catch");
+    }
 }
