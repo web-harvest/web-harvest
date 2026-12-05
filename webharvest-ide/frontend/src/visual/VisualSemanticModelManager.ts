@@ -1867,10 +1867,10 @@ export class VisualSemanticModelManager {
             // Linia ma wychodzić/wchodzić TYLKO z/do środkowego punktu!
             const shouldLog = process.env.NODE_ENV === 'development' || (typeof window !== 'undefined' && (window as any).__DEBUG_SEMANTIC_SELECTION__);
             if (shouldLog) {
-                if (!fromPoint.id.includes('-center')) {
+                if (!conn.fromPortId && !fromPoint.id.includes('-center')) {
                     console.error(`[VisualSemanticModelManager] ❌❌❌ CRITICAL: fromPoint ${fromPoint.id} for connection ${connectionId} is NOT a center point! Only center points should be used.`);
                 }
-                if (!toPoint.id.includes('-center')) {
+                if (!conn.toPortId && !toPoint.id.includes('-center')) {
                     console.error(`[VisualSemanticModelManager] ❌❌❌ CRITICAL: toPoint ${toPoint.id} for connection ${connectionId} is NOT a center point! Only center points should be used.`);
                 }
                 if (!fromPoint.semanticSelection || !fromPoint.semanticSelection.isSelected) {
@@ -1881,9 +1881,9 @@ export class VisualSemanticModelManager {
                 }
             }
 
-            // CRITICAL: Double-check that we're using center points - if not, this is a BUG!
+            // Legacy automatic connections use center points; manual connections honor the selected endpoint IDs.
             if ((!conn.fromPortId && !fromPoint.id.includes('-center')) || (!conn.toPortId && !toPoint.id.includes('-center'))) {
-                console.error(`[VisualSemanticModelManager] ❌❌❌ FATAL ERROR: Connection ${connectionId} is NOT using center points!`, {
+                console.error(`[VisualSemanticModelManager] ❌❌❌ FATAL ERROR: Legacy connection ${connectionId} is NOT using center points!`, {
                     fromPointId: fromPoint.id,
                     toPointId: toPoint.id,
                     fromIsCenter: fromPoint.id.includes('-center'),
