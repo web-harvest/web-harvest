@@ -4,7 +4,7 @@
 package org.webharvest.plugin.core;
 
 import net.sf.saxon.Configuration;
-import net.sf.saxon.om.Item;
+import net.sf.saxon.om.NodeInfo;
 import net.sf.saxon.query.DynamicQueryContext;
 import net.sf.saxon.query.StaticQueryContext;
 import net.sf.saxon.query.XQueryExpression;
@@ -15,7 +15,9 @@ import org.webharvest.utils.XmlNodeWrapper;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -117,9 +119,13 @@ final class LoopFilter {
             return true;
         }
         if (leftValue instanceof XmlNodeWrapper || rightValue instanceof XmlNodeWrapper) {
-            return leftValue instanceof XmlNodeWrapper && rightValue instanceof XmlNodeWrapper
-                && ((XmlNodeWrapper) leftValue).getItem()
-                    == ((XmlNodeWrapper) rightValue).getItem();
+            if (!(leftValue instanceof XmlNodeWrapper) || !(rightValue instanceof XmlNodeWrapper)) {
+                return false;
+            }
+            Object leftItem = ((XmlNodeWrapper) leftValue).getItem();
+            Object rightItem = ((XmlNodeWrapper) rightValue).getItem();
+            return leftItem instanceof NodeInfo && rightItem instanceof NodeInfo
+                && ((NodeInfo) leftItem).isSameNodeInfo((NodeInfo) rightItem);
         }
         if (leftValue instanceof Number && rightValue instanceof Number) {
             try {
@@ -151,8 +157,7 @@ final class LoopFilter {
     private static List<FilteredItem> xpath(String predicate, List<Variable> sourceItems)
             throws InterruptedException {
         List<FilteredItem> result = new ArrayList<>();
-        Configuration saxonConfiguration = new Configuration();
-        XQueryExpression expression = compileXPath(predicate, saxonConfiguration);
+        Map<Configuration, XQueryExpression> expressionsByConfiguration = new HashMap<>();
 
         for (int i = 0; i < sourceItems.size(); i++) {
             if (Thread.currentThread().isInterrupted()) {
@@ -166,8 +171,21 @@ final class LoopFilter {
                     + " is not an XML node");
             }
 
-            Item contextItem = ((XmlNodeWrapper) ((NodeVariable) sourceItem)
+            Object wrappedItem = ((XmlNodeWrapper) ((NodeVariable) sourceItem)
                 .getWrappedObject()).getItem();
+            if (!(wrappedItem instanceof NodeInfo)) {
+                throw new IllegalArgumentException("Loop filter '" + XPATH_PREFIX + predicate
+                    + "' requires Saxon XML nodes; item at source index " + i
+                    + " is not a Saxon node");
+            }
+            NodeInfo contextItem = (NodeInfo) wrappedItem;
+            Configuration saxonConfiguration = contextItem.getConfiguration();
+            XQueryExpression expression = expressionsByConfiguration.get(saxonConfiguration);
+            if (expression == null) {
+                expression = compileXPath(predicate, saxonConfiguration);
+                expressionsByConfiguration.put(saxonConfiguration, expression);
+            }
+
             DynamicQueryContext dynamicContext = new DynamicQueryContext(saxonConfiguration);
             dynamicContext.setContextItem(contextItem);
             try {
