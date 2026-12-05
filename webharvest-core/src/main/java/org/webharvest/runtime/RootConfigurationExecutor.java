@@ -49,6 +49,10 @@ import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
+import com.google.inject.Inject;
+import com.google.inject.Injector;
+import com.google.inject.Provider;
+
 /**
  * Executes the root {@code <config>} element without relying on the legacy ConfigPlugin.
  * Responsible for applying runtime settings (charset, scripting language) and
@@ -66,12 +70,16 @@ class RootConfigurationExecutor {
 
     private final PluginBodyExecutor bodyExecutor;
 
+    /** Optional host injector for legacy Guice-managed scraper composition. */
+    @Inject(optional = true)
+    private Provider<Injector> injectorProvider;
+
     /**
      * Creates a legacy executor that constructs nested plugins through the
      * process-global registry path.
      */
     RootConfigurationExecutor() {
-        this(new DefaultPluginBodyExecutor());
+        this.bodyExecutor = null;
     }
 
     /**
@@ -115,7 +123,9 @@ class RootConfigurationExecutor {
         ensureChildConfigurationConsistency(rootTree, configuration);
         LOGGER.debug("Root config children after sync: {}", configuration.getChildren().size());
 
-        Variable result = bodyExecutor.executeBody(configuration, context);
+        PluginBodyExecutor executor = bodyExecutor != null
+                ? bodyExecutor : DefaultPluginBodyExecutor.forContext(context, injectorProvider);
+        Variable result = executor.executeBody(configuration, context);
         context.setLocalVar("configResult", result != null ? result : EmptyVariable.INSTANCE);
     }
 
