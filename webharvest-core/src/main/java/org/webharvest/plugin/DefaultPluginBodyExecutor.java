@@ -37,15 +37,13 @@ import org.webharvest.exception.ScraperExecutionExitException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.CorePluginRegistry;
-import org.webharvest.ioc.InjectorHelper;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.composition.ReflectivePluginConstructionPort;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
-
-import com.google.inject.Injector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,11 +57,11 @@ import java.util.List;
  * <p>When constructed with a {@link RuntimePluginFactory}, or when
  * {@link #forContext(DynamicScopeContext)} resolves a context-bound factory, child
  * plugins are created exclusively through that factory and its pinned dispatch
- * generation. The runtime-aware path never consults {@link CorePluginRegistry} or
- * {@link InjectorHelper}.</p>
+ * generation. The runtime-aware path never consults {@link CorePluginRegistry} or a
+ * process-global injector.</p>
  *
  * <p>The no-argument constructor remains an explicit legacy compatibility adapter that
- * still uses the process-global registry and optional Guice injector.</p>
+ * still uses the process-global registry and reflective no-argument construction.</p>
  *
  * @author Robert Bala
  * @since 2.2.0
@@ -79,7 +77,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     /**
      * Creates a legacy compatibility executor that resolves children through the
-     * process-global registry and optional Guice injector.
+     * process-global registry and reflective no-argument construction.
      */
     public DefaultPluginBodyExecutor() {
         this((RuntimePluginFactory) null);
@@ -90,7 +88,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
      * {@code pluginFactory}.
      *
      * @param pluginFactory runtime-owned factory; when {@code null}, the legacy
-     *        global registry/injector path is used
+     *        global registry/reflective path is used
      */
     public DefaultPluginBodyExecutor(RuntimePluginFactory pluginFactory) {
         this.pluginFactory = pluginFactory;
@@ -472,7 +470,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     /**
      * Creates and initializes a child plugin, preferring the executor's factory,
-     * then a context-bound factory, and only then the legacy global path.
+     * then a context-bound factory, and only then the legacy registry/reflective path.
      *
      * @param childConfig child plugin configuration
      * @param context optional execution context that may carry a runtime factory
@@ -509,24 +507,12 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                     "No plugin registered for element '" + childConfig.getElementName() + "'");
         }
 
+        Plugin childPlugin = new ReflectivePluginConstructionPort().create(pluginClass);
+        LOGGER.warn("Created plugin {} through reflective fallback because no runtime plugin factory was available",
+                childConfig.getElementName());
         try {
-            Plugin childPlugin;
-            Injector injector = InjectorHelper.getInjector();
-            if (injector != null) {
-                childPlugin = injector.getInstance(pluginClass);
-                LOGGER.debug("Created plugin {} via Guice injector", childConfig.getElementName());
-            } else {
-                childPlugin = pluginClass.newInstance();
-                LOGGER.warn("Created plugin {} via reflection (no Guice injector available)",
-                        childConfig.getElementName());
-            }
-
             childPlugin.initialize(childConfig);
             return childPlugin;
-        } catch (InstantiationException | IllegalAccessException e) {
-            LOGGER.error("Failed to create plugin instance: {}", pluginClass.getName(), e);
-            throw new IllegalStateException(
-                    "Failed to create plugin '" + childConfig.getElementName() + "'", e);
         } catch (org.webharvest.plugin.exceptions.PluginValidationException e) {
             LOGGER.error("Invalid configuration for plugin {}: {}", childConfig.getElementName(), e.getMessage());
             throw new IllegalArgumentException(
