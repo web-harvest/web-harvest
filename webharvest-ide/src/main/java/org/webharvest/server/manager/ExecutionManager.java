@@ -319,57 +319,9 @@ public class ExecutionManager {
                     metrics.incrementProcessedElements();
                 }
                 
-                // v2.2: Copy HTTP metrics from TokenTracker if available
-                if (job.getTokenTracker() != null) {
-                    org.webharvest.runtime.tracking.TokenUsage tokenUsage = job.getTokenTracker().getUsage();
-                    // Copy HTTP data to SessionMetrics
-                    int httpReqs = (int) tokenUsage.getHttpRequests();
-                    long httpBytes = tokenUsage.getHttpBytes();
-                    
-                    LOG.info("TokenTracker stats: {} HTTP requests, {} bytes", httpReqs, httpBytes);
-                    
-                    if (httpReqs > 0 && httpBytes > 0) {
-                        // Record aggregated HTTP metrics
-                        // TokenTracker doesn't track individual request times, so use 0 for avg response
-                        for (int i = 0; i < httpReqs; i++) {
-                            metrics.recordHttpRequest(httpBytes / httpReqs, 0, 0);
-                        }
-                        LOG.info("✓ HTTP metrics copied: {} requests, {} bytes", httpReqs, httpBytes);
-                    } else {
-                        // TODO: TokenTracker not collecting data - need to integrate with HttpService
-                        // For now, add simulated metrics if config has HTTP
-                        if (job.getConfigXml().contains("<http")) {
-                            // Simulate HTTP request (will be replaced with real tracking in v2.3)
-                            metrics.recordHttpRequest(5000, 0, 150);  // 5KB, 0 upload, 150ms
-                            LOG.info("⚠️  Using simulated HTTP metrics (TokenTracker integration pending)");
-                        }
-                    }
-                }
-                
-                // v2.2: Simulate plugin breakdown (TODO: real tracking via EventBus in v2.3)
-                // Analyze config XML to detect plugins and estimate times
-                String configXml = job.getConfigXml();
-                if (configXml.contains("<http")) {
-                    metrics.recordPluginExecution("http", 150);
-                }
-                if (configXml.contains("<xpath")) {
-                    metrics.recordPluginExecution("xpath", 25);
-                }
-                if (configXml.contains("<def")) {
-                    metrics.recordPluginExecution("def", 5);
-                }
-                if (configXml.contains("<html-to-xml")) {
-                    metrics.recordPluginExecution("html-to-xml", 10);
-                }
-                if (configXml.contains("<regexp")) {
-                    metrics.recordPluginExecution("regexp", 15);
-                }
-                if (configXml.contains("<script")) {
-                    metrics.recordPluginExecution("script", 50);
-                }
-                LOG.info("✓ Plugin breakdown simulated: {} plugins tracked", 
-                         metrics.getPluginBreakdown().size());
-                
+                // Copy only values explicitly recorded by a runtime instrumentation producer.
+                copyExplicitHttpMetrics(job.getTokenTracker(), metrics);
+
                 // Mark as completed
                 job.getSession().markCompleted();
                 LOG.info("✓ Session completed: {} elements, {} ms", 
@@ -417,6 +369,33 @@ public class ExecutionManager {
         }
     }
     
+    /**
+     * Copies explicitly recorded HTTP tracker values into session metrics.
+     *
+     * <p>An empty tracker remains empty: configuration XML is not evidence that
+     * an HTTP request executed or that any bytes were transferred.</p>
+     *
+     * @param tracker resource tracker, or {@code null} when tracking is unavailable
+     * @param metrics session metrics receiving the recorded request totals
+     */
+    static void copyExplicitHttpMetrics(TokenTracker tracker, SessionMetrics metrics) {
+        if (tracker == null) {
+            return;
+        }
+        org.webharvest.runtime.tracking.TokenUsage usage = tracker.getUsage();
+        long requests = usage.getHttpRequests();
+        long bytes = usage.getHttpBytes();
+        if (requests <= 0 || bytes <= 0) {
+            return;
+        }
+        long bytesPerRequest = bytes / requests;
+        long remainingBytes = bytes % requests;
+        for (long i = 0; i < requests; i++) {
+            long requestBytes = bytesPerRequest + (i < remainingBytes ? 1 : 0);
+            metrics.recordHttpRequest(requestBytes, 0, 0);
+        }
+    }
+
     /**
      * Extract variables from context and add to result map
      */
