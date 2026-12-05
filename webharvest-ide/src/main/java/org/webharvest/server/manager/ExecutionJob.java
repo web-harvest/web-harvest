@@ -280,12 +280,22 @@ public class ExecutionJob implements ExecutionControl {
      * @since 2.2.0
      */
     public void pause() {
+        requestPause();
+    }
+
+    /**
+     * Atomically requests a pause unless the job is stopped or already paused.
+     *
+     * @return {@code true} when a new pause request was accepted
+     */
+    public boolean requestPause() {
         synchronized (pauseLock) {
-            if (stopped) {
-                return;
+            if (stopped || paused) {
+                return false;
             }
             paused = true;
             status = "PAUSE_REQUESTED";
+            return true;
         }
     }
 
@@ -304,13 +314,23 @@ public class ExecutionJob implements ExecutionControl {
      * @since 2.2.0
      */
     public void resume() {
+        requestResume();
+    }
+
+    /**
+     * Atomically resumes a pending or acknowledged pause request.
+     *
+     * @return {@code true} when the pending pause was cleared
+     */
+    public boolean requestResume() {
         synchronized (pauseLock) {
             if (!paused || stopped) {
-                return;
+                return false;
             }
             paused = false;
             status = "RUNNING";
             pauseLock.notifyAll();
+            return true;
         }
     }
     
