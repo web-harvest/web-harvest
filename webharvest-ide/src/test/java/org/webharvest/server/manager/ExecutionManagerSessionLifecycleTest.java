@@ -6,11 +6,11 @@ import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.session.ScraperSessionImpl;
-import org.webharvest.runtime.session.SessionStatus;
 import org.webharvest.runtime.session.SessionMetrics;
+import org.webharvest.runtime.session.SessionStatus;
+import org.webharvest.runtime.session.events.SessionCompletedEvent;
 import org.webharvest.runtime.tracking.ResourceType;
 import org.webharvest.runtime.tracking.TokenTrackerImpl;
-import org.webharvest.runtime.session.events.SessionCompletedEvent;
 
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
@@ -35,6 +35,7 @@ public class ExecutionManagerSessionLifecycleTest {
         assertTrue(completionReceived.get(),
                 "Session terminal events must reach subscribers registered on the context event port");
     }
+
     @Test
     public void emptyTrackerDoesNotInventHttpMetrics() {
         SessionMetrics metrics = new SessionMetrics();
