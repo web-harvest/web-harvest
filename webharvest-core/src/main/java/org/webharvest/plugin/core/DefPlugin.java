@@ -897,7 +897,7 @@ public class DefPlugin extends AbstractPlugin {
     }
 
     private boolean isSimpleVariableExpression(String expression) {
-        if (expression == null || !expression.startsWith("\${") || !expression.endsWith("}")) {
+        if (expression == null || !expression.startsWith("${") || !expression.endsWith("}")) {
             return false;
         }
         String name = extractVariableName(expression);
