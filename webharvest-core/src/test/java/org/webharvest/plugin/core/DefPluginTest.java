@@ -21,4 +21,18 @@ public class DefPluginTest {
         assertEquals(plugin.getMetadata().getName(), "Define Variable",
                 "Plugin name should be 'Define Variable'");
     }
+
+    @Test
+    public void exposesHistoricalVariableAttributesInConfigurationSchema() {
+        DefPlugin plugin = new DefPlugin();
+        org.webharvest.plugin.PluginConfigurationSchema schema = plugin.getConfigurationSchema();
+
+        assertNotNull(schema.getAttribute("var"));
+        assertNotNull(schema.getAttribute("name"));
+        assertNotNull(schema.getAttribute("value"));
+        assertNotNull(schema.getAttribute("default"));
+        assertNotNull(schema.getAttribute("overwrite"));
+        assertEquals(schema.getRequiredAttributes().length, 0,
+            "The schema accepts either the current var or historical name spelling");
+    }
 }
