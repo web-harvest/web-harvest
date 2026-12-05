@@ -105,6 +105,21 @@ public class RuntimePluginFactoryTest {
             Thread.currentThread().interrupt();
             throw new AssertionError("Historical body wrapper execution was interrupted", interrupted);
         }
+        DefaultPluginConfiguration ifConfig = new DefaultPluginConfiguration(
+            "if", "http://web-harvest.sourceforge.net/schema/1.0/config", "if");
+        ifConfig.setProperty("condition", "true");
+        ifConfig.setChildren(Collections.singletonList(thenConfig));
+        DefaultPluginConfiguration tryConfig = new DefaultPluginConfiguration(
+            "try", "http://web-harvest.sourceforge.net/schema/2.0/core", "try");
+        tryConfig.setChildren(Collections.singletonList(bodyConfig));
+
+        try {
+            assertEquals(factory.create("if", ifConfig).execute(context).toString(), "then-result");
+            assertEquals(factory.create("try", tryConfig).execute(context).toString(), "body-result");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Historical parent branch execution was interrupted", interrupted);
+        }
     }
 
     private DefaultPluginConfiguration textConfiguration(String text) {
