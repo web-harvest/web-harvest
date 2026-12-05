@@ -1,12 +1,18 @@
 package org.webharvest.plugin.core;
 
+import java.util.Collections;
+
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
+import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.exception.ScriptException;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.composition.ReflectivePluginConstructionPort;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
@@ -71,6 +77,20 @@ public class HistoricalVariableDefinitionCompatibilityTest {
     }
 
     /**
+     * Defaults do not mask unresolved compound expressions.
+     *
+     * @throws Exception when plugin initialization or execution fails
+     */
+    @Test(expectedExceptions = ScriptException.class)
+    public void doesNotUseDefaultForUnresolvedArithmeticExpression() throws Exception {
+        ScraperContext context = context();
+        DefaultPluginConfiguration configuration = configuration("x");
+        configuration.setProperty("value", "${notExistingVar + 1}");
+        configuration.setProperty("default", "fallback");
+
+        execute(configuration, context);
+    }
+    /**
      * An empty resolved variable value falls back to the configured default.
      *
      * @throws Exception when plugin initialization or execution fails
@@ -110,6 +130,24 @@ public class HistoricalVariableDefinitionCompatibilityTest {
     }
 
     /**
+     * Default-only syntax uses the fallback when the existing binding is empty.
+     *
+     * @throws Exception when plugin initialization or execution fails
+     */
+    @Test
+    public void defaultOnlySyntaxUsesFallbackWhenExistingValueIsEmpty() throws Exception {
+        ScraperContext context = context();
+        context.setLocalVar("x", EmptyVariable.INSTANCE);
+        context.setLocalVar("fallback", new NodeVariable("fallback-value"));
+        DefaultPluginConfiguration configuration = configuration("x");
+        configuration.setProperty("default", "${fallback}");
+
+        Variable result = execute(configuration, context);
+
+        assertEquals(result.toString(), "fallback-value");
+        assertEquals(context.getVar("x").toString(), "fallback-value");
+    }
+    /**
      * Default-only syntax evaluates the fallback when the variable is absent.
      *
      * @throws Exception when plugin initialization or execution fails
@@ -146,6 +184,30 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         assertEquals(context.getVar("x").toString(), "body-value");
     }
 
+    /**
+     * An empty child processor result uses the default instead of an existing value.
+     *
+     * @throws Exception when plugin initialization or execution fails
+     */
+    @Test
+    public void emptyBodyChildUsesDefaultInsteadOfExistingValue() throws Exception {
+        ScraperContext context = context();
+        context.setLocalVar("x", new NodeVariable("existing"));
+        context.setLocalVar("fallback", new NodeVariable("fallback-value"));
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("default-body-test");
+        context.setPluginFactory(new RuntimePluginFactory(
+            generation, new ReflectivePluginConstructionPort()));
+        DefaultPluginConfiguration configuration = configuration("x");
+        configuration.setProperty("default", "${fallback}");
+        configuration.setChildren(Collections.singletonList(new DefaultPluginConfiguration(
+            "empty", "http://org.webharvest/schema/2.1/core", "empty")));
+
+        Variable result = execute(configuration, context);
+
+        assertEquals(result.toString(), "fallback-value");
+        assertEquals(context.getVar("x").toString(), "fallback-value");
+    }
     /**
      * An explicit false overwrite flag preserves the existing binding for var-def.
      *
