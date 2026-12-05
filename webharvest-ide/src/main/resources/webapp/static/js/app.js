@@ -1081,6 +1081,16 @@ const app = {
                 if (resumeBtnRun) resumeBtnRun.style.display = 'none';
                 break;
 
+            case 'PAUSE_REQUESTED':
+                this.setStatus('<i class="fas fa-hourglass-half text-warning"></i> Pausing at next checkpoint', 'paused');
+                this.addLog('warning', '⏸ ' + update.message);
+                // Resume cancels a pending pause request as well as resuming an acknowledged pause.
+                const pauseRequestedBtn = document.getElementById('pauseBtn');
+                const resumeRequestedBtn = document.getElementById('resumeBtn');
+                if (pauseRequestedBtn) pauseRequestedBtn.style.display = 'none';
+                if (resumeRequestedBtn) resumeRequestedBtn.style.display = 'inline-block';
+                break;
+
             case 'PAUSED':
                 this.setStatus('<i class="fas fa-pause-circle text-warning"></i> Paused', 'paused');
                 this.addLog('warning', '⏸ ' + update.message);
