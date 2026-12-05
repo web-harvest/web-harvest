@@ -12,6 +12,7 @@ import org.webharvest.plugin.core.CallPlugin;
 import org.webharvest.plugin.core.CasePlugin;
 import org.webharvest.plugin.core.CatchPlugin;
 import org.webharvest.plugin.core.ConstantPlugin;
+import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.DefPlugin;
 import org.webharvest.plugin.core.ElsePlugin;
 import org.webharvest.plugin.core.EmptyPlugin;
@@ -57,7 +58,7 @@ import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
  * Manually registers core plugins as one immutable dispatch generation.
  *
  * <p>v2.2.x ULTRA-LEAN architecture: replaces CorePluginsPostProcessor. Bootstrap
- * builds the complete 44-entry mapping set, then publishes it atomically so
+ * builds the complete 46-entry mapping set, then publishes it atomically so
  * concurrent readers never observe a partially registered core set.</p>
  *
  * @author Robert Bala
@@ -72,7 +73,7 @@ public class CorePluginsRegistrar {
     }
 
     /**
-     * Builds the approved 44-entry core XML dispatch mapping set without publishing it.
+     * Builds the approved 46-entry core XML dispatch mapping set without publishing it.
      *
      * <p>Callers that own a runtime instance should finish the builder with
      * {@link ImmutablePluginDispatchGeneration.Builder#buildForRuntime(String)} so the
@@ -87,6 +88,9 @@ public class CorePluginsRegistrar {
             .put("call-param", CallParamPlugin.class)
             .put("case", CasePlugin.class)
             .put("catch", CatchPlugin.class)
+            // Historical XML structural wrappers execute their nested body unchanged.
+            .put("body", BodyProcessorPlugin.class)
+            .put("then", BodyProcessorPlugin.class)
             .put("constant", ConstantPlugin.class)
             .put("def", DefPlugin.class)
             .put("else", ElsePlugin.class)
@@ -145,7 +149,7 @@ public class CorePluginsRegistrar {
 
         CorePluginRegistry.getInstance().publish(generation);
 
-        LOG.info("Registered 44 core plugins (including legacy set-var compatibility alias) as generation {}",
+        LOG.info("Registered 46 core plugins (including historical body wrappers and legacy set-var compatibility alias) as generation {}",
             generation.getGenerationId());
         initialized = true;
     }
