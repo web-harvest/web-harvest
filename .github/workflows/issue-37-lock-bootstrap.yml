@@ -57,3 +57,5 @@ jobs:
           PY
 
 # Trigger a fresh lock generation for the updated frontend package manifest.
+
+# Trigger scoped action-lock generation.
