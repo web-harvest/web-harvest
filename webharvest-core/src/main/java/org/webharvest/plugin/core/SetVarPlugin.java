@@ -335,10 +335,11 @@ public class SetVarPlugin extends AbstractPlugin {
     
     private Variable evaluateBodyValue(DynamicScopeContext context) throws InterruptedException {
         Variable bodyContent = executeBody(context);
-        if (isEmpty(bodyContent)) {
-            bodyContent = getBodyContentFromXmlNode();
+        if (bodyContent != null && !(bodyContent instanceof EmptyVariable)) {
+            return bodyContent;
         }
-        if (isEmpty(bodyContent)) {
+        bodyContent = getBodyContentFromXmlNode();
+        if (bodyContent == null || bodyContent instanceof EmptyVariable) {
             return EmptyVariable.INSTANCE;
         }
 
