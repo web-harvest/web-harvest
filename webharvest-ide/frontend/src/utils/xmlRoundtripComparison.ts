@@ -121,7 +121,7 @@ export function compareXmlRoundTrip(originalXml: string, rebuiltXml: string): Xm
     const originalRoot = originalDocument.documentElement;
     const rebuiltRoot = rebuiltDocument.documentElement;
     const unsupportedRootAttributes = Array.from(originalRoot.attributes)
-        .filter(attribute => !(attribute.name === 'xmlns' && attribute.value === CONFIG_NAMESPACE))
+        .filter(attribute => attribute.namespaceURI !== XMLNS_NAMESPACE)
         .map(attribute => attribute.name)
         .sort();
 
