@@ -230,7 +230,7 @@ public class StreamingXmlParserTest {
      */
     @Test(groups = {"unit", "v3", "parser", "xml-compatibility"})
     public void testParseHistoricalIfThenAndTryBodyWrappers() throws Exception {
-        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">
+        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">"
             + "<if condition=\"true\"><then><text>selected</text></then></if>"
             + "<try><body><text>guarded</text></body><catch><text>recovered</text></catch></try>"
             + "</config>";
