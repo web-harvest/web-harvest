@@ -283,9 +283,9 @@ public class RuntimePluginFactoryTest {
         assertEquals(context.getVar("createdWithoutExisting").toString(), "created");
 
         try {
-            factory.create("var-def", conflictingNames);
+            factory.create("var-def", conflictingNames).execute(context);
             fail("Conflicting historical and current variable attributes must be rejected");
-        } catch (Exception expected) {
+        } catch (RuntimeException expected) {
             assertTrue(expected.getMessage() != null);
         }
 
