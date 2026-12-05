@@ -42,9 +42,9 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 
 import org.webharvest.ScrapingAware;
+import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
 import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
-import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
