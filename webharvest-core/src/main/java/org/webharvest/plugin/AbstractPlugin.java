@@ -79,6 +79,16 @@ public abstract class AbstractPlugin implements Plugin {
     private Provider<Injector> injectorProvider;
 
     /**
+     * Creates a child executor bound to this plugin's runtime-owned construction providers.
+     *
+     * @param context active execution context
+     * @return executor that preserves this plugin's runtime composition for nested children
+     */
+    protected final PluginBodyExecutor createBodyExecutor(DynamicScopeContext context) {
+        return DefaultPluginBodyExecutor.forContext(context, injectorProvider);
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -372,7 +382,7 @@ public abstract class AbstractPlugin implements Plugin {
         if (configuration != null && Boolean.TRUE.equals(configuration.hasChildren())) {
             LOGGER.debug("Using ULTRA-LEAN architecture: PluginBodyExecutor with {} children", configuration.getChildren().size());
             try {
-                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context, injectorProvider);
+                PluginBodyExecutor executor = createBodyExecutor(context);
                 return executor.executeBody(configuration, context);
             } catch (ScraperExecutionExitException e) {
                 throw e;
@@ -516,7 +526,7 @@ public abstract class AbstractPlugin implements Plugin {
             LOGGER.debug("Using ULTRA-LEAN architecture: PluginBodyExecutor.getBodyTextContent() with {} children", 
                         configuration.getChildren().size());
             try {
-                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context, injectorProvider);
+                PluginBodyExecutor executor = createBodyExecutor(context);
                 return executor.getBodyTextContent(configuration, context);
             } catch (ScraperExecutionExitException e) {
                 throw e;
