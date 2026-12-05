@@ -765,9 +765,7 @@ public class DefPlugin extends AbstractPlugin {
                     }
                 }
                 if (value == null || value.isEmpty()) {
-                    value = BaseTemplater.scriptEngineFactory != null
-                        ? BaseTemplater.evaluateToVariable(defaultAttr, context.getScriptingLanguage(), context)
-                        : new NodeVariable(defaultAttr);
+                    value = BaseTemplater.evaluateToVariable(defaultAttr, context.getScriptingLanguage(), context);
                 }
             }
 
@@ -819,10 +817,7 @@ public class DefPlugin extends AbstractPlugin {
             return referenced;
         }
 
-        if (BaseTemplater.scriptEngineFactory != null) {
-            return BaseTemplater.evaluateToVariable(expression, context.getScriptingLanguage(), context);
-        }
-        return new NodeVariable(expression);
+        return BaseTemplater.evaluateToVariable(expression, context.getScriptingLanguage(), context);
     }
 
     /**
@@ -850,10 +845,8 @@ public class DefPlugin extends AbstractPlugin {
         if (overwriteExpression == null || overwriteExpression.trim().isEmpty()) {
             return true;
         }
-        String evaluated = BaseTemplater.scriptEngineFactory != null
-            ? BaseTemplater.evaluateToString(overwriteExpression, context.getScriptingLanguage(), context)
-            : overwriteExpression;
-        return Boolean.parseBoolean(evaluated);
+        String evaluated = BaseTemplater.evaluateToString(overwriteExpression, context.getScriptingLanguage(), context);
+        return Boolean.parseBoolean(evaluated == null ? null : evaluated.trim());
     }
 
     /**
