@@ -465,7 +465,7 @@ public class DefPlugin extends AbstractPlugin {
         @Override
         public InputPort[] getInputPorts() {
             return new InputPort[]{
-                new InputPort("value", "Variable value (from value attribute or body content)", PortType.MIXED, false)
+                new InputPort("value", "Variable value (from value attribute, body content, or default fallback)", PortType.MIXED, false)
             };
         }
         
