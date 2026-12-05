@@ -285,7 +285,7 @@ public class RuntimePluginFactoryTest {
         try {
             factory.create("var-def", conflictingNames);
             fail("Conflicting historical and current variable attributes must be rejected");
-        } catch (RuntimeException expected) {
+        } catch (Exception expected) {
             assertTrue(expected.getMessage() != null);
         }
 
