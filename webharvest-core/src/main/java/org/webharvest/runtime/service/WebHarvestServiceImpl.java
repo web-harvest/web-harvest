@@ -98,7 +98,6 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
     private final ExecutorService executorService;
     private final SessionRegistry sessionRegistry;
-    private final EventBus eventBus;
     private final RuntimeEventPort eventPort;
     private final RuntimeRegistrationCoordinator registrationCoordinator;
     private final RuntimeResourceManager runtimeResourceManager;
@@ -284,9 +283,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
         this.executorService = executorService;
         this.sessionRegistry = sessionRegistry;
-        this.eventBus = eventBus;
-        // Context contracts use RuntimeEventPort; the Guava EventBus remains the
-        // host transport for ScraperSessionImpl and Guice subscribers.
+        // Session/context publication uses RuntimeEventPort. The Guava EventBus
+        // argument remains only to adapt host registration and Guice subscribers.
         this.eventPort = GuavaEventBusRuntimeEventPort.borrow(eventBus);
         this.registrationCoordinator = registrationCoordinator;
         this.runtimeResourceManager = runtimeResourceManager;
@@ -312,7 +310,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         // successful admission and registration, and subscriber code stays outside
         // the admission lock.
         ServiceManagedScraperSession session = new ServiceManagedScraperSession(
-            sessionId, clientId, config, eventBus, owner);
+            sessionId, clientId, config, eventPort, owner);
         LedgerExecutionResourceCoordinator resourceCoordinator =
             new LedgerExecutionResourceCoordinator(resourceLedger, owner);
         ChildExecutionAdmission childExecutionAdmission = new ChildExecutionAdmission(owner);
@@ -494,7 +492,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                             eventPort,
                             session,
                             sessionRuntime.getPluginFactory())) {
-                        Scraper scraper = new Scraper(eventBus, sessionRuntime);
+                        Scraper scraper = new Scraper(sessionRuntime);
                         scraper.execute(context);
                     }
                 }
@@ -507,7 +505,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                         session.getConfig(),
                         eventPort,
                         session)) {
-                    Scraper scraper = new Scraper(eventBus);
+                    Scraper scraper = new Scraper();
                     scraper.execute(context);
                 }
             }

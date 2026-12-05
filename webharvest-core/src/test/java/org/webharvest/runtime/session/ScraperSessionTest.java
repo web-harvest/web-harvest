@@ -89,7 +89,7 @@ public class ScraperSessionTest {
     public void markRunningRejectsContextOwnedByDifferentRuntime() {
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 1L);
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+            "session-123", null, mockConfig, new org.webharvest.runtime.composition.SynchronousRuntimeEventPort(), owner);
         when(mockContext.getExecutionOwner()).thenReturn(
             new ExecutionOwner("runtime-b", "session-123", 1L));
 
@@ -107,7 +107,7 @@ public class ScraperSessionTest {
     public void markRunningRejectsContextFromDifferentExecutionGeneration() {
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+            "session-123", null, mockConfig, new org.webharvest.runtime.composition.SynchronousRuntimeEventPort(), owner);
         when(mockContext.getExecutionOwner()).thenReturn(
             new ExecutionOwner("runtime-a", "session-123", 1L));
 
@@ -125,9 +125,9 @@ public class ScraperSessionTest {
     public void markRunningRejectsForeignTrackedSessionEvenWhenContextHasNoOwner() {
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+            "session-123", null, mockConfig, new org.webharvest.runtime.composition.SynchronousRuntimeEventPort(), owner);
         ScraperSessionImpl foreign = new ScraperSessionImpl(
-            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(),
+            "session-123", null, mockConfig, new org.webharvest.runtime.composition.SynchronousRuntimeEventPort(),
             new ExecutionOwner("runtime-b", "session-123", 2L));
         when(mockContext.getSession()).thenReturn(foreign);
 
@@ -145,7 +145,7 @@ public class ScraperSessionTest {
     public void markRunningAcceptsExactOwnerAndMatchingTrackedSession() {
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+            "session-123", null, mockConfig, new org.webharvest.runtime.composition.SynchronousRuntimeEventPort(), owner);
         when(mockContext.getExecutionOwner()).thenReturn(owner);
         when(mockContext.getSession()).thenReturn(session);
 
@@ -159,7 +159,7 @@ public class ScraperSessionTest {
     public void markRunningPreservesLegacyOwnerlessContextWithMatchingTrackedSession() {
         ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-123", 2L);
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "session-123", null, mockConfig, new com.google.common.eventbus.EventBus(), owner);
+            "session-123", null, mockConfig, new org.webharvest.runtime.composition.SynchronousRuntimeEventPort(), owner);
         when(mockContext.getSession()).thenReturn(session);
         // No context owner is exposed by this legacy path; the attached session is still authoritative.
 

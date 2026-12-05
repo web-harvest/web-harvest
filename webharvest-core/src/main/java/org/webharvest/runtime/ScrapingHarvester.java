@@ -45,12 +45,10 @@ import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.ioc.ScopeAttributeHolder;
 import org.webharvest.ioc.ScraperScope;
 import org.webharvest.ioc.Scraping;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 
-import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
-
-import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
 import com.google.inject.Provider;
 
@@ -65,11 +63,11 @@ import com.google.inject.Provider;
  * is activated before resolving the scraper so scoped subscribers can register
  * during injection, and is closed before the scraper scope is exited.</p>
  *
- * <p>If an EventBus is available, the dynamic context is associated with a
- * {@link ScraperSession}; the session is marked running, completed, or failed
- * according to the execution outcome. A harvester instance admits only one
- * active execution body at a time. Execution-generation methods coordinate
- * this lifetime with the {@link Scraping} interceptor.</p>
+ * <p>If a {@link RuntimeEventPort} is available, the dynamic context is
+ * associated with a {@link ScraperSession}; the session is marked running,
+ * completed, or failed according to the execution outcome. A harvester instance
+ * admits only one active execution body at a time. Execution-generation methods
+ * coordinate this lifetime with the {@link Scraping} interceptor.</p>
  *
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT
@@ -86,7 +84,7 @@ public class ScrapingHarvester implements Harvester {
     private final Provider<WebScraper> scraperProvider;
     private final Config config;
     private final ContextFactory contextFactory;
-    private final Provider<EventBus> eventBusProvider;
+    private final Provider<RuntimeEventPort> eventPortProvider;
     private final ScraperScope scraperScope;
     private final Provider<ExecutionScopeContext> executionScopeProvider;
     private final AtomicLong executionGeneration = new AtomicLong();
@@ -103,17 +101,18 @@ public class ScrapingHarvester implements Harvester {
      *
      * @param scraperProvider provider used to obtain the scraper for each execution
      * @param contextFactory factory used to create the execution context from {@code config}
-     * @param eventBusProvider optional EventBus provider; may be {@code null} to disable session/event-bus association
+     * @param eventPortProvider optional runtime event port provider; may be {@code null}
+     *        to disable session/event-port association
      * @param scraperScope scope entered for each execution
      * @param config configuration used to create the execution context
      */
     @Inject
     public ScrapingHarvester(final Provider<WebScraper> scraperProvider,
             final ContextFactory contextFactory,
-            final Provider<EventBus> eventBusProvider,
+            final Provider<RuntimeEventPort> eventPortProvider,
             final ScraperScope scraperScope,
             final Config config) {
-        this(scraperProvider, contextFactory, eventBusProvider, scraperScope, config, null);
+        this(scraperProvider, contextFactory, eventPortProvider, scraperScope, config, null);
     }
 
     /**
@@ -125,20 +124,21 @@ public class ScrapingHarvester implements Harvester {
      *
      * @param scraperProvider provider used to obtain the scraper for each execution
      * @param contextFactory factory used to create the execution context from {@code config}
-     * @param eventBusProvider optional EventBus provider; may be {@code null} to disable session/event-bus association
+     * @param eventPortProvider optional runtime event port provider; may be {@code null}
+     *        to disable session/event-port association
      * @param scraperScope scope entered for each execution
      * @param config configuration used to create the execution context
      * @param executionScopeProvider optional provider for the execution-scope subscriber owner; may be {@code null}
      */
     public ScrapingHarvester(final Provider<WebScraper> scraperProvider,
             final ContextFactory contextFactory,
-            final Provider<EventBus> eventBusProvider,
+            final Provider<RuntimeEventPort> eventPortProvider,
             final ScraperScope scraperScope,
             final Config config,
             final Provider<ExecutionScopeContext> executionScopeProvider) {
         this.scraperProvider = scraperProvider;
         this.contextFactory = contextFactory;
-        this.eventBusProvider = eventBusProvider;
+        this.eventPortProvider = eventPortProvider;
         this.scraperScope = scraperScope;
         this.config = config;
         this.executionScopeProvider = executionScopeProvider;
@@ -252,21 +252,22 @@ public class ScrapingHarvester implements Harvester {
             final WebScraper scraper = scraperProvider.get();
             final DynamicScopeContext context = contextFactory.create(config);
 
-            EventBus eventBus = null;
-            if (eventBusProvider != null) {
+            RuntimeEventPort eventPort = null;
+            if (eventPortProvider != null) {
                 try {
-                    eventBus = eventBusProvider.get();
+                    eventPort = eventPortProvider.get();
                 } catch (Exception ex) {
-                    LOGGER.warn("EventBus provider not available in current scope: {}", ex.getMessage());
+                    LOGGER.warn("RuntimeEventPort provider not available in current scope: {}",
+                        ex.getMessage());
                 }
             }
 
             ScraperSession session = null;
-            if (eventBus != null) {
-                context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
+            if (eventPort != null) {
+                context.setEventPort(eventPort);
 
                 String sessionId = UUID.randomUUID().toString();
-                session = new ScraperSessionImpl(sessionId, "cli", config, eventBus);
+                session = new ScraperSessionImpl(sessionId, "cli", config, eventPort);
                 context.setSession(session);
                 session.markRunning(context);
             }

@@ -76,8 +76,6 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
-import com.google.common.eventbus.EventBus;
-import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -137,7 +135,7 @@ public class RuntimeExecutionIntegrationTest {
                 .constructionPort(port)
                 .build()) {
             RuntimePluginFactory factory = runtime.getPluginFactory();
-            Scraper scraper = new Scraper(new EventBus(), runtime);
+            Scraper scraper = new Scraper(runtime);
             assertSame(scraper.getPluginFactory(), factory);
 
             DefaultPluginConfiguration nested = new DefaultPluginConfiguration(
@@ -200,7 +198,7 @@ public class RuntimeExecutionIntegrationTest {
             context.setEventPort(new SynchronousRuntimeEventPort());
 
             try {
-                new Scraper(new EventBus(), runtime).execute(context);
+                new Scraper(runtime).execute(context);
                 fail("Unknown plugin must fail on the runtime-aware path");
             } catch (IllegalArgumentException expected) {
                 assertTrue(expected.getMessage().contains("ghost"));
@@ -241,7 +239,7 @@ public class RuntimeExecutionIntegrationTest {
             context.setConfig(new StubConfig(rootTree));
             context.setEventPort(new SynchronousRuntimeEventPort());
 
-            new Scraper(new EventBus(), runtime).execute(context);
+            new Scraper(runtime).execute(context);
 
             assertEquals(context.getVar("aliasValue").toString(), "ok");
             assertSame(
@@ -331,7 +329,7 @@ public class RuntimeExecutionIntegrationTest {
             context.setConfig(new StubConfig(rootTree));
             context.setEventPort(new SynchronousRuntimeEventPort());
 
-            new Scraper(new EventBus(), runtime).execute(context);
+            new Scraper(runtime).execute(context);
 
             assertEquals(DependencyProbePlugin.INJECTED_TOKEN.get(), token);
             assertTrue(readInjectorHelper() == null);
@@ -392,7 +390,7 @@ public class RuntimeExecutionIntegrationTest {
             context.setConfig(new StubConfig(rootTree));
             context.setEventPort(new SynchronousRuntimeEventPort());
             try {
-                new Scraper(new EventBus(), failureRuntime).execute(context);
+                new Scraper(failureRuntime).execute(context);
                 fail("Expected unknown plugin failure");
             } catch (IllegalArgumentException expected) {
                 assertTrue(expected.getMessage().contains("ghost"));
@@ -416,7 +414,7 @@ public class RuntimeExecutionIntegrationTest {
             context.setConfig(new StubConfig(rootTree));
             context.setEventPort(new SynchronousRuntimeEventPort());
 
-            new Scraper(new EventBus(), runtime).execute(context);
+            new Scraper(runtime).execute(context);
 
             assertEquals(context.getCharset(), "ISO-8859-1");
             assertEquals(context.getScriptingLanguage(), ScriptingLanguage.GROOVY);
@@ -429,14 +427,14 @@ public class RuntimeExecutionIntegrationTest {
         CoreRuntime runtime = CoreRuntime.builder().runtimeId("exec-closed").build();
         runtime.close();
         try {
-            new Scraper(new EventBus(), runtime);
+            new Scraper(runtime);
             fail("Closed runtime must be rejected");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("closed"));
         }
 
         try {
-            new Scraper(new EventBus(), (RuntimePluginFactory) null);
+            new Scraper((RuntimePluginFactory) null);
             fail("Null factory must be rejected");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("RuntimePluginFactory"));
@@ -479,7 +477,7 @@ public class RuntimeExecutionIntegrationTest {
         ScraperContext context = new ScraperContext();
         context.setConfig(new StubConfig(rootTree));
         context.setEventPort(new SynchronousRuntimeEventPort());
-        new Scraper(new EventBus(), runtime).execute(context);
+        new Scraper(runtime).execute(context);
     }
 
     private static Object readInjectorHelper() throws Exception {

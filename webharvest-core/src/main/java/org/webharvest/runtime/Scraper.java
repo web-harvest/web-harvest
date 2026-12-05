@@ -49,7 +49,6 @@ import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 
-import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
 
 /**
@@ -59,30 +58,23 @@ import com.google.inject.Inject;
  * root and nested plugins share that factory and its pinned dispatch generation.
  * Constructors without a factory remain an explicit legacy compatibility path
  * that still uses the process-global registry for non-{@code config} roots.</p>
+ *
+ * <p>Session lifecycle and runtime notification publication are owned by the
+ * surrounding session/context {@link org.webharvest.runtime.composition.RuntimeEventPort};
+ * this class does not retain an event-bus dependency.</p>
  */
 public class Scraper implements WebScraper {
 
     private static final Logger LOG = LoggerFactory.getLogger(Scraper.class);
 
-    private final EventBus eventBus;
     private final RootConfigurationExecutor rootExecutor;
     private final RuntimePluginFactory pluginFactory;
 
     /**
-     * Default constructor for non-Guice usage.
-     * Creates a new EventBus instance and uses the legacy registry path.
+     * Default constructor for non-Guice usage on the legacy registry path.
      */
     public Scraper() {
-        this(new EventBus(), new RootConfigurationExecutor(), null);
-    }
-
-    /**
-     * Constructor for custom EventBus using the legacy registry path.
-     *
-     * @param eventBus the EventBus to use
-     */
-    public Scraper(EventBus eventBus) {
-        this(eventBus, new RootConfigurationExecutor(), null);
+        this(new RootConfigurationExecutor(), null);
     }
 
     /**
@@ -92,38 +84,33 @@ public class Scraper implements WebScraper {
      * <p>The scraper does not own or close {@code runtime}; the caller retains
      * lifecycle ownership.</p>
      *
-     * @param eventBus the EventBus to use
      * @param runtime open Core runtime supplying the shared plugin factory
      */
-    public Scraper(EventBus eventBus, CoreRuntime runtime) {
-        this(eventBus, requireOpenRuntime(runtime).getPluginFactory());
+    public Scraper(CoreRuntime runtime) {
+        this(requireOpenRuntime(runtime).getPluginFactory());
     }
 
     /**
      * Creates a runtime-aware scraper bound to an explicit shared factory.
      *
-     * @param eventBus the EventBus to use
      * @param pluginFactory runtime-owned factory for root and nested construction
      */
-    public Scraper(EventBus eventBus, RuntimePluginFactory pluginFactory) {
-        this(eventBus, new RootConfigurationExecutor(requireFactory(pluginFactory)), pluginFactory);
+    public Scraper(RuntimePluginFactory pluginFactory) {
+        this(new RootConfigurationExecutor(requireFactory(pluginFactory)), pluginFactory);
     }
 
     /**
      * Guice-compatible constructor that keeps the legacy root/nested construction path.
      *
-     * @param eventBus the EventBus to use
      * @param rootExecutor root {@code config} executor; may be {@code null}
      */
     @Inject
-    public Scraper(EventBus eventBus, RootConfigurationExecutor rootExecutor) {
-        this(eventBus, rootExecutor, null);
+    public Scraper(RootConfigurationExecutor rootExecutor) {
+        this(rootExecutor, null);
     }
 
-    private Scraper(EventBus eventBus,
-                    RootConfigurationExecutor rootExecutor,
+    private Scraper(RootConfigurationExecutor rootExecutor,
                     RuntimePluginFactory pluginFactory) {
-        this.eventBus = eventBus != null ? eventBus : new EventBus();
         this.rootExecutor = rootExecutor != null ? rootExecutor : new RootConfigurationExecutor();
         this.pluginFactory = pluginFactory;
     }
@@ -202,8 +189,8 @@ public class Scraper implements WebScraper {
     /**
      * Legacy callback that logs when this Scraper's execution is stopped.
      *
-     * <p>This method is intentionally not auto-registered with the runtime-wide
-     * EventBus: Scraper instances are execution-scoped, so global registration
+     * <p>This method is intentionally not auto-registered with any runtime-wide
+     * event port: Scraper instances are execution-scoped, so global registration
      * would deliver another Harvester's stop event to every active Scraper.
      * Session-owned subscribers require an explicit owner-bound registration.</p>
      *

@@ -1,5 +1,7 @@
 package org.webharvest.server.manager;
 
+
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import com.google.inject.Guice;
@@ -235,7 +237,7 @@ public class ExecutionManager {
     static ScraperSessionImpl createSessionForContext(final String sessionId,
             final String clientId, final Config config, final DynamicScopeContext context) {
         EventBus eventBus = new EventBus();
-        ScraperSessionImpl session = new ScraperSessionImpl(sessionId, clientId, config, eventBus);
+        ScraperSessionImpl session = new ScraperSessionImpl(sessionId, clientId, config, GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setEventPort(org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setSession(session);
         return session;

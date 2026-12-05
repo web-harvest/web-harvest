@@ -217,7 +217,7 @@ public class AbstractPluginExceptionBug5Test {
         DynamicScopeContext eventContext = new ScraperContext();
         eventContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         ScraperSessionImpl session = spy(new ScraperSessionImpl(
-            "cleanup-failure-session", "test", mock(Config.class), eventBus));
+            "cleanup-failure-session", "test", mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus)));
         doReturn(null).when(session).getMetrics();
         eventContext.setSession(session);
 
@@ -249,7 +249,7 @@ public class AbstractPluginExceptionBug5Test {
         RuntimeException cleanupFailure = new RuntimeException("cleanup and reporting failed");
         EventBus eventBus = new EventBus();
         ScraperSessionImpl session = spy(new ScraperSessionImpl(
-            "cleanup-self-suppression-session", "test", mock(Config.class), eventBus));
+            "cleanup-self-suppression-session", "test", mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus)));
         when(session.getMetrics()).thenThrow(cleanupFailure);
 
         DynamicScopeContext eventContext = new ScraperContext();
@@ -289,7 +289,7 @@ public class AbstractPluginExceptionBug5Test {
         DynamicScopeContext eventContext = new ScraperContext();
         eventContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         eventContext.setSession(new ScraperSessionImpl(
-            "cleanup-primary-failure-session", "test", mock(Config.class), eventBus));
+            "cleanup-primary-failure-session", "test", mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus)));
 
         TestPluginWithCleanupFailure plugin =
             new TestPluginWithCleanupFailure(executionFailure, cleanupFailure);

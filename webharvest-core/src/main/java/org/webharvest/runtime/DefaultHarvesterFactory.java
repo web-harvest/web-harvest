@@ -1,6 +1,5 @@
 package org.webharvest.runtime;
 
-import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
 import com.google.inject.Provider;
 import com.google.inject.Singleton;
@@ -10,6 +9,7 @@ import org.webharvest.ioc.ContextFactory;
 import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.ioc.HarvesterFactory;
 import org.webharvest.ioc.ScraperScope;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 
 /**
  * Replaces the Guice assisted-inject based {@link HarvesterFactory}
@@ -22,7 +22,7 @@ public final class DefaultHarvesterFactory implements HarvesterFactory {
 
     private final Provider<WebScraper> scraperProvider;
     private final ContextFactory contextFactory;
-    private final Provider<EventBus> eventBusProvider;
+    private final Provider<RuntimeEventPort> eventPortProvider;
     private final ScraperScope scraperScope;
     private final Provider<ExecutionScopeContext> executionScopeProvider;
 
@@ -31,19 +31,19 @@ public final class DefaultHarvesterFactory implements HarvesterFactory {
      *
      * @param scraperProvider provider of the WebScraper used by created Harvesters
      * @param contextFactory factory for each Harvester's scraper context
-     * @param eventBusProvider provider of the runtime event bus
+     * @param eventPortProvider provider of the runtime event port
      * @param scraperScope scope that owns the active Harvester lifecycle
      * @param executionScopeProvider provider of the execution-specific scope context
      */
     @Inject
     public DefaultHarvesterFactory(final Provider<WebScraper> scraperProvider,
                                    final ContextFactory contextFactory,
-                                   final Provider<EventBus> eventBusProvider,
+                                   final Provider<RuntimeEventPort> eventPortProvider,
                                    final ScraperScope scraperScope,
                                    final Provider<ExecutionScopeContext> executionScopeProvider) {
         this.scraperProvider = scraperProvider;
         this.contextFactory = contextFactory;
-        this.eventBusProvider = eventBusProvider;
+        this.eventPortProvider = eventPortProvider;
         this.scraperScope = scraperScope;
         this.executionScopeProvider = executionScopeProvider;
     }
@@ -55,14 +55,14 @@ public final class DefaultHarvesterFactory implements HarvesterFactory {
      *
      * @param scraperProvider provider of the WebScraper used by created Harvesters
      * @param contextFactory factory for each Harvester's scraper context
-     * @param eventBusProvider provider of the runtime event bus
+     * @param eventPortProvider provider of the runtime event port
      * @param scraperScope scope that owns the active Harvester lifecycle
      */
     public DefaultHarvesterFactory(final Provider<WebScraper> scraperProvider,
                                    final ContextFactory contextFactory,
-                                   final Provider<EventBus> eventBusProvider,
+                                   final Provider<RuntimeEventPort> eventPortProvider,
                                    final ScraperScope scraperScope) {
-        this(scraperProvider, contextFactory, eventBusProvider, scraperScope, null);
+        this(scraperProvider, contextFactory, eventPortProvider, scraperScope, null);
     }
 
     /**
@@ -74,7 +74,7 @@ public final class DefaultHarvesterFactory implements HarvesterFactory {
     @Override
     public Harvester create(final Config config) {
         return new ScrapingHarvester(
-            scraperProvider, contextFactory, eventBusProvider, scraperScope,
+            scraperProvider, contextFactory, eventPortProvider, scraperScope,
             config, executionScopeProvider);
     }
 }

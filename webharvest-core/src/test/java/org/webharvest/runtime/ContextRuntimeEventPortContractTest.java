@@ -81,7 +81,7 @@ public class ContextRuntimeEventPortContractTest {
 
         ExecutionOwner owner = new ExecutionOwner("runtime-contract", "session-contract", 1L);
         ScraperSession session = new ScraperSessionImpl(
-            "session-contract", "client", mock(Config.class), hostBus, owner);
+            "session-contract", "client", mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(hostBus), owner);
         ExecutionResourceAccess access = new LedgerExecutionResourceCoordinator(
             new ResourceLedger("runtime-contract"), owner).getAccess();
 

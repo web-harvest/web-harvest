@@ -30,7 +30,6 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
-import com.google.common.eventbus.EventBus;
 import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
 
 public class ScraperRootExecutionTest {
@@ -41,7 +40,7 @@ public class ScraperRootExecutionTest {
     public void setUp() {
         CorePluginRegistry.getInstance().clear();
         CorePluginRegistry.getInstance().registerMapping(null, TestChildPlugin.class, "test-child");
-        scraper = new Scraper(new EventBus());
+        scraper = new Scraper();
     }
 
     @AfterMethod
@@ -88,7 +87,7 @@ public class ScraperRootExecutionTest {
         ScraperContext context = new ScraperContext();
         context.setConfig(new StubConfig(rootTree));
 
-        Scraper interruptedScraper = new Scraper(new EventBus(), new RootConfigurationExecutor() {
+        Scraper interruptedScraper = new Scraper(new RootConfigurationExecutor() {
             @Override
             void execute(PluginConfigurationTree tree, DynamicScopeContext executionContext)
                     throws InterruptedException {

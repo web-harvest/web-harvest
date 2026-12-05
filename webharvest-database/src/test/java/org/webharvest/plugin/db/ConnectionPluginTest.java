@@ -228,7 +228,7 @@ public class ConnectionPluginTest {
         EventBus eventBus = new EventBus();
         context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         ScraperSessionImpl session = new ScraperSessionImpl(
-                "session-db-test", "test-client", mock(Config.class), eventBus);
+                "session-db-test", "test-client", mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setSession(session);
         session.markRunning(context);
         DefaultPluginConfiguration config = new DefaultPluginConfiguration("connection",
@@ -255,7 +255,7 @@ public class ConnectionPluginTest {
         EventBus eventBus = new EventBus();
         ExecutionOwner owner = new ExecutionOwner("runtime-db-managed", sessionId, 1);
         ScraperSessionImpl session = new ScraperSessionImpl(
-                sessionId, "test-client", mock(Config.class), eventBus, owner);
+                sessionId, "test-client", mock(Config.class), GuavaEventBusRuntimeEventPort.borrow(eventBus), owner);
         ScraperContext managedContext = new ScraperContext();
         managedContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         managedContext.setExecutionOwner(owner);

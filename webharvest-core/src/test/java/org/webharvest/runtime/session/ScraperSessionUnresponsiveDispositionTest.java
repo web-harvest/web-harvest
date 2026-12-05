@@ -11,7 +11,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 
-import com.google.common.eventbus.EventBus;
 
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
@@ -24,7 +23,7 @@ public class ScraperSessionUnresponsiveDispositionTest {
     @Test
     public void workerExitCompletesUnresponsiveWaitWithoutFalsePositive() throws Exception {
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "already-exited-session", null, mock(Config.class), new EventBus());
+            "already-exited-session", null, mock(Config.class), new org.webharvest.runtime.composition.SynchronousRuntimeEventPort());
         session.markExecutionExited();
 
         assertFalse(session.awaitExecutionUnresponsive(5000),
@@ -35,7 +34,7 @@ public class ScraperSessionUnresponsiveDispositionTest {
     @Test
     public void killDispositionIsPublishedBeforeUnresponsiveWaitersAreReleased() throws Exception {
         ScraperSessionImpl session = new ScraperSessionImpl(
-            "unresponsive-session", null, mock(Config.class), new EventBus());
+            "unresponsive-session", null, mock(Config.class), new org.webharvest.runtime.composition.SynchronousRuntimeEventPort());
         session.markKillRequested();
 
         CountDownLatch waiting = new CountDownLatch(1);
