@@ -291,8 +291,9 @@ public class StreamingXmlParserTest {
         try {
             parser.parseToTree(new BufferConfigSource(xml));
             fail("Conflicting historical name and canonical var attributes must be rejected");
-        } catch (org.xml.sax.SAXException expected) {
-            assertTrue(expected.getMessage().contains("Conflicting name and var attributes"));
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getCause() instanceof org.xml.sax.SAXException);
+            assertTrue(expected.getCause().getMessage().contains("Conflicting name and var attributes"));
         }
     }
 
