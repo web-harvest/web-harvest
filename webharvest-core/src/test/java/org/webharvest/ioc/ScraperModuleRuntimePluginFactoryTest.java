@@ -5,7 +5,6 @@ import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertSame;
 
 import org.testng.annotations.Test;
-import org.webharvest.runtime.ContextFactory;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 
