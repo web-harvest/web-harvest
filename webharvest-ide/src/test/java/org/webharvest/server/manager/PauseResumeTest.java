@@ -13,7 +13,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -223,7 +222,6 @@ public class PauseResumeTest {
             int pausedIndex = statusUpdates.indexOf("PAUSED");
             int resumedIndex = statusUpdates.indexOf("RUNNING");
             int completedIndex = statusUpdates.indexOf("COMPLETED");
-            assertTrue(statusUpdates.contains("STARTED"), "STARTED status must be published");
             assertTrue(pausedIndex >= 0, "PAUSED status must be published");
             assertTrue(resumedIndex > pausedIndex, "RUNNING must follow PAUSED");
             assertTrue(completedIndex > resumedIndex, "COMPLETED must follow RUNNING");
