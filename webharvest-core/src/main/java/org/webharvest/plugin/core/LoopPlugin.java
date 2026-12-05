@@ -790,6 +790,6 @@ public class LoopPlugin extends AbstractPlugin {
      */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
-        // No validation needed for now
+        LoopFilter.validate(configuration.getProperty("filter", ""));
     }
 }
