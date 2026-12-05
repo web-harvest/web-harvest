@@ -18,7 +18,7 @@ import org.webharvest.Harvester;
 import org.webharvest.Registry;
 import org.webharvest.ScrapingAware;
 import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
-import org.webharvest.ioc.RuntimeRegistrationCoordinator;
+import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
@@ -82,7 +82,7 @@ public class DefaultHandlerHolderTest {
     private Registry<Harvester, RuntimeEventPort> registry;
     private Provider<RuntimeEventPort> provider;
     private RuntimeEventPort eventPort;
-    private RuntimeRegistrationCoordinator registrationCoordinator;
+    private RuntimeEventSubscriptionRegistry registrationCoordinator;
     private RuntimeEventSubscription subscription;
 
     @BeforeMethod
@@ -94,7 +94,7 @@ public class DefaultHandlerHolderTest {
         when(provider.get()).thenReturn(eventPort);
         subscription = mock(RuntimeEventSubscription.class);
         when(eventPort.subscribe(eq(HarvesterEvent.class), any())).thenReturn(subscription);
-        registrationCoordinator = mock(RuntimeRegistrationCoordinator.class);
+        registrationCoordinator = mock(RuntimeEventSubscriptionRegistry.class);
         holder = new DefaultHandlerHolder(registry, provider, registrationCoordinator);
         verify(registrationCoordinator).registerSubscription(subscription);
     }
