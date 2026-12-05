@@ -65,6 +65,7 @@ public final class XMLConfig implements Config {
      * 
      * @param configSource reference to configuration resource.
      * @param configParser reference to configuration parser.
+     * @throws IllegalArgumentException if either argument is {@code null}
      */
     @Inject
     public XMLConfig(final ConfigSource configSource, final ConfigParser configParser) {
@@ -87,9 +88,11 @@ public final class XMLConfig implements Config {
             throw new IllegalStateException("Not loaded configuration");
         }
 
-        // Get namespace from root configuration
-        String namespace = configurationTree.getConfiguration().getProperty("namespace");
-        return WHConstants.XMLNS_CORE_10.equals(namespace) ? Version.v1 : Version.v2;
+        // The parser stores the XML namespace as configuration metadata, not
+        // as an ordinary plugin property.
+        String namespace = configurationTree.getConfiguration().getNamespace();
+        return WHConstants.XMLNS_CORE_10_ALIASES.contains(namespace)
+                || WHConstants.XMLNS_CORE_10.equals(namespace) ? Version.v1 : Version.v2;
     }
 
     /**
