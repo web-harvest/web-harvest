@@ -851,12 +851,16 @@ public class ExitPlugin extends AbstractPlugin {
     }
 
     /**
-     * Evaluates {@code condition} and, when boolean-true, posts {@link org.webharvest.events.ScraperExecutionExitEvent}
-     * and throws {@link ScraperExecutionExitException}; otherwise returns {@link EmptyVariable}.
+     * Evaluates {@code condition} and, when boolean-true, publishes
+     * {@link org.webharvest.events.ScraperExecutionExitEvent} through the context
+     * {@link RuntimeEventPort} and throws {@link ScraperExecutionExitException};
+     * otherwise returns {@link EmptyVariable}.
      *
      * @param context execution scope for templating condition and message
      * @return {@link EmptyVariable} when the condition is not true
      * @throws InterruptedException when templating is interrupted
+     * @throws IllegalStateException when the context has no {@link RuntimeEventPort}
+     *         and an exit event must be published
      * @throws ScraperExecutionExitException when the condition evaluates to boolean-true
      */
     @Override
