@@ -290,7 +290,15 @@ public class PauseResumeTest {
         String executionId = JsonParser.parseString(response.body()).getAsJsonObject()
                 .get("executionId").getAsString();
 
+        WebSocketClient wsClient = new WebSocketClient();
+        wsClient.start();
         try {
+            ClientUpgradeRequest upgradeRequest = new ClientUpgradeRequest();
+            upgradeRequest.setHeader("Origin", BASE_URL);
+            wsClient.connect(new WebSocketAdapter(),
+                    URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
+                    upgradeRequest).get(5, TimeUnit.SECONDS);
+
             assertTrue(BlockingPlugin.awaitEntered(5, TimeUnit.SECONDS),
                     "The blocking test plugin must be executing before stop is requested");
             HttpResponse<String> stopResponse = httpClient.send(
@@ -323,6 +331,7 @@ public class PauseResumeTest {
                     "A stopped execution must not be resumable");
         } finally {
             BlockingPlugin.release();
+            wsClient.stop();
         }
     }
 
