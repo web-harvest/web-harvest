@@ -495,7 +495,7 @@ public class DatabasePlugin extends AbstractPlugin {
     }
 
     /**
-     * Executes one SQL statement while preserving the plugin's reflective test seam.
+     * Delegates execution of one SQL statement to the JDBC statement executor.
      *
      * @param connection JDBC connection already acquired for this operation
      * @param sql SQL statement to execute
