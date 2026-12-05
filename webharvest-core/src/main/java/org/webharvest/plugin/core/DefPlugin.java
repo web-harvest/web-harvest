@@ -765,6 +765,7 @@ public class DefPlugin extends AbstractPlugin {
         try {
             // Get value from "value" attribute or execute child elements
             String valueAttr = config.getProperty("value", "");
+            String defaultAttr = config.getProperty("default", "");
             Variable value;
             
             if (!valueAttr.isEmpty()) {
