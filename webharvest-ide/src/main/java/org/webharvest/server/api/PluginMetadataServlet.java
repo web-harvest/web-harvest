@@ -93,6 +93,14 @@ public class PluginMetadataServlet extends HttpServlet {
         "legacy-compatibility"
     );
     
+    /**
+     * Routes plugin metadata, version, ontology and XSD GET requests.
+     *
+     * @param req the incoming HTTP request
+     * @param resp the HTTP response to populate
+     * @throws ServletException if servlet request processing fails
+     * @throws IOException if writing the response fails
+     */
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
@@ -1356,6 +1364,14 @@ public class PluginMetadataServlet extends HttpServlet {
         }
     }
     
+    /**
+     * Handles CORS preflight requests for the metadata API.
+     *
+     * @param req the incoming HTTP request
+     * @param resp the HTTP response to populate
+     * @throws ServletException if servlet request processing fails
+     * @throws IOException if writing the response fails
+     */
     @Override
     protected void doOptions(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
