@@ -1,0 +1,120 @@
+---
+name: webharvest-agent
+description: Mandatory workflow for starting, resuming, coordinating, implementing, and closing any task in the web-harvest/web-harvest repository. Use this skill before every new or continued task.
+---
+
+# WebHarvest agent operating skill
+
+## Purpose
+
+Work autonomously while preserving a single, evidence-backed source of truth and preventing duplicate issues, branches, PRs, commits, CI runs, and conflicting edits.
+
+## Required reading
+
+Before acting, read:
+1. Repository `AGENTS.md`.
+2. `docs/AGENT_WORKFLOW.md`.
+3. Roadmap Issue #1, including the independent Release Stabilization Gate.
+4. The target issue, all material comments, linked PRs and dependencies.
+5. The relevant module/build/test documentation and changed source/tests.
+
+Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the only upstream/source of truth. Never use SourceForge.
+
+## Phase A — reconstruct state (every start and resume)
+
+Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent.
+
+1. Read current `main` SHA.
+2. Enumerate open Issues, open PRs and remote branches (paginate fully).
+3. For each relevant PR inspect:
+   - issue relationship and acceptance criteria;
+   - state, draft/ready status, head/base branch and exact SHAs;
+   - changed file list and meaningful diff;
+   - latest issue/PR comments and owner/coordination notes;
+   - current Actions runs for its exact head.
+4. Inspect the local repository too: current branch, HEAD, worktree/index status, uncommitted changes, all worktrees, remote refs and upstreams.
+5. Build this ownership map before choosing work:
+
+   | Issue | Active PR | Branch / head SHA | Changed paths | Owner | Current status / next action |
+   |---|---|---|---|---|---|
+
+6. Treat every open PR as active work, including drafts, even if it has no assignee. A closed unmerged PR is not proof that its branch is safe to reuse or delete.
+
+If the live state cannot be read, state the precise limitation. Do not guess, create a parallel task, or mutate shared state.
+
+## Phase B — claim and collision check
+
+Before editing or creating a branch, post a comment to the canonical issue:
+
+```text
+Agent claim — <UTC timestamp>
+Scope: <one bounded outcome>
+Branch: <existing branch or “not created yet”>
+Expected paths: <paths/modules>
+Coordination: checked open PRs and branches; no conflicting owner found
+```
+
+Then:
+- If the same issue/scope is already owned by an active PR/session, do not create another branch or PR.
+- Continue an existing branch only when its owner explicitly transferred/confirmed ownership.
+- Compare expected paths against all open PR changed-file lists. Same-file overlap is a hard stop unless both owners agree on exact non-overlapping hunks and record that agreement in GitHub.
+- Shared CI workflows, Maven root/build files, action lockfiles, plugin SPI and runtime contracts require an explicit issue and ownership check.
+- Never commit to another agent's branch, force-push it, or add commits to its PR by default.
+- If all obvious work is active, choose the next independent, ready issue in the Core-first dependency order. Do not create an issue just to get work. Search for an existing canonical issue first.
+
+## Phase C — choose the right task
+
+1. Select one bounded, incomplete, unblocked issue with observable acceptance criteria.
+2. Apply Core-first dependency order from `docs/AGENT_WORKFLOW.md`; release readiness is a separate evidence gate.
+3. Keep critical correctness/security issues visible, but do not let optional adapters displace Core architecture without evidence.
+4. Exclude completed, duplicate, superseded, needs-analysis, blocked and deferred work from implementation.
+5. If a design or prerequisite is unclear, perform a bounded audit and update the canonical issue before coding.
+6. Prefer completing an existing issue/PR over creating additional issues/PRs. Close only with acceptance and verification evidence.
+
+## Phase D — implement with low coordination cost
+
+- One bounded issue = one owned branch = one PR, unless a documented dependency stack is necessary.
+- Branch from current `main`; use descriptive stable names. Do not create `verify2`, `rebased-final`, `main2` or similar branches.
+- Keep code, tests, rebase and CI-fix iterations on the same branch.
+- Inspect source/call sites/tests first; implement only after evidence and acceptance are clear.
+- Batch related file edits into one logical commit. Do not use one commit/push per file. Run available local checks before pushing.
+- Do not change unrelated code, shared workflows, Maven configuration, coverage/security policy or required checks opportunistically.
+- Update the canonical issue with material progress, decisions, risks, branch and exact SHA.
+- Keep GitHub issues, PRs, commits, skill files and docs in English.
+
+## Phase E — CI and verification
+
+- Read the relevant workflow definitions and determine triggers, path filters, concurrency groups, job commands, dependencies, artifacts and unique guarantees.
+- Distinguish duplicate execution from intentionally independent gates. Do not infer equivalence from workflow names.
+- Preserve Core tests/JaCoCo, FTP coverage, Database/H2 integration, full-reactor/static analysis, XML compatibility, Groovy/JSR-223, SBOM/OSV and action lockfile requirements.
+- Never remove or weaken a gate, change required check names, or introduce workflow-level path filters on required checks without confirmed branch-protection/ruleset configuration and an approved migration.
+- Concurrency groups must isolate workflow + PR/ref. A new commit may cancel only superseded runs for the same PR/workflow; never cancel another PR, release or scheduled validation.
+- Report exact head SHA and run IDs. A new commit invalidates earlier exact-head verification.
+- Classify each check as success, failure, queued, in progress, cancelled, skipped or unavailable. Never report non-success as success.
+- For infrastructure failures, distinguish transient registry/runner/network errors from deterministic code failures; retry only within a bounded policy.
+
+## Phase F — PR, merge and closeout
+
+PR body must state:
+- canonical issue and correct relationship (`Closes` only if all acceptance criteria are complete; otherwise `Part of`);
+- evidence, scope, non-goals and changed files;
+- compatibility/security implications;
+- tests/commands actually run and not run;
+- exact head SHA and CI status;
+- self-review findings and resolution;
+- remaining issue acceptance criteria and next action.
+
+Before merge:
+1. Review the complete diff and affected call sites/contracts.
+2. Verify applicable required checks on the exact current head SHA.
+3. Resolve substantive findings; never weaken gates to obtain green.
+4. Do not merge another session's PR or claim independent review when only self-review occurred.
+5. Do not publish/deploy or change branch protection without explicit maintainer authorization.
+
+Before ending:
+- inspect local status, worktrees, branch and remote refs;
+- verify own PR/branch state and exact SHA;
+- update the canonical issue/PR with evidence and next action;
+- delete only the agent's own merged branch when safe and not used as another PR's base;
+- preserve other sessions' branches and all unverified unique work;
+- leave unfinished work safely resumable.
