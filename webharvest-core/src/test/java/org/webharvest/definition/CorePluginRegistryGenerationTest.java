@@ -39,14 +39,14 @@ public class CorePluginRegistryGenerationTest {
     }
 
     @Test
-    public void bootstrapPublishesOneAtomicGenerationWithFortySixMappings() {
+    public void bootstrapPublishesOneAtomicGenerationWithFortyEightMappings() {
         CorePluginsRegistrar.registerCorePlugins();
 
         CorePluginRegistry registry = CorePluginRegistry.getInstance();
         ImmutablePluginDispatchGeneration generation = registry.getPublishedGeneration();
         RegistryGenerationId generationId = registry.getPublishedGenerationId();
 
-        assertEquals(generation.size(), 46);
+        assertEquals(generation.size(), 48);
         assertEquals(generationId, generation.getGenerationId());
         assertTrue(registry.isPluginRegistered("http"));
         assertEquals(registry.getPluginClass("set-var"), SetVarPlugin.class);
@@ -88,7 +88,7 @@ public class CorePluginRegistryGenerationTest {
     public void clearPublishesEmptyGenerationWithoutRegistrarReset() {
         CorePluginsRegistrar.registerCorePlugins();
         CorePluginRegistry registry = CorePluginRegistry.getInstance();
-        assertEquals(registry.getPublishedGeneration().size(), 46);
+        assertEquals(registry.getPublishedGeneration().size(), 48);
 
         registry.clear();
         assertEquals(registry.getPublishedGeneration().size(), 0);
@@ -120,11 +120,11 @@ public class CorePluginRegistryGenerationTest {
                             ImmutablePluginDispatchGeneration snapshot =
                                 registry.getPublishedGeneration();
                             int size = snapshot.size();
-                            if (size != 0 && size != 46) {
+                            if (size != 0 && size != 48) {
                                 throw new AssertionError(
                                     "Observed partial generation size=" + size);
                             }
-                            if (size == 46) {
+                            if (size == 48) {
                                 validSnapshots.incrementAndGet();
                                 assertEquals(snapshot.getPluginClass("http"), HttpPlugin.class);
                                 assertEquals(snapshot.getPluginClass("xslt"), XsltPlugin.class);
@@ -152,7 +152,7 @@ public class CorePluginRegistryGenerationTest {
 
         assertTrue(readersDone.await(10, TimeUnit.SECONDS), "Readers must finish");
         assertNull(failure.get(), failure.get() == null ? "" : failure.get().getMessage());
-        assertTrue(validSnapshots.get() > 0, "At least one reader must observe the published 46-set");
-        assertEquals(registry.getPublishedGeneration().size(), 46);
+        assertTrue(validSnapshots.get() > 0, "At least one reader must observe the published 48-set");
+        assertEquals(registry.getPublishedGeneration().size(), 48);
     }
 }
