@@ -49,7 +49,9 @@ import org.webharvest.AlreadyBoundException;
 import org.webharvest.Harvester;
 import org.webharvest.Registry;
 import org.webharvest.ScrapingAware;
+import org.webharvest.ioc.RuntimeRegistrationCoordinator;
 import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.RuntimeEventSubscription;
 
 import com.google.common.eventbus.Subscribe;
 import com.google.inject.Inject;
@@ -86,16 +88,19 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
      *
      * @param registry registry used to bind each active Harvester to its runtime event port
      * @param provider provider of the runtime event port used for new Harvester routes
+     * @param registrationCoordinator runtime owner that retires the subscription on shutdown
      */
     @Inject
     public DefaultHandlerHolder(final Registry<Harvester, RuntimeEventPort> registry,
-                                 final Provider<RuntimeEventPort> provider) {
+                                 final Provider<RuntimeEventPort> provider,
+                                 final RuntimeRegistrationCoordinator registrationCoordinator) {
         this.registry = registry;
         this.provider = provider;
-        // Retain the subscription for the runtime lifetime; route admission, not
-        // port unsubscribe, gates per-Harvester delivery (same as the former Guava
-        // TypeListener registration that never unregistered this dispatcher).
-        provider.get().subscribe(HarvesterEvent.class, this::onHarvesterEvent);
+        // The runtime owner closes this exact subscription after execution/resource
+        // quiescence. The borrowed host EventBus remains owned by its host.
+        final RuntimeEventSubscription subscription =
+            provider.get().subscribe(HarvesterEvent.class, this::onHarvesterEvent);
+        registrationCoordinator.registerSubscription(subscription);
     }
 
     /**
