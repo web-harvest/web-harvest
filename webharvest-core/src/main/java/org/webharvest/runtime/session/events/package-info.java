@@ -1,5 +1,5 @@
 /*
- Copyright (c) 2006-2025 the original author or authors.
+ Copyright (c) 2006-2026 the original author or authors.
 
  Redistribution and use of this software in source and binary forms,
  with or without modification, are permitted provided that the following
@@ -33,18 +33,18 @@
 
 /**
  * Session lifecycle events for monitoring and integration.
- * 
+ *
  * <h2>Overview</h2>
  * <p>This package provides events published during session lifecycle transitions.
- * Events are published via Guava {@link com.google.common.eventbus.EventBus} and can
- * be subscribed to for:</p>
+ * Events are published through {@link org.webharvest.runtime.composition.RuntimeEventPort}
+ * and can be subscribed to for:</p>
  * <ul>
  *   <li>Monitoring and logging</li>
  *   <li>Metrics collection</li>
  *   <li>Caller-defined event handling and logging</li>
  *   <li>Custom business logic</li>
  * </ul>
- * 
+ *
  * <h3>Event Types:</h3>
  * <ul>
  *   <li>{@link org.webharvest.runtime.session.events.SessionCreatedEvent} - Session instantiated</li>
@@ -53,25 +53,23 @@
  *   <li>{@link org.webharvest.runtime.session.events.SessionFailedEvent} - Execution failed</li>
  *   <li>{@link org.webharvest.runtime.session.events.SessionCancelledEvent} - Session cancelled</li>
  * </ul>
- * 
+ *
  * <h2>Usage Example</h2>
  * <pre>{@code
- * // Subscribe to events
+ * // Host Guava subscribers can still observe through a borrowed adapter.
  * EventBus eventBus = new EventBus();
- 
-import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
-* eventBus.register(new Object() {
+ * eventBus.register(new Object() {
  *     @Subscribe
  *     public void onSessionStarted(SessionStartedEvent event) {
  *         System.out.println("Session " + event.getSessionId() + " started");
  *     }
- *     
+ *
  *     @Subscribe
  *     public void onSessionCompleted(SessionCompletedEvent event) {
  *         SessionMetrics metrics = event.getMetrics();
  *         System.out.printf("Session completed in %s%n", metrics.getDuration());
  *     }
- *     
+ *
  *     @Subscribe
  *     public void onSessionFailed(SessionFailedEvent event) {
  *         Throwable error = event.getError();
@@ -81,12 +79,12 @@ import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
  *         // provider/plugin failures may contain credentials or payload data.
  *     }
  * });
- * 
+ *
  * // Create session with a RuntimeEventPort adapted from the host EventBus
  * ScraperSession session = new ScraperSessionImpl(sessionId, clientId, config,
  *     GuavaEventBusRuntimeEventPort.borrow(eventBus));
  * }</pre>
- * 
+ *
  * <h2>Integration boundary</h2>
  * <p>Session lifecycle publication uses {@link org.webharvest.runtime.composition.RuntimeEventPort}.
  * Hosts that still register Guava {@code @Subscribe} listeners may supply a
@@ -94,14 +92,8 @@ import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
  * The built-in {@code WebHarvestService} does not expose its internal event
  * transport, and no Kafka publisher or external messaging adapter is included
  * in this package.</p>
- * 
+ *
  * @since 2.2.0
  * @author Robert Bala
  */
 package org.webharvest.runtime.session.events;
-
-
-
-
-
-
