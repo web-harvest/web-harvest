@@ -11,6 +11,7 @@ import org.testng.annotations.Test;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.NodeVariable;
@@ -40,6 +41,19 @@ public class AbstractPluginExecuteBodyWithChildrenTest {
     public void setUp() throws PluginException {
         MockitoAnnotations.openMocks(this);
         plugin = new TestPlugin();
+    }
+
+    @Test
+    public void testExecuteBodyChecksSessionControlBeforeReturningForEmptyBody() throws Exception {
+        ScraperSession session = mock(ScraperSession.class);
+        when(context.getSession()).thenReturn(session);
+        PluginConfiguration config = mock(PluginConfiguration.class);
+        when(config.hasChildren()).thenReturn(false);
+
+        plugin.initialize(config);
+        plugin.executeBody(context);
+
+        verify(session, times(1)).checkpointExecution();
     }
 
     @Test
