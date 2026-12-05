@@ -202,6 +202,9 @@ final class DatabaseSqlExecutor {
      * Waits for the provider callback and the ledger's subsequent state/token
      * publication. The provider latch is signalled before the ledger marks the
      * registration CLOSED, so observing the latch alone is not a retirement proof.
+     *
+     * @param resource registered resource whose retirement must be observed
+     * @param providerCloseCompleted latch signalled when the provider close callback returns
      */
     static void awaitResourceClose(final ExecutionResourceAccess.ResourceHandle resource,
                                     final CountDownLatch providerCloseCompleted) {
