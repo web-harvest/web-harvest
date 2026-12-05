@@ -44,7 +44,6 @@ import org.webharvest.plugin.core.TextPlugin;
 import org.webharvest.plugin.core.TokenizePlugin;
 import org.webharvest.plugin.core.TryPlugin;
 import org.webharvest.plugin.core.ValueOfPlugin;
-import org.webharvest.plugin.core.VarPlugin;
 import org.webharvest.plugin.core.WhilePlugin;
 import org.webharvest.plugin.core.XMLPlugin;
 import org.webharvest.plugin.core.XQExpressionPlugin;
@@ -96,7 +95,7 @@ public class CorePluginsRegistrar {
             .put("def", DefPlugin.class)
             // Historical XML variable spellings retain their distinct operations.
             .put("var-def", DefPlugin.class)
-            .put("var", VarPlugin.class)
+            .put("var", GetVarPlugin.class)
             .put("set", SetVarPlugin.class)
             .put("else", ElsePlugin.class)
             .put("empty", EmptyPlugin.class)
