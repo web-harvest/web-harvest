@@ -590,17 +590,61 @@ public class DefPlugin extends AbstractPlugin {
         private PluginConfigurationSchema.AttributeDefinition createAttributeDefinition(
                 final String name, final String description, final boolean required) {
             return new PluginConfigurationSchema.AttributeDefinition() {
-                @Override public String getName() { return name; }
-                @Override public String getDescription() { return description; }
-                @Override public PluginConfigurationSchema.AttributeType getType() {
+                /**
+                 * @return XML attribute name
+                 */
+                @Override
+                public String getName() { return name; }
+
+                /**
+                 * @return human-readable attribute description
+                 */
+                @Override
+                public String getDescription() { return description; }
+
+                /**
+                 * @return string attribute type
+                 */
+                @Override
+                public PluginConfigurationSchema.AttributeType getType() {
                     return PluginConfigurationSchema.AttributeType.STRING;
                 }
-                @Override public boolean isRequired() { return required; }
-                @Override public Number getMaxValue() { return null; }
-                @Override public Number getMinValue() { return null; }
-                @Override public String[] getAllowedValues() { return null; }
-                @Override public String getDefaultValue() { return null; }
-                @Override public String getPattern() { return null; }
+
+                /**
+                 * @return {@code true} when the attribute is required
+                 */
+                @Override
+                public boolean isRequired() { return required; }
+
+                /**
+                 * @return maximum numeric constraint, or {@code null} when not applicable
+                 */
+                @Override
+                public Number getMaxValue() { return null; }
+
+                /**
+                 * @return minimum numeric constraint, or {@code null} when not applicable
+                 */
+                @Override
+                public Number getMinValue() { return null; }
+
+                /**
+                 * @return allowed values, or {@code null} when unrestricted
+                 */
+                @Override
+                public String[] getAllowedValues() { return null; }
+
+                /**
+                 * @return default value, or {@code null} when none is defined
+                 */
+                @Override
+                public String getDefaultValue() { return null; }
+
+                /**
+                 * @return validation pattern, or {@code null} when not used
+                 */
+                @Override
+                public String getPattern() { return null; }
             };
         }
 
