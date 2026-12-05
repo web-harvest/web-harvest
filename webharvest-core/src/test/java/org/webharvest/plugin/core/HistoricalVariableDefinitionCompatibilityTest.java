@@ -167,6 +167,23 @@ public class HistoricalVariableDefinitionCompatibilityTest {
     }
 
     /**
+     * A false overwrite flag still defines a variable when no prior binding exists.
+     *
+     * @throws Exception when plugin initialization or execution fails
+     */
+    @Test
+    public void varDefFalseOverwriteDefinesMissingValue() throws Exception {
+        ScraperContext context = context();
+        DefaultPluginConfiguration configuration = configuration("x", "var-def");
+        configuration.setProperty("overwrite", "false");
+        configuration.setProperty("_textContent", "new-value");
+
+        Variable result = execute(configuration, context);
+
+        assertEquals(result.toString(), "new-value");
+        assertEquals(context.getVar("x").toString(), "new-value");
+    }
+    /**
      * An omitted overwrite flag retains the historical default of true for var-def.
      *
      * @throws Exception when plugin initialization or execution fails
