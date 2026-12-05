@@ -90,7 +90,7 @@ public class BaseTemplaterTest {
     @Test
     public void testBaseTemplaterWithoutVariables() throws Exception {
         // Create a simple test context
-        DynamicScopeContext context = new ScraperContext();
+        DynamicScopeContext context = newContext();
         
         // Test text without variables
         String template = "Simple text without variables";
@@ -109,7 +109,7 @@ public class BaseTemplaterTest {
     @Test
     public void testBaseTemplaterWithMixedContent() throws Exception {
         // Create a simple test context with variables
-        DynamicScopeContext context = new ScraperContext();
+        DynamicScopeContext context = newContext();
         context.setLocalVar("name", new NodeVariable("John"));
         context.setLocalVar("age", new NodeVariable("25"));
         
