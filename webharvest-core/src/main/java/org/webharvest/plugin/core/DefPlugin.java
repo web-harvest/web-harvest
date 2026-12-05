@@ -896,7 +896,7 @@ public class DefPlugin extends AbstractPlugin {
 
     private boolean hasBodyContent(PluginConfiguration configuration) {
         String text = configuration.getProperty("_textContent", "");
-        return !text.trim().isEmpty()
+        return (text != null && !text.trim().isEmpty())
             || (configuration.getChildren() != null && !configuration.getChildren().isEmpty());
     }
 
