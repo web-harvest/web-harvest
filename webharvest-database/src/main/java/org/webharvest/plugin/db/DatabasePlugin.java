@@ -504,8 +504,8 @@ public class DatabasePlugin extends AbstractPlugin {
      * @return serialized query results or the affected-row count
      * @throws SQLException if statement execution or cleanup fails
      */
-    private Variable executeSql(Connection connection, String sql, int queryTimeoutSeconds,
-                                ExecutionResourceAccess resourceAccess) throws SQLException {
+    private Variable executeSql(final Connection connection, final String sql, final int queryTimeoutSeconds,
+                                final ExecutionResourceAccess resourceAccess) throws SQLException {
         return DatabaseSqlExecutor.execute(connection, sql, queryTimeoutSeconds, resourceAccess);
     }
 
