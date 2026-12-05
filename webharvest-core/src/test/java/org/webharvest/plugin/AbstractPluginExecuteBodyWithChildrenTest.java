@@ -11,6 +11,7 @@ import org.testng.annotations.Test;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.NodeVariable;
@@ -18,6 +19,7 @@ import org.webharvest.runtime.variables.Variable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.mockito.Mockito.*;
 import static org.testng.Assert.*;
@@ -126,6 +128,27 @@ public class AbstractPluginExecuteBodyWithChildrenTest {
         assertTrue(result instanceof ListVariable);
         // EmptyPlugin returns EmptyVariable, so list might be empty, but result should not be null
         assertNotNull(result);
+    }
+
+    @Test
+    public void testExecutionCheckpointRunsBeforePluginLifecycle() throws Exception {
+        AtomicInteger checkpointCount = new AtomicInteger();
+        ScraperContext controlledContext = new ScraperContext();
+        controlledContext.setExecutionControl(checkpointCount::incrementAndGet);
+
+        DefaultPluginConfiguration config = new DefaultPluginConfiguration(
+            "checkpoint_root",
+            "http://org.webharvest/schema/2.1/core",
+            "test",
+            new java.util.HashMap<>()
+        );
+        TestPlugin controlledPlugin = new TestPlugin();
+        controlledPlugin.initialize(config);
+
+        controlledPlugin.execute(controlledContext);
+
+        assertEquals(checkpointCount.get(), 1,
+            "Every plugin lifecycle must reach its host-owned execution checkpoint first");
     }
 
     /**
