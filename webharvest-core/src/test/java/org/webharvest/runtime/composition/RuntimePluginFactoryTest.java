@@ -193,6 +193,18 @@ public class RuntimePluginFactoryTest {
         definition.setProperty("_textContent", "replacement");
         definition.setProperty("overwrite", "false");
 
+        DefaultPluginConfiguration defaultSugar = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        defaultSugar.setProperty("var", "kept");
+        defaultSugar.setProperty("default", "unused-fallback");
+
+        context.setLocalVar("empty", org.webharvest.runtime.variables.EmptyVariable.INSTANCE);
+        DefaultPluginConfiguration emptyReferenceDefault = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        emptyReferenceDefault.setProperty("var", "empty-reference");
+        emptyReferenceDefault.setProperty("value", "${empty}");
+        emptyReferenceDefault.setProperty("default", "fallback");
+
         DefaultPluginConfiguration defaultedDefinition = new DefaultPluginConfiguration(
             "def", "http://org.webharvest/schema/2.1/core", "def");
         defaultedDefinition.setProperty("var", "defined-with-default");
@@ -213,6 +225,9 @@ public class RuntimePluginFactoryTest {
         try {
             assertEquals(factory.create("var-def", definition).execute(context).toString(), "original");
             assertEquals(context.getVar("kept").toString(), "original");
+            assertEquals(factory.create("def", defaultSugar).execute(context).toString(), "original");
+            assertEquals(factory.create("def", emptyReferenceDefault).execute(context).toString(), "fallback");
+            assertEquals(context.getVar("empty-reference").toString(), "fallback");
             assertEquals(factory.create("def", defaultedDefinition).execute(context).toString(), "fallback");
             assertEquals(context.getVar("defined-with-default").toString(), "fallback");
             assertEquals(factory.create("set", defaultedAssignment).execute(context).toString(), "fallback");
