@@ -28,7 +28,7 @@ import java.io.IOException;
  * <pre>{@code
  * // Pause execution
  * POST /api/execution/abc-123/pause
- * Response: {"success": true, "status": "PAUSED"}
+ * Response: {"success": true, "status": "PAUSE_REQUESTED"}
  * 
  * // Resume execution
  * POST /api/execution/abc-123/resume
@@ -131,7 +131,7 @@ public class ExecutionControlServlet extends HttpServlet {
             switch (action.toLowerCase()) {
                 case "pause":
                     success = manager.pause(executionId);
-                    newStatus = "PAUSED";
+                    newStatus = "PAUSE_REQUESTED";
                     break;
                     
                 case "resume":
