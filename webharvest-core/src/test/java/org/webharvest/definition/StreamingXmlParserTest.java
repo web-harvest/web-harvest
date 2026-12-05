@@ -254,7 +254,7 @@ public class StreamingXmlParserTest {
      */
     @Test(groups = {"unit", "v3", "parser", "xml-compatibility"})
     public void testParseHistoricalVariableNameAttributes() throws Exception {
-        String legacyXml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">
+        String legacyXml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">"
             + "<var-def name=\"x\" overwrite=\"false\">legacy</var-def>"
             + "<var name=\"x\"/>"
             + "</config>";
@@ -271,7 +271,7 @@ public class StreamingXmlParserTest {
         assertEquals(read.getProperty("name"), "x");
         assertEquals(read.getProperty("var"), "x");
 
-        String looseXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">
+        String looseXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
             + "<var-def var=\"x\" default=\"fallback\"/>"
             + "<var var=\"x\"/>"
             + "</config>";
@@ -286,7 +286,7 @@ public class StreamingXmlParserTest {
     @Test(groups = {"unit", "v3", "parser", "xml-compatibility"},
           expectedExceptions = org.webharvest.exception.ParserException.class)
     public void testRejectsConflictingLegacyVariableNameAttributes() throws Exception {
-        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">
+        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">"
             + "<var name=\"left\" var=\"right\"/>"
             + "</config>";
         parser.parseToTree(new BufferConfigSource(xml));
