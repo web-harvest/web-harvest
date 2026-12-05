@@ -7,11 +7,8 @@ import org.eclipse.jetty.ee9.websocket.client.ClientUpgradeRequest;
 import org.eclipse.jetty.ee9.websocket.client.WebSocketClient;
 import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginRegistry;
-import org.webharvest.exception.PluginException;
-import org.webharvest.plugin.AbstractPlugin;
-import org.webharvest.plugin.PluginConfiguration;
-import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.plugin.core.SleepPlugin;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.server.support.EmbeddedIdeTestServer;
@@ -64,7 +61,7 @@ public class PauseResumeTest {
         prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
                 "<def var=\"step1\">Starting</def>" +
-                "<pause-test-blocking/>" +
+                "<pause-test-blocking milliseconds="1"/>" +
                 "<def var=\"step2\">Must wait until resume</def>" +
                 "</config>";
 
@@ -160,7 +157,7 @@ public class PauseResumeTest {
         prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
                 "<def var=\"before\">Before pause</def>" +
-                "<pause-test-blocking/>" +
+                "<pause-test-blocking milliseconds="1"/>" +
                 "<def var=\"after\">After resume</def>" +
                 "</config>";
 
@@ -272,7 +269,7 @@ public class PauseResumeTest {
     public void testStopExecution() throws Exception {
         prepareBlockingPlugin();
         String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">" +
-                "<pause-test-blocking/>" +
+                "<pause-test-blocking milliseconds="1"/>" +
                 "<def var=\"shouldNotExecute\">After stop</def>" +
                 "</config>";
 
@@ -337,7 +334,7 @@ public class PauseResumeTest {
     /**
      * Test-only plugin that holds an execution thread at a deterministic in-flight boundary.
      */
-    public static final class BlockingPlugin extends AbstractPlugin {
+    public static final class BlockingPlugin extends SleepPlugin {
 
         private static volatile CountDownLatch entered = new CountDownLatch(0);
         private static volatile CountDownLatch release = new CountDownLatch(0);
@@ -356,23 +353,12 @@ public class PauseResumeTest {
         }
 
         @Override
-        protected void doInitialize(PluginConfiguration configuration) throws PluginException {
-            // No initialization is required by this test-only processor.
-        }
-
-        @Override
         protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
             entered.countDown();
             if (!release.await(10, TimeUnit.SECONDS)) {
                 throw new InterruptedException("Timed out waiting for the test to release the blocking plugin");
             }
             return EmptyVariable.INSTANCE;
-        }
-
-        @Override
-        protected void doValidateConfiguration(PluginConfiguration configuration)
-                throws PluginValidationException {
-            // No configuration attributes are required by this test-only processor.
         }
     }
 
