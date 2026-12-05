@@ -37,22 +37,40 @@
 package org.webharvest.exception;
 
 /**
- * XPath exception - occured during executing xpath processor.
+ * Signals a failure while an XPath processor parses, evaluates or applies an XPath expression.
+ * The original cause is retained when the failure originates in an underlying XPath engine.
  */
 public class ScraperXPathException extends BaseException {
 
+    /** Creates an XPath failure without a detail message or cause. */
     public ScraperXPathException() {
         super();
     }
 
+    /**
+     * Creates an XPath failure with a detail message.
+     *
+     * @param message explanation of the XPath failure
+     */
     public ScraperXPathException(String message) {
         super(message);
     }
 
+    /**
+     * Creates an XPath failure caused by another exception.
+     *
+     * @param cause underlying XPath or evaluation failure
+     */
     public ScraperXPathException(Throwable cause) {
         super(cause);
     }
 
+    /**
+     * Creates an XPath failure with a detail message and underlying cause.
+     *
+     * @param message explanation of the XPath failure
+     * @param cause underlying XPath or evaluation failure
+     */
     public ScraperXPathException(String message, Throwable cause) {
         super(message, cause);
     }
