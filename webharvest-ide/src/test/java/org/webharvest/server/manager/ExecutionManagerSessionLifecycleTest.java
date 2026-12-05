@@ -2,7 +2,6 @@ package org.webharvest.server.manager;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.google.common.eventbus.Subscribe;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
@@ -18,24 +17,19 @@ import static org.testng.Assert.assertTrue;
 public class ExecutionManagerSessionLifecycleTest {
 
     @Test
-    public void sessionTerminalEventsArePublishedOnTheContextEventBus() {
+    public void sessionTerminalEventsArePublishedOnTheContextEventPort() {
         ScraperContext context = new ScraperContext();
         ScraperSessionImpl session = ExecutionManager.createSessionForContext(
                 "event-bus-session", "test-client", mock(Config.class), context);
         AtomicBoolean completionReceived = new AtomicBoolean(false);
-        context.getEventBus().register(new Object() {
-            @Subscribe
-            public void onSessionCompleted(SessionCompletedEvent event) {
-                completionReceived.set(true);
-            }
-        });
+        assertNotNull(context.getEventPort());
+        context.getEventPort().subscribe(SessionCompletedEvent.class, event -> completionReceived.set(true));
 
         session.markRunning(context);
         session.markCompleted();
 
-        assertNotNull(context.getEventBus());
         assertEquals(session.getStatus(), SessionStatus.COMPLETED);
         assertTrue(completionReceived.get(),
-                "Session terminal events must reach subscribers registered on the context EventBus");
+                "Session terminal events must reach subscribers registered on the context event port");
     }
 }

@@ -1,6 +1,7 @@
 package org.webharvest.ide;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -224,7 +225,7 @@ public class EmbeddedExamplesExecutionTest {
         String sessionId = UUID.randomUUID().toString();
         EventBus eventBus = new EventBus();
         ScraperSessionImpl session = new ScraperSessionImpl(sessionId, "test-client", config, eventBus);
-        context.setEventBus(eventBus);
+        context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setSession(session);
         session.markRunning(context);
 

@@ -11,10 +11,9 @@ import java.util.function.Function;
 
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
-
-import com.google.common.eventbus.EventBus;
 
 /**
  * Immutable, inert request to enter a separately confined child execution.
@@ -37,7 +36,7 @@ public final class ExecutionContextToken {
     private final ChildExecutionAdmission admission;
     private final ImmutableExecutionInputs inputs;
     private final Config config;
-    private final EventBus eventBus;
+    private final RuntimeEventPort eventPort;
     private final ScraperSession session;
     private final RuntimePluginFactory pluginFactory;
 
@@ -47,7 +46,7 @@ public final class ExecutionContextToken {
                                   ChildExecutionAdmission admission,
                                   ImmutableExecutionInputs inputs,
                                   Config config,
-                                  EventBus eventBus,
+                                  RuntimeEventPort eventPort,
                                   ScraperSession session,
                                   RuntimePluginFactory pluginFactory) {
         this.owner = Objects.requireNonNull(owner, "Owner cannot be null");
@@ -56,7 +55,7 @@ public final class ExecutionContextToken {
         this.admission = Objects.requireNonNull(admission, "Admission cannot be null");
         this.inputs = inputs == null ? ImmutableExecutionInputs.empty() : inputs;
         this.config = config;
-        this.eventBus = eventBus;
+        this.eventPort = eventPort;
         this.session = session;
         this.pluginFactory = pluginFactory;
         deadline.requireOwner(owner);
@@ -102,7 +101,7 @@ public final class ExecutionContextToken {
             active.getAdmission(),
             inputs,
             active.getConfig(),
-            active.getEventBus(),
+            active.getEventPort(),
             active.getSession(),
             active.getPluginFactory());
     }
@@ -186,8 +185,8 @@ public final class ExecutionContextToken {
             if (config != null) {
                 child.setConfig(config);
             }
-            if (eventBus != null) {
-                child.setEventBus(eventBus);
+            if (eventPort != null) {
+                child.setEventPort(eventPort);
             }
             if (session != null) {
                 child.setSession(session);
@@ -200,12 +199,12 @@ public final class ExecutionContextToken {
             if (pluginFactory != null) {
                 child.setPluginFactory(pluginFactory);
             }
-            if (config != null && eventBus != null && session != null && resourceAccess != null) {
+            if (config != null && eventPort != null && session != null && resourceAccess != null) {
                 child.freezeExecutionBindings();
             }
             confinement = child.confineVariableAccessToCurrentThread();
             nestedCapture = ActiveExecutionCapture.install(
-                owner, deadline, resourceAccess, admission, config, eventBus, session, pluginFactory);
+                owner, deadline, resourceAccess, admission, config, eventPort, session, pluginFactory);
             ChildExecutionScope scope = new ChildExecutionScope(
                 lease, child, confinement, nestedCapture);
             scope.applyInputs(inputs);

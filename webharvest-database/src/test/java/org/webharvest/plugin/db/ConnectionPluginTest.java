@@ -7,6 +7,7 @@ package org.webharvest.plugin.db;
 import java.time.Duration;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
@@ -225,7 +226,7 @@ public class ConnectionPluginTest {
     @Test
     public void registersNamedPoolWithSessionEventBusAndReleasesPhysicalConnection() throws Exception {
         EventBus eventBus = new EventBus();
-        context.setEventBus(eventBus);
+        context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         ScraperSessionImpl session = new ScraperSessionImpl(
                 "session-db-test", "test-client", mock(Config.class), eventBus);
         context.setSession(session);
@@ -256,7 +257,7 @@ public class ConnectionPluginTest {
         ScraperSessionImpl session = new ScraperSessionImpl(
                 sessionId, "test-client", mock(Config.class), eventBus, owner);
         ScraperContext managedContext = new ScraperContext();
-        managedContext.setEventBus(eventBus);
+        managedContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         managedContext.setExecutionOwner(owner);
         managedContext.setSession(session);
 

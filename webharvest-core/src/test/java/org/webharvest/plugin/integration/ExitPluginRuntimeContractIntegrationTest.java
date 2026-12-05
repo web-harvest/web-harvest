@@ -30,6 +30,7 @@
 package org.webharvest.plugin.integration;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import com.google.common.eventbus.Subscribe;
 import com.google.common.util.concurrent.Monitor;
 import org.testng.annotations.Test;
@@ -102,7 +103,7 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
             DynamicScopeContext contextA = ownerA.execute(new Harvester.ContextInitCallback() {
                 @Override
                 public void onSuccess(DynamicScopeContext context) {
-                    EventBus bus = context.getEventBus();
+                    EventBus bus = eventBusOf(context);
                     sharedBus.set(bus);
                     ExecutionScopeContext executionScope = new ExecutionScopeContext();
                     executionScope.begin(ownerA);
@@ -114,7 +115,7 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
                 }
             });
 
-            assertSame(contextA.getEventBus(), sharedBus.get());
+            assertSame(eventBusOf(contextA), sharedBus.get());
             assertEquals(observer.events.size(), 1);
             assertSame(observer.events.get(0).getHarvester(), ownerA);
             assertEquals(statusA.get().getStatus(), ScraperState.EXIT);
@@ -125,18 +126,18 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
             DynamicScopeContext contextB = ownerB.execute(new Harvester.ContextInitCallback() {
                 @Override
                 public void onSuccess(DynamicScopeContext context) {
-                    assertSame(context.getEventBus(), sharedBus.get(),
+                    assertSame(eventBusOf(context), sharedBus.get(),
                         "Both Harvesters must publish through the same injector-owned EventBus");
                     ExecutionScopeContext executionScope = new ExecutionScopeContext();
                     executionScope.begin(ownerB);
                     EventBasedStatusHolder holder = new EventBasedStatusHolder(new Monitor(), executionScope);
                     scopeB.set(executionScope);
                     statusB.set(holder);
-                    executionScope.register(context.getEventBus(), holder);
+                    executionScope.register(eventBusOf(context), holder);
                 }
             });
 
-            assertSame(contextB.getEventBus(), sharedBus.get());
+            assertSame(eventBusOf(contextB), sharedBus.get());
             assertEquals(observer.events.size(), 2);
             assertSame(observer.events.get(1).getHarvester(), ownerB);
             assertEquals(statusA.get().getStatus(), ScraperState.STOPPED,
@@ -287,9 +288,15 @@ public class ExitPluginRuntimeContractIntegrationTest extends XmlBasedIntegratio
         return harvester.execute(new Harvester.ContextInitCallback() {
             @Override
             public void onSuccess(DynamicScopeContext context) {
-                context.getEventBus().register(observer);
+                eventBusOf(context).register(observer);
             }
         });
+    }
+
+
+    private static EventBus eventBusOf(DynamicScopeContext context) {
+        GuavaEventBusRuntimeEventPort port = (GuavaEventBusRuntimeEventPort) context.getEventPort();
+        return port.getEventBus();
     }
 
     private static final class ExitObserver {

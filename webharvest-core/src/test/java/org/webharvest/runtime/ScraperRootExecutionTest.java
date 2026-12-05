@@ -31,6 +31,7 @@ import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
 
 public class ScraperRootExecutionTest {
 
@@ -66,7 +67,7 @@ public class ScraperRootExecutionTest {
 
         ScraperContext context = new ScraperContext();
         context.setConfig(new StubConfig(rootTree));
-        context.setEventBus(new EventBus());
+        context.setEventPort(new SynchronousRuntimeEventPort());
 
         scraper.execute(context);
 

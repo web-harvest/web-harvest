@@ -45,13 +45,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.AbstractRegistry;
 import org.webharvest.AlreadyBoundException;
+import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.RuntimeEventSubscription;
 import org.webharvest.runtime.session.events.SessionCompletedEvent;
 import org.webharvest.runtime.session.events.SessionFailedEvent;
 import org.webharvest.runtime.session.events.SessionCancelledEvent;
 import org.webharvest.exception.DatabaseException;
-
-import com.google.common.eventbus.EventBus;
-import com.google.common.eventbus.Subscribe;
 
 /**
  * Default, standalone {@link ConnectionFactory} interface implementation. It
@@ -83,23 +82,24 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
     private final Object lifecycleLock = new Object();
 
     private final DriverManager driverManager = DefaultDriverManager.INSTANCE;
-    private EventBus registeredEventBus;
+    private RuntimeEventPort registeredEventPort;
+    private final List<RuntimeEventSubscription> sessionSubscriptions = new ArrayList<>();
     private String registeredSessionId;
     private boolean abortRequested;
     private long lifecycleGeneration;
 
     /**
-     * Registers this pool with the execution context's session event bus so its
+     * Registers this pool with the execution context's session event port so its
      * physical connections are released when the session completes or fails.
      *
-     * @param eventBus the event bus owned by the current execution session
+     * @param eventPort the event port owned by the current execution session
      * @param sessionId ID of the session that owns this pool registration
-     * @throws IllegalArgumentException if the event bus is null or the session ID is blank
+     * @throws IllegalArgumentException if the event port is null or the session ID is blank
      * @throws IllegalStateException if the pool is aborting, retired or registered to another session
      */
-    public void registerForSession(final EventBus eventBus, final String sessionId) {
-        if (eventBus == null) {
-            throw new IllegalArgumentException("EventBus cannot be null");
+    public void registerForSession(final RuntimeEventPort eventPort, final String sessionId) {
+        if (eventPort == null) {
+            throw new IllegalArgumentException("Event port cannot be null");
         }
         if (sessionId == null || sessionId.trim().isEmpty()) {
             throw new IllegalArgumentException("Session ID cannot be null or empty");
@@ -108,29 +108,34 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
             if (abortRequested) {
                 throw new IllegalStateException("Connection pool is aborting or retired");
             }
-            if (registeredEventBus == eventBus && sessionId.equals(registeredSessionId)) {
+            if (registeredEventPort == eventPort && sessionId.equals(registeredSessionId)) {
                 return;
             }
-            if (registeredEventBus != null) {
+            if (registeredEventPort != null) {
                 throw new IllegalStateException("Connection pool is already registered for another session");
             }
-            eventBus.register(this);
-            registeredEventBus = eventBus;
+            sessionSubscriptions.add(eventPort.subscribe(
+                SessionCompletedEvent.class, event -> onExecutionEnd((SessionCompletedEvent) event)));
+            sessionSubscriptions.add(eventPort.subscribe(
+                SessionFailedEvent.class, event -> onExecutionError((SessionFailedEvent) event)));
+            sessionSubscriptions.add(eventPort.subscribe(
+                SessionCancelledEvent.class, event -> onExecutionCancelled((SessionCancelledEvent) event)));
+            registeredEventPort = eventPort;
             registeredSessionId = sessionId;
         }
     }
 
     /**
      * Unsafe legacy registration without an owner identity is deliberately
-     * rejected: a shared EventBus must never close another session's pool.
+     * rejected: a shared event port must never close another session's pool.
      *
-     * @param eventBus event bus on which legacy unscoped registration was attempted
+     * @param eventPort event port on which legacy unscoped registration was attempted
      * @throws IllegalArgumentException because an owner session ID is required
      * @deprecated supply the exact owning session ID
      */
     @Deprecated
-    public void registerForSession(final EventBus eventBus) {
-        throw new IllegalArgumentException("Session ID is required for EventBus resource ownership");
+    public void registerForSession(final RuntimeEventPort eventPort) {
+        throw new IllegalArgumentException("Session ID is required for event-port resource ownership");
     }
 
     /**
@@ -150,7 +155,7 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
 
     /**
      * Closes current connections and preserves the legacy ability to reassign
-     * this pool to another EventBus session after cleanup has completed.
+     * this pool to another event-port session after cleanup has completed.
      */
     public void closeAllConnections() {
         closeConnectionsAndDetachOwner(false, null);
@@ -170,7 +175,7 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
 
     private void closeConnectionsAndDetachOwner(boolean retire, String expectedSessionId) {
         List<ConnectionProxy> connections;
-        EventBus eventBus;
+        List<RuntimeEventSubscription> subscriptions;
         boolean alreadyAborting;
         synchronized (lifecycleLock) {
             if (expectedSessionId != null && !isOwningSessionLocked(expectedSessionId)) {
@@ -180,8 +185,9 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
             abortRequested = true;
             lifecycleGeneration++;
             connections = detachAllConnectionsLocked();
-            eventBus = registeredEventBus;
-            registeredEventBus = null;
+            subscriptions = new ArrayList<>(sessionSubscriptions);
+            sessionSubscriptions.clear();
+            registeredEventPort = null;
             registeredSessionId = null;
         }
 
@@ -191,9 +197,9 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
         } catch (RuntimeException | Error closeFailure) {
             failure = closeFailure;
         }
-        if (eventBus != null) {
+        for (RuntimeEventSubscription subscription : subscriptions) {
             try {
-                eventBus.unregister(this);
+                subscription.close();
             } catch (RuntimeException | Error unregisterFailure) {
                 failure = combineFailures(failure, unregisterFailure);
             }
@@ -283,7 +289,6 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      *
      * @param event {@link SessionCompletedEvent} occurred (v2.2.1: updated from ScraperExecutionEndEvent)
      */
-    @Subscribe
     public void onExecutionEnd(final SessionCompletedEvent event) {
         LOG.debug("POOL: " + this);
         closeForSession(event.getSessionId());
@@ -295,7 +300,6 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      *
      * @param event {@link SessionFailedEvent} occurred (v2.2.1: updated from ScraperExecutionErrorEvent)
      */
-    @Subscribe
     public void onExecutionError(final SessionFailedEvent event) {
         closeForSession(event.getSessionId());
     }
@@ -306,13 +310,12 @@ public final class StandaloneConnectionPool implements ConnectionFactory {
      *
      * @param event the cancellation event
      */
-    @Subscribe
     public void onExecutionCancelled(final SessionCancelledEvent event) {
         closeForSession(event.getSessionId());
     }
 
     private boolean isOwningSessionLocked(String sessionId) {
-        return registeredEventBus != null && registeredSessionId != null
+        return registeredEventPort != null && registeredSessionId != null
             && registeredSessionId.equals(sessionId);
     }
 

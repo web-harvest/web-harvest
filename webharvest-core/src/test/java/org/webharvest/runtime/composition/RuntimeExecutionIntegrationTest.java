@@ -77,6 +77,7 @@ import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -159,7 +160,7 @@ public class RuntimeExecutionIntegrationTest {
 
             ScraperContext context = new ScraperContext();
             context.setConfig(new StubConfig(rootTree));
-            context.setEventBus(new EventBus());
+            context.setEventPort(new SynchronousRuntimeEventPort());
 
             scraper.execute(context);
 
@@ -196,7 +197,7 @@ public class RuntimeExecutionIntegrationTest {
 
             ScraperContext context = new ScraperContext();
             context.setConfig(new StubConfig(rootTree));
-            context.setEventBus(new EventBus());
+            context.setEventPort(new SynchronousRuntimeEventPort());
 
             try {
                 new Scraper(new EventBus(), runtime).execute(context);
@@ -238,7 +239,7 @@ public class RuntimeExecutionIntegrationTest {
 
             ScraperContext context = new ScraperContext();
             context.setConfig(new StubConfig(rootTree));
-            context.setEventBus(new EventBus());
+            context.setEventPort(new SynchronousRuntimeEventPort());
 
             new Scraper(new EventBus(), runtime).execute(context);
 
@@ -328,7 +329,7 @@ public class RuntimeExecutionIntegrationTest {
 
             ScraperContext context = new ScraperContext();
             context.setConfig(new StubConfig(rootTree));
-            context.setEventBus(new EventBus());
+            context.setEventPort(new SynchronousRuntimeEventPort());
 
             new Scraper(new EventBus(), runtime).execute(context);
 
@@ -389,7 +390,7 @@ public class RuntimeExecutionIntegrationTest {
 
             ScraperContext context = new ScraperContext();
             context.setConfig(new StubConfig(rootTree));
-            context.setEventBus(new EventBus());
+            context.setEventPort(new SynchronousRuntimeEventPort());
             try {
                 new Scraper(new EventBus(), failureRuntime).execute(context);
                 fail("Expected unknown plugin failure");
@@ -413,7 +414,7 @@ public class RuntimeExecutionIntegrationTest {
             PluginConfigurationTree rootTree = new PluginConfigurationTree(root, "config", null);
             ScraperContext context = new ScraperContext();
             context.setConfig(new StubConfig(rootTree));
-            context.setEventBus(new EventBus());
+            context.setEventPort(new SynchronousRuntimeEventPort());
 
             new Scraper(new EventBus(), runtime).execute(context);
 
@@ -477,7 +478,7 @@ public class RuntimeExecutionIntegrationTest {
 
         ScraperContext context = new ScraperContext();
         context.setConfig(new StubConfig(rootTree));
-        context.setEventBus(new EventBus());
+        context.setEventPort(new SynchronousRuntimeEventPort());
         new Scraper(new EventBus(), runtime).execute(context);
     }
 

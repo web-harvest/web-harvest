@@ -77,12 +77,13 @@ public abstract class ScraperTestBase {
         // Create session
         String sessionId = UUID.randomUUID().toString();
         ScraperSessionImpl session = new ScraperSessionImpl(sessionId, "test-client", config);
-        context.setEventBus(new EventBus());
+        EventBus eventBus = new EventBus();
+        context.setEventPort(org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         context.setSession(session);
         session.markRunning(context);
         
         // Execute scraper
-        Scraper scraper = new Scraper(context.getEventBus());
+        Scraper scraper = new Scraper(eventBus);
         scraper.execute(context);
         
         LOG.info("XML configuration executed successfully");

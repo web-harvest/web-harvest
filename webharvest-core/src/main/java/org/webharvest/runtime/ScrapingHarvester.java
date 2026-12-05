@@ -48,6 +48,8 @@ import org.webharvest.ioc.Scraping;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
+
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
 import com.google.inject.Provider;
@@ -261,7 +263,7 @@ public class ScrapingHarvester implements Harvester {
 
             ScraperSession session = null;
             if (eventBus != null) {
-                context.setEventBus(eventBus);
+                context.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
                 String sessionId = UUID.randomUUID().toString();
                 session = new ScraperSessionImpl(sessionId, "cli", config, eventBus);

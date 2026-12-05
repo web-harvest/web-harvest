@@ -9,10 +9,9 @@ import java.util.Deque;
 import java.util.Objects;
 
 import org.webharvest.definition.Config;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
-
-import com.google.common.eventbus.EventBus;
 
 /**
  * Worker-local binding of the host capabilities needed to capture an inert
@@ -32,7 +31,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
     private final ExecutionResourceAccess resourceAccess;
     private final ChildExecutionAdmission admission;
     private final Config config;
-    private final EventBus eventBus;
+    private final RuntimeEventPort eventPort;
     private final ScraperSession session;
     private final RuntimePluginFactory pluginFactory;
     private final Thread ownerThread;
@@ -43,7 +42,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
                                    ExecutionResourceAccess resourceAccess,
                                    ChildExecutionAdmission admission,
                                    Config config,
-                                   EventBus eventBus,
+                                   RuntimeEventPort eventPort,
                                    ScraperSession session,
                                    RuntimePluginFactory pluginFactory) {
         this.owner = Objects.requireNonNull(owner, "Owner cannot be null");
@@ -51,7 +50,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
         this.resourceAccess = resourceAccess;
         this.admission = Objects.requireNonNull(admission, "Admission cannot be null");
         this.config = config;
-        this.eventBus = eventBus;
+        this.eventPort = eventPort;
         this.session = session;
         this.pluginFactory = pluginFactory;
         this.ownerThread = Thread.currentThread();
@@ -72,7 +71,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
      * @param resourceAccess optional owner-bound resource facade
      * @param admission per-owner child-execution admission coordinator
      * @param config optional configuration snapshot for child contexts
-     * @param eventBus optional event bus for child contexts
+     * @param eventPort optional event port for child contexts
      * @param session optional session for child contexts
      * @return installed binding that must be closed on the same thread
      */
@@ -81,9 +80,9 @@ public final class ActiveExecutionCapture implements AutoCloseable {
                                                  ExecutionResourceAccess resourceAccess,
                                                  ChildExecutionAdmission admission,
                                                  Config config,
-                                                 EventBus eventBus,
+                                                 RuntimeEventPort eventPort,
                                                  ScraperSession session) {
-        return install(owner, deadline, resourceAccess, admission, config, eventBus, session, null);
+        return install(owner, deadline, resourceAccess, admission, config, eventPort, session, null);
     }
 
     /**
@@ -94,7 +93,7 @@ public final class ActiveExecutionCapture implements AutoCloseable {
      * @param resourceAccess optional owner-bound resource facade
      * @param admission per-owner child-execution admission coordinator
      * @param config optional configuration snapshot for child contexts
-     * @param eventBus optional event bus for child contexts
+     * @param eventPort optional event port for child contexts
      * @param session optional session for child contexts
      * @param pluginFactory optional runtime-owned factory for child contexts
      * @return installed binding that must be closed on the same thread
@@ -104,11 +103,11 @@ public final class ActiveExecutionCapture implements AutoCloseable {
                                                  ExecutionResourceAccess resourceAccess,
                                                  ChildExecutionAdmission admission,
                                                  Config config,
-                                                 EventBus eventBus,
+                                                 RuntimeEventPort eventPort,
                                                  ScraperSession session,
                                                  RuntimePluginFactory pluginFactory) {
         ActiveExecutionCapture binding = new ActiveExecutionCapture(
-            owner, deadline, resourceAccess, admission, config, eventBus, session, pluginFactory);
+            owner, deadline, resourceAccess, admission, config, eventPort, session, pluginFactory);
         Deque<ActiveExecutionCapture> stack = CURRENT.get();
         if (stack == null) {
             stack = new ArrayDeque<>();
@@ -177,12 +176,12 @@ public final class ActiveExecutionCapture implements AutoCloseable {
     }
 
     /**
-     * Returns the optional EventBus captured for child contexts.
+     * Returns the optional event port captured for child contexts.
      *
-     * @return event bus, or {@code null}
+     * @return event port, or {@code null}
      */
-    public EventBus getEventBus() {
-        return eventBus;
+    public RuntimeEventPort getEventPort() {
+        return eventPort;
     }
 
     /**

@@ -37,8 +37,6 @@ import org.htmlunit.NicelyResynchronizingAjaxController;
 import org.htmlunit.WebClient;
 import org.htmlunit.html.HtmlPage;
 
-import com.google.common.eventbus.EventBus;
-import com.google.common.eventbus.Subscribe;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -50,6 +48,8 @@ import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.RuntimeEventSubscription;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.session.ExecutionOwner;
@@ -64,6 +64,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -244,7 +245,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
         String stateKey = resourceAccess != null ? resourceAccess.getOwner().toString() : sessionId;
         BrowserSessionState state = SESSION_PAGES.computeIfAbsent(
             stateKey, ignored -> new BrowserSessionState(
-                stateKey, sessionId, context.getEventBus(), resourceAccess));
+                stateKey, sessionId, context.getEventPort(), resourceAccess));
         if (resourceAccess != null && !resourceAccess.getOwner().equals(state.getOwner())) {
             throw new IllegalStateException("Browser state belongs to another execution owner");
         }
@@ -261,7 +262,8 @@ public class WebBrowserPlugin extends AbstractPlugin {
     private static final class BrowserSessionState {
         private final String stateKey;
         private final String sessionId;
-        private final EventBus eventBus;
+        private final RuntimeEventPort eventPort;
+        private final List<RuntimeEventSubscription> sessionSubscriptions = new ArrayList<>();
         private final ExecutionOwner owner;
         private final ExecutionResourceAccess.ResourceHandle resourceHandle;
         private final Map<String, BrowserPage> namedPages = new HashMap<>();
@@ -269,20 +271,28 @@ public class WebBrowserPlugin extends AbstractPlugin {
         private boolean aborted;
         private boolean closed;
 
-        private BrowserSessionState(String stateKey, String sessionId, EventBus eventBus,
+        private BrowserSessionState(String stateKey, String sessionId, RuntimeEventPort eventPort,
                                      ExecutionResourceAccess resourceAccess) {
             this.stateKey = stateKey;
             this.sessionId = sessionId;
             this.owner = resourceAccess != null ? resourceAccess.getOwner() : null;
             if (resourceAccess != null) {
-                this.eventBus = null;
+                this.eventPort = null;
                 this.resourceHandle = resourceAccess.registerSessionResource(
                     "web-browser-session-" + owner.toString(), this::abort, this::close);
             } else {
-                this.eventBus = eventBus;
+                this.eventPort = eventPort;
                 this.resourceHandle = null;
-                if (eventBus != null && sessionId != null) {
-                    eventBus.register(this);
+                if (eventPort != null && sessionId != null) {
+                    sessionSubscriptions.add(eventPort.subscribe(
+                        SessionCompletedEvent.class,
+                        event -> onSessionCompleted((SessionCompletedEvent) event)));
+                    sessionSubscriptions.add(eventPort.subscribe(
+                        SessionFailedEvent.class,
+                        event -> onSessionFailed((SessionFailedEvent) event)));
+                    sessionSubscriptions.add(eventPort.subscribe(
+                        SessionCancelledEvent.class,
+                        event -> onSessionCancelled((SessionCancelledEvent) event)));
                 }
             }
         }
@@ -423,7 +433,7 @@ public class WebBrowserPlugin extends AbstractPlugin {
                 closed = true;
                 aborted = true;
                 // Normal retirement happens after all resource leases drain. For
-                // legacy EventBus users, active page leases still defer final close.
+                // legacy event-port users, active page leases still defer final close.
                 toClose = detachAllPagesLocked(false);
             }
             try {
@@ -431,20 +441,20 @@ public class WebBrowserPlugin extends AbstractPlugin {
             } catch (RuntimeException closeFailure) {
                 failure = closeFailure;
             }
-            try {
-                if (eventBus != null && sessionId != null) {
-                    eventBus.unregister(this);
+            for (RuntimeEventSubscription subscription : sessionSubscriptions) {
+                try {
+                    subscription.close();
+                } catch (RuntimeException unregisterFailure) {
+                    if (failure == null) {
+                        failure = unregisterFailure;
+                    } else {
+                        failure.addSuppressed(unregisterFailure);
+                    }
                 }
-            } catch (RuntimeException unregisterFailure) {
-                if (failure == null) {
-                    failure = unregisterFailure;
-                } else {
-                    failure.addSuppressed(unregisterFailure);
-                }
-            } finally {
-                if (stateKey != null) {
-                    SESSION_PAGES.remove(stateKey, this);
-                }
+            }
+            sessionSubscriptions.clear();
+            if (stateKey != null) {
+                SESSION_PAGES.remove(stateKey, this);
             }
             if (failure != null) {
                 throw failure;
@@ -504,21 +514,18 @@ public class WebBrowserPlugin extends AbstractPlugin {
             }
         }
 
-        @Subscribe
         public void onSessionCompleted(SessionCompletedEvent event) {
             if (sessionId != null && sessionId.equals(event.getSessionId())) {
                 close();
             }
         }
 
-        @Subscribe
         public void onSessionFailed(SessionFailedEvent event) {
             if (sessionId != null && sessionId.equals(event.getSessionId())) {
                 close();
             }
         }
 
-        @Subscribe
         public void onSessionCancelled(SessionCancelledEvent event) {
             if (sessionId != null && sessionId.equals(event.getSessionId())) {
                 abort();

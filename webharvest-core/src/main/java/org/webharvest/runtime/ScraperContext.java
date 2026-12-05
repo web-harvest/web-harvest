@@ -57,6 +57,7 @@ import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.EmptyVariable;
@@ -69,7 +70,6 @@ import org.webharvest.utils.KeyValuePair;
 import org.webharvest.utils.Stack;
 import org.webharvest.utils.SystemUtilities;
 
-import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
 
 /**
@@ -110,9 +110,10 @@ public class ScraperContext implements DynamicScopeContext {
     private volatile boolean executionBindingsFrozen;
     
     // Bug #24: Event Sourcing for Inter-Processor Communication
-    // These fields are set once during initialization and then immutable
-    private EventBus eventBus;
-    private boolean eventBusBound;
+    // These fields are set once during initialization and then immutable.
+    // The context never owns or closes the bound RuntimeEventPort.
+    private RuntimeEventPort eventPort;
+    private boolean eventPortBound;
     private ScraperSession session;
     private volatile ExecutionOwner executionOwner;
     private volatile ExecutionDeadline executionDeadline;
@@ -463,10 +464,10 @@ public class ScraperContext implements DynamicScopeContext {
         if (executionBindingsFrozen) {
             return;
         }
-        if (config == null || eventBus == null || session == null
+        if (config == null || eventPort == null || session == null
             || executionOwner == null || resourceAccess == null) {
             throw new IllegalStateException(
-                "Config, EventBus, session, execution owner and resource access must be bound before publication");
+                "Config, event port, session, execution owner and resource access must be bound before publication");
         }
         if (!session.getSessionId().equals(executionOwner.getSessionId())) {
             throw new IllegalStateException("Session does not match the execution owner");
@@ -484,25 +485,25 @@ public class ScraperContext implements DynamicScopeContext {
      * {@inheritDoc}
      */
     @Override
-    public EventBus getEventBus() {
-        return eventBus;
+    public RuntimeEventPort getEventPort() {
+        return eventPort;
     }
     
     /**
      * {@inheritDoc}
      */
     @Override
-    public synchronized void setEventBus(EventBus eventBus) {
+    public synchronized void setEventPort(RuntimeEventPort eventPort) {
         ensureExecutionBindingsMutable();
         // Null remains a compatibility no-op; it must never clear a published binding.
-        if (eventBus == null) {
+        if (eventPort == null) {
             return;
         }
-        if (eventBusBound) {
-            throw new IllegalStateException("EventBus is already bound to this context");
+        if (eventPortBound) {
+            throw new IllegalStateException("Event port is already bound to this context");
         }
-        this.eventBus = eventBus;
-        this.eventBusBound = true;
+        this.eventPort = eventPort;
+        this.eventPortBound = true;
     }
     
     /**

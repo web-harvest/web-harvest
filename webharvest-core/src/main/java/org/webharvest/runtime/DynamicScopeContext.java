@@ -42,9 +42,9 @@ import java.io.File;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
-import com.google.common.eventbus.EventBus;
 import org.webharvest.definition.Config;
 // REMOVED in v2.2.x - these classes no longer exist
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
@@ -204,16 +204,18 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     void setConfig(Config config);
 
     /**
-     * Returns the EventBus for publishing plugin execution events.
+     * Returns the runtime event port for publishing plugin and session lifecycle events.
      *
-     * <p>The reference is established during context initialization. EventBus
-     * publication is thread-safe.</p>
+     * <p>The reference is established during context initialization. Publication is
+     * synchronous and in-process on the calling thread. Core contracts expose only
+     * {@link RuntimeEventPort}; Guava {@code EventBus} remains an optional host
+     * adapter concern.</p>
      *
-     * @return the EventBus, or {@code null} when not set (legacy compatibility)
+     * @return the event port, or {@code null} when not set (legacy compatibility)
      * @since 2.2.0
-     * @see com.google.common.eventbus.EventBus
+     * @see RuntimeEventPort
      */
-    EventBus getEventBus();
+    RuntimeEventPort getEventPort();
 
     /**
      * Returns the ScraperSession associated with this execution context.
@@ -311,19 +313,21 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     }
 
     /**
-     * Sets the EventBus for this context.
+     * Sets the runtime event port for this context.
      *
      * <p>This method should be called once during context initialization, before
      * plugins are executed. Service-managed implementations may reject rebinding
-     * after execution bindings have been published.</p>
+     * after execution bindings have been published. The context never owns or closes
+     * the supplied port; hosts that borrow a shared bus must retain lifecycle
+     * ownership outside the context.</p>
      *
-     * @param eventBus EventBus to use for publishing events; compatibility implementations may
+     * @param eventPort event port to use for publishing events; compatibility implementations may
      *        ignore {@code null}
-     * @throws IllegalStateException when the EventBus is already bound or execution bindings
+     * @throws IllegalStateException when the event port is already bound or execution bindings
      *         have been published
      * @since 2.2.0
      */
-    void setEventBus(EventBus eventBus);
+    void setEventPort(RuntimeEventPort eventPort);
 
     /**
      * Sets the ScraperSession for this context before execution publication.

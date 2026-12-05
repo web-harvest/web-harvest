@@ -33,6 +33,7 @@
 package org.webharvest.plugin;
 
 import com.google.common.eventbus.EventBus;
+import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
 import com.google.common.eventbus.Subscribe;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.session.ScraperSessionImpl;
@@ -214,7 +215,7 @@ public class AbstractPluginExceptionBug5Test {
         });
 
         DynamicScopeContext eventContext = new ScraperContext();
-        eventContext.setEventBus(eventBus);
+        eventContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         ScraperSessionImpl session = spy(new ScraperSessionImpl(
             "cleanup-failure-session", "test", mock(Config.class), eventBus));
         doReturn(null).when(session).getMetrics();
@@ -252,7 +253,7 @@ public class AbstractPluginExceptionBug5Test {
         when(session.getMetrics()).thenThrow(cleanupFailure);
 
         DynamicScopeContext eventContext = new ScraperContext();
-        eventContext.setEventBus(eventBus);
+        eventContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         eventContext.setSession(session);
         TestPluginWithCleanupFailure plugin =
             new TestPluginWithCleanupFailure(null, cleanupFailure);
@@ -286,7 +287,7 @@ public class AbstractPluginExceptionBug5Test {
             }
         });
         DynamicScopeContext eventContext = new ScraperContext();
-        eventContext.setEventBus(eventBus);
+        eventContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         eventContext.setSession(new ScraperSessionImpl(
             "cleanup-primary-failure-session", "test", mock(Config.class), eventBus));
 

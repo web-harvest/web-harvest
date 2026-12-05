@@ -63,6 +63,7 @@ import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.ScrapingHarvester;
 import org.webharvest.runtime.StatusHolder;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.WebScraper;
 import org.webharvest.runtime.service.WebHarvestService;
@@ -189,6 +190,19 @@ public final class ScraperModule extends AbstractModule {
         // One shared event bus per injector/runtime, not one bus per scraping session.
         bind(EventBus.class).in(Singleton.class);
         bind(EventSink.class).to(HarvesterEventSink.class).in(Singleton.class);
+    }
+
+    /**
+     * Exposes the injector-owned Guava {@link EventBus} as a borrowed
+     * {@link RuntimeEventPort} for Core context contracts.
+     *
+     * @param eventBus singleton EventBus bound for this injector/runtime
+     * @return borrowed adapter; closing it must not destroy the host EventBus
+     */
+    @Provides
+    @Singleton
+    RuntimeEventPort provideRuntimeEventPort(EventBus eventBus) {
+        return GuavaEventBusRuntimeEventPort.borrow(eventBus);
     }
     
     private void bindFactories() {
