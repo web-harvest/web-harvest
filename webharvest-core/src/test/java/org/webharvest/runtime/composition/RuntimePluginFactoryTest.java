@@ -149,6 +149,7 @@ public class RuntimePluginFactoryTest {
         DefaultPluginConfiguration legacyReference = new DefaultPluginConfiguration(
             "var", "http://web-harvest.sourceforge.net/schema/1.0/config", "var");
         legacyReference.setProperty("name", "legacy");
+        legacyReference.setProperty("var", "legacy");
 
         DefaultPluginConfiguration assignment = new DefaultPluginConfiguration(
             "set", "http://web-harvest/schema/2.0/core", "set");
@@ -162,13 +163,22 @@ public class RuntimePluginFactoryTest {
             Plugin setPlugin = factory.create("set", assignment);
 
             assertTrue(definePlugin instanceof org.webharvest.plugin.core.DefPlugin);
-            assertTrue(referencePlugin instanceof org.webharvest.plugin.core.VarPlugin);
-            assertTrue(legacyReferencePlugin instanceof org.webharvest.plugin.core.VarPlugin);
+            assertTrue(referencePlugin instanceof org.webharvest.plugin.core.GetVarPlugin);
+            assertTrue(legacyReferencePlugin instanceof org.webharvest.plugin.core.GetVarPlugin);
             assertTrue(setPlugin instanceof SetVarPlugin);
 
             assertEquals(definePlugin.execute(context).toString(), "defined-value");
             assertEquals(referencePlugin.execute(context).toString(), "defined-value");
             assertEquals(legacyReferencePlugin.execute(context).toString(), "defined-value");
+            DefaultPluginConfiguration missingRead = new DefaultPluginConfiguration(
+                "var", "http://org.webharvest/schema/2.1/core", "var");
+            missingRead.setProperty("var", "notDefined");
+            try {
+                factory.create("var", missingRead).execute(context);
+                fail("A historical var element must fail when its variable is undefined");
+            } catch (RuntimeException expected) {
+                assertTrue(expected.getMessage() != null);
+            }
             assertEquals(setPlugin.execute(context).toString(), "updated-value");
             assertEquals(context.getVar("legacy").toString(), "updated-value");
         } catch (InterruptedException interrupted) {
