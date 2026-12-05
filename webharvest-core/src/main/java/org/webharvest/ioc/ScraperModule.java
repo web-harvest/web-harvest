@@ -238,6 +238,9 @@ public final class ScraperModule extends AbstractModule {
 
     // bindDBConnectionFactory() method removed - moved to DatabaseModule in webharvest-database
 
+    /**
+     * Binds the Guice-backed {@link ContextFactory} that creates scraper contexts.
+     */
     protected void bindScraperContext() {
         bind(ContextFactory.class).toInstance(new ContextFactory() {
 
@@ -254,11 +257,17 @@ public final class ScraperModule extends AbstractModule {
         });
     }
 
+    /**
+     * Binds the named debug-file logger used by host diagnostics.
+     */
     protected void bindDebugFileLogger() {
         bind(Logger.class).annotatedWith(DebugFileLogger.class).toInstance(
                 LoggerFactory.getLogger(DebugFileLogger.NAME));
     }
 
+    /**
+     * Binds scraping-scoped status coordination (Monitor, StatusHolder, Guard).
+     */
     protected void bindStatusHolder() {
         bind(Monitor.class).in(ScrapingScope.class);
         bind(StatusHolder.class).to(EventBasedStatusHolder.class)
@@ -267,6 +276,9 @@ public final class ScraperModule extends AbstractModule {
             .in(ScrapingScope.class);
     }
 
+    /**
+     * Binds the streaming XML configuration parser used by this host module.
+     */
     protected void bindConfigParser() {
         // v2.2.x: Use StreamingXmlParser (ULTRA-LEAN architecture)
         // SAXConfigParser removed - old architecture eliminated
