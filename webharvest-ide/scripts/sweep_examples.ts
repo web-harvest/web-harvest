@@ -25,6 +25,9 @@ interface SweepResult {
 function significantChildren(parent: Node): Node[] {
     const children = Array.from(parent.childNodes);
     const hasElementChildren = children.some(child => child.nodeType === window.Node.ELEMENT_NODE);
+    const hasMeaningfulText = children.some(
+        child => child.nodeType === window.Node.TEXT_NODE && Boolean((child.nodeValue || '').trim())
+    );
 
     return children.filter(child => {
         if (child.nodeType === window.Node.COMMENT_NODE) {
@@ -32,6 +35,7 @@ function significantChildren(parent: Node): Node[] {
         }
         if (
             hasElementChildren &&
+            !hasMeaningfulText &&
             child.nodeType === window.Node.TEXT_NODE &&
             !(child.nodeValue || '').trim()
         ) {
