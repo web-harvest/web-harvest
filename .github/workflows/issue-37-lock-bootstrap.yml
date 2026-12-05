@@ -1,9 +1,9 @@
 name: Temporary Issue 37 lockfile bootstrap
 
 on:
-  push:
+  pull_request:
     branches:
-      - maintenance/issue-37-lock-bootstrap
+      - main
     paths:
       - ".github/workflows/issue-37-lock-bootstrap.yml"
 
