@@ -67,6 +67,10 @@ public final class RuntimeResourceManager implements AutoCloseable {
      *
      * @param resourceId stable non-empty runtime-local identity
      * @param resource resource to close during runtime retirement
+     * @throws IllegalArgumentException if resourceId is null or blank
+     * @throws NullPointerException if resource is null
+     * @throws IllegalStateException if the ID or resource instance is already registered,
+     *         or if retirement has started (the supplied resource is closed immediately)
      */
     public void register(String resourceId, AutoCloseable resource) {
         if (resourceId == null || resourceId.trim().isEmpty()) {
@@ -157,6 +161,9 @@ public final class RuntimeResourceManager implements AutoCloseable {
      *
      * @param timeout maximum time this caller waits for retirement
      * @return the observed completion state and any failure published so far
+     * @throws IllegalArgumentException if timeout is negative or cannot be represented
+     *         as a nanosecond duration
+     * @throws NullPointerException if timeout is null
      * @throws InterruptedException if this caller is interrupted while waiting;
      *         retirement continues independently
      */
