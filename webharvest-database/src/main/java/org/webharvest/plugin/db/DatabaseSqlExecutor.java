@@ -53,6 +53,16 @@ final class DatabaseSqlExecutor {
         // Utility class.
     }
 
+    /**
+     * Executes a prepared statement and serializes the result using the legacy XML contract.
+     *
+     * @param connection connection already acquired by the caller
+     * @param sql SQL statement to execute
+     * @param queryTimeoutSeconds JDBC query timeout in seconds, or zero for the driver default
+     * @param resourceAccess optional owner-scoped access used to register statement cancellation and cleanup
+     * @return query result XML or the affected-row count
+     * @throws SQLException if statement execution or cleanup fails
+     */
     static Variable execute(Connection connection, String sql, int queryTimeoutSeconds,
                             ExecutionResourceAccess resourceAccess) throws SQLException {
         PreparedStatement statement = null;
@@ -230,6 +240,12 @@ final class DatabaseSqlExecutor {
     }
 
 
+    /**
+     * Escapes a JDBC value or column label for inclusion in the legacy XML result document.
+     *
+     * @param value value to escape
+     * @return XML-safe text
+     */
     private static String escapeXml(String value) {
         return value.replace("&", "&amp;")
                 .replace("<", "&lt;")
@@ -237,6 +253,4 @@ final class DatabaseSqlExecutor {
                 .replace("\"", "&quot;")
                 .replace("'", "&apos;");
     }
-
-
 }
