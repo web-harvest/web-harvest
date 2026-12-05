@@ -3,7 +3,6 @@ package org.webharvest.plugin.spi;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +25,7 @@ public final class PluginProviderDescriptorValidator {
      *
      * @param descriptors provider descriptors to validate
      * @return immutable result with stable issue ordering
+     * @throws NullPointerException if the descriptor collection is null
      */
     public static ValidationResult validate(Collection<PluginProviderDescriptor> descriptors) {
         if (descriptors == null) {
@@ -81,6 +81,14 @@ public final class PluginProviderDescriptorValidator {
         return new ValidationResult(issues);
     }
 
+    /**
+     * Registers an XML name and records any collision with an existing owner.
+     *
+     * @param owners XML expanded-name ownership map
+     * @param name XML expanded name to register
+     * @param pluginId logical plugin identity claiming the name
+     * @param issues diagnostics collected during validation
+     */
     private static void registerXmlName(Map<String, String> owners,
             PluginProviderDescriptor.XmlName name, String pluginId,
             List<ValidationIssue> issues) {
@@ -98,6 +106,12 @@ public final class PluginProviderDescriptorValidator {
         return "{" + name.namespaceUri() + "}" + name.localName();
     }
 
+    /**
+     * Detects cycles in the declared logical plugin dependency graph.
+     *
+     * @param dependencies plugin IDs mapped to their required plugin IDs
+     * @param issues diagnostics collected during validation
+     */
     private static void detectCycles(Map<String, List<String>> dependencies,
             List<ValidationIssue> issues) {
         Set<String> visited = new HashSet<>();
@@ -108,6 +122,16 @@ public final class PluginProviderDescriptorValidator {
         }
     }
 
+    /**
+     * Performs depth-first traversal for dependency-cycle detection.
+     *
+     * @param pluginId current logical plugin identity
+     * @param dependencies plugin IDs mapped to their required plugin IDs
+     * @param visited fully processed plugin IDs
+     * @param active plugin IDs on the current traversal path
+     * @param reported cycle identities already reported
+     * @param issues diagnostics collected during validation
+     */
     private static void visit(String pluginId, Map<String, List<String>> dependencies,
             Set<String> visited, Set<String> active, Set<String> reported,
             List<ValidationIssue> issues) {
@@ -130,22 +154,44 @@ public final class PluginProviderDescriptorValidator {
         visited.add(pluginId);
     }
 
+    /**
+     * Creates one validation diagnostic.
+     *
+     * @param code stable diagnostic code
+     * @param subject logical identity associated with the diagnostic
+     * @param message human-readable explanation
+     * @return immutable diagnostic value
+     */
     private static ValidationIssue issue(String code, String subject, String message) {
         return new ValidationIssue(code, subject, message);
     }
 
-    /** One stable validation diagnostic. */
+    /**
+     * One stable validation diagnostic.
+     *
+     * @param code stable diagnostic code
+     * @param subject logical identity associated with the diagnostic
+     * @param message human-readable explanation
+     */
     public record ValidationIssue(String code, String subject, String message) {
     }
 
-    /** Immutable descriptor validation outcome. */
+    /**
+     * Immutable descriptor validation outcome.
+     *
+     * @param issues ordered validation diagnostics
+     */
     public record ValidationResult(List<ValidationIssue> issues) {
         /** Creates an immutable result. */
         public ValidationResult {
             issues = List.copyOf(issues);
         }
 
-        /** Returns whether the supplied descriptors satisfy this validator. */
+        /**
+         * Returns whether the supplied descriptors satisfy this validator.
+         *
+         * @return true when no validation issues were found
+         */
         public boolean isValid() {
             return issues.isEmpty();
         }
