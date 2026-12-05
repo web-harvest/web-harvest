@@ -204,7 +204,7 @@ final class DatabaseSqlExecutor {
      * publication. The provider latch is signalled before the ledger marks the
      * registration CLOSED, so observing the latch alone is not a retirement proof.
      */
-    private static void awaitResourceClose(ExecutionResourceAccess.ResourceHandle resource,
+    static void awaitResourceClose(ExecutionResourceAccess.ResourceHandle resource,
                                     CountDownLatch providerCloseCompleted) {
         if (resource == null || providerCloseCompleted == null) {
             return;
