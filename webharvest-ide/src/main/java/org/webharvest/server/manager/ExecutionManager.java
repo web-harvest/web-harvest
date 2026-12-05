@@ -643,7 +643,7 @@ public class ExecutionManager {
      * Resumes paused execution.
      * 
      * @param executionId the execution ID
-     * @return true if resumed, false if execution not found or not paused
+     * @return true if a pending or acknowledged pause request was resumed, false otherwise
      * @since 2.2.0
      */
     public boolean resume(String executionId) {
