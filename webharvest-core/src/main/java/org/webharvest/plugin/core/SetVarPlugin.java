@@ -147,7 +147,7 @@ public class SetVarPlugin extends AbstractPlugin {
             @Override public boolean allowsBody() { return true; }
             @Override public String[] getRequiredSubElements() { return new String[0]; }
             @Override public String[] getAllowedSubElements() { return new String[0]; }
-            @Override public String[] getOptionalAttributes() { return new String[]{"name", "var", "value"}; }
+            @Override public String[] getOptionalAttributes() { return new String[]{"name", "var", "value", "default"}; }
             @Override public String[] getRequiredAttributes() { return new String[0]; }
             @Override public AttributeDefinition getAttribute(String name) {
                 for (AttributeDefinition attribute : getAttributeDefinitions()) {
@@ -159,7 +159,8 @@ public class SetVarPlugin extends AbstractPlugin {
                 return new AttributeDefinition[]{
                     createNameAttribute("var", "Variable name accepted by current configurations"),
                     createNameAttribute("name", "Legacy WebHarvest 1.0 variable name"),
-                    createNameAttribute("value", "Value expression or literal assigned to the variable")
+                    createNameAttribute("value", "Value expression or literal assigned to the variable"),
+                    createNameAttribute("default", "Fallback expression when the assigned value is empty")
                 };
             }
             private AttributeDefinition createNameAttribute(final String attributeName, final String description) {
