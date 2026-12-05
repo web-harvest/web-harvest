@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh extension install github/gh-actions-lock --pin v0.5.0
-          gh actions-lock
+          gh actions-lock .github/workflows/ide-frontend-validation.yml
       - name: Emit generated lockfiles for API commit
         working-directory: target
         run: |
@@ -47,6 +47,7 @@ jobs:
           for label, path in (
               ("PACKAGE_LOCK", Path("webharvest-ide/frontend/package-lock.json")),
               ("ACTIONS_LOCK", Path(".github/workflows/actions.lock")),
+              ("IDE_WORKFLOW", Path(".github/workflows/ide-frontend-validation.yml")),
           ):
               encoded = base64.b64encode(path.read_bytes()).decode("ascii")
               print(f"LOCKFILE_BEGIN:{label}:{len(encoded)}")
