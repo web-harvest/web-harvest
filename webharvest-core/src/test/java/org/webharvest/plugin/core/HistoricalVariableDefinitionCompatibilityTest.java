@@ -90,6 +90,7 @@ public class HistoricalVariableDefinitionCompatibilityTest {
 
         execute(configuration, context);
     }
+
     /**
      * An empty resolved variable value falls back to the configured default.
      *
@@ -109,6 +110,7 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         assertEquals(result.toString(), "fallback-value");
         assertEquals(context.getVar("x").toString(), "fallback-value");
     }
+
     /**
      * Default-only syntax preserves a previously defined non-empty variable.
      *
@@ -147,6 +149,7 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         assertEquals(result.toString(), "fallback-value");
         assertEquals(context.getVar("x").toString(), "fallback-value");
     }
+
     /**
      * Default-only syntax evaluates the fallback when the variable is absent.
      *
@@ -208,6 +211,7 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         assertEquals(result.toString(), "fallback-value");
         assertEquals(context.getVar("x").toString(), "fallback-value");
     }
+
     /**
      * An explicit false overwrite flag preserves the existing binding for var-def.
      *
@@ -245,6 +249,7 @@ public class HistoricalVariableDefinitionCompatibilityTest {
         assertEquals(result.toString(), "new-value");
         assertEquals(context.getVar("x").toString(), "new-value");
     }
+
     /**
      * An omitted overwrite flag retains the historical default of true for var-def.
      *
