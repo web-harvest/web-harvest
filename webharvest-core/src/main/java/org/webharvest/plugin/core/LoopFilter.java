@@ -19,10 +19,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Applies the explicitly supported filters to an already-resolved Loop source.
+ * Applies explicit filters to an already-resolved Loop source.
  *
- * <p>Filtering is deliberately independent of source resolution so that item types,
- * source order and original indexes remain available to the iteration engine.</p>
+ * <p>Each retained item carries its original source position so filtering does not
+ * renumber the public Loop index.</p>
  */
 final class LoopFilter {
 
@@ -37,16 +37,15 @@ final class LoopFilter {
      *
      * @param configuredFilter configured filter attribute, or blank for no filtering
      * @param sourceItems source items in their original order
-     * @return filtered items, preserving the original order
+     * @return filtered items with their original source positions
      * @throws InterruptedException when the current thread is interrupted
      */
-    static List<Variable> apply(String configuredFilter, List<Variable> sourceItems)
+    static List<FilteredItem> apply(String configuredFilter, List<Variable> sourceItems)
             throws InterruptedException {
-        if (configuredFilter == null || configuredFilter.isBlank()) {
-            return sourceItems;
+        String filter = configuredFilter == null ? "" : configuredFilter.trim();
+        if (filter.isEmpty()) {
+            return indexed(sourceItems);
         }
-
-        String filter = configuredFilter.trim();
         if (UNIQUE.equals(filter)) {
             return unique(sourceItems);
         }
@@ -61,18 +60,27 @@ final class LoopFilter {
             "supported values are 'unique' and 'xpath:<predicate>'");
     }
 
-    private static List<Variable> unique(List<Variable> sourceItems) {
-        List<Variable> result = new ArrayList<>();
-        for (Variable candidate : sourceItems) {
+    private static List<FilteredItem> indexed(List<Variable> sourceItems) {
+        List<FilteredItem> result = new ArrayList<>();
+        for (int i = 0; i < sourceItems.size(); i++) {
+            result.add(new FilteredItem(sourceItems.get(i), i));
+        }
+        return result;
+    }
+
+    private static List<FilteredItem> unique(List<Variable> sourceItems) {
+        List<FilteredItem> result = new ArrayList<>();
+        for (int i = 0; i < sourceItems.size(); i++) {
+            Variable candidate = sourceItems.get(i);
             boolean duplicate = false;
-            for (Variable existing : result) {
-                if (sameValue(existing, candidate)) {
+            for (FilteredItem existing : result) {
+                if (sameValue(existing.getItem(), candidate)) {
                     duplicate = true;
                     break;
                 }
             }
             if (!duplicate) {
-                result.add(candidate);
+                result.add(new FilteredItem(candidate, i));
             }
         }
         return result;
@@ -112,9 +120,9 @@ final class LoopFilter {
         return Objects.equals(leftValue, rightValue);
     }
 
-    private static List<Variable> xpath(String predicate, List<Variable> sourceItems)
+    private static List<FilteredItem> xpath(String predicate, List<Variable> sourceItems)
             throws InterruptedException {
-        List<Variable> result = new ArrayList<>();
+        List<FilteredItem> result = new ArrayList<>();
         Configuration saxonConfiguration = new Configuration();
         StaticQueryContext staticContext = new StaticQueryContext(saxonConfiguration);
         final XQueryExpression expression;
@@ -145,7 +153,7 @@ final class LoopFilter {
             try {
                 Item evaluated = expression.evaluateSingle(dynamicContext);
                 if (evaluated != null && "true".equals(evaluated.getStringValue())) {
-                    result.add(sourceItem);
+                    result.add(new FilteredItem(sourceItem, i));
                 }
             } catch (XPathException exception) {
                 throw new IllegalArgumentException("Could not evaluate Loop XPath filter predicate: "
@@ -165,5 +173,24 @@ final class LoopFilter {
 
     private static IllegalArgumentException invalidFilter(String filter, String reason) {
         return new IllegalArgumentException("Invalid Loop filter '" + filter + "': " + reason);
+    }
+
+    /** One retained source item and its pre-filter position. */
+    static final class FilteredItem {
+        private final Variable item;
+        private final int sourceIndex;
+
+        private FilteredItem(Variable item, int sourceIndex) {
+            this.item = item;
+            this.sourceIndex = sourceIndex;
+        }
+
+        Variable getItem() {
+            return item;
+        }
+
+        int getSourceIndex() {
+            return sourceIndex;
+        }
     }
 }
