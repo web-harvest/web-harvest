@@ -35,11 +35,22 @@ package org.webharvest.events;
 
 import org.webharvest.Harvester;
 
+/**
+ * Notification that a scraper execution has been continued.
+ *
+ * <p>The event identifies the execution generation associated with the continue
+ * command so listeners can ignore notifications from an earlier execution.</p>
+ */
 public final class ScraperExecutionContinuedEvent implements HarvesterEvent {
 
     private final Harvester harvester;
     private final long executionGeneration;
 
+    /**
+     * Creates a continue notification using the Harvester's current generation.
+     *
+     * @param harvester execution owner; may be null when no owner is available
+     */
     public ScraperExecutionContinuedEvent(final Harvester harvester) {
         this(harvester, harvester != null ? harvester.getExecutionGeneration() : -1L);
     }
@@ -55,11 +66,21 @@ public final class ScraperExecutionContinuedEvent implements HarvesterEvent {
         this.executionGeneration = executionGeneration;
     }
 
+    /**
+     * Returns the Harvester associated with this notification.
+     *
+     * @return execution owner, or null when none was supplied
+     */
     @Override
     public Harvester getHarvester() {
         return harvester;
     }
 
+    /**
+     * Returns the execution generation captured for this notification.
+     *
+     * @return execution generation, or -1 when no owner was available
+     */
     @Override
     public long getExecutionGeneration() {
         return executionGeneration;

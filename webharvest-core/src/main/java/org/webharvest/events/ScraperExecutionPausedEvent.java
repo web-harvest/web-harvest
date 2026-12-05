@@ -35,11 +35,22 @@ package org.webharvest.events;
 
 import org.webharvest.Harvester;
 
-public final class ScraperExecutionPausedEvent implements HarvesterEvent{
+/**
+ * Notification that a scraper execution has reached its paused state.
+ *
+ * <p>The event identifies the execution generation associated with the pause
+ * command so listeners can ignore notifications from an earlier execution.</p>
+ */
+public final class ScraperExecutionPausedEvent implements HarvesterEvent {
 
     private final Harvester harvester;
     private final long executionGeneration;
 
+    /**
+     * Creates a pause notification using the Harvester's current generation.
+     *
+     * @param harvester execution owner; may be null when no owner is available
+     */
     public ScraperExecutionPausedEvent(final Harvester harvester) {
         this(harvester, harvester != null ? harvester.getExecutionGeneration() : -1L);
     }
@@ -55,11 +66,21 @@ public final class ScraperExecutionPausedEvent implements HarvesterEvent{
         this.executionGeneration = executionGeneration;
     }
 
+    /**
+     * Returns the Harvester associated with this notification.
+     *
+     * @return execution owner, or null when none was supplied
+     */
     @Override
     public Harvester getHarvester() {
         return harvester;
     }
 
+    /**
+     * Returns the execution generation captured for this notification.
+     *
+     * @return execution generation, or -1 when no owner was available
+     */
     @Override
     public long getExecutionGeneration() {
         return executionGeneration;
