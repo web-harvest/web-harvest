@@ -131,6 +131,8 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
      * registration is rejected so the caller cannot leak an active bridge.
      *
      * @param subscription active subscription owned by this runtime
+     * @throws IllegalArgumentException if the subscription is {@code null}
+     * @throws IllegalStateException if runtime retirement has started
      */
     @Override
     public synchronized void registerSubscription(final RuntimeEventSubscription subscription) {
@@ -289,6 +291,11 @@ public final class RuntimeRegistrationCoordinator implements AutoCloseable, Runt
         return subscribers.size();
     }
 
+    /**
+     * Returns the number of runtime-port subscriptions still awaiting retirement.
+     *
+     * @return number of retained subscription handles
+     */
     public synchronized int getSubscriptionRegistrationCount() {
         return subscriptions.size();
     }
