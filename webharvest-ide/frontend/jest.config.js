@@ -42,10 +42,6 @@ export default {
         '^@panels/(.*)$': '<rootDir>/src/panels/$1',
         '^@types/(.*)$': '<rootDir>/src/types/$1',
         '^@utils/(.*)$': '<rootDir>/src/utils/$1',
-        '^@webharvest/metadata-client$':
-            '<rootDir>/../../packages/visual-shared/metadata-client/dist/index.js',
-        '^@webharvest/xml-roundtrip$':
-            '<rootDir>/../../packages/visual-shared/xml-roundtrip/dist/index.js',
     },
     collectCoverageFrom: [
         'src/**/*.ts',
