@@ -248,6 +248,10 @@ public class ExecutionManager {
             // v2.2: Set ThreadLocal for pause/resume access
             CURRENT_JOB.set(job);
             job.setExecutionThread(Thread.currentThread());
+            job.setPauseAcknowledgement(() -> {
+                sendLog(job.getId(), "WARN", "⏸ Execution paused at a safe checkpoint");
+                sendUpdate(job.getId(), "PAUSED", "Execution paused", job.getProgress(), null);
+            });
             
             LOG.info("Starting execution: {}", job.getId());
             
@@ -281,6 +285,7 @@ public class ExecutionManager {
             ScraperSessionImpl session = createSessionForContext(
                     job.getId(), "ide-client", config, context);
             job.setSession(session);
+            session.setExecutionControl(job);
             
             // Mark session as running
             session.markRunning(context);
@@ -399,6 +404,16 @@ public class ExecutionManager {
             }
             
         } catch (Exception e) {
+            if (job.isStopped()) {
+                LOG.info("Execution stopped: {}", job.getId());
+                sendLog(job.getId(), "WARN", "Execution stopped before completion");
+                if (job.getSession() != null) {
+                    job.getSession().cancel();
+                }
+                job.setStatus("STOPPED");
+                sendUpdate(job.getId(), "STOPPED", "Execution stopped", 0, null);
+                return;
+            }
             LOG.error("Execution error: {}", job.getId(), e);
             sendLog(job.getId(), "ERROR", "Execution failed: " + e.getMessage());
             sendLog(job.getId(), "ERROR", "Exception: " + e.getClass().getSimpleName());
@@ -608,8 +623,8 @@ public class ExecutionManager {
         
         LOG.info("Pausing execution: {}", executionId);
         job.pause();
-        sendLog(executionId, "WARN", "⏸ Execution paused by user");
-        sendUpdate(executionId, "PAUSED", "Execution paused", job.getProgress(), null);
+        sendLog(executionId, "WARN", "⏸ Pause requested; waiting for the next safe execution checkpoint");
+        sendUpdate(executionId, "PAUSE_REQUESTED", "Pause requested", job.getProgress(), null);
         return true;
     }
     
