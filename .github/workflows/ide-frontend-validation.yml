@@ -81,7 +81,7 @@ jobs:
 
   browser-e2e:
     name: IDE browser E2E (Playwright, Chromium)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
