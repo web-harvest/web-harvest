@@ -72,7 +72,7 @@ export class VisualSemanticModelManager {
 
     // CRITICAL: Store connection data for pending connections (so we can recalculate them later)
     // Maps connectionId -> { from, to, type, id? }
-    private pendingConnectionsData: Map<string, { from: string; to: string; type?: string; id?: string }> = new Map();
+    private pendingConnectionsData: Map<string, { from: string; to: string; type?: string; id?: string; fromPortId?: string; toPortId?: string }> = new Map();
 
     // CRITICAL: Dirty connections - connections that need recalculation
     // Set of connectionIds marked for recalculation
@@ -535,15 +535,32 @@ export class VisualSemanticModelManager {
                     from: conn.fromNodeId,
                     to: conn.toNodeId,
                     type: conn.type,
-                    id: connId
+                    id: connId,
+                    fromPortId: conn.anchors.from.connectionPointId || undefined,
+                    toPortId: conn.anchors.to.connectionPointId || undefined
                 });
             }
             return;
         }
 
-        // Prefer center anchor
-        const fromPoint = fromNode.connectionPoints.outputs.find(p => p.id.includes('-center'));
-        const toPoint = toNode.connectionPoints.inputs.find(p => p.id.includes('-center'));
+        // Manual connections retain their exact port IDs; legacy connections keep center-anchor behavior.
+        const pendingData = this.pendingConnectionsData.get(connId);
+        const fromPortId = conn.anchors.from.connectionPointId || pendingData?.fromPortId;
+        const toPortId = conn.anchors.to.connectionPointId || pendingData?.toPortId;
+        const fromPoint = fromPortId !== undefined
+            ? fromNode.connectionPoints.outputs.find(p => p.id === fromPortId && p.type === 'output')
+            : fromNode.connectionPoints.outputs.find(p => p.id.includes('-center'));
+        const toPoint = toPortId !== undefined
+            ? toNode.connectionPoints.inputs.find(p => p.id === toPortId && p.type === 'input')
+            : toNode.connectionPoints.inputs.find(p => p.id.includes('-center'));
+        if ((fromPortId !== undefined && !fromPoint) || (toPortId !== undefined && !toPoint)) {
+            console.error(`[CONN] ${connId}: explicit endpoint port is missing or has the wrong direction`, {
+                fromNodeId: fromNode.nodeId, fromPortId, toNodeId: toNode.nodeId, toPortId
+            });
+            this.pendingConnections.delete(connId);
+            this.pendingConnectionsData.delete(connId);
+            return;
+        }
         if (!fromPoint || !toPoint) {
             console.warn(`[CONN] anchor points missing for ${connId}`);
             this.pendingConnections.add(connId);
@@ -552,7 +569,9 @@ export class VisualSemanticModelManager {
                     from: conn.fromNodeId,
                     to: conn.toNodeId,
                     type: conn.type,
-                    id: connId
+                    id: connId,
+                    fromPortId: conn.anchors.from.connectionPointId || undefined,
+                    toPortId: conn.anchors.to.connectionPointId || undefined
                 });
             }
             return;
@@ -572,7 +591,9 @@ export class VisualSemanticModelManager {
                     from: conn.fromNodeId,
                     to: conn.toNodeId,
                     type: conn.type,
-                    id: connId
+                    id: connId,
+                    fromPortId: conn.anchors.from.connectionPointId || undefined,
+                    toPortId: conn.anchors.to.connectionPointId || undefined
                 });
             }
             // Schedule a retry on next RAF so we try after layout
@@ -594,7 +615,9 @@ export class VisualSemanticModelManager {
                     from: conn.fromNodeId,
                     to: conn.toNodeId,
                     type: conn.type,
-                    id: connId
+                    id: connId,
+                    fromPortId: conn.anchors.from.connectionPointId || undefined,
+                    toPortId: conn.anchors.to.connectionPointId || undefined
                 });
             }
             requestAnimationFrame(() => this._recalculateSingleConnection(connId));
@@ -1645,7 +1668,7 @@ export class VisualSemanticModelManager {
             // CRITICAL: Use selectBestConnectionPoint to ensure different connections use different points
             // For outputs, prefer opposite side to incoming connection
             // SEMANTIC MODEL: Pass all nodes and connections for spatial analysis
-            const fromPoint = this.selectBestConnectionPoint(
+            const fromPoint = this.selectConnectionPoint(
                 fromNode,
                 toNode,
                 'output',
@@ -1653,9 +1676,10 @@ export class VisualSemanticModelManager {
                 incomingSide,  // Pass incoming side to prefer opposite for output
                 nodeStates,  // All nodes in space
                 connections,  // All connections for collision detection
-                connectionId  // Pass connectionId for metadata
+                connectionId,
+                conn.fromPortId
             );
-            const toPoint = this.selectBestConnectionPoint(
+            const toPoint = this.selectConnectionPoint(
                 toNode,
                 fromNode,
                 'input',
@@ -1663,7 +1687,8 @@ export class VisualSemanticModelManager {
                 undefined,  // No incoming side for inputs
                 nodeStates,  // All nodes in space
                 connections,  // All connections for collision detection
-                connectionId  // Pass connectionId for metadata
+                connectionId,
+                conn.toPortId
             );
 
             // CRITICAL: Verify toPoint was selected and has metadata
@@ -1795,7 +1820,7 @@ export class VisualSemanticModelManager {
             // IMPORTANT: Ensure different connections use different points
             // For outputs, prefer opposite side to incoming connection
             // SEMANTIC MODEL: Pass all nodes and connections for spatial analysis
-            const fromPoint = this.selectBestConnectionPoint(
+            const fromPoint = this.selectConnectionPoint(
                 fromNode,
                 toNode,
                 'output',
@@ -1803,9 +1828,10 @@ export class VisualSemanticModelManager {
                 incomingSide,  // Pass incoming side to prefer opposite for output
                 nodeStates,  // All nodes in space
                 connections,  // All connections for collision detection
-                connectionId  // CRITICAL: Pass connectionId for metadata
+                connectionId,
+                conn.fromPortId
             );
-            const toPoint = this.selectBestConnectionPoint(
+            const toPoint = this.selectConnectionPoint(
                 toNode,
                 fromNode,
                 'input',
@@ -1813,7 +1839,8 @@ export class VisualSemanticModelManager {
                 undefined,  // No incoming side for inputs
                 nodeStates,  // All nodes in space
                 connections,  // All connections for collision detection
-                connectionId  // CRITICAL: Pass connectionId for metadata
+                connectionId,
+                conn.toPortId
             );
 
             // Mark these points as used
@@ -1855,7 +1882,7 @@ export class VisualSemanticModelManager {
             }
 
             // CRITICAL: Double-check that we're using center points - if not, this is a BUG!
-            if (!fromPoint.id.includes('-center') || !toPoint.id.includes('-center')) {
+            if ((!conn.fromPortId && !fromPoint.id.includes('-center')) || (!conn.toPortId && !toPoint.id.includes('-center'))) {
                 console.error(`[VisualSemanticModelManager] ❌❌❌ FATAL ERROR: Connection ${connectionId} is NOT using center points!`, {
                     fromPointId: fromPoint.id,
                     toPointId: toPoint.id,
@@ -1931,7 +1958,9 @@ export class VisualSemanticModelManager {
                     from: conn.from,
                     to: conn.to,
                     type: conn.type,
-                    id: connectionId
+                    id: connectionId,
+                    fromPortId: conn.fromPortId,
+                    toPortId: conn.toPortId
                 });
                 // CRITICAL: Update connectionsByNode for cache invalidation (even for pending)
                 if (!this.connectionsByNode.has(fromNode.nodeId)) {
@@ -2991,6 +3020,52 @@ export class VisualSemanticModelManager {
      * 
      * CRITICAL: For outputs, prefer opposite side to incoming connections
      */
+    /**
+     * Resolve an explicitly selected endpoint port, or delegate to automatic legacy selection.
+     * Explicit IDs are never replaced with a different point when missing or directionally invalid.
+     */
+    private selectConnectionPoint(
+        fromNode: VisualNodeState,
+        toNode: VisualNodeState,
+        type: 'input' | 'output',
+        usedPointIds: Set<string> = new Set(),
+        incomingSide?: Side,
+        allNodeStates?: VisualNodeState[],
+        allConnections?: Array<{ from: string; to: string }>,
+        connectionId?: string,
+        requestedPortId?: string
+    ): ConnectionPoint | null {
+        if (requestedPortId === undefined) {
+            return this.selectBestConnectionPoint(
+                fromNode, toNode, type, usedPointIds, incomingSide, allNodeStates, allConnections, connectionId
+            );
+        }
+
+        const nodeId = type === 'output' ? fromNode.nodeId : toNode.nodeId;
+        const cachedPoints = this.connectionPointsCache.get(nodeId);
+        const availablePoints = cachedPoints && cachedPoints.length > 0
+            ? cachedPoints.filter(point => point.type === type)
+            : (type === 'output' ? fromNode.connectionPoints.outputs : toNode.connectionPoints.inputs);
+        const selectedPoint = availablePoints.find(point => point.id === requestedPortId && point.type === type);
+
+        if (!selectedPoint) {
+            console.error(`[VisualSemanticModelManager] Explicit ${type} port "${requestedPortId}" is missing or has the wrong direction on node ${nodeId}; refusing automatic fallback for connection ${connectionId || 'unknown'}`);
+            return null;
+        }
+
+        this.updateConnectionPointSemanticSelection(
+            selectedPoint,
+            fromNode.nodeId,
+            toNode.nodeId,
+            type,
+            'manual-explicit-port',
+            allNodeStates,
+            allConnections,
+            connectionId
+        );
+        return selectedPoint;
+    }
+
     private selectBestConnectionPoint(
         fromNode: VisualNodeState,
         toNode: VisualNodeState,
