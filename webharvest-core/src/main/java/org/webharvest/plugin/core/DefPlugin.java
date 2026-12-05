@@ -58,6 +58,7 @@ import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
+import org.webharvest.utils.CommonUtil;
 import org.webharvest.runtime.templaters.BaseTemplater;
 // REMOVED in v2.2.x
 import org.webharvest.definition.XmlNode;
@@ -72,6 +73,9 @@ import org.slf4j.LoggerFactory;
  * It writes with {@link DynamicScopeContext#setLocalVar(String, Variable)}. A definition in a nested
  * scope may shadow a parent binding, but it does not update that parent binding. Values are available
  * to subsequent processors in the same scope through variable references ({@code ${varname}}).
+ * Historical {@code &lt;var-def name="..."&gt;} uses the same definition operation and supports
+ * the legacy {@code overwrite} flag. The {@code default} attribute supplies a fallback for empty
+ * values and unresolved simple variable references.
  * </p>
  *
  * <h2>Variable Value Sources</h2>
@@ -560,70 +564,60 @@ public class DefPlugin extends AbstractPlugin {
         @Override
         public PluginConfigurationSchema.AttributeDefinition[] getAttributeDefinitions() {
             return new PluginConfigurationSchema.AttributeDefinition[] {
-                new PluginConfigurationSchema.AttributeDefinition() {
-                    /**
-                     * Returns the XML attribute name.
-                     *
-                     * @return XML attribute name
-                     */
-                    @Override
-                    public String getName() { return "var"; }
-                    /**
-                     * Returns a description of this XML attribute's purpose.
-                     *
-                     * @return human-readable attribute description
-                     */
-                    @Override
-                    public String getDescription() { return "Variable name to define"; }
-                    /**
-                     * Returns the attribute value type.
-                     *
-                     * @return attribute type
-                     */
-                    @Override
-                    public PluginConfigurationSchema.AttributeType getType() { return PluginConfigurationSchema.AttributeType.STRING; }
-                    /**
-                     * Reports whether the attribute must be present on the element.
-                     *
-                     * @return {@code true} when required
-                     */
-                    @Override
-                    public boolean isRequired() { return true; }
-                    /**
-                     * Returns the maximum numeric constraint, if applicable.
-                     *
-                     * @return max value or {@code null} when not constrained
-                     */
-                    @Override
-                    public Number getMaxValue() { return null; }
-                    /**
-                     * Returns the minimum numeric constraint, if applicable.
-                     *
-                     * @return min value or {@code null} when not constrained
-                     */
-                    @Override
-                    public Number getMinValue() { return null; }
-                    /**
-                     * Returns enumerated allowed values when the attribute is restricted.
-                     *
-                     * @return allowed values or {@code null} when unrestricted
-                     */
-                    @Override
-                    public String[] getAllowedValues() { return null; }
-                    /**
-                     * Returns the default attribute value when omitted.
-                     *
-                     * @return default value or {@code null} when none
-                     */
-                    @Override
-                    public String getDefaultValue() { return null; }
-                    /**
-                     * Returns a validation pattern for string attributes, if any.
-                     *
-                     * @return pattern or {@code null} when not used
-                     */
-                    @Override
-                    public String getPattern() { return null; }
+                createAttributeDefinition("var", "Variable name using the current XML spelling"),
+                createAttributeDefinition("name", "Historical WebHarvest 1.0 variable name"),
+                createAttributeDefinition("value", "Optional variable value expression"),
+                createAttributeDefinition("default", "Fallback expression for an empty value"),
+                createAttributeDefinition("overwrite", "Historical var-def overwrite flag")
+            };
+        }
+
+        private PluginConfigurationSchema.AttributeDefinition createAttributeDefinition(
+                final String attributeName, final String description) {
+            return new PluginConfigurationSchema.AttributeDefinition() {
+                @Override
+                public String getName() {
+                    return attributeName;
+                }
+
+                @Override
+                public String getDescription() {
+                    return description;
+                }
+
+                @Override
+                public PluginConfigurationSchema.AttributeType getType() {
+                    return PluginConfigurationSchema.AttributeType.STRING;
+                }
+
+                @Override
+                public boolean isRequired() {
+                    return false;
+                }
+
+                @Override
+                public Number getMaxValue() {
+                    return null;
+                }
+
+                @Override
+                public Number getMinValue() {
+                    return null;
+                }
+
+                @Override
+                public String[] getAllowedValues() {
+                    return null;
+                }
+
+                @Override
+                public String getDefaultValue() {
+                    return null;
+                }
+
+                @Override
+                public String getPattern() {
+                    return null;
                 }
             };
         }
@@ -692,7 +686,7 @@ public class DefPlugin extends AbstractPlugin {
          */
         @Override
         public String[] getOptionalAttributes() {
-            return new String[]{"value"};
+            return new String[]{"var", "name", "value", "default", "overwrite"};
         }
 
         /**
@@ -702,7 +696,7 @@ public class DefPlugin extends AbstractPlugin {
          */
         @Override
         public String[] getRequiredAttributes() {
-            return new String[]{"var"};
+            return new String[0];
         }
         
         /**
@@ -760,7 +754,7 @@ public class DefPlugin extends AbstractPlugin {
         PluginConfiguration config = getConfiguration();
         LOGGER.info("DefPlugin.doExecute: config: {}", config);
 
-        String varName = config.getProperty("var", "");
+        String varName = resolveVariableName(config);
         LOGGER.info("DefPlugin.doExecute: varName = '{}'", varName);
 
         if (varName.isEmpty()) {
@@ -771,15 +765,23 @@ public class DefPlugin extends AbstractPlugin {
         try {
             // Get value from "value" attribute or execute child elements
             String valueAttr = config.getProperty("value", "");
+            String defaultAttr = config.getProperty("default", "");
             Variable value;
             
             if (!valueAttr.isEmpty()) {
                 // Use value from attribute WITH template interpolation (v2.2.x FIX)
                 LOGGER.debug("DefPlugin.doExecute: Processing value attribute with template interpolation");
                 // Check if BaseTemplater is available (it might be null in unit tests)
-                if (BaseTemplater.scriptEngineFactory != null) {
-                    Variable interpolated = BaseTemplater.evaluateToVariable(valueAttr, 
-                                                                             context.getScriptingLanguage(), 
+                if (isSimpleVariableExpression(valueAttr)) {
+                    Variable referenced = context.getVar(extractVariableName(valueAttr));
+                    if (referenced == null && !hasDefault(defaultAttr)) {
+                        throw new RuntimeException("Variable '" + extractVariableName(valueAttr)
+                            + "' is not defined");
+                    }
+                    value = referenced == null ? EmptyVariable.INSTANCE : referenced;
+                } else if (BaseTemplater.scriptEngineFactory != null) {
+                    Variable interpolated = BaseTemplater.evaluateToVariable(valueAttr,
+                                                                             context.getScriptingLanguage(),
                                                                              context);
                     value = interpolated;
                     LOGGER.debug("DefPlugin.doExecute: Interpolated value attribute: {}", value);
@@ -794,11 +796,40 @@ public class DefPlugin extends AbstractPlugin {
             }
             LOGGER.info("DefPlugin.doExecute: Body content result: {}", value);
             
-            // If no result from child processors, try XML node (text content)
+            // If no result from child processors, try XML node (text content).
             if (value == null || value instanceof EmptyVariable) {
                 LOGGER.info("DefPlugin.doExecute: No child processors result, trying XML node");
                 value = getBodyContentFromXmlNode(context);
                 LOGGER.info("DefPlugin.doExecute: XML node result: {}", value);
+            }
+
+            // The historical default attribute is applied only after value and body resolution.
+            if (isEmpty(value) && !hasBodyContent(config) && valueAttr.isEmpty()
+                    && hasDefault(defaultAttr)) {
+                Variable existing = context.getVar(varName);
+                if (!isEmpty(existing)) {
+                    value = existing;
+                }
+            }
+            if (isEmpty(value) && hasDefault(defaultAttr)) {
+                value = evaluateFallbackExpression(defaultAttr, context);
+            }
+            if (value == null) {
+                value = EmptyVariable.INSTANCE;
+            }
+
+            // Historical var-def defaults to overwrite=true; false preserves the current binding.
+            String overwriteAttr = config.getProperty("overwrite");
+            if (overwriteAttr != null) {
+                String evaluatedOverwrite = BaseTemplater.scriptEngineFactory == null
+                    ? overwriteAttr
+                    : BaseTemplater.evaluateToString(overwriteAttr, null, context);
+                if (!CommonUtil.isBooleanTrue(evaluatedOverwrite)) {
+                    Variable existing = context.getVar(varName);
+                    if (existing != null) {
+                        return existing;
+                    }
+                }
             }
 
             // Set the variable in the context
@@ -826,10 +857,64 @@ public class DefPlugin extends AbstractPlugin {
             throw new PluginValidationException("Configuration cannot be null");
         }
         
-        String varName = configuration.getProperty("var", "");
+        String varName = resolveVariableName(configuration);
         if (varName.isEmpty()) {
-            throw new PluginValidationException("Variable name 'var' is required");
+            throw new PluginValidationException("Variable name is required: provide 'var' or historical 'name'");
         }
+    }
+
+    /**
+     * Resolves the current {@code var} spelling and the historical 1.0 {@code name} spelling.
+     *
+     * @param configuration plugin configuration
+     * @return the configured variable name
+     * @throws IllegalArgumentException when both spellings conflict
+     */
+    private String resolveVariableName(PluginConfiguration configuration) {
+        String varName = configuration.getProperty("var", "");
+        String legacyName = configuration.getProperty("name", "");
+        varName = varName == null ? "" : varName;
+        legacyName = legacyName == null ? "" : legacyName;
+        if (!varName.isEmpty() && !legacyName.isEmpty() && !varName.equals(legacyName)) {
+            throw new IllegalArgumentException(
+                "Conflicting 'var' and historical 'name' attributes on variable definition");
+        }
+        return varName.isEmpty() ? legacyName : varName;
+    }
+
+    private boolean hasDefault(String defaultValue) {
+        return defaultValue != null && !defaultValue.trim().isEmpty();
+    }
+
+    private boolean isEmpty(Variable value) {
+        return value == null || value.isEmpty();
+    }
+
+    private boolean hasBodyContent(PluginConfiguration configuration) {
+        String text = configuration.getProperty("_textContent", "");
+        return (text != null && !text.trim().isEmpty())
+            || (configuration.getChildren() != null && !configuration.getChildren().isEmpty());
+    }
+
+    private boolean isSimpleVariableExpression(String expression) {
+        if (expression == null || !expression.startsWith("${") || !expression.endsWith("}")) {
+            return false;
+        }
+        String name = extractVariableName(expression);
+        return !name.isEmpty() && name.matches("\\w+");
+    }
+
+    private String extractVariableName(String expression) {
+        return expression.substring(2, expression.length() - 1).trim();
+    }
+
+    private Variable evaluateFallbackExpression(String expression, DynamicScopeContext context) {
+        if (BaseTemplater.scriptEngineFactory != null) {
+            Variable evaluated = BaseTemplater.evaluateToVariable(
+                expression, context.getScriptingLanguage(), context);
+            return evaluated == null ? EmptyVariable.INSTANCE : evaluated;
+        }
+        return new NodeVariable(expression);
     }
 
     /**

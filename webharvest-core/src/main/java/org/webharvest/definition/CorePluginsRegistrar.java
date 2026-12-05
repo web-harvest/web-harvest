@@ -44,6 +44,7 @@ import org.webharvest.plugin.core.TextPlugin;
 import org.webharvest.plugin.core.TokenizePlugin;
 import org.webharvest.plugin.core.TryPlugin;
 import org.webharvest.plugin.core.ValueOfPlugin;
+import org.webharvest.plugin.core.VarPlugin;
 import org.webharvest.plugin.core.WhilePlugin;
 import org.webharvest.plugin.core.XMLPlugin;
 import org.webharvest.plugin.core.XQExpressionPlugin;
@@ -58,7 +59,7 @@ import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
  * Manually registers core plugins as one immutable dispatch generation.
  *
  * <p>v2.2.x ULTRA-LEAN architecture: replaces CorePluginsPostProcessor. Bootstrap
- * builds the complete 46-entry mapping set, then publishes it atomically so
+ * builds the complete 49-entry mapping set, then publishes it atomically so
  * concurrent readers never observe a partially registered core set.</p>
  *
  * @author Robert Bala
@@ -73,7 +74,7 @@ public class CorePluginsRegistrar {
     }
 
     /**
-     * Builds the approved 46-entry core XML dispatch mapping set without publishing it.
+     * Builds the approved 49-entry core XML dispatch mapping set without publishing it.
      *
      * <p>Callers that own a runtime instance should finish the builder with
      * {@link ImmutablePluginDispatchGeneration.Builder#buildForRuntime(String)} so the
@@ -93,6 +94,10 @@ public class CorePluginsRegistrar {
             .put("then", BodyProcessorPlugin.class)
             .put("constant", ConstantPlugin.class)
             .put("def", DefPlugin.class)
+            // Historical XML variable spellings retain their distinct operations.
+            .put("var-def", DefPlugin.class)
+            .put("var", VarPlugin.class)
+            .put("set", SetVarPlugin.class)
             .put("else", ElsePlugin.class)
             .put("empty", EmptyPlugin.class)
             .put("exit", ExitPlugin.class)
@@ -149,7 +154,7 @@ public class CorePluginsRegistrar {
 
         CorePluginRegistry.getInstance().publish(generation);
 
-        LOG.info("Registered 46 core plugins (including historical body wrappers and legacy "
+        LOG.info("Registered 49 core plugins (including historical variable aliases, body wrappers, and legacy "
                 + "set-var compatibility alias) as generation {}", generation.getGenerationId());
         initialized = true;
     }

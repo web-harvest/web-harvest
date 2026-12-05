@@ -129,6 +129,177 @@ public class RuntimePluginFactoryTest {
         return configuration;
     }
     @Test
+    public void executesHistoricalVariableElementSpellingsWithTheirDistinctSemantics() {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("variable-compatibility-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(factory);
+
+        DefaultPluginConfiguration definition = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        definition.setProperty("name", "legacy");
+        definition.setProperty("_textContent", "defined-value");
+
+        DefaultPluginConfiguration reference = new DefaultPluginConfiguration(
+            "var", "http://org.webharvest/schema/2.1/core", "var");
+        reference.setProperty("var", "legacy");
+
+        DefaultPluginConfiguration legacyReference = new DefaultPluginConfiguration(
+            "var", "http://web-harvest.sourceforge.net/schema/1.0/config", "var");
+        legacyReference.setProperty("name", "legacy");
+
+        DefaultPluginConfiguration assignment = new DefaultPluginConfiguration(
+            "set", "http://web-harvest/schema/2.0/core", "set");
+        assignment.setProperty("var", "legacy");
+        assignment.setProperty("value", "updated-value");
+
+        try {
+            Plugin definePlugin = factory.create("var-def", definition);
+            Plugin referencePlugin = factory.create("var", reference);
+            Plugin legacyReferencePlugin = factory.create("var", legacyReference);
+            Plugin setPlugin = factory.create("set", assignment);
+
+            assertTrue(definePlugin instanceof org.webharvest.plugin.core.DefPlugin);
+            assertTrue(referencePlugin instanceof org.webharvest.plugin.core.VarPlugin);
+            assertTrue(legacyReferencePlugin instanceof org.webharvest.plugin.core.VarPlugin);
+            assertTrue(setPlugin instanceof SetVarPlugin);
+
+            assertEquals(definePlugin.execute(context).toString(), "defined-value");
+            assertEquals(referencePlugin.execute(context).toString(), "defined-value");
+            assertEquals(legacyReferencePlugin.execute(context).toString(), "defined-value");
+            assertEquals(setPlugin.execute(context).toString(), "updated-value");
+            assertEquals(context.getVar("legacy").toString(), "updated-value");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Historical variable XML execution was interrupted", interrupted);
+        }
+    }
+
+    @Test
+    public void preservesHistoricalVariableDefaultAndOverwriteSemantics() {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("variable-default-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(factory);
+        context.setLocalVar("kept", new org.webharvest.runtime.variables.NodeVariable("original"));
+
+        DefaultPluginConfiguration definition = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        definition.setProperty("name", "kept");
+        definition.setProperty("_textContent", "replacement");
+        definition.setProperty("overwrite", "false");
+
+        DefaultPluginConfiguration defaultSugar = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        defaultSugar.setProperty("var", "kept");
+        defaultSugar.setProperty("default", "unused-fallback");
+
+        context.setLocalVar("empty", org.webharvest.runtime.variables.EmptyVariable.INSTANCE);
+        DefaultPluginConfiguration emptyReferenceDefault = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        emptyReferenceDefault.setProperty("var", "emptyReference");
+        emptyReferenceDefault.setProperty("value", "${empty}");
+        emptyReferenceDefault.setProperty("default", "fallback");
+
+        DefaultPluginConfiguration defaultedDefinition = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        defaultedDefinition.setProperty("var", "definedWithDefault");
+        defaultedDefinition.setProperty("value", "${missing}");
+        defaultedDefinition.setProperty("default", "fallback");
+
+        DefaultPluginConfiguration defaultedAssignment = new DefaultPluginConfiguration(
+            "set", "http://web-harvest.sourceforge.net/schema/2.0/core", "set");
+        defaultedAssignment.setProperty("var", "kept");
+        defaultedAssignment.setProperty("value", "${missing}");
+        defaultedAssignment.setProperty("default", "fallback");
+
+        DefaultPluginConfiguration bodyAssignment = new DefaultPluginConfiguration(
+            "set", "http://web-harvest.sourceforge.net/schema/2.0/core", "set");
+        bodyAssignment.setProperty("var", "bodyTarget");
+        bodyAssignment.setChildren(Collections.singletonList(textConfiguration("body-value")));
+
+        try {
+            assertEquals(factory.create("var-def", definition).execute(context).toString(), "original");
+            assertEquals(context.getVar("kept").toString(), "original");
+            assertEquals(factory.create("def", defaultSugar).execute(context).toString(), "original");
+            assertEquals(factory.create("def", emptyReferenceDefault).execute(context).toString(), "fallback");
+            assertEquals(context.getVar("emptyReference").toString(), "fallback");
+            assertEquals(factory.create("def", defaultedDefinition).execute(context).toString(), "fallback");
+            assertEquals(context.getVar("definedWithDefault").toString(), "fallback");
+            assertEquals(factory.create("set", defaultedAssignment).execute(context).toString(), "fallback");
+            assertEquals(context.getVar("kept").toString(), "fallback");
+            assertEquals(factory.create("set", bodyAssignment).execute(context).toString(), "body-value");
+            assertEquals(context.getVar("bodyTarget").toString(), "body-value");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Historical variable default/overwrite execution was interrupted", interrupted);
+        }
+    }
+
+    @Test
+    public void coversHistoricalDefinitionOverwriteAndValidationBranches() throws Exception {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("variable-overwrite-branches");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(factory);
+        context.setLocalVar("overwriteTarget", new org.webharvest.runtime.variables.NodeVariable("before"));
+
+        DefaultPluginConfiguration overwriteTrue = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        overwriteTrue.setProperty("var", "overwriteTarget");
+        overwriteTrue.setProperty("value", "after");
+        overwriteTrue.setProperty("overwrite", "true");
+
+        DefaultPluginConfiguration overwriteFalseWithoutExisting = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        overwriteFalseWithoutExisting.setProperty("name", "createdWithoutExisting");
+        overwriteFalseWithoutExisting.setProperty("_textContent", "created");
+        overwriteFalseWithoutExisting.setProperty("overwrite", "false");
+
+        DefaultPluginConfiguration conflictingNames = new DefaultPluginConfiguration(
+            "var-def", "http://web-harvest.sourceforge.net/schema/1.0/config", "var-def");
+        conflictingNames.setProperty("name", "legacyName");
+        conflictingNames.setProperty("var", "currentName");
+
+        DefaultPluginConfiguration missingReference = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        missingReference.setProperty("var", "missingReference");
+        missingReference.setProperty("value", "${notDefined}");
+
+        DefaultPluginConfiguration literalValue = new DefaultPluginConfiguration(
+            "def", "http://org.webharvest/schema/2.1/core", "def");
+        literalValue.setProperty("var", "literalValue");
+        literalValue.setProperty("value", "literal");
+
+        assertEquals(factory.create("def", overwriteTrue).execute(context).toString(), "after");
+        assertEquals(context.getVar("overwriteTarget").toString(), "after");
+        assertEquals(factory.create("var-def", overwriteFalseWithoutExisting).execute(context).toString(), "created");
+        assertEquals(context.getVar("createdWithoutExisting").toString(), "created");
+
+        try {
+            factory.create("var-def", conflictingNames).execute(context);
+            fail("Conflicting historical and current variable attributes must be rejected");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage() != null);
+        }
+
+        try {
+            factory.create("def", missingReference).execute(context);
+            fail("A missing direct variable reference without a default must fail");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage() != null);
+        }
+
+        assertEquals(factory.create("def", literalValue).execute(context).toString(), "literal");
+    }
+
+    @Test
     public void rejectsUnmappedElementNamesDeterministically() {
         ImmutablePluginDispatchGeneration generation =
             ImmutablePluginDispatchGeneration.builder()

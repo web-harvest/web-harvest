@@ -249,4 +249,32 @@ public class StreamingXmlParserTest {
         assertEquals(guarded.getChildren().get(0).getChildren().get(0).getElementName(), "text");
         assertEquals(guarded.getChildren().get(1).getElementName(), "catch");
     }
+    /**
+     * Preserves historical and current variable element spellings and their attributes.
+     */
+    @Test(groups = {"unit", "v3", "parser", "xml-compatibility"})
+    public void testParseHistoricalVariableElementSpellings() throws Exception {
+        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">"
+            + "<var-def name=\"legacy\"/>"
+            + "<var name=\"legacy\"/>"
+            + "<var-def xmlns=\"http://org.webharvest/schema/2.1/core\" var=\"modern\"/>"
+            + "<var xmlns=\"http://org.webharvest/schema/2.1/core\" var=\"modern\"/>"
+            + "<set xmlns=\"http://web-harvest.sourceforge.net/schema/2.0/core\" var=\"modern\"/>"
+            + "</config>";
+
+        PluginConfigurationTree tree = parser.parseToTree(new BufferConfigSource(xml));
+
+        assertEquals(tree.getChildCount(), 5);
+        assertEquals(tree.getChildren().get(0).getPluginElementName(), "var-def");
+        assertEquals(tree.getChildren().get(0).getConfiguration().getProperty("name"), "legacy");
+        assertEquals(tree.getChildren().get(1).getPluginElementName(), "var");
+        assertEquals(tree.getChildren().get(1).getConfiguration().getProperty("name"), "legacy");
+        assertEquals(tree.getChildren().get(2).getPluginElementName(), "var-def");
+        assertEquals(tree.getChildren().get(2).getConfiguration().getProperty("var"), "modern");
+        assertEquals(tree.getChildren().get(3).getPluginElementName(), "var");
+        assertEquals(tree.getChildren().get(3).getConfiguration().getProperty("var"), "modern");
+        assertEquals(tree.getChildren().get(4).getPluginElementName(), "set");
+        assertEquals(tree.getChildren().get(4).getConfiguration().getProperty("var"), "modern");
+    }
+
 }
