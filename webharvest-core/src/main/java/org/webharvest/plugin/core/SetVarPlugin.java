@@ -214,10 +214,10 @@ public class SetVarPlugin extends AbstractPlugin {
         }
 
         try {
-            Variable value;
-            
+            Variable value = EmptyVariable.INSTANCE;
+
             if (valueAttr != null && !valueAttr.isEmpty()) {
-                // Preserve the historical default fallback for a missing simple variable reference.
+                // Preserve the historical default fallback for a direct variable reference.
                 if (isSimpleVariableExpression(valueAttr)) {
                     Variable referenced = context.getVar(extractVariableName(valueAttr));
                     if (referenced == null && !hasDefault(defaultAttr)) {
@@ -225,51 +225,22 @@ public class SetVarPlugin extends AbstractPlugin {
                             + "' is not defined");
                     }
                     value = referenced == null ? EmptyVariable.INSTANCE : referenced;
-                // Use value attribute and process it as template (v2.2.x FIX)
                 } else if (BaseTemplater.scriptEngineFactory != null) {
                     value = BaseTemplater.evaluateToVariable(valueAttr, context.getScriptingLanguage(), context);
-                    if (value == null) {
-                        value = EmptyVariable.INSTANCE;
-                    }
                 } else {
-                    // Fallback for unit tests without BaseTemplater
+                    // Fallback for unit tests without BaseTemplater.
                     value = new NodeVariable(valueAttr);
                 }
-            } else {
-                // Get the body content and process it as template
-                LOGGER.debug("SetVarPlugin.doExecute: Getting body content from XML node");
-                Variable bodyContent = getBodyContentFromXmlNode();
-                LOGGER.debug("SetVarPlugin.doExecute: Body content=" + bodyContent);
-                if (bodyContent != null && !(bodyContent instanceof EmptyVariable)) {
-                    // Process body content as template
-                    String bodyText = bodyContent.toString();
-                    LOGGER.debug("SetVarPlugin.doExecute: Body text='" + bodyText + "'");
-                    LOGGER.debug("SetVarPlugin.doExecute: bodyContent class=" + bodyContent.getClass().getName());
-                    
-                    // For arithmetic expressions, we need to handle them specially
-                    if (bodyText.contains("+") || bodyText.contains("-") || bodyText.contains("*") || bodyText.contains("/")) {
-                        LOGGER.debug("SetVarPlugin.doExecute: Calling evaluateArithmeticExpression");
-                        value = evaluateArithmeticExpression(bodyText, context);
-                    } else {
-                        LOGGER.debug("SetVarPlugin.doExecute: Calling BaseTemplater.evaluateToVariable");
-                        // v2.2.x FIX: Use context.getScriptingLanguage() and null-safety
-                        if (BaseTemplater.scriptEngineFactory != null) {
-                            value = BaseTemplater.evaluateToVariable(bodyText, context.getScriptingLanguage(), context);
-                        } else {
-                            // Fallback for unit tests
-                            value = new NodeVariable(bodyText);
-                        }
-                    }
-                    LOGGER.debug("SetVarPlugin.doExecute: Evaluated value=" + value);
-                    if (value == null) {
-                        value = EmptyVariable.INSTANCE;
-                    }
-                } else {
-                    LOGGER.debug("SetVarPlugin.doExecute: No body content, using EmptyVariable");
-                    value = EmptyVariable.INSTANCE;
-                }
             }
-            
+
+            // Historical set resolves body content when the value expression is empty.
+            if (isEmpty(value)) {
+                value = evaluateBodyValue(context);
+            }
+            if (value == null) {
+                value = EmptyVariable.INSTANCE;
+            }
+
             // The legacy default attribute preserves an existing value for the
             // no-value/no-body shorthand, otherwise it supplies an empty result.
             if (isEmpty(value) && (valueAttr == null || valueAttr.isEmpty())
@@ -303,6 +274,8 @@ public class SetVarPlugin extends AbstractPlugin {
             LOGGER.debug("Set variable '{}' with value: {}", varName, value);
             return value;
             
+        } catch (InterruptedException interrupted) {
+            throw interrupted;
         } catch (Exception e) {
             LOGGER.error("Error setting variable '{}': {}", varName, e.getMessage());
             throw new RuntimeException("Error setting variable '" + varName + "': " + e.getMessage(), e);
@@ -359,6 +332,28 @@ public class SetVarPlugin extends AbstractPlugin {
         return hasVarName ? varName : legacyName;
     }
     
+    private Variable evaluateBodyValue(DynamicScopeContext context) throws InterruptedException {
+        Variable bodyContent = executeBody(context);
+        if (isEmpty(bodyContent)) {
+            bodyContent = getBodyContentFromXmlNode();
+        }
+        if (isEmpty(bodyContent)) {
+            return EmptyVariable.INSTANCE;
+        }
+
+        String bodyText = bodyContent.toString();
+        if (bodyText.contains("+") || bodyText.contains("-")
+                || bodyText.contains("*") || bodyText.contains("/")) {
+            return evaluateArithmeticExpression(bodyText, context);
+        }
+        if (BaseTemplater.scriptEngineFactory != null) {
+            Variable evaluated = BaseTemplater.evaluateToVariable(
+                bodyText, context.getScriptingLanguage(), context);
+            return evaluated == null ? EmptyVariable.INSTANCE : evaluated;
+        }
+        return new NodeVariable(bodyText);
+    }
+
     private boolean hasDefault(String defaultValue) {
         return defaultValue != null && !defaultValue.trim().isEmpty();
     }
