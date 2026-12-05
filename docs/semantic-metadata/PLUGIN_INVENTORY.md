@@ -18,7 +18,7 @@ The scanner discovers concrete `@CorePlugin` classes in the Core, FTP, Mail, Dat
 - It does not maintain a curated per-plugin role/category table.
 - It does not claim that a static `plugin-semantics.json` file drives descriptor construction.
 - It does not establish a stable third-party Plugin SPI.
-- It does not resolve the difference between API `version`, `schemaVersion` and Maven project version; see [Issue #296](https://github.com/web-harvest/web-harvest/issues/296).
+- Product and metadata-schema version fields are defined separately in [README.md](./README.md). This inventory page does not maintain or override either version.
 
 For semantic role definitions and Stage 1 consumer guarantees, use [STAGE1_CONTRACT.md](./STAGE1_CONTRACT.md).
 
