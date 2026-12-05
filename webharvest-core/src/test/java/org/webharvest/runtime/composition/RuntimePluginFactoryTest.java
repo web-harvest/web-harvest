@@ -162,6 +162,24 @@ public class RuntimePluginFactoryTest {
     }
 
     @Test
+    public void historicalVarAliasFailsForUndefinedVariables() throws Exception {
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("strict-var-read-test");
+        RuntimePluginFactory factory =
+            new RuntimePluginFactory(generation, new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        DefaultPluginConfiguration read = new DefaultPluginConfiguration(
+            "var", "http://web-harvest.sourceforge.net/schema/1.0/config", "var");
+        read.setProperty("var", "missing");
+
+        try {
+            factory.create("var", read).execute(context);
+            fail("Expected strict legacy var read to fail for an undefined variable");
+        } catch (RuntimeException expected) {
+            assertTrue(expected.getMessage().contains("missing"));
+        }
+    }
+    @Test
     public void rejectsUnmappedElementNamesDeterministically() {
         ImmutablePluginDispatchGeneration generation =
             ImmutablePluginDispatchGeneration.builder()
