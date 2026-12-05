@@ -86,6 +86,7 @@ jobs:
           cp "$baseline_script" scripts/sweep_examples.ts
           echo "Running structural diagnostic sweep from the PR head."
           npm run sweep:examples
+  java17-reactor:
     name: Full reactor tests + static analysis (Temurin 17)
     runs-on: ubuntu-latest
     timeout-minutes: 90
