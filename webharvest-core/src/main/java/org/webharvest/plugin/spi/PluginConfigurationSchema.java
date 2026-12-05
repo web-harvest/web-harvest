@@ -109,6 +109,10 @@ public record PluginConfigurationSchema(String schemaVersion, List<Property> pro
                 throw new IllegalArgumentException(
                         "defaultValue requires INITIALIZATION_VALUE to be an allowed source");
             }
+            if (defaultValue != null && allowedSources.contains(ValueSource.SECRET_REFERENCE)) {
+                throw new IllegalArgumentException(
+                        "secret-reference properties must not declare a default value");
+            }
         }
 
         /**
