@@ -80,7 +80,7 @@ import com.google.inject.Injector;
 
 /**
  * Proves Sprint 2 runtime-aware root/nested execution uses one factory and
- * pinned generation without global registry or InjectorHelper fallback.
+ * pinned generation without global registry or process-global injector fallback.
  */
 public class RuntimeExecutionIntegrationTest {
 
