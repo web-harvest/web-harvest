@@ -1,0 +1,88 @@
+# WebHarvest project profile — schema v1
+schema_version: 1
+
+project:
+  id: web-harvest
+  name: WebHarvest
+  description: Data acquisition and integration platform; plugin-based sources and targets.
+  anchor_repository: https://github.com/web-harvest/web-harvest
+
+repositories:
+  - id: web-harvest
+    url: https://github.com/web-harvest/web-harvest
+    role: primary
+    default_branch: main
+
+instructions:
+  root: AGENTS.md
+  workflow: docs/AGENT_WORKFLOW.md
+  roles: docs/AGENT_ROLES.md
+  session_guide: docs/AGENT_SESSION_START.md
+  coordinator_memory: docs/AGENT_COORDINATOR_MEMORY.md
+  generic_protocol: docs/AGENT_MULTI_PROJECT_PROTOCOL.md
+  profile_schema: docs/AGENT_PROJECT_PROFILE_SCHEMA.md
+  skill: .agents/skills/webharvest-agent/SKILL.md
+  additional:
+    - .github/copilot-instructions.md
+    - .cursor/commands/start-or-resume.md
+
+decisions:
+  sources:
+    - https://github.com/web-harvest/web-harvest/issues/1
+
+work_tracking:
+  provider: github-issues-pulls
+  repositories:
+    - web-harvest
+
+coordination:
+  provider: github-issue-comment-ledger
+  ledger:
+    repository: web-harvest
+    issue: 680
+  lease_hours: 4
+  heartbeat_minutes: 60
+  event_prefixes:
+    - COORDINATOR CLAIM
+    - COORDINATOR HEARTBEAT
+    - COORDINATOR CHECKPOINT
+    - COORDINATOR HANDOFF
+    - COORDINATOR CLAIM WITHDRAWN
+
+work_selection:
+  priority_policy: docs/AGENT_WORKFLOW.md
+  readiness_policy: docs/AGENT_WORKFLOW.md
+  auto_select_worker_task: true
+  max_parallel_workers: 3
+  selection_order:
+    - existing merge-ready and close-ready work
+    - Core kernel and IoC-neutral runtime
+    - versioned Plugin SPI and authoritative registry
+    - semantic and activation/lifecycle contracts
+    - independent conformance and tests
+    - bounded release/security blockers
+  do_not_create_issues_for_idle_sessions: true
+
+verification:
+  policy: docs/AGENT_WORKFLOW.md
+  exact_revision_required: true
+  preserve_all_configured_gates: true
+  non_substitutable_gates:
+    - Core unit/integration tests and JaCoCo policy
+    - FTP unit/integration tests and JaCoCo 80% instruction/branch gate
+    - Database/H2 integration tests when affected
+    - Java 17 full reactor and static analysis
+    - IDE frontend tests/type checks/build when affected
+    - Groovy 5.1.3 production and JSR-223 compatibility when affected
+    - SBOM and OSV security scans
+    - GitHub Actions dependency lockfile verification
+    - XML configuration compatibility
+
+safety:
+  release_authorization: maintainer
+  production_deployment_authorization: maintainer
+  destructive_repository_actions: maintainer
+  credential_changes: maintainer
+  branch_protection_changes: maintainer
+  cross_project_sessions: disabled
+

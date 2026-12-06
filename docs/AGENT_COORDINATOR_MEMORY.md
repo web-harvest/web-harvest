@@ -1,10 +1,9 @@
-# WebHarvest Coordinator Memory, Checkpoints and Recovery
+# WebHarvest Coordinator Memory Adapter
 
-**Status:** Canonical operating protocol  
-**Control-plane ledger:** [Issue #680](https://github.com/web-harvest/web-harvest/issues/680)  
-**Related implementation task:** [Issue #678](https://github.com/web-harvest/web-harvest/issues/678)  
-**Applies to:** Every Coordinator session; Worker requirements are identified separately  
-**Platform requirement:** Works with ordinary manually started ChatGPT Free conversations. No paid ChatGPT feature, Codex, Project memory, background agent or automatic chat-spawning capability is required.
+**Generic protocol:** [Multi-Project Agent Coordination Protocol](AGENT_MULTI_PROJECT_PROTOCOL.md)  
+**Project profile:** [`.agent/project.yml`](../.agent/project.yml)  
+**WebHarvest coordination ledger:** [Issue #680](https://github.com/web-harvest/web-harvest/issues/680)  
+**This file:** WebHarvest-specific ledger adapter and recovery details. It is not the reusable protocol for other projects.
 
 ## 1. Purpose
 
@@ -66,7 +65,7 @@ Run this sequence at every new Coordinator chat and every resume. Every role use
 
 The common bootstrap prompt selects the branch below from explicit maintainer intent and task evidence. Never infer Coordinator mode merely because a chat has no card.
 
-Read the current versions from `main`:
+Read the current versions from the WebHarvest anchor repository's `main`:
 
 1. `AGENTS.md`
 2. `docs/AGENT_WORKFLOW.md`
