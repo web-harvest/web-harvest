@@ -290,7 +290,7 @@ Branch: <reuse existing branch or proposed new branch>
 
 ## 15. ChatGPT session control: supported operating model
 
-ChatGPT conversations are independent user-facing sessions. A repository agent cannot create another chat, switch its role, deliver a message to it, or inspect its private working context. The maintainer starts chats manually and pastes the Coordinator or Worker prompt from `docs/AGENT_SESSION_START.md`.
+ChatGPT conversations are independent user-facing sessions. A repository agent cannot create another chat, switch its role, deliver a message to it, or inspect its private working context. The maintainer starts chats manually and pastes the one Universal WebHarvest start/resume prompt from `docs/AGENT_SESSION_START.md`. The maintainer adds an explicit Coordinator designation/recovery instruction or supplies one Worker task card/Issue reference; the bootstrap routes the conversation.
 
 Recommended sequence:
 1. Start one Coordinator chat and paste the Coordinator prompt.

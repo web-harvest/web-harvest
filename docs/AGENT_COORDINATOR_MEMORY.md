@@ -60,9 +60,11 @@ A recovery checkpoint is a `COORDINATOR CHECKPOINT` with `Recovery: yes`.
 
 ## 4. Mandatory Coordinator startup and recovery algorithm
 
-Run this sequence at every new Coordinator chat and every resume. Never skip directly to task assignment.
+Run this sequence at every new Coordinator chat and every resume. Every role uses the same Universal WebHarvest start/resume prompt in AGENT_SESSION_START.md; the routing instruction designates Coordinator or supplies a Worker task card/Issue. Never skip directly to task assignment.
 
 ### Step 1 — load the contract
+
+The common bootstrap prompt selects the branch below from explicit maintainer intent and task evidence. Never infer Coordinator mode merely because a chat has no card.
 
 Read the current versions from `main`:
 

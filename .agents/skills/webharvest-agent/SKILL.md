@@ -20,6 +20,10 @@ Before acting, read:
 
 Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the only upstream/source of truth. Never use SourceForge.
 
+## Phase 0 — route the session
+
+Use the single Universal WebHarvest start/resume prompt in `docs/AGENT_SESSION_START.md` for every new or resumed conversation. Explicit Coordinator designation routes to Coordinator mode; a task card or explicit Issue/PR work routes to Worker mode. Never infer Coordinator mode from silence or an empty task card. If role and task cannot be established, ask one direct question and make no GitHub mutations.
+
 ## Phase A — reconstruct state (every start and resume)
 
 Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent.
