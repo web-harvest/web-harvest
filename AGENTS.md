@@ -62,6 +62,11 @@ Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLO
 - Follow the Fire-and-Forget cadence in `docs/AGENT_WORKFLOW.md`; do not waste time polling unrelated Actions runs.
 - Branch protection is deferred; do not enable or change it without explicit authorization.
 
+- **Routine merge is part of FF completion, not a maintainer recommendation.** The PR-owning session must merge its own PR once the exact-head checks, documented self-review, substantive-finding resolution and any actually enforced approval/queue requirements are satisfied. Use an expected-head-SHA guard, then verify the merged PR and merge commit on main.
+- A Coordinator may merge a Worker-owned PR only after the Worker records completion and explicitly hands off merge-ready ownership in the canonical Issue/PR. Coordinator role alone does not transfer branch ownership.
+- If GitHub rejects merge, record the exact response and the specific unmet rule/permission; do not stop at "recommend merge", invent a human approval requirement, or bypass protections. Continue independent authorized work.
+- Post-merge closeout updates the canonical Issue with exact SHA/check evidence and closes it only when all acceptance criteria are complete. A report/recommendation is not a substitute for execution.
+
 ## Release and production safety
 
 Explicit maintainer authorization is required before creating/pushing a release tag, publishing/deploying Maven artifacts, publishing a GitHub Release, changing credentials/signing keys, deploying the production website, changing DNS, or performing destructive repository/branch actions. Preparing and verifying release automation/artifacts without publishing is allowed within a bounded issue.
