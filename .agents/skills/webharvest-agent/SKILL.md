@@ -14,13 +14,31 @@ Work autonomously while preserving a single, evidence-backed source of truth and
 Before acting, read:
 1. Repository `AGENTS.md`.
 2. `docs/AGENT_WORKFLOW.md`.
-3. Roadmap Issue #1, including the independent Release Stabilization Gate.
-4. The target issue, all material comments, linked PRs and dependencies.
-5. The relevant module/build/test documentation and changed source/tests.
+3. `docs/AGENT_COORDINATOR_MEMORY.md` (mandatory for Coordinators; Workers follow its role boundary).
+4. `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` and `.agent/project.yml`.
+5. `docs/AGENT_SESSION_START.md` (WebHarvest invocation adapter).
+6. Roadmap Issue #1, including the independent Release Stabilization Gate.
+7. The target issue, all material comments, linked PRs and dependencies.
+8. The relevant module/build/test documentation and changed source/tests.
 
 Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the only upstream/source of truth. Never use SourceForge.
 
+## Phase 0 — resolve project and route the session
+
+Every new or resumed session must receive `PROJECT_REF`. For this repository, the canonical value is `https://github.com/web-harvest/web-harvest`. Resolve `.agent/project.yml` and follow the universal routing rules in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`.
+
+- `SESSION_MODE=auto` is the default: resume this chat's verified Session ID; a task reference/card means Worker; with no task and no active #680 lease, attempt Coordinator election; with an active lease, route to Worker and select one ready independent task because the WebHarvest profile explicitly enables this.
+- Explicit Coordinator mode must acquire the WebHarvest #680 lease and may not override an unexpired lease without maintainer authorization.
+- Worker mode never claims the Coordinator lease or writes group-level checkpoints to #680.
+- A replacement chat receives a new Session ID and uses SESSION_REF/handoff; it never impersonates the previous chat.
+- Missing/malformed profile, unsupported adapter or unreadable ledger means read-only discovery; do not guess or mutate.
+- A session is scoped to one project. A different PROJECT_REF requires handoff from this project and a new project-scoped Session ID.
+
+Continue with Phase A after project/profile validation.
+
 ## Phase A — reconstruct state (every start and resume)
+
+A WebHarvest Coordinator reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch. A Worker reads its project-scoped task Issue and linked PRs; it must not write group-level Coordinator events to #680.
 
 Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent.
 
@@ -35,7 +53,7 @@ Do not trust chat summaries, memory, stale local notes, branch names or assumpti
 4. Inspect the local repository too: current branch, HEAD, worktree/index status, uncommitted changes, all worktrees, remote refs and upstreams.
 5. Build this ownership map before choosing work:
 
-   | Issue | Active PR | Branch / head SHA | Changed paths | Owner | Current status / next action |
+   | Issue | Active PR | Branch / head SHA | Changed paths | Owner / Session ID | Current status / next action |
    |---|---|---|---|---|---|
 
 6. Treat every open PR as active work, including drafts, even if it has no assignee. A closed unmerged PR is not proof that its branch is safe to reuse or delete.
@@ -48,11 +66,15 @@ Before editing or creating a branch, post a comment to the canonical issue:
 
 ```text
 Agent claim — <UTC timestamp>
+Session ID: <stable unique ID for this chat>
+Role: <Coordinator or specialist Worker role>
 Scope: <one bounded outcome>
 Branch: <existing branch or “not created yet”>
 Expected paths: <paths/modules>
 Coordination: checked open PRs and branches; no conflicting owner found
 ```
+
+Create a stable Session ID once per chat, for example `worker-core-issue-346-20261206T170000Z`; reuse it in all progress and closeout comments for that chat. A replacement chat must create a new ID and record the explicit ownership handoff.
 
 Then:
 - If the same issue/scope is already owned by an active PR/session, do not create another branch or PR.
@@ -118,3 +140,4 @@ Before ending:
 - delete only the agent's own merged branch when safe and not used as another PR's base;
 - preserve other sessions' branches and all unverified unique work;
 - leave unfinished work safely resumable.
+

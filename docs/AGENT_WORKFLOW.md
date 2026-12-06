@@ -1,9 +1,12 @@
 # Agent Work Selection, Release Gate and PR Workflow
 
-**Status:** Maintainer operating policy  
+**Status:** WebHarvest project adapter to the project-neutral agent coordination protocol  
 **Scope:** All agents and contributors in `web-harvest/web-harvest`  
 **Source of truth:** GitHub repository, Issues, PRs, commits and CI  
 **Governing product priority:** [Roadmap Issue #1 — Core-first architecture](https://github.com/web-harvest/web-harvest/issues/1); **independent delivery gate:** Release Stabilization Gate  
+**Project reference:** `https://github.com/web-harvest/web-harvest`  
+**Profile:** [`.agent/project.yml`](../.agent/project.yml)  
+**Generic protocol:** [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md)  
 **Mandatory entry point:** Root `AGENTS.md`
 
 ## 1. Product objective and independent release gate
@@ -33,12 +36,13 @@ No agent may publish a release, push a release tag, deploy Maven artifacts, alte
 GitHub is the only upstream and source of truth. SourceForge is legacy only: never fetch, sync, cite as upstream or use as fallback.
 
 At session start:
-1. Read `AGENTS.md` and this workflow.
-2. Read Issue #1 and its Release Stabilization Gate.
-3. Inspect current `main` SHA, open PRs and relevant CI.
-4. Read target issue and all material comments, linked PRs and dependencies.
-5. Revalidate issue scope and evidence against current `main`.
-6. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (§8).
+1. Require `PROJECT_REF=https://github.com/web-harvest/web-harvest`; load `.agent/project.yml` and `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`. The profile resolves the project identity, tracker, ledger, policies and verification gates.
+2. Read `AGENTS.md` and this WebHarvest workflow.
+3. Read Issue #1 and its Release Stabilization Gate.
+4. Inspect current `main` SHA, open PRs and relevant CI.
+5. Read target issue and all material comments, linked PRs and dependencies.
+6. Revalidate issue scope and evidence against current `main`.
+7. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (§8).
 
 
 ### 2.1 Session startup, resume and ownership handshake
@@ -47,11 +51,11 @@ Every agent session must reconstruct the current repository state before selecti
 
 **Startup/resume inventory**
 
-1. Read `AGENTS.md`, this workflow, and `.agents/skills/webharvest-agent/SKILL.md`. Cursor sessions also read `.cursor/commands/start-or-resume.md`.
+1. Read `PROJECT_REF` and the selected project's profile; for this pilot resolve `.agent/project.yml`. Then read `AGENTS.md`, this workflow, `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` and `.agents/skills/webharvest-agent/SKILL.md`. Cursor sessions also read `.cursor/commands/start-or-resume.md`.
 2. Read roadmap Issue #1 and its Release Stabilization Gate.
 3. Read the current `main` SHA; enumerate open issues, open PRs and active branches. Inspect PR head/base SHAs, draft/state, linked issues, changed paths, latest comments and relevant Actions runs.
 4. Reconcile any previously used issue/PR/branch against the live state. Continue only if it is still open, not superseded, and the session's ownership is explicit.
-5. Build an ownership map: `issue → PR → head branch/SHA → changed paths → owner/status`. An open PR is active ownership even if no human assignee is set.
+5. Build an ownership map: `issue → PR → head branch/SHA → changed paths → owner + Session ID → status`. An open PR is active ownership even if no human assignee is set.
 
 **Claim before editing**
 
@@ -59,13 +63,15 @@ Every agent session must reconstruct the current repository state before selecti
 
   ```text
   Agent claim — <UTC timestamp>
+  Session ID: <stable unique ID for this chat>
+  Role: <Coordinator or specialist Worker role>
   Scope: <one bounded outcome>
   Branch: <branch name, or “not created yet”>
   Expected paths: <paths/modules>
   Coordination: checked open PRs and branches; no conflicting owner found
   ```
 
-- Keep the claim current with progress, branch/head SHA, PR link, verification and next action. The issue/PR thread is the durable coordination record; chat alone is insufficient.
+- Keep the claim current with progress, Session ID, role, branch/head SHA, PR link, verification and next action. Reuse the same Session ID for the lifetime of the chat; a replacement chat creates a new ID and records the explicit handoff. The issue/PR thread is the durable coordination record; chat alone is insufficient.
 - If another session already has an active PR or claim for the same issue/scope, do not create a second branch or PR. Continue only on the same branch when ownership has explicitly been transferred; otherwise select independent work.
 - Different issues may proceed in parallel only when their changed files, shared contracts, build configuration and CI ownership do not overlap. Same-file overlap is a hard stop until the owners agree on exact non-overlapping hunks and record that agreement in GitHub.
 - If all obvious tasks are active, select the next independent, unblocked, ready issue using §7. Do not create a new issue simply to obtain work. Search for a canonical issue first; create one only for a proven missing deliverable.
@@ -242,3 +248,74 @@ Before ending every session:
 - [ ] Delete the agent's own merged branch when it is not the base of another active PR.
 - [ ] Leave unfinished work safely continuable; do not delete other sessions' branches or unverified unique work.
 - [ ] Update the canonical issue/PR with current owner, branch/head SHA, changed paths, exact CI state and next action.
+
+## 14. Session roles and group coordination
+
+The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Every session declares one active role after resolving the WebHarvest project profile. In `SESSION_MODE=auto`, the #680 lease elects one Coordinator per project; a valid active lease routes additional sessions to Worker mode. Explicit mode overrides follow the generic protocol and cannot bypass an unexpired lease.
+
+**Coordinator responsibilities**
+- Reconstruct the live queue from GitHub; do not rely on other chats' summaries.
+- Prioritize verifying and closing existing PRs/issues before dispatching additional implementation.
+- Produce task cards only for ready, bounded, independent work. Include issue, objective, acceptance, allowed/expected paths, dependencies, exclusions, branch expectation and verification.
+- Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner + Session ID → status.
+- Do not silently take over a Worker branch or PR. If implementation is needed, claim a separate bounded issue as a Worker or record an explicit handoff.
+- The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts chats and pastes the same project-aware wake-up prompt plus a task card when desired.
+
+**Worker responsibilities**
+- Start from the assigned task card when supplied; revalidate it against live GitHub state.
+- Own one bounded task/branch/PR. Do not broaden scope or self-assign a second task before closeout.
+- Report material checkpoints and exact SHA/CI state in the canonical issue/PR, always including the stable Session ID and specialist role.
+- On completion, leave a concise handoff/closeout record so the Coordinator can refresh the queue and issue another task card.
+
+**Task card format**
+```text
+WEBHARVEST TASK CARD
+Role: <Core Engineer | IDE Engineer | CI/Build Engineer | Quality/Test Engineer | Extensions Engineer | Documentation/Release Engineer>
+Issue: #<number> — <title>
+Objective: <one bounded outcome>
+Acceptance: <observable criteria>
+Expected paths: <paths>
+Dependencies: <issues/PRs or none>
+Do not touch: <active PR paths/shared contracts>
+Verification: <required tests/checks>
+Branch: <reuse existing branch or proposed new branch>
+```
+
+**Claims, race resolution and expiry**
+- A GitHub issue comment is an advisory claim, not an atomic lock. GitHub does not provide a compare-and-swap operation for comments; do not describe this process as a transactional lock.
+- After posting a claim, re-read the issue comments and relevant open PRs before editing. If another claim for the same scope appeared, the earliest GitHub `created_at` timestamp wins. The later claimant must not edit; it withdraws its claim with a comment and selects another task.
+- If timestamps are equal or order cannot be established, neither session edits until the Coordinator resolves the conflict.
+- Claims include `Lease until: <UTC timestamp>`, normally four hours after claim. Renew with a progress comment before expiry. An expired claim may be considered stale only when no active PR exists, the branch has not advanced, and no recent work evidence exists. Confirm on GitHub before takeover.
+- An open PR is active ownership regardless of claim expiry. A branch with unique unmerged work is not abandoned merely because its claim expired.
+- Ownership transfer requires a GitHub comment from the previous owner or explicit maintainer direction, followed by a fresh claim from the new owner.
+
+**Concurrency limits**
+- Recommended operating mode: one Coordinator plus two or three Workers. Increase only when changed-file and contract boundaries are demonstrably independent.
+- Keep one active implementation task per Worker. Do not create a new PR just because another chat is available.
+- Existing PR owners continue to own their PRs; the Coordinator may audit readiness but must not push to their branches. Merge authority follows the existing exact-head checks and maintainer authorization rules.
+
+## 15. Project-aware ChatGPT session control
+
+ChatGPT conversations are independent user-facing sessions. A repository agent cannot create another chat, switch its role, deliver a message to it, or inspect its private working context. The maintainer starts chats manually. Every chat uses the same [project-neutral wake-up prompt](AGENT_MULTI_PROJECT_PROTOCOL.md) and supplies `PROJECT_REF`; optional `TASK_REF`, `TASK_CARD` or `SESSION_REF` identify task/recovery context.
+
+For this WebHarvest pilot, the only required input is `PROJECT_REF=https://github.com/web-harvest/web-harvest`; SESSION_MODE defaults to `auto`. The profile `.agent/project.yml` routes an eligible session to Coordinator election when no live lease exists; once a Coordinator lease is active, new auto-routed sessions become Workers and may select one ready independent task. A same-chat Coordinator resume retains its Session ID but must reacquire an expired lease before group-level writes. Explicit `coordinator`, `worker`, `resume` and `audit` overrides remain available. All modes use the same universal prompt; the Worker role catalog is project-specific.
+
+The WebHarvest profile permits up to three concurrently active Worker sessions. This count uses unexpired Worker claims/heartbeats, not the number of open PRs: expired claims free a chat slot, while the associated open PR and branch remain occupied and cannot be reassigned. The maintainer still opens chats manually. The universal prompt does not create, message, pause or terminate other conversations. A session must not switch projects without handing off its current project's work and creating a new project-scoped Session ID.
+
+
+## 16. Codex and multi-agent execution environments
+
+The same role catalog and task-card contract apply when work is run through Codex rather than separate ChatGPT browser chats.
+
+- Prefer Codex app/CLI agent orchestration for sustained parallel coding when available: use one coordinator/root agent and a small number of specialist subagents, with isolated worktrees for independent changes.
+- Every subagent must read root `AGENTS.md`, this workflow, the role catalog and its assigned issue. A subagent is still a Worker and must claim the canonical GitHub issue before editing.
+- Isolated worktrees prevent accidental local working-tree overlap; they do not prevent two agents from choosing the same GitHub issue, editing the same remote branch, changing the same shared contract, or opening duplicate PRs.
+- The root Coordinator assigns task cards, tracks agent status and integrates results. It must not combine conflicting diffs blindly.
+- Use multi-agent execution only for independent bounded tasks. Keep sequential dependencies in one agent and assign shared Maven/CI/SPI files to a single owner.
+- Review each agent's complete diff and exact-head CI before merge. Do not treat a subagent's self-review as an independent review.
+- The OpenAI Multi-agent API is a separate developer integration, not a feature that an ordinary ChatGPT chat can enable by prompt alone.
+
+Official references:
+- [Codex with a ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
+- [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex)
+- [OpenAI Multi-agent orchestration](https://developers.openai.com/api/docs/guides/agents-api/multi-agent)
