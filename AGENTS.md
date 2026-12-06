@@ -83,3 +83,13 @@ Before ending every session, every agent must:
 6. Leave unfinished work in a state that allows safe continuation.
 
 Do not delete branches belonging to other sessions, or branches with unverified unique work. Full closeout checklist: [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) §13.
+
+## Session roles and launch entry point
+
+Every session must declare exactly one active role before selecting work. The canonical role definitions and operator launch procedure are:
+- [Agent role catalog](docs/AGENT_ROLES.md)
+- [ChatGPT session launch and dispatch guide](docs/AGENT_SESSION_START.md)
+
+Use the **Coordinator** role only for the first explicitly designated coordination chat. All other chats start as **Workers** and take one task card from the Coordinator. If no task card is supplied, a Worker may select one independent ready issue only after reconstructing the live queue and posting its ownership claim. Never assume that a new chat has been started or that another chat received a message.
+
+A role is a responsibility boundary, not a separate codebase or permanent identity. A session may change role only after closing or explicitly handing off its current task and updating the canonical GitHub record.

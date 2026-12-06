@@ -242,3 +242,80 @@ Before ending every session:
 - [ ] Delete the agent's own merged branch when it is not the base of another active PR.
 - [ ] Leave unfinished work safely continuable; do not delete other sessions' branches or unverified unique work.
 - [ ] Update the canonical issue/PR with current owner, branch/head SHA, changed paths, exact CI state and next action.
+
+## 14. Session roles and group coordination
+
+The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Every session declares one active role. The maintainer explicitly designates exactly one Coordinator chat; all other chats are Workers.
+
+**Coordinator responsibilities**
+- Reconstruct the live queue from GitHub; do not rely on other chats' summaries.
+- Prioritize verifying and closing existing PRs/issues before dispatching additional implementation.
+- Produce task cards only for ready, bounded, independent work. Include issue, objective, acceptance, allowed/expected paths, dependencies, exclusions, branch expectation and verification.
+- Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner/status.
+- Do not silently take over a Worker branch or PR. If implementation is needed, claim a separate bounded issue as a Worker or record an explicit handoff.
+- The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts chats and pastes the task cards.
+
+**Worker responsibilities**
+- Start from the assigned task card when supplied; revalidate it against live GitHub state.
+- Own one bounded task/branch/PR. Do not broaden scope or self-assign a second task before closeout.
+- Report material checkpoints and exact SHA/CI state in the canonical issue/PR.
+- On completion, leave a concise handoff/closeout record so the Coordinator can refresh the queue and issue another task card.
+
+**Task card format**
+```text
+WEBHARVEST TASK CARD
+Role: <Core Engineer | IDE Engineer | CI/Build Engineer | Quality/Test Engineer | Extensions Engineer | Documentation/Release Engineer>
+Issue: #<number> — <title>
+Objective: <one bounded outcome>
+Acceptance: <observable criteria>
+Expected paths: <paths>
+Dependencies: <issues/PRs or none>
+Do not touch: <active PR paths/shared contracts>
+Verification: <required tests/checks>
+Branch: <reuse existing branch or proposed new branch>
+```
+
+**Claims, race resolution and expiry**
+- A GitHub issue comment is an advisory claim, not an atomic lock. GitHub does not provide a compare-and-swap operation for comments; do not describe this process as a transactional lock.
+- After posting a claim, re-read the issue comments and relevant open PRs before editing. If another claim for the same scope appeared, the earliest GitHub `created_at` timestamp wins. The later claimant must not edit; it withdraws its claim with a comment and selects another task.
+- If timestamps are equal or order cannot be established, neither session edits until the Coordinator resolves the conflict.
+- Claims include `Lease until: <UTC timestamp>`, normally four hours after claim. Renew with a progress comment before expiry. An expired claim may be considered stale only when no active PR exists, the branch has not advanced, and no recent work evidence exists. Confirm on GitHub before takeover.
+- An open PR is active ownership regardless of claim expiry. A branch with unique unmerged work is not abandoned merely because its claim expired.
+- Ownership transfer requires a GitHub comment from the previous owner or explicit maintainer direction, followed by a fresh claim from the new owner.
+
+**Concurrency limits**
+- Recommended operating mode: one Coordinator plus two or three Workers. Increase only when changed-file and contract boundaries are demonstrably independent.
+- Keep one active implementation task per Worker. Do not create a new PR just because another chat is available.
+- Existing PR owners continue to own their PRs; the Coordinator may audit readiness but must not push to their branches. Merge authority follows the existing exact-head checks and maintainer authorization rules.
+
+## 15. ChatGPT session control: supported operating model
+
+ChatGPT conversations are independent user-facing sessions. A repository agent cannot create another chat, switch its role, deliver a message to it, or inspect its private working context. The maintainer starts chats manually and pastes the Coordinator or Worker prompt from `docs/AGENT_SESSION_START.md`.
+
+Recommended sequence:
+1. Start one Coordinator chat and paste the Coordinator prompt.
+2. Let it inspect the live GitHub queue and return a small set of non-overlapping task cards.
+3. Start one new chat per task card and paste the Worker prompt plus exactly one task card.
+4. Start no more Workers than the Coordinator can safely partition; begin with two or three.
+5. When a Worker finishes, ask it to close out in GitHub. The Coordinator refreshes the queue and prepares the next card. Reuse an existing chat for the next task when practical; a new chat is not required for every issue.
+6. If the Coordinator chat is lost or becomes stale, start a replacement Coordinator. It must rebuild the full state from GitHub; never inherit ownership based only on the previous chat transcript.
+
+Do not promise automatic chat spawning or background execution. ChatGPT Projects may be used by the maintainer to keep shared project instructions/files available across related conversations, but the GitHub repository remains the source of truth for code ownership, issues, PRs and CI.
+
+
+## 16. Codex and multi-agent execution environments
+
+The same role catalog and task-card contract apply when work is run through Codex rather than separate ChatGPT browser chats.
+
+- Prefer Codex app/CLI agent orchestration for sustained parallel coding when available: use one coordinator/root agent and a small number of specialist subagents, with isolated worktrees for independent changes.
+- Every subagent must read root `AGENTS.md`, this workflow, the role catalog and its assigned issue. A subagent is still a Worker and must claim the canonical GitHub issue before editing.
+- Isolated worktrees prevent accidental local working-tree overlap; they do not prevent two agents from choosing the same GitHub issue, editing the same remote branch, changing the same shared contract, or opening duplicate PRs.
+- The root Coordinator assigns task cards, tracks agent status and integrates results. It must not combine conflicting diffs blindly.
+- Use multi-agent execution only for independent bounded tasks. Keep sequential dependencies in one agent and assign shared Maven/CI/SPI files to a single owner.
+- Review each agent's complete diff and exact-head CI before merge. Do not treat a subagent's self-review as an independent review.
+- The OpenAI Multi-agent API is a separate developer integration, not a feature that an ordinary ChatGPT chat can enable by prompt alone.
+
+Official references:
+- [Codex with a ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
+- [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex)
+- [OpenAI Multi-agent orchestration](https://developers.openai.com/api/docs/guides/agents-api/multi-agent)

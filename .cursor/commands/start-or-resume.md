@@ -20,3 +20,11 @@ Do not start by coding or by trusting the prior chat summary.
 ## Stop conditions
 
 Stop before editing when ownership, issue readiness, changed-file overlap, branch ancestry or required CI policy is unclear. Preserve the existing work and report the exact unknown. Never force-push, rewrite another agent's branch, or merge another agent's PR.
+
+## Role selection
+
+Before the startup sequence, declare exactly one role from `docs/AGENT_ROLES.md`:
+- `COORDINATOR`: only when the maintainer explicitly starts this chat as the group's coordinator.
+- `WORKER`: default for every other chat; consume the Coordinator's task card or independently select one unclaimed ready issue.
+
+Use the copy-ready prompts in `docs/AGENT_SESSION_START.md`. Do not assume that Cursor or ChatGPT can start or send messages to another chat. Record all claims and handoffs in GitHub. GitHub comments are advisory coordination records, not transactional locks; follow the tie-break and expiry policy in `docs/AGENT_WORKFLOW.md`.
