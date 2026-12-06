@@ -87,6 +87,7 @@ Read the target issue/PR and linked decisions before proposing implementation. D
 3. Identify the current Coordinator session ID, lease expiry, latest checkpoint and any explicit handoff/withdrawal.
 4. If a different Coordinator has an unexpired lease and has not handed off, do not run a second Coordinator. A new SESSION_MODE=auto chat routes to Worker and may auto-select one ready independent task only when the profile enables it and the Worker-session limit has room. An explicit Coordinator request must stop unless the maintainer authorizes an early transfer.
 5. If no active Coordinator lease exists because the prior lease expired or the prior Coordinator handed off, an eligible SESSION_MODE=auto chat with no task may attempt election; SESSION_MODE=coordinator may also attempt a claim. A same-chat Coordinator keeps its Session ID but must post a fresh CLAIM after lease expiry. A replacement chat creates a new Session ID and references its predecessor with SESSION_REF.
+5a. If continuing in the same chat, do not set SESSION_REF: retain the verified Session ID and use the normal PROJECT_REF-only invocation. If opening a replacement chat, require SESSION_MODE=resume plus the exact predecessor SESSION_REF; do not infer the predecessor from memory or a nearby claim.
 6. Post a new claim, then fetch the comments again. Confirm that no competing claim won the race before performing Coordinator writes.
 7. If the comments cannot be read or claim order cannot be established, stop coordination writes. Do not pretend the lease is exclusive.
 
@@ -148,6 +149,8 @@ Use a stable session ID for the lifetime of one chat, for example `coordinator-2
 - For a long-running active session, append a HEARTBEAT at least once per hour, before expiry, including the new lease expiry and what coordination work is active.
 - Append HANDOFF before voluntarily ending the session, switching this chat to Worker mode, or transferring the Coordinator role.
 - A session that has lost its chat cannot renew its lease. A replacement must wait for expiry unless the maintainer explicitly directs an immediate takeover.
+- Same-chat continuation is preferred: retain the existing Coordinator Session ID and validate its current lease. Do not create a replacement Coordinator chat just to refresh context.
+- A replacement chat must use a new Session ID and exact SESSION_REF. For an unexpired lease, an explicit maintainer instruction authorizing immediate transfer must be recorded in the replacement claim; otherwise wait for predecessor HANDOFF or lease expiry. Re-read the ledger after claiming.
 - An expired Coordinator lease permits the next eligible auto-routed session to attempt election (or an explicitly requested Coordinator session to claim); it does not transfer any Worker task, branch or PR ownership. A resumed Coordinator must reacquire the lease before group-level writes.
 - No Worker claim expires into Coordinator ownership. Worker ownership remains governed by the canonical task Issue, open PR and branch evidence.
 
