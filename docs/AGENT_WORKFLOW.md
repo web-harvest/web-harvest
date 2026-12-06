@@ -84,6 +84,43 @@ Every agent session must reconstruct the current repository state before selecti
 - If the branch moved unexpectedly, another agent pushed, or files overlap, stop and coordinate; do not force-push or rewrite another session's commits.
 - One issue/PR owner is responsible for batching related edits, exact-head verification and closeout. Other sessions must not add commits to that PR by default.
 
+## 2.2 Delivery cadence, progress evidence and stalled work
+
+The purpose of coordination is completed, verified work—not occupied Worker slots, claims, commits, Draft PRs or green checks in isolation.
+
+**Bound each assignment**
+- A task card must state one observable outcome, explicit acceptance criteria, expected paths, dependencies, verification gates, owner and a timebox.
+- Default Worker execution window is one four-hour lease. Select work that can reach a merge/close decision within that window. If the true scope is larger, split it before claiming into independently verifiable milestones; do not let an umbrella issue become an indefinite assignment.
+- A Worker must publish its first evidence-bearing progress update within 60 minutes of claiming. Renew the lease at the configured cadence only with a real progress update, not an empty heartbeat.
+- Every progress update states: completed acceptance items; changed paths and exact head SHA; checks actually run and their result; remaining acceptance items; blocker (if any); one next action and expected completion/checkpoint time.
+- A commit, PR creation, comment, or CI run alone is not meaningful progress unless it advances a named acceptance criterion.
+
+**Completion states are exclusive**
+- `DONE`: every acceptance criterion is evidenced; the PR is merged (or no PR was needed); merge commit is verified on `main`; applicable post-merge checks are classified; the canonical Issue is closed only if its full scope is complete.
+- `BLOCKED`: progress cannot continue because of a specific external prerequisite, reproducible failure, unavailable permission/tool, or unresolved maintainer decision. State the exact evidence, owner of the unblock action, and smallest next action. Continue independent work; do not relabel ordinary unfinished work as blocked.
+- `HANDOFF`: ownership is explicitly transferred. Name previous and next Session IDs, issue/PR, branch, exact head SHA, changed paths, completed criteria, remaining work, checks and risks. A checkpoint or expired lease is not a handoff.
+- “Code complete”, “PR opened”, “CI green”, “ready for review” and “awaiting merge” are intermediate states, never `DONE`.
+
+**Draft PR and closeout discipline**
+- Do not open a Draft PR as a placeholder before there is a coherent, reviewable implementation or evidence artifact. Prefer local verification before the first push; open one PR for the bounded task, not a series of cosmetic PRs.
+- Once a PR exists, keep its body synchronized with the actual head SHA, base SHA, changed paths, acceptance matrix, self-review and exact-head checks. Refresh stale evidence whenever the head or base changes.
+- A Worker owning a merge-ready PR must complete self-review, satisfy exact-head gates, merge with an expected-head-SHA guard, verify the merge commit and update/close the canonical Issue. Do not wait for the Coordinator to perform the Worker’s own closeout.
+- If the Worker cannot merge, record GitHub’s exact rejection and the smallest unblock action. The Coordinator may act only after explicit merge-ready handoff under the ownership rules.
+
+**Stall detection and recovery**
+- A claim is expected to receive evidence-bearing progress at least once per 60-minute heartbeat interval. One missed interval triggers a Coordinator status request on the canonical Issue/PR; two consecutive missed intervals mark the task `STALLED` in the ledger/checkpoint.
+- A stalled task is not automatically abandoned. An open PR or unique unmerged branch remains occupied. Do not create a duplicate task/branch or silently take it over.
+- The Coordinator records the last verified SHA, last meaningful progress timestamp, missing acceptance items, status request and next review time. If the owner does not respond, continue other independent work and request maintainer-directed transfer only when reassignment is genuinely necessary.
+- A Worker that discovers it cannot finish within its timebox must narrow to a safe, independently verifiable outcome or post `BLOCKED` with evidence and a concrete recovery plan. Do not keep extending a lease with no measurable progress.
+
+**Coordinator throughput rules**
+- Before dispatching any new task, act on existing merge-ready/close-ready PRs, overdue Worker closeouts, stale PR metadata and blockers that the Coordinator can resolve.
+- Do not dispatch a new Worker while an existing Worker is waiting for a Coordinator action, or while a merge-ready PR can be safely integrated. Never exceed the profile’s Worker limit.
+- Each coordination cycle must end with at least one of: a verified merge/Issue close; a blocker removed; a stalled task explicitly classified and followed up; or a checkpoint showing why no safe closeout action is currently possible. “Reviewed the queue” is not an outcome.
+- Prefer reusing a Worker chat for its next task only after the previous task reaches a terminal state and its claim is released. Never give one Worker multiple active tasks.
+- Track opened versus merged/closed PRs, open Draft count and age, issues closed, stalled assignments, and exact-head CI failures at each material checkpoint. If opened work exceeds completed work across two consecutive checkpoints, stop new dispatch and focus exclusively on closeout until the trend reverses.
+- Do not optimize the metrics by weakening gates, closing incomplete Issues, deleting unique branches, or splitting work into cosmetic PRs.
+
 ## 3. Product priority and issue triage
 
 Product architecture priority and issue-severity labels are separate dimensions. A P0 label does not automatically make an optional adapter the next engineering task.
