@@ -56,7 +56,7 @@ work_selection:
   priority_policy: docs/AGENT_WORKFLOW.md
   readiness_policy: docs/AGENT_WORKFLOW.md
   auto_select_worker_task: true
-  max_parallel_workers: 3
+  max_parallel_workers: 2
   selection_order:
     - existing merge-ready and close-ready work
     - Core kernel and IoC-neutral runtime
