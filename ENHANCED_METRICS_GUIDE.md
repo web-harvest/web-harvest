@@ -141,7 +141,7 @@ The example's plugin timings are illustrative measured-duration fields; the zero
 
 ## Verification and known test gaps
 
-- `SessionMetricsTest` verifies timing and explicit accumulator behavior; it does not prove that the built-in HTTP path records requests.
+- `SessionMetricsTest` verifies session timing and the processed-element counter; it does not test HTTP or plugin metric production. `TokenTrackerTest` exercises the explicit tracker API, not automatic runtime instrumentation.
 - The current IDE `EnhancedMetricsTest` uses public external HTTP endpoints and permits the HTTP metrics block to be absent. It is not deterministic proof of HTTP instrumentation.
 - Its plugin-breakdown test queries `/api/execution/{id}/info`, whose current handler returns status/progress information rather than plugin metrics; the test does not establish that the WebSocket plugin breakdown is correct.
 - A deterministic HTTP metrics test should use a local server with known response bodies and assert exact request/byte semantics, including empty responses and failures.
