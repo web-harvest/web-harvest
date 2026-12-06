@@ -1,31 +1,28 @@
 # Start or resume WebHarvest work (mandatory)
 
-Use the `webharvest-agent` skill at `.agents/skills/webharvest-agent/SKILL.md` and follow `AGENTS.md`, `docs/AGENT_WORKFLOW.md` and `docs/AGENT_COORDINATOR_MEMORY.md`.
+Required project input: `PROJECT_REF=https://github.com/web-harvest/web-harvest`. Default session mode is `auto`.
 
-Do not start by coding or by trusting the prior chat summary.
+Use the `webharvest-agent` skill and follow:
+- `AGENTS.md`
+- `.agent/project.yml`
+- `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` (project-neutral router and memory contract)
+- `docs/AGENT_WORKFLOW.md` (WebHarvest policy)
+- `docs/AGENT_COORDINATOR_MEMORY.md` and ledger Issue #680 (Coordinator adapter)
 
-## Startup / resume sequence
+## Startup / resume
 
-1. Read the mandatory policy, the Coordinator memory protocol and roadmap Issue #1.
-2. If this is the explicitly designated Coordinator, fetch Issue #680 and all comments; validate the current lease and latest checkpoint, post/revalidate your own claim, rebuild live GitHub state, then publish a checkpoint before dispatch. Do not use prior chat memory as authority.
-2. Inspect live GitHub `main`, all open issues, all open PRs, active branches, changed-file lists, comments and exact-head CI. Inspect local branch/worktree/index state as well.
-3. Reconstruct the ownership map: issue → PR → branch/SHA → changed paths → owner/status/next action.
-4. If continuing work, prove that the branch and PR still belong to this task and have not been merged, closed, superseded or modified by another session.
-5. Before editing, post/update the ownership claim on the canonical issue with stable Session ID, declared role, scope, branch, expected paths and UTC timestamp.
-6. Compare expected paths with every open PR. If another agent owns the same issue or overlapping files, stop and coordinate; otherwise choose a different independent ready issue.
-7. If all obvious tasks are active, select the next independent ready task in the Core-first dependency order. Do not create a duplicate issue, branch or PR.
+1. Resolve the project reference and validate its profile before reading task state.
+2. Apply the universal session router. Do not select a role from memory or from the absence of a task card.
+3. For Coordinator mode, validate/claim the #680 lease, rebuild the project queue and publish a checkpoint before dispatch.
+4. For Worker mode, inspect the assigned/selected Issue, linked PRs, branch/head SHA, existing Session ID, ownership and changed-file conflicts.
+5. Every chat has one stable project-scoped Session ID and one role. A replacement chat creates a new ID and requires an explicit predecessor handoff.
+6. Reconstruct current GitHub main, open Issues/PRs, branches, comments and exact-head CI. Paginate fully.
+7. Claim one bounded task before editing. Re-read comments to resolve races.
 8. Inspect evidence and acceptance criteria; only then implement.
-9. Batch related edits into one logical commit, verify locally, and push once per coherent checkpoint. Never commit one file at a time just to trigger CI.
-10. Update GitHub with exact SHA, CI evidence, remaining work and next action.
+9. Keep work on one owned branch/PR, batch coherent changes and verify locally where available.
+10. Update canonical GitHub records with exact SHA, actual tests, exact-head CI, blockers and next action.
+11. Append Coordinator checkpoint/handoff to #680 as required. Workers report on their own task Issue/PR, not in the group ledger.
 
 ## Stop conditions
 
-Stop before editing when ownership, issue readiness, changed-file overlap, branch ancestry or required CI policy is unclear. Preserve the existing work and report the exact unknown. Never force-push, rewrite another agent's branch, or merge another agent's PR.
-
-## Role selection
-
-Before the startup sequence, declare exactly one role from `docs/AGENT_ROLES.md`:
-- `COORDINATOR`: only when the maintainer explicitly starts this chat as the group's coordinator.
-- `WORKER`: default for every other chat; consume the Coordinator's task card or independently select one unclaimed ready issue.
-
-Use the copy-ready prompts in `docs/AGENT_SESSION_START.md`. Do not assume that Cursor or ChatGPT can start or send messages to another chat. Record all claims and handoffs in GitHub. GitHub comments are advisory coordination records, not transactional locks; follow the tie-break and expiry policy in `docs/AGENT_WORKFLOW.md`.
+Stop before ownership-changing writes when PROJECT_REF/profile resolution, ledger access, role routing, claim ordering, task readiness, branch ownership, changed-file overlap or required CI policy is unclear. Use read-only discovery and report the exact unknown. Never reuse another project's memory, tracker IDs or Session IDs.

@@ -15,29 +15,30 @@ Before acting, read:
 1. Repository `AGENTS.md`.
 2. `docs/AGENT_WORKFLOW.md`.
 3. `docs/AGENT_COORDINATOR_MEMORY.md` (mandatory for Coordinators; Workers follow its role boundary).
-4. `docs/AGENT_SESSION_START.md` and the Universal WebHarvest start/resume prompt.
-5. Roadmap Issue #1, including the independent Release Stabilization Gate.
-6. The target issue, all material comments, linked PRs and dependencies.
-7. The relevant module/build/test documentation and changed source/tests.
+4. `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` and `.agent/project.yml`.
+5. `docs/AGENT_SESSION_START.md` (WebHarvest invocation adapter).
+6. Roadmap Issue #1, including the independent Release Stabilization Gate.
+7. The target issue, all material comments, linked PRs and dependencies.
+8. The relevant module/build/test documentation and changed source/tests.
 
 Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the only upstream/source of truth. Never use SourceForge.
 
-## Phase 0 — route the session
+## Phase 0 — resolve project and route the session
 
-Every new or resumed conversation uses the one Universal WebHarvest start/resume prompt in `docs/AGENT_SESSION_START.md`.
+Every new or resumed session must receive `PROJECT_REF`. For this repository, the canonical value is `https://github.com/web-harvest/web-harvest`. Resolve `.agent/project.yml` and follow the universal routing rules in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`.
 
-- An explicit maintainer designation routes this chat to COORDINATOR mode. It must validate and claim the #680 lease, reconstruct the full live queue and publish a checkpoint before dispatch.
-- A task card routes this chat to WORKER mode, using the specialist role in the card.
-- An explicit Issue/PR continuation routes to WORKER mode; revalidate ownership and retain the existing Session ID only when continuing the same chat.
-- An explicit request for a Worker to select an issue routes to WORKER mode and allows one Core-first ready issue selection after collision checks.
-- Never infer Coordinator mode from silence, an empty task list or an expired lease. If role/task cannot be established, ask one direct question and make no GitHub mutations.
-- A Worker never claims the Coordinator lease or writes group-level checkpoints to #680.
+- `SESSION_MODE=auto` is the default: resume this chat's verified Session ID; a task reference/card means Worker; with no task and no active #680 lease, attempt Coordinator election; with an active lease, route to Worker and select one ready independent task because the WebHarvest profile explicitly enables this.
+- Explicit Coordinator mode must acquire the WebHarvest #680 lease and may not override an unexpired lease without maintainer authorization.
+- Worker mode never claims the Coordinator lease or writes group-level checkpoints to #680.
+- A replacement chat receives a new Session ID and uses SESSION_REF/handoff; it never impersonates the previous chat.
+- Missing/malformed profile, unsupported adapter or unreadable ledger means read-only discovery; do not guess or mutate.
+- A session is scoped to one project. A different PROJECT_REF requires handoff from this project and a new project-scoped Session ID.
 
-Continue with Phase A. The complete start/resume prompt and routing rules are in `docs/AGENT_SESSION_START.md`.
+Continue with Phase A after project/profile validation.
 
 ## Phase A — reconstruct state (every start and resume)
 
-A Coordinator first reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch. A Worker reads its task Issue and linked PRs; it must not write group-level Coordinator events to #680.
+A WebHarvest Coordinator reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch. A Worker reads its project-scoped task Issue and linked PRs; it must not write group-level Coordinator events to #680.
 
 Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent.
 

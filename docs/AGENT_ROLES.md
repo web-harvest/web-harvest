@@ -1,6 +1,6 @@
 # WebHarvest Agent Roles
 
-This catalog defines responsibilities for parallel WebHarvest agent sessions. It is a role system, not a requirement to run one permanent chat per role. One chat may take a different role after its current task is closed or explicitly handed off.
+This is the WebHarvest specialist role catalog selected by the WebHarvest project profile. The project-neutral protocol defines Coordinator/Worker boundaries; other projects must load their own role catalog rather than inherit these Core/IDE-specific roles. It is a role system, not a requirement to run one permanent chat per role. One chat may take a different role after its current task is closed or explicitly handed off.
 
 ## Group structure
 
@@ -128,7 +128,7 @@ Boundaries:
 
 ## Role selection
 
-1. The maintainer explicitly starts one Coordinator chat.
+1. The project's configured session router elects one Coordinator per project; for WebHarvest, the #680 lease is authoritative.
 2. Every other chat starts as a Worker.
 3. The Coordinator assigns a specialist role based on the task card.
 4. If a Worker has no task card, it selects one independent ready issue only after live queue and ownership checks.

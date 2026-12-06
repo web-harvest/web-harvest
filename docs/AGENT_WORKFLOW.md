@@ -1,9 +1,12 @@
 # Agent Work Selection, Release Gate and PR Workflow
 
-**Status:** Maintainer operating policy  
+**Status:** WebHarvest project adapter to the project-neutral agent coordination protocol  
 **Scope:** All agents and contributors in `web-harvest/web-harvest`  
 **Source of truth:** GitHub repository, Issues, PRs, commits and CI  
 **Governing product priority:** [Roadmap Issue #1 — Core-first architecture](https://github.com/web-harvest/web-harvest/issues/1); **independent delivery gate:** Release Stabilization Gate  
+**Project reference:** `https://github.com/web-harvest/web-harvest`  
+**Profile:** [`.agent/project.yml`](../.agent/project.yml)  
+**Generic protocol:** [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md)  
 **Mandatory entry point:** Root `AGENTS.md`
 
 ## 1. Product objective and independent release gate
@@ -292,17 +295,11 @@ Branch: <reuse existing branch or proposed new branch>
 
 ## 15. ChatGPT session control: supported operating model
 
-ChatGPT conversations are independent user-facing sessions. A repository agent cannot create another chat, switch its role, deliver a message to it, or inspect its private working context. The maintainer starts chats manually and pastes the one Universal WebHarvest start/resume prompt from `docs/AGENT_SESSION_START.md`. The maintainer adds an explicit Coordinator designation/recovery instruction or supplies one Worker task card/Issue reference; the bootstrap routes the conversation.
+ChatGPT conversations are independent user-facing sessions. A repository agent cannot create another chat, switch its role, deliver a message to it, or inspect its private working context. The maintainer starts chats manually. Every chat uses the same [project-neutral wake-up prompt](AGENT_MULTI_PROJECT_PROTOCOL.md) and supplies `PROJECT_REF`; optional `TASK_REF`, `TASK_CARD` or `SESSION_REF` identify task/recovery context.
 
-Recommended sequence:
-1. Start the designated Coordinator chat with the Universal WebHarvest start/resume prompt and an explicit Coordinator designation.
-2. Let it inspect the live GitHub queue and return a small set of non-overlapping task cards.
-3. Start each side chat with the same universal prompt followed by exactly one Worker task card.
-4. Start no more Workers than the Coordinator can safely partition; begin with two or three.
-5. When a Worker finishes, ask it to close out in GitHub. The Coordinator refreshes the queue and prepares the next card. Reuse an existing chat for the next task when practical; a new chat is not required for every issue.
-6. If the Coordinator chat is lost or becomes stale, start a replacement using the same universal prompt plus an explicit Coordinator recovery instruction. It must rebuild the full state from GitHub; never inherit ownership based only on the previous chat transcript.
+For this WebHarvest pilot, the invocation is `PROJECT_REF=https://github.com/web-harvest/web-harvest` and `SESSION_MODE=auto`. The profile `.agent/project.yml` routes a first session to Coordinator election when no live lease exists; once a Coordinator lease is active, new sessions route to Worker and may select one ready independent task. Explicit `coordinator`, `worker`, `resume` and `audit` overrides remain available. The Worker role catalog is project-specific.
 
-Do not promise automatic chat spawning or background execution. ChatGPT Projects may be used by the maintainer to keep shared project instructions/files available across related conversations, but the GitHub repository remains the source of truth for code ownership, issues, PRs and CI.
+The maintainer still opens chats manually. The universal prompt does not create, message, pause or terminate other conversations. A session must not switch projects without handing off its current project's work and creating a new project-scoped Session ID.
 
 
 ## 16. Codex and multi-agent execution environments
