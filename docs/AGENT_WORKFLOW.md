@@ -243,6 +243,14 @@ A session must not end while a safe, authorized next action remains in its assig
 - Never invent reviewers, approvals, CI results, labels, milestones, tests or capabilities.
 - If a tool/permission is unavailable, state the limitation and continue safe independent work.
 
+### Quiet user-facing operation
+
+- The normal user invocation is a single `PROJECT_REF=<project URL>` line. `SESSION_MODE=auto` is implicit; all project-specific setup, role selection, task discovery and verification are resolved from the profile and canonical records.
+- Do not narrate routine tool calls, file reads, searches, CI polling or implementation steps in chat. Do not emit raw logs or console transcripts. Keep technical evidence and coordination history in GitHub.
+- Send an interim message only when a genuine decision or material blocker requires user input. Do not ask for information already present in the project profile, Issues, PRs or ledger.
+- Continue through the authorized execution and verification steps; do not stop at an audit, proposal, recommendation or “ready” status.
+- End with no more than five short lines: outcome, relevant GitHub link, exact verification state and any truly necessary user action. Expand only when requested.
+
 ## 13. Required preflight and closeout
 
 Before implementation:
