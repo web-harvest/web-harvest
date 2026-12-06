@@ -50,17 +50,18 @@ BOOTSTRAP:
 ROUTING:
 - TASK_CARD or TASK_REF means WORKER unless it conflicts with an explicit mode.
 - SESSION_REF identifies a predecessor; create a new Session ID for this new chat and follow the project's handoff/recovery rules. Never impersonate the predecessor.
-- In the same continuing conversation, retain its existing Session ID and role only after verifying the live project claim.
+- In the same continuing conversation, retain its existing Session ID and role only after verifying the live project claim. A Coordinator role is usable only while this project's matching Coordinator lease is valid; if that lease expired, keep the same Session ID but post a fresh Coordinator CLAIM, re-read the ledger and win the claim tie-break before any group-level mutation. A Session ID never substitutes for a live lease.
 - SESSION_MODE=coordinator explicitly requests Coordinator mode and requires acquisition of this project's Coordinator lease. Never override an unexpired lease without maintainer authorization.
 - SESSION_MODE=worker explicitly requests Worker mode. Use its task reference/card or select a task only when the project profile permits auto-selection.
-- SESSION_MODE=resume restores the recorded role/task from this project's ledger and tracker. Stop if the predecessor belongs to another project.
+- SESSION_MODE=resume restores the recorded role/task from its canonical project source: the coordination ledger and live lease for a Coordinator, or the task Issue/PR ownership record and linked branch for a Worker. A replacement chat creates a new Session ID, uses SESSION_REF to identify its predecessor and follows the recorded handoff; it never impersonates the predecessor. Stop if the predecessor belongs to another project.
 - SESSION_MODE=audit is read-only and may not claim leases, tasks or branches.
-- SESSION_MODE=auto: first resume this same chat's verified Session ID; otherwise a task reference routes to Worker. With no task, inspect this project's ledger. If no active Coordinator lease exists, attempt Coordinator election. If one exists, route to Worker and select one ready independent task only when the profile explicitly enables automatic Worker task selection and the active Worker-session limit has not been reached. Otherwise ask one concise question.
+- SESSION_MODE=auto: first resume this same chat's verified Session ID and role; if that role is Coordinator, validate or reacquire its lease before group-level writes. For a new chat, a task reference routes to Worker. With no task, inspect this project's ledger: if no active Coordinator lease exists, attempt Coordinator election; if one exists, route to Worker and select one ready independent task only when the profile explicitly enables automatic Worker task selection and the active Worker-session limit has not been reached. Otherwise ask one concise question.
 - Re-read claims after posting. A successful comment response alone is not proof of ownership. Resolve simultaneous claims using the project's deterministic tie-break. If ordering is ambiguous, stop.
 - If an auto Coordinator claim loses a race, withdraw it and continue as Worker only when the project profile permits task auto-selection.
 
 COORDINATOR:
 - Use only this project's profile, repositories, tracker and ledger.
+- A valid live Coordinator lease is required for every group-level mutation. Same-chat continuity preserves Session ID, not lease validity; an expired lease must be reacquired through a fresh claim and ledger re-read.
 - Rebuild live work state and validate every checkpoint against current refs and statuses.
 - Publish an initial/recovery checkpoint before dispatch.
 - Prioritize existing work that is ready to merge, close or unblock before creating tasks.
@@ -165,7 +166,7 @@ Progress and handoff events retain the same Project ID and Session ID; a replace
 
 | Evidence | Route | Action |
 |---|---|---|
-| Same chat has verified Session ID | Resume | Validate role, owner record and current SHA |
+| Same chat has verified Session ID | Resume | Validate role, owner record and current SHA; reacquire an expired Coordinator lease before group-level writes |
 | TASK_CARD or TASK_REF | Worker | Verify task and claim ownership |
 | Explicit coordinator mode | Coordinator attempt | Acquire lease; stop on an unexpired competing lease |
 | Explicit worker mode | Worker | Use task or profile-enabled selection |

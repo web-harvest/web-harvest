@@ -21,7 +21,7 @@ Optional inputs:
 
 The profile enables automatic task selection for Worker sessions and sets the default concurrency to one Coordinator plus at most three actively claimed Worker sessions. Expired Worker claims do not consume an active session slot, but an open PR remains occupied and cannot be reassigned.
 
-1. If this same chat already has a verified WebHarvest Session ID, it resumes that role after checking the live claim.
+1. If this same chat already has a verified WebHarvest Session ID, it resumes that role after checking the live claim. A Coordinator must reacquire an expired #680 lease with a fresh claim before any group-level mutation; the Session ID alone does not keep the lease alive.
 2. If a task reference or task card is supplied, the session routes to the relevant specialist Worker role.
 3. If there is no task reference and no active Coordinator lease in #680, the session attempts the Coordinator claim. It must re-read #680 comments and resolve any simultaneous claim race before acting.
 4. If a valid Coordinator lease already exists, the session routes to Worker mode and may select one unclaimed, ready, independent WebHarvest Issue after checking all open PRs, branches, dependencies and changed paths.

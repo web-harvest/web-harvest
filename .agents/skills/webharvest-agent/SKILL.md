@@ -141,16 +141,3 @@ Before ending:
 - preserve other sessions' branches and all unverified unique work;
 - leave unfinished work safely resumable.
 
-## Phase 0 — declare role and session mode
-
-Before Phase A, declare one active role from `docs/AGENT_ROLES.md` and state whether this is a Coordinator or Worker session.
-
-- Only the chat explicitly started by the maintainer with the Coordinator prompt may coordinate the session group.
-- Every additional chat is a Worker. Prefer the task card supplied by the Coordinator; revalidate it against live GitHub state before acting.
-- If no task card is supplied, select one independent ready issue using the normal Core-first queue rules, then claim it on that canonical issue.
-- A session never assumes it can create, open, message, pause or terminate another ChatGPT conversation. The maintainer operates the ChatGPT UI and starts each chat manually.
-- The Coordinator does not create implementation work merely to keep workers busy. It first inventories existing PRs, identifies exact-head merge-ready work, checks for duplicate/stale work, and dispatches only independent tasks.
-- The Coordinator owns the group-level queue view; each Worker owns exactly one bounded task/PR at a time.
-- A session may change role only after recording task closeout or explicit handoff in GitHub.
-
-Continue with Phase A. The complete launch procedure and copy-ready prompts are in `docs/AGENT_SESSION_START.md`.

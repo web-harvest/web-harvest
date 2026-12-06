@@ -62,11 +62,11 @@ A recovery checkpoint is a `COORDINATOR CHECKPOINT` with `Recovery: yes`.
 
 ## 4. Mandatory Coordinator startup and recovery algorithm
 
-Run this sequence at every new Coordinator chat and every resume. Every role uses the same Universal WebHarvest start/resume prompt in AGENT_SESSION_START.md; the routing instruction designates Coordinator or supplies a Worker task card/Issue. Never skip directly to task assignment.
+Run this sequence whenever the project-aware router assigns or resumes Coordinator mode. Every chat uses the same universal wake-up prompt and supplies PROJECT_REF; SESSION_MODE defaults to auto. A task reference/card routes to Worker. With no task, auto mode attempts Coordinator election only when no valid lease exists; while a valid lease exists, new auto sessions route to Worker and may auto-select one independent task when the profile permits. Never use separate Coordinator and Worker prompts.
 
 ### Step 1 — load the contract
 
-The common bootstrap prompt selects the branch below from explicit maintainer intent and task evidence. Never infer Coordinator mode merely because a chat has no card.
+The universal router selects the branch below from SESSION_MODE, verified same-chat identity, task references and the project lease. With SESSION_MODE=auto, no task reference and no active lease means an election attempt; an active lease routes a new chat to Worker. A task card/reference routes to Worker unless it conflicts with an explicit mode, in which case stop and clarify.
 
 Read the current versions from the WebHarvest anchor repository's `main`:
 
@@ -85,8 +85,8 @@ Read the target issue/PR and linked decisions before proposing implementation. D
 1. Fetch Issue #680 and all its comments (paginate to the end).
 2. Read comments newest-to-oldest to find the latest valid Coordinator event, then read the active claim/heartbeat chain it refers to.
 3. Identify the current Coordinator session ID, lease expiry, latest checkpoint and any explicit handoff/withdrawal.
-4. If a different Coordinator has an unexpired lease and has not handed off, do not run a second Coordinator. Report the active lease; only proceed as a Worker when the maintainer explicitly assigns worker work.
-5. If the lease has expired, or the previous Coordinator handed off, a replacement may claim the role only when the maintainer has explicitly designated this chat as Coordinator.
+4. If a different Coordinator has an unexpired lease and has not handed off, do not run a second Coordinator. A new SESSION_MODE=auto chat routes to Worker and may auto-select one ready independent task only when the profile enables it and the Worker-session limit has room. An explicit Coordinator request must stop unless the maintainer authorizes an early transfer.
+5. If no active Coordinator lease exists because the prior lease expired or the prior Coordinator handed off, an eligible SESSION_MODE=auto chat with no task may attempt election; SESSION_MODE=coordinator may also attempt a claim. A same-chat Coordinator keeps its Session ID but must post a fresh CLAIM after lease expiry. A replacement chat creates a new Session ID and references its predecessor with SESSION_REF.
 6. Post a new claim, then fetch the comments again. Confirm that no competing claim won the race before performing Coordinator writes.
 7. If the comments cannot be read or claim order cannot be established, stop coordination writes. Do not pretend the lease is exclusive.
 
@@ -148,7 +148,7 @@ Use a stable session ID for the lifetime of one chat, for example `coordinator-2
 - For a long-running active session, append a HEARTBEAT at least once per hour, before expiry, including the new lease expiry and what coordination work is active.
 - Append HANDOFF before voluntarily ending the session, switching this chat to Worker mode, or transferring the Coordinator role.
 - A session that has lost its chat cannot renew its lease. A replacement must wait for expiry unless the maintainer explicitly directs an immediate takeover.
-- An expired Coordinator lease permits a designated replacement to recover coordination; it does not transfer any Worker task, branch or PR ownership.
+- An expired Coordinator lease permits the next eligible auto-routed session to attempt election (or an explicitly requested Coordinator session to claim); it does not transfer any Worker task, branch or PR ownership. A resumed Coordinator must reacquire the lease before group-level writes.
 - No Worker claim expires into Coordinator ownership. Worker ownership remains governed by the canonical task Issue, open PR and branch evidence.
 
 ### Simultaneous claims
@@ -306,7 +306,7 @@ If any source cannot be accessed, record the exact missing source and stop only 
 
 The default process is deliberately limited to capabilities available through ordinary manually opened chats and GitHub:
 
-- the maintainer opens each chat and pastes a role prompt/task card;
+- the maintainer opens each chat and pastes the same universal wake-up prompt with PROJECT_REF; a task/session reference or Worker task card is optional, and no separate Coordinator/Worker prompts are required;
 - the Coordinator reads and writes GitHub records using available repository access;
 - Workers independently read/claim/update their own task records;
 - the repository contains all durable policies and handoff information.
