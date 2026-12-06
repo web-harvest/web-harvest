@@ -7,12 +7,13 @@ The canonical operating contract is [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW
 ## Mandatory startup
 
 1. Read this file, `docs/AGENT_WORKFLOW.md`, `docs/AGENT_COORDINATOR_MEMORY.md`, and the repository skill at `.agents/skills/webharvest-agent/SKILL.md` (if present). Cursor sessions must also follow `.cursor/commands/start-or-resume.md` when starting or resuming work.
-2. A Coordinator must read Issue #680 and its latest claim/checkpoint/handoff comments, validate the lease, and follow the recovery algorithm before taking any group-level action. Workers read the assigned task Issue/PR and its ownership thread.
-2. Read roadmap Issue #1, especially its Release Stabilization Gate section; inspect current `main`, all open PRs, relevant open issues and active branches.
-3. Inspect the target issue and its comments, linked/superseding work, changed-file sets of open PRs, current `main`, and affected code/tests.
-4. Confirm the issue is current, not fixed or superseded, sufficiently specified, and not already owned by another active session.
-5. Use GitHub as the sole source of truth. Never use SourceForge as upstream, reference, fetch, sync, or fallback source.
-6. Before creating a branch, complete the ownership handshake in `docs/AGENT_WORKFLOW.md` §2.1 and inspect existing branches/open PRs. Reuse an active matching branch only when ownership explicitly matches; never create a parallel branch for the same task.
+2. Route this conversation using the Universal WebHarvest start/resume prompt in `docs/AGENT_SESSION_START.md`; declare exactly one role before making changes.
+3. If Coordinator, read Issue #680 and its latest claim/checkpoint/handoff comments, validate the lease, and follow the recovery algorithm before taking any group-level action. If Worker, read the assigned task Issue/PR and its ownership thread; never claim the Coordinator lease.
+4. Read roadmap Issue #1, especially its Release Stabilization Gate section; inspect current `main`, all open PRs, relevant open issues and active branches.
+5. Inspect the target issue and its comments, linked/superseding work, changed-file sets of open PRs, current `main`, and affected code/tests.
+6. Confirm the issue is current, not fixed or superseded, sufficiently specified, and not already owned by another active session.
+7. Use GitHub as the sole source of truth. Never use SourceForge as upstream, reference, fetch, sync, or fallback source.
+8. Before creating a branch, complete the ownership handshake in `docs/AGENT_WORKFLOW.md` §2.1 and inspect existing branches/open PRs. Reuse an active matching branch only when ownership explicitly matches; never create a parallel branch for the same task.
 
 ## Session coordination
 

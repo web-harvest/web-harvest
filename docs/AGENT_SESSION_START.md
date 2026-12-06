@@ -42,8 +42,9 @@ ROLE ROUTER — apply this precedence:
 1. If the maintainer explicitly designates this conversation as COORDINATOR (including an explicit Coordinator recovery), enter COORDINATOR mode. Do not infer this role from silence, an empty task list, or an expired lease.
 2. Otherwise, if a WEBHARVEST TASK CARD is supplied, enter WORKER mode and use its named specialist role, Issue, scope and acceptance criteria.
 3. Otherwise, if the maintainer explicitly names an Issue/PR and asks to start/resume that work as a side task, enter WORKER mode. Reconstruct the issue's existing owner, role, branch and PR from GitHub; determine the specialist role from the task contract and affected area, and stop if ambiguous.
-4. Otherwise, when continuing this same conversation, retain its previously declared role only as a routing hint; verify it against the current GitHub claim/PR before acting.
-5. If none of these establishes a role and task, ask one direct question: Should this conversation coordinate the WebHarvest team, or work as a Worker on a specific Issue? Do not post claims, select an issue, create a branch, or modify GitHub while waiting.
+4. Otherwise, if the maintainer explicitly requests a WORKER session to select the next independent ready issue, enter WORKER mode and select one issue using the Core-first workflow after full collision checks.
+5. Otherwise, when continuing this same conversation, retain its previously declared role only as a routing hint; verify it against the current GitHub claim/PR before acting.
+6. If none of these establishes a role and task, ask one direct question: Should this conversation coordinate the WebHarvest team, or work as a Worker on a specific Issue? Do not post claims, select an issue, create a branch, or modify GitHub while waiting.
 
 COORDINATOR MODE:
 - Read Issue #680 and all its comments. Validate the latest Coordinator claim, four-hour lease, checkpoint and handoff chain.

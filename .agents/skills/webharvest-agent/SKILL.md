@@ -14,9 +14,11 @@ Work autonomously while preserving a single, evidence-backed source of truth and
 Before acting, read:
 1. Repository `AGENTS.md`.
 2. `docs/AGENT_WORKFLOW.md`.
-3. Roadmap Issue #1, including the independent Release Stabilization Gate.
-4. The target issue, all material comments, linked PRs and dependencies.
-5. The relevant module/build/test documentation and changed source/tests.
+3. `docs/AGENT_COORDINATOR_MEMORY.md` (mandatory for Coordinators; Workers follow its role boundary).
+4. `docs/AGENT_SESSION_START.md` and the Universal WebHarvest start/resume prompt.
+5. Roadmap Issue #1, including the independent Release Stabilization Gate.
+6. The target issue, all material comments, linked PRs and dependencies.
+7. The relevant module/build/test documentation and changed source/tests.
 
 Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the only upstream/source of truth. Never use SourceForge.
 
