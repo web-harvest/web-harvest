@@ -197,6 +197,27 @@ Before merge:
 - Preserve coverage, tests, security scans and static-analysis gates. Never weaken them to get green CI.
 - Branch protection is deferred; do not enable/change it without explicit authorization.
 
+### 9.1 Autonomous merge and completion contract
+
+For ordinary bounded Fire-and-Forget work, **merge is an execution step, not a recommendation to the maintainer**. The session that owns the PR must continue through merge and post-merge verification when all conditions below are met:
+
+1. The PR is open, targets the intended default branch, and its exact current head SHA has been reviewed.
+2. All applicable required checks are completed successfully on that exact SHA; no pending, missing, skipped-required or failed gate is treated as green.
+3. The owner completed and recorded substantive technical self-review; no unresolved correctness, security, compatibility or scope blocker remains.
+4. Any repository-enforced approval or merge-queue requirement is actually satisfied.
+5. The configured GitHub operation is available and the session has authority under this workflow.
+
+When all five conditions hold, merge the PR using the repository's permitted merge method and an expected-head-SHA guard. Do not stop at "ready", "recommended", "awaiting maintainer merge" or a similar status. A maintainer does not need to repeat authorization for routine merges already permitted by this policy.
+
+**Ownership boundary:** a Worker merges the PR it owns. A Coordinator may merge a Worker PR only after the owner has recorded completion and an explicit handoff/merge-ready transfer in the canonical Issue or PR. Coordinator status alone does not transfer branch ownership. Never push to or rewrite another session's branch.
+
+If merge is rejected, do not simulate success or merely recommend a human action. Capture GitHub's exact rejection, identify the specific unsatisfied rule/permission/check, record the smallest unblock action and continue other independent work. Do not bypass branch protection, approvals, required checks or merge queues.
+
+**Post-merge definition of done:** re-fetch the PR and verify merged=true, capture the merge commit SHA, verify that commit is reachable from the default branch and that required post-merge checks are accurately classified. Update the canonical Issue with the merge commit, exact-head CI evidence, completed acceptance criteria and remaining work. Close the Issue only when every acceptance criterion is demonstrably complete; otherwise leave it open with a bounded next action. Update the Coordinator checkpoint when acting as Coordinator.
+
+A session must not end while a safe, authorized next action remains in its assigned scope. Reports summarize completed outcomes; they are not substitutes for performing them.
+
+
 ## 10. Fire-and-forget CI cadence
 
 1. Batch related changes and run available local/source checks before pushing; avoid avoidable push-triggered CI fan-out.
