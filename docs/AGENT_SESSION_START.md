@@ -4,12 +4,13 @@ This file contains only WebHarvest-specific invocation details. The reusable, pr
 
 ## Start or resume
 
-Use the Universal wake-up prompt in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md). For this project, the only required project-specific input is:
+Use the one-line wake-up prompt defined in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md). For this project, the complete normal input is:
 
 ```text
-PROJECT_REF: https://github.com/web-harvest/web-harvest
-SESSION_MODE: auto
+PROJECT_REF=https://github.com/web-harvest/web-harvest
 ```
+
+`SESSION_MODE` defaults to `auto`; do not ask the user to repeat it or supply a role. Treat this one line as an instruction to bootstrap, select/resume the role and execute the work. Keep routine execution quiet and return only a concise outcome/blocker.
 
 Optional inputs:
 - `TASK_REF`: a WebHarvest Issue or PR URL when starting a specific Worker task.
