@@ -1,12 +1,13 @@
 # Start or resume WebHarvest work (mandatory)
 
-Use the `webharvest-agent` skill at `.agents/skills/webharvest-agent/SKILL.md` and follow `AGENTS.md` plus `docs/AGENT_WORKFLOW.md`.
+Use the `webharvest-agent` skill at `.agents/skills/webharvest-agent/SKILL.md` and follow `AGENTS.md`, `docs/AGENT_WORKFLOW.md` and `docs/AGENT_COORDINATOR_MEMORY.md`.
 
 Do not start by coding or by trusting the prior chat summary.
 
 ## Startup / resume sequence
 
-1. Read the mandatory policy and roadmap Issue #1.
+1. Read the mandatory policy, the Coordinator memory protocol and roadmap Issue #1.
+2. If this is the explicitly designated Coordinator, fetch Issue #680 and all comments; validate the current lease and latest checkpoint, post/revalidate your own claim, rebuild live GitHub state, then publish a checkpoint before dispatch. Do not use prior chat memory as authority.
 2. Inspect live GitHub `main`, all open issues, all open PRs, active branches, changed-file lists, comments and exact-head CI. Inspect local branch/worktree/index state as well.
 3. Reconstruct the ownership map: issue → PR → branch/SHA → changed paths → owner/status/next action.
 4. If continuing work, prove that the branch and PR still belong to this task and have not been merged, closed, superseded or modified by another session.

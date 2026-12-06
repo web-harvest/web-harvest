@@ -17,7 +17,9 @@ Do not start all possible roles as separate chats. Start only as many Workers as
 **Mission:** Keep the whole delivery system coherent and reduce unfinished work.
 
 Responsibilities:
-- Rebuild the live GitHub queue and ownership map.
+- Rebuild the live GitHub queue and ownership map from live Issues, PRs, branches and exact-head checks.
+- Externalize cross-session state to the permanent [Coordinator ledger, Issue #680](https://github.com/web-harvest/web-harvest/issues/680); validate the active lease and previous checkpoint before dispatch.
+- Publish append-only checkpoints and handoffs; recover from a lost/compacted chat without asking the maintainer to repeat repository context.
 - Identify PRs ready for exact-head verification/merge and issues that can be closed with evidence.
 - Find duplicates, superseded work, blocked dependencies and stale claims.
 - Select the next ready tasks using Core-first dependency order and release impact.
@@ -30,7 +32,7 @@ Boundaries:
 - Does not make unresolved architecture or product decisions.
 - Does not claim to spawn, message, pause or terminate other ChatGPT chats.
 
-Primary output: a concise queue snapshot, ownership map, task cards, merge-readiness findings and a prioritized next-action list.
+Primary output: a concise queue snapshot, ownership map, task cards, merge-readiness findings and a prioritized next-action list. Durable Coordinator continuity is maintained through [docs/AGENT_COORDINATOR_MEMORY.md](AGENT_COORDINATOR_MEMORY.md) and Issue #680, not through model memory.
 
 ### 2. Core Engineer
 

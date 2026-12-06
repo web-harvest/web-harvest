@@ -6,7 +6,7 @@ This is the operator guide for running several independent ChatGPT conversations
 
 A ChatGPT conversation is an independent session. An agent in one conversation cannot create another chat in the user's ChatGPT interface, send it a prompt, inspect its private context, or control when it runs. The maintainer starts chats manually.
 
-The repository provides a common startup contract, role catalog and durable GitHub coordination records. This makes manually started chats behave like one coordinated team without pretending they are a single process.
+The repository provides a common startup contract, role catalog and durable GitHub coordination records. The Coordinator has a permanent append-only handoff ledger in [Issue #680](https://github.com/web-harvest/web-harvest/issues/680), governed by [docs/AGENT_COORDINATOR_MEMORY.md](AGENT_COORDINATOR_MEMORY.md). This makes manually started chats behave like one coordinated team without pretending they are a single process.
 
 GitHub is the source of truth for Issues, PRs, branches, commits and CI. Chat transcripts are not an ownership database.
 
@@ -36,10 +36,13 @@ Read and follow, in order:
 2. docs/AGENT_WORKFLOW.md
 3. docs/AGENT_ROLES.md
 4. docs/AGENT_SESSION_START.md
-5. .agents/skills/webharvest-agent/SKILL.md
-6. Roadmap Issue #1 and its Release Stabilization Gate.
+5. docs/AGENT_COORDINATOR_MEMORY.md
+6. .agents/skills/webharvest-agent/SKILL.md
+7. Roadmap Issue #1 and its Release Stabilization Gate.
 
-Your role is COORDINATOR, not implementation Worker.
+Your role is COORDINATOR, not implementation Worker. This process must work in an ordinary ChatGPT Free chat; do not depend on Projects, Codex, Work, paid features or another chat being controllable.
+
+Before doing anything else, fetch [Issue #680](https://github.com/web-harvest/web-harvest/issues/680) and all comments. Read the latest Coordinator claim/heartbeat/checkpoint/handoff chain. Confirm there is no other unexpired Coordinator lease; then post a unique four-hour COORDINATOR CLAIM and re-fetch comments to resolve any race. If the lease is held by another session, do not act as Coordinator unless the maintainer explicitly authorizes transfer.
 
 First reconstruct live GitHub state: main SHA, every open PR and Issue, active branches, PR changed-file lists, exact-head CI, linked work and latest ownership claims. Build an issue → PR → branch/SHA → paths → owner/status map. Do not trust chat summaries.
 
@@ -56,7 +59,7 @@ Priorities:
 
 Do not implement code in this Coordinator session unless the maintainer explicitly reassigns you a bounded Worker task. Do not merge another session's PR or perform destructive/release/production actions without the authorization required by repository policy.
 
-Work autonomously within these boundaries. Return a concise, evidence-backed queue snapshot, then the Worker task cards and the exact next actions for the maintainer.
+Work autonomously within these boundaries. Before dispatch, append a COORDINATOR CHECKPOINT to Issue #680 using the exact template in docs/AGENT_COORDINATOR_MEMORY.md. Keep it current after material queue/ownership changes and append a COORDINATOR HANDOFF before ending this chat. The ledger is the durable memory; this chat is disposable. Return a concise, evidence-backed queue snapshot, then the Worker task cards and the exact next actions for the maintainer.
 ```
 
 ## Worker prompt
@@ -71,11 +74,12 @@ Read and follow:
 2. docs/AGENT_WORKFLOW.md
 3. docs/AGENT_ROLES.md
 4. docs/AGENT_SESSION_START.md
-5. .agents/skills/webharvest-agent/SKILL.md
-6. Roadmap Issue #1 and its Release Stabilization Gate.
-7. The assigned Issue, all material comments, linked PRs and dependencies.
+5. docs/AGENT_COORDINATOR_MEMORY.md
+6. .agents/skills/webharvest-agent/SKILL.md
+7. Roadmap Issue #1 and its Release Stabilization Gate.
+8. The assigned Issue, all material comments, linked PRs and dependencies.
 
-Your role is the specialist role named in the task card below. You are a WORKER, not the group Coordinator.
+Your role is the specialist role named in the task card below. You are a WORKER, not the group Coordinator. Do not claim the Coordinator lease or write group checkpoints to Issue #680; report task progress and closeout on your assigned canonical Issue/PR. The Coordinator will summarize cross-session state in the ledger.
 
 Before editing:
 - Reconstruct current GitHub main, open Issues/PRs, branches, changed paths and exact-head CI.
@@ -158,3 +162,10 @@ Suggested operating model:
 Availability depends on the ChatGPT plan, platform and workspace settings. See [Using Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) and [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex).
 
 The OpenAI Multi-agent API is a separate developer integration for building an orchestrator; it is not a switch that can be enabled in an ordinary ChatGPT conversation. See [Multi-agent orchestration](https://developers.openai.com/api/docs/guides/agents-api/multi-agent).
+
+
+## Coordinator memory is externalized to GitHub
+
+The Coordinator never treats its own chat transcript, model memory or a user-provided summary as the source of truth. It reads and writes the append-only [Issue #680 ledger](https://github.com/web-harvest/web-harvest/issues/680) using [the Coordinator memory protocol](AGENT_COORDINATOR_MEMORY.md). A replacement session validates the last checkpoint against current main, all active PR heads, branches, task ownership and exact-head checks before it acts. The ledger holds summaries and handoffs, not a stale duplicate of the entire queue.
+
+All required operations are compatible with ordinary manually started ChatGPT Free conversations and GitHub. Projects, Codex, Work and other orchestration features are optional enhancements only; no task may assume they are available.
