@@ -9,6 +9,10 @@ Before any work, read and follow:
 - [`.agents/skills/webharvest-agent/SKILL.md`](../.agents/skills/webharvest-agent/SKILL.md) — reusable startup/resume skill.
 - [Roadmap Issue #1](https://github.com/web-harvest/web-harvest/issues/1) — Core-first architecture priority and the independent Release Stabilization Gate.
 
+## Invocation and user-facing output
+
+The complete normal invocation is one line: `PROJECT_REF=https://github.com/web-harvest/web-harvest`. `SESSION_MODE=auto` is implicit. Resolve role, task and policies from the project profile and GitHub; do not ask for routine setup details or narrate tool calls. Keep detailed evidence in GitHub, do not print raw logs, and return no more than five short lines in chat unless the user asks for detail. Continue through authorized verification, merge and closeout instead of stopping at recommendations.
+
 The product objective is a small, self-sufficient, IoC-neutral Core and a coherent, versioned plugin/runtime platform. Core architecture is the primary product workstream. Release readiness is a separate delivery gate; it does not replace the Core-first work-selection order. Optional adapters are downstream consumers, except for evidence-backed critical correctness/security work or an explicitly bounded requirement.
 
 Every new or resumed WebHarvest session must provide `PROJECT_REF=https://github.com/web-harvest/web-harvest`, resolve `.agent/project.yml` and follow the generic project-aware bootstrap. Then reconstruct current GitHub state: main SHA, open issues and PRs, branches, linked work, changed paths and latest ownership comments. A Coordinator must first inspect [the permanent ledger, Issue #680](https://github.com/web-harvest/web-harvest/issues/680), validate the previous checkpoint and claim its lease; never rely on model memory or chat summaries. Map issue → PR → branch/SHA → files → owner/status. Claim one bounded issue in its GitHub thread before editing. Never duplicate an active task, edit another agent's branch, or touch overlapping files without explicit coordination. If active tasks occupy the queue, select the next independent ready issue; do not manufacture issues or PRs.

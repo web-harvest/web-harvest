@@ -62,11 +62,19 @@ Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLO
 - Follow the Fire-and-Forget cadence in `docs/AGENT_WORKFLOW.md`; do not waste time polling unrelated Actions runs.
 - Branch protection is deferred; do not enable or change it without explicit authorization.
 
+- **Routine merge is part of FF completion, not a maintainer recommendation.** The PR-owning session must merge its own PR once the exact-head checks, documented self-review, substantive-finding resolution and any actually enforced approval/queue requirements are satisfied. Use an expected-head-SHA guard, then verify the merged PR and merge commit on main.
+- A Coordinator may merge a Worker-owned PR only after the Worker records completion and explicitly hands off merge-ready ownership in the canonical Issue/PR. Coordinator role alone does not transfer branch ownership.
+- If GitHub rejects merge, record the exact response and the specific unmet rule/permission; do not stop at "recommend merge", invent a human approval requirement, or bypass protections. Continue independent authorized work.
+- Post-merge closeout updates the canonical Issue with exact SHA/check evidence and closes it only when all acceptance criteria are complete. A report/recommendation is not a substitute for execution.
+
 ## Release and production safety
 
 Explicit maintainer authorization is required before creating/pushing a release tag, publishing/deploying Maven artifacts, publishing a GitHub Release, changing credentials/signing keys, deploying the production website, changing DNS, or performing destructive repository/branch actions. Preparing and verifying release automation/artifacts without publishing is allowed within a bounded issue.
 
 ## Durable records and communication
+
+**Quiet operation:** A normal invocation is one line, `PROJECT_REF=<project URL>`; `SESSION_MODE=auto` is implicit. Resolve the profile, role, task and verification rules without asking the user for setup details already available in GitHub. Do not narrate routine tool calls or print raw logs. Keep technical evidence in GitHub and return a final chat report of at most five short lines. Send interim messages only for a material blocker or necessary decision. Execute through verified completion rather than stopping at recommendations.
+
 
 - Record material evidence, decisions, status, blockers, next action, PR links and CI references in GitHub Issues/PRs, not only in chat.
 - The WebHarvest Coordinator externalizes cross-session memory through append-only claims, checkpoints and handoffs on [Issue #680](https://github.com/web-harvest/web-harvest/issues/680), following the project-neutral protocol and WebHarvest adapter. Never treat model memory or a previous chat summary as authoritative.

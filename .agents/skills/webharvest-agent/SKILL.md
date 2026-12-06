@@ -9,6 +9,10 @@ description: Mandatory workflow for starting, resuming, coordinating, implementi
 
 Work autonomously while preserving a single, evidence-backed source of truth and preventing duplicate issues, branches, PRs, commits, CI runs, and conflicting edits.
 
+## Quiet interaction contract
+
+The normal user wake-up message is one line: `PROJECT_REF=<project URL>`. Treat it as a complete `auto` invocation. Resolve role, project instructions, task, tracker, ledger and checks from the profile and GitHub; do not ask the user to supply routine setup details. Execute silently through inspection, implementation, verification and closeout. Do not narrate tool calls or emit raw logs. Put detailed evidence in GitHub. Send interim chat messages only for a genuine decision or material blocker. Finish with at most five short lines unless the user asks for detail.
+
 ## Required reading
 
 Before acting, read:
@@ -132,6 +136,11 @@ Before merge:
 3. Resolve substantive findings; never weaken gates to obtain green.
 4. Do not merge another session's PR or claim independent review when only self-review occurred.
 5. Do not publish/deploy or change branch protection without explicit maintainer authorization.
+
+6. Do not end Phase F with a merge recommendation when routine merge is authorized. The PR-owning Worker must merge its own PR after exact-head gates, self-review and any actually enforced approval/queue requirements pass. Use an expected-head-SHA guard and verify the resulting merge commit on main.
+7. A Coordinator may merge a Worker PR only after the Worker has recorded completion and an explicit merge-ready handoff in the canonical Issue/PR; Coordinator role alone never transfers branch ownership.
+8. If GitHub rejects merge, record its exact response and the specific unmet rule/permission. Never invent a maintainer approval requirement or bypass branch protection. Continue independent authorized work.
+9. Update the canonical Issue after merge and close it only when every acceptance criterion is evidenced as complete. A recommendation/report is not completion.
 
 Before ending:
 - inspect local status, worktrees, branch and remote refs;
