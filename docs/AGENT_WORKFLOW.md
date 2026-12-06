@@ -295,12 +295,12 @@ Branch: <reuse existing branch or proposed new branch>
 ChatGPT conversations are independent user-facing sessions. A repository agent cannot create another chat, switch its role, deliver a message to it, or inspect its private working context. The maintainer starts chats manually and pastes the one Universal WebHarvest start/resume prompt from `docs/AGENT_SESSION_START.md`. The maintainer adds an explicit Coordinator designation/recovery instruction or supplies one Worker task card/Issue reference; the bootstrap routes the conversation.
 
 Recommended sequence:
-1. Start one Coordinator chat and paste the Coordinator prompt.
+1. Start the designated Coordinator chat with the Universal WebHarvest start/resume prompt and an explicit Coordinator designation.
 2. Let it inspect the live GitHub queue and return a small set of non-overlapping task cards.
-3. Start one new chat per task card and paste the Worker prompt plus exactly one task card.
+3. Start each side chat with the same universal prompt followed by exactly one Worker task card.
 4. Start no more Workers than the Coordinator can safely partition; begin with two or three.
 5. When a Worker finishes, ask it to close out in GitHub. The Coordinator refreshes the queue and prepares the next card. Reuse an existing chat for the next task when practical; a new chat is not required for every issue.
-6. If the Coordinator chat is lost or becomes stale, start a replacement Coordinator. It must rebuild the full state from GitHub; never inherit ownership based only on the previous chat transcript.
+6. If the Coordinator chat is lost or becomes stale, start a replacement using the same universal prompt plus an explicit Coordinator recovery instruction. It must rebuild the full state from GitHub; never inherit ownership based only on the previous chat transcript.
 
 Do not promise automatic chat spawning or background execution. ChatGPT Projects may be used by the maintainer to keep shared project instructions/files available across related conversations, but the GitHub repository remains the source of truth for code ownership, issues, PRs and CI.
 

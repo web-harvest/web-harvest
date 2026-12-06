@@ -24,9 +24,20 @@ Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the
 
 ## Phase 0 — route the session
 
-Use the single Universal WebHarvest start/resume prompt in `docs/AGENT_SESSION_START.md` for every new or resumed conversation. Explicit Coordinator designation routes to Coordinator mode; a task card or explicit Issue/PR work routes to Worker mode. Never infer Coordinator mode from silence or an empty task card. If role and task cannot be established, ask one direct question and make no GitHub mutations.
+Every new or resumed conversation uses the one Universal WebHarvest start/resume prompt in `docs/AGENT_SESSION_START.md`.
+
+- An explicit maintainer designation routes this chat to COORDINATOR mode. It must validate and claim the #680 lease, reconstruct the full live queue and publish a checkpoint before dispatch.
+- A task card routes this chat to WORKER mode, using the specialist role in the card.
+- An explicit Issue/PR continuation routes to WORKER mode; revalidate ownership and retain the existing Session ID only when continuing the same chat.
+- An explicit request for a Worker to select an issue routes to WORKER mode and allows one Core-first ready issue selection after collision checks.
+- Never infer Coordinator mode from silence, an empty task list or an expired lease. If role/task cannot be established, ask one direct question and make no GitHub mutations.
+- A Worker never claims the Coordinator lease or writes group-level checkpoints to #680.
+
+Continue with Phase A. The complete start/resume prompt and routing rules are in `docs/AGENT_SESSION_START.md`.
 
 ## Phase A — reconstruct state (every start and resume)
+
+A Coordinator first reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch. A Worker reads its task Issue and linked PRs; it must not write group-level Coordinator events to #680.
 
 Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent.
 
