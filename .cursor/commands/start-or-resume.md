@@ -1,6 +1,6 @@
 # Start or resume WebHarvest work (mandatory)
 
-Required project input: `PROJECT_REF=https://github.com/web-harvest/web-harvest`. Default session mode is `auto`.
+The complete normal invocation is one line: `PROJECT_REF=https://github.com/web-harvest/web-harvest`. `SESSION_MODE=auto` is implicit. Do not request further setup inputs or narrate routine tool calls; execute through verified closeout and return a concise outcome/blocker.
 
 Use the `webharvest-agent` skill and follow:
 - `AGENTS.md`
