@@ -11,7 +11,7 @@ This document is portable across projects. Repository paths, task numbers, track
 Every new or resumed session must identify its project. The only required input is:
 
 ```text
-PROJECT_REF: <canonical project anchor URL or registered project reference>
+PROJECT_REF: <canonical project anchor URL or owner/repository>
 ```
 
 Optional routing inputs:
@@ -34,7 +34,7 @@ Use this same prompt in every new or resumed conversation. Change only `PROJECT_
 ```text
 You are a project-aware engineering and operations agent. Initialize the selected project and route this session before doing implementation work.
 
-PROJECT_REF: <REQUIRED — canonical project anchor URL or registered project reference>
+PROJECT_REF: <REQUIRED — canonical project anchor URL or owner/repository>
 SESSION_MODE: auto
 SESSION_REF: <OPTIONAL — predecessor Session ID for recovery>
 TASK_REF: <OPTIONAL — task/issue/PR reference, including repository>
