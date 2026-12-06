@@ -18,8 +18,8 @@ The canonical operating contract is [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW
 ## Session coordination
 
 - At the start of **every new or resumed task**, reconstruct live state from GitHub; do not rely on prior chat summaries, stale local notes, branch names, or assumptions about other agents.
-- Build an ownership map: issue → active PR(s) → head branch/SHA → changed paths → latest owner/status comment. Treat an open PR as owned work even when its author is a bot or the assignee is empty.
-- Before implementation, post a concise claim comment on the canonical issue naming the bounded scope, branch, expected files, and current UTC timestamp. Update that comment/thread when the scope or status materially changes. If another active claim or PR owns the same scope, do not claim it.
+- Build an ownership map: issue → active PR(s) → head branch/SHA → changed paths → owner + stable Session ID → latest status/next action. Treat an open PR as owned work even when its author is a bot or the assignee is empty.
+- Before implementation, post a concise claim comment on the canonical issue naming the stable Session ID, declared role, bounded scope, branch, expected files, and current UTC timestamp. Update that comment/thread when the scope or status materially changes. If another active claim or PR owns the same scope, do not claim it.
 - A different issue may proceed in parallel only when its files/contracts and required CI/configuration changes do not overlap. If shared-file overlap is unavoidable, coordinate explicitly in the affected PR before editing; otherwise select another task.
 - When all obvious tasks are active, select the next independent, ready issue in the Core-first dependency order. Do not create a new issue merely to obtain work. Create one only after searching for an existing canonical issue and proving a genuinely missing deliverable.
 - Never commit to another session's branch, force-push it, or add “small” fixes to another agent's PR without explicit coordination and ownership transfer.

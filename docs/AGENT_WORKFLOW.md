@@ -51,7 +51,7 @@ Every agent session must reconstruct the current repository state before selecti
 2. Read roadmap Issue #1 and its Release Stabilization Gate.
 3. Read the current `main` SHA; enumerate open issues, open PRs and active branches. Inspect PR head/base SHAs, draft/state, linked issues, changed paths, latest comments and relevant Actions runs.
 4. Reconcile any previously used issue/PR/branch against the live state. Continue only if it is still open, not superseded, and the session's ownership is explicit.
-5. Build an ownership map: `issue → PR → head branch/SHA → changed paths → owner/status`. An open PR is active ownership even if no human assignee is set.
+5. Build an ownership map: `issue → PR → head branch/SHA → changed paths → owner + Session ID → status`. An open PR is active ownership even if no human assignee is set.
 
 **Claim before editing**
 
@@ -59,13 +59,15 @@ Every agent session must reconstruct the current repository state before selecti
 
   ```text
   Agent claim — <UTC timestamp>
+  Session ID: <stable unique ID for this chat>
+  Role: <Coordinator or specialist Worker role>
   Scope: <one bounded outcome>
   Branch: <branch name, or “not created yet”>
   Expected paths: <paths/modules>
   Coordination: checked open PRs and branches; no conflicting owner found
   ```
 
-- Keep the claim current with progress, branch/head SHA, PR link, verification and next action. The issue/PR thread is the durable coordination record; chat alone is insufficient.
+- Keep the claim current with progress, Session ID, role, branch/head SHA, PR link, verification and next action. Reuse the same Session ID for the lifetime of the chat; a replacement chat creates a new ID and records the explicit handoff. The issue/PR thread is the durable coordination record; chat alone is insufficient.
 - If another session already has an active PR or claim for the same issue/scope, do not create a second branch or PR. Continue only on the same branch when ownership has explicitly been transferred; otherwise select independent work.
 - Different issues may proceed in parallel only when their changed files, shared contracts, build configuration and CI ownership do not overlap. Same-file overlap is a hard stop until the owners agree on exact non-overlapping hunks and record that agreement in GitHub.
 - If all obvious tasks are active, select the next independent, unblocked, ready issue using §7. Do not create a new issue simply to obtain work. Search for a canonical issue first; create one only for a proven missing deliverable.
@@ -251,14 +253,14 @@ The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator
 - Reconstruct the live queue from GitHub; do not rely on other chats' summaries.
 - Prioritize verifying and closing existing PRs/issues before dispatching additional implementation.
 - Produce task cards only for ready, bounded, independent work. Include issue, objective, acceptance, allowed/expected paths, dependencies, exclusions, branch expectation and verification.
-- Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner/status.
+- Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner + Session ID → status.
 - Do not silently take over a Worker branch or PR. If implementation is needed, claim a separate bounded issue as a Worker or record an explicit handoff.
 - The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts chats and pastes the task cards.
 
 **Worker responsibilities**
 - Start from the assigned task card when supplied; revalidate it against live GitHub state.
 - Own one bounded task/branch/PR. Do not broaden scope or self-assign a second task before closeout.
-- Report material checkpoints and exact SHA/CI state in the canonical issue/PR.
+- Report material checkpoints and exact SHA/CI state in the canonical issue/PR, always including the stable Session ID and specialist role.
 - On completion, leave a concise handoff/closeout record so the Coordinator can refresh the queue and issue another task card.
 
 **Task card format**

@@ -108,7 +108,7 @@ The Coordinator must know the full open PR inventory and the full open Issue inv
 
 1. Enumerate all open PRs and all open Issues, following every pagination cursor/page until complete.
 2. For every open PR, obtain its associated issue (if any), state/draft flag, base/head branch and SHA, changed-file list, latest material comment/review and current exact-head checks.
-3. Build the group ownership map: `Issue → PR → branch/head SHA → changed paths → owner/session → status → next action`.
+3. Build the group ownership map: `Issue → PR → branch/head SHA → changed paths → owner + Session ID → status → next action`.
 4. Read the full body/comments of only the relevant candidate Issues, linked blockers/dependencies, active task claims and any issue whose state is unclear.
 5. Identify duplicates, superseded work, missing PR-to-Issue links, abandoned claims, stale drafts, merge-ready PRs and tasks already active in another session.
 6. Record counts with the timestamp and query scope. Counts are snapshots, not a substitute for the actual list.
@@ -269,9 +269,9 @@ Every Worker must:
 2. Revalidate current `main`, issue state, ownership and changed-file conflicts.
 3. Claim the canonical task Issue before editing; post the branch, expected paths and UTC time.
 4. Own one bounded task/PR at a time; do not take a second issue to fill idle time.
-5. Update the task Issue/PR with meaningful checkpoints, exact branch/head SHA, changed paths, actual test commands/results, exact-head CI, blockers and next action.
+5. Update the task Issue/PR with meaningful checkpoints, Session ID, specialist role, exact branch/head SHA, changed paths, actual test commands/results, exact-head CI, blockers and next action.
 6. Before ending, post a Worker closeout/handoff: completed criteria, PR/commit links, exact SHA, CI evidence, remaining risks, branch state and next action.
-7. Never transfer another Worker’s branch/PR without explicit owner handoff or maintainer direction.
+7. Never transfer another Worker’s branch/PR without explicit owner handoff or maintainer direction. The handoff must identify the previous and new Session IDs; the new session creates its own ID and claim.
 
 The Coordinator verifies Worker closeout against live GitHub state. A Worker saying “done” in chat is not completion evidence.
 

@@ -59,11 +59,12 @@ COORDINATOR MODE:
 WORKER MODE:
 - Do not claim or renew the Coordinator lease and do not write group checkpoints to #680.
 - Reconstruct current main, assigned Issue/comments, linked PRs, branch/head SHA, changed-file conflicts and exact-head CI.
-- Re-read the canonical Issue comments. If an open PR or branch is owned by a different session, do not claim or modify it; request an explicit GitHub handoff from the previous owner or maintainer. If the existing branch/PR is confirmed as this session's own continuation, reuse it and verify its current SHA. If unowned, post a Worker claim and re-read comments to resolve races.
+- Create one stable Session ID per chat, using role + Issue number + UTC start timestamp (for example `worker-core-issue-346-20261206T170000Z`). Keep it unchanged for the chat and include it in every Worker claim, progress, PR update and closeout. A replacement chat creates a new ID and links the previous ID/handoff.
+- Re-read the canonical Issue comments. If an open PR or branch is owned by a different Session ID, do not claim or modify it; request an explicit GitHub handoff from the previous owner or maintainer. If the existing branch/PR is confirmed as this session's own continuation, reuse it and verify its current SHA. If unowned, post a Worker claim including Session ID and role, then re-read comments to resolve races.
 - Own exactly one bounded task. Follow the supplied task card; if no card was supplied but the maintainer explicitly requested Worker selection, choose one independent ready issue under the Core-first workflow.
 - Determine the specialist role from the card or verified task scope. Do not invent a role when evidence is ambiguous.
 - Implement using inspect → decide → implement → verify. Keep changes on one owned branch/PR; do not touch another session's branch.
-- Record progress, exact SHA, actual tests, exact-head CI, blockers and closeout on the canonical Issue/PR.
+- Record progress, Session ID, specialist role, exact SHA, actual tests, exact-head CI, blockers and closeout on the canonical Issue/PR.
 
 COMMON SAFETY:
 - GitHub repository policy, Issues, PRs, branches, commits and CI are authoritative. ChatGPT transcript/model memory are not.

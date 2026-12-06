@@ -41,7 +41,7 @@ Do not trust chat summaries, memory, stale local notes, branch names or assumpti
 4. Inspect the local repository too: current branch, HEAD, worktree/index status, uncommitted changes, all worktrees, remote refs and upstreams.
 5. Build this ownership map before choosing work:
 
-   | Issue | Active PR | Branch / head SHA | Changed paths | Owner | Current status / next action |
+   | Issue | Active PR | Branch / head SHA | Changed paths | Owner / Session ID | Current status / next action |
    |---|---|---|---|---|---|
 
 6. Treat every open PR as active work, including drafts, even if it has no assignee. A closed unmerged PR is not proof that its branch is safe to reuse or delete.
@@ -54,11 +54,15 @@ Before editing or creating a branch, post a comment to the canonical issue:
 
 ```text
 Agent claim — <UTC timestamp>
+Session ID: <stable unique ID for this chat>
+Role: <Coordinator or specialist Worker role>
 Scope: <one bounded outcome>
 Branch: <existing branch or “not created yet”>
 Expected paths: <paths/modules>
 Coordination: checked open PRs and branches; no conflicting owner found
 ```
+
+Create a stable Session ID once per chat, for example `worker-core-issue-346-20261206T170000Z`; reuse it in all progress and closeout comments for that chat. A replacement chat must create a new ID and record the explicit ownership handoff.
 
 Then:
 - If the same issue/scope is already owned by an active PR/session, do not create another branch or PR.

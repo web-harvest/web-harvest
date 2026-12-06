@@ -11,7 +11,7 @@ Do not start by coding or by trusting the prior chat summary.
 2. Inspect live GitHub `main`, all open issues, all open PRs, active branches, changed-file lists, comments and exact-head CI. Inspect local branch/worktree/index state as well.
 3. Reconstruct the ownership map: issue → PR → branch/SHA → changed paths → owner/status/next action.
 4. If continuing work, prove that the branch and PR still belong to this task and have not been merged, closed, superseded or modified by another session.
-5. Before editing, post/update the ownership claim on the canonical issue with scope, branch, expected paths and UTC timestamp.
+5. Before editing, post/update the ownership claim on the canonical issue with stable Session ID, declared role, scope, branch, expected paths and UTC timestamp.
 6. Compare expected paths with every open PR. If another agent owns the same issue or overlapping files, stop and coordinate; otherwise choose a different independent ready issue.
 7. If all obvious tasks are active, select the next independent ready task in the Core-first dependency order. Do not create a duplicate issue, branch or PR.
 8. Inspect evidence and acceptance criteria; only then implement.
