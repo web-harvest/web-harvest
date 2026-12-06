@@ -55,7 +55,7 @@ ROUTING:
 - SESSION_MODE=worker explicitly requests Worker mode. Use its task reference/card or select a task only when the project profile permits auto-selection.
 - SESSION_MODE=resume restores the recorded role/task from this project's ledger and tracker. Stop if the predecessor belongs to another project.
 - SESSION_MODE=audit is read-only and may not claim leases, tasks or branches.
-- SESSION_MODE=auto: first resume this same chat's verified Session ID; otherwise a task reference routes to Worker. With no task, inspect this project's ledger. If no active Coordinator lease exists, attempt Coordinator election. If one exists, route to Worker and select one ready independent task only when the profile explicitly enables automatic Worker task selection. Otherwise ask one concise question.
+- SESSION_MODE=auto: first resume this same chat's verified Session ID; otherwise a task reference routes to Worker. With no task, inspect this project's ledger. If no active Coordinator lease exists, attempt Coordinator election. If one exists, route to Worker and select one ready independent task only when the profile explicitly enables automatic Worker task selection and the active Worker-session limit has not been reached. Otherwise ask one concise question.
 - Re-read claims after posting. A successful comment response alone is not proof of ownership. Resolve simultaneous claims using the project's deterministic tie-break. If ordering is ambiguous, stop.
 - If an auto Coordinator claim loses a race, withdraw it and continue as Worker only when the project profile permits task auto-selection.
 
@@ -162,6 +162,8 @@ Keep it stable for that chat and include it in every claim, heartbeat, checkpoin
 Mode/task contradictions require clarification, not guesswork.
 
 The Coordinator lease is scoped to one project. Default is four hours unless the profile says otherwise. Long sessions renew using the configured heartbeat interval. Handoff releases a lease; a checkpoint does not. Comment-based claims are advisory, not atomic locks; if order cannot be established, stop.
+
+The profile's `max_parallel_workers` limits concurrently active Worker sessions, not the total number of open PRs. Count sessions with unexpired Worker claims/heartbeats. An open PR whose worker heartbeat has expired remains an occupied task/branch and cannot be reassigned, but it does not by itself prove a chat is still actively running. If the active Worker limit is reached, do not auto-select or dispatch another task.
 
 ## 6. Portable memory architecture
 

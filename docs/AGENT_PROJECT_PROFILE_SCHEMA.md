@@ -46,6 +46,8 @@ coordination:
     issue: 1
   lease_hours: 4
   heartbeat_minutes: 60
+  worker_lease_hours: 4
+  worker_heartbeat_minutes: 60
   event_prefixes:
     - COORDINATOR CLAIM
     - COORDINATOR HEARTBEAT
@@ -85,13 +87,13 @@ safety:
 - `work_tracking.provider`: supported adapter; `work_tracking.repositories` references only declared repository IDs.
 - `coordination.provider` and `coordination.ledger`: supported and readable before any ownership claim.
 - `work_selection.auto_select_worker_task`: explicit boolean; default false.
-- `work_selection.max_parallel_workers`: positive integer.
+- `work_selection.max_parallel_workers`: positive integer; counts active Worker sessions with unexpired claims/heartbeats, not all open PRs. An open PR remains occupied after its Worker lease expires.
 - `verification.policy`: existing source of project verification rules.
 - `safety.*`: explicit authority boundaries; no implicit permission to publish, deploy or destroy.
 
 ## 3. Extension rules
 
-Profiles may add repository roles, decision sources, lease/heartbeat settings, readiness/priority policy, non-substitutable verification gates, project safety rules and non-secret adapter configuration. Extensions may not redefine schema v1 fields.
+Profiles may add repository roles, decision sources, Coordinator and Worker lease/heartbeat settings, readiness/priority policy, non-substitutable verification gates, project safety rules and non-secret adapter configuration. Extensions may not redefine schema v1 fields.
 
 Never store credentials, access tokens, passwords, private keys or secret values in the profile.
 

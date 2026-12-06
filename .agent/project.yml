@@ -42,6 +42,8 @@ coordination:
     issue: 680
   lease_hours: 4
   heartbeat_minutes: 60
+  worker_lease_hours: 4
+  worker_heartbeat_minutes: 60
   event_prefixes:
     - COORDINATOR CLAIM
     - COORDINATOR HEARTBEAT

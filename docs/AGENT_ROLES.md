@@ -4,8 +4,8 @@ This is the WebHarvest specialist role catalog selected by the WebHarvest projec
 
 ## Group structure
 
-- **One Coordinator / Dispatcher chat**, explicitly designated by the maintainer.
-- **Two or three Worker chats** by default. Each Worker has one active task and one specialist role.
+- **One Coordinator / Dispatcher per project**, elected/claimed through the project profile's coordination ledger.
+- **Up to the profile's Worker-session limit** by default. Each actively claimed Worker has one task and one specialist role.
 - The maintainer remains the human authority for product decisions, risky changes, release publication, production deployment and destructive repository operations.
 
 Do not start all possible roles as separate chats. Start only as many Workers as there are independent, ready tasks.
@@ -128,10 +128,10 @@ Boundaries:
 
 ## Role selection
 
-1. The project's configured session router elects one Coordinator per project; for WebHarvest, the #680 lease is authoritative.
-2. Every other chat starts as a Worker.
+1. The project's configured session router elects or resumes one Coordinator per project; for WebHarvest, the #680 lease is authoritative.
+2. When a Coordinator lease is active, new auto-routed sessions become Workers, subject to the active Worker-session limit in the project profile.
 3. The Coordinator assigns a specialist role based on the task card.
-4. If a Worker has no task card, it selects one independent ready issue only after live queue and ownership checks.
+4. If a Worker has no task card, it selects one independent ready issue only when the project profile permits automatic selection, the active Worker-session limit has room, and live queue/ownership checks pass.
 5. A Worker keeps one task until closeout. It may change role only after the issue/PR handoff is recorded.
 6. If the task crosses role boundaries, one Worker remains accountable; consult another role through a documented task split rather than sharing a branch.
 

@@ -19,7 +19,7 @@ Optional inputs:
 
 ## WebHarvest auto mode
 
-The profile enables automatic task selection for Worker sessions and sets the default concurrency to one Coordinator plus at most three Workers.
+The profile enables automatic task selection for Worker sessions and sets the default concurrency to one Coordinator plus at most three actively claimed Worker sessions. Expired Worker claims do not consume an active session slot, but an open PR remains occupied and cannot be reassigned.
 
 1. If this same chat already has a verified WebHarvest Session ID, it resumes that role after checking the live claim.
 2. If a task reference or task card is supplied, the session routes to the relevant specialist Worker role.

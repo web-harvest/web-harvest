@@ -250,7 +250,7 @@ Before ending every session:
 
 ## 14. Session roles and group coordination
 
-The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Every session declares one active role. The maintainer explicitly designates exactly one Coordinator chat; all other chats are Workers.
+The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Every session declares one active role after resolving the WebHarvest project profile. In `SESSION_MODE=auto`, the #680 lease elects one Coordinator per project; a valid active lease routes additional sessions to Worker mode. Explicit mode overrides follow the generic protocol and cannot bypass an unexpired lease.
 
 **Coordinator responsibilities**
 - Reconstruct the live queue from GitHub; do not rely on other chats' summaries.
@@ -258,7 +258,7 @@ The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator
 - Produce task cards only for ready, bounded, independent work. Include issue, objective, acceptance, allowed/expected paths, dependencies, exclusions, branch expectation and verification.
 - Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner + Session ID → status.
 - Do not silently take over a Worker branch or PR. If implementation is needed, claim a separate bounded issue as a Worker or record an explicit handoff.
-- The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts chats and pastes the task cards.
+- The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts chats and pastes the same project-aware wake-up prompt plus a task card when desired.
 
 **Worker responsibilities**
 - Start from the assigned task card when supplied; revalidate it against live GitHub state.
@@ -293,13 +293,13 @@ Branch: <reuse existing branch or proposed new branch>
 - Keep one active implementation task per Worker. Do not create a new PR just because another chat is available.
 - Existing PR owners continue to own their PRs; the Coordinator may audit readiness but must not push to their branches. Merge authority follows the existing exact-head checks and maintainer authorization rules.
 
-## 15. ChatGPT session control: supported operating model
+## 15. Project-aware ChatGPT session control
 
 ChatGPT conversations are independent user-facing sessions. A repository agent cannot create another chat, switch its role, deliver a message to it, or inspect its private working context. The maintainer starts chats manually. Every chat uses the same [project-neutral wake-up prompt](AGENT_MULTI_PROJECT_PROTOCOL.md) and supplies `PROJECT_REF`; optional `TASK_REF`, `TASK_CARD` or `SESSION_REF` identify task/recovery context.
 
 For this WebHarvest pilot, the invocation is `PROJECT_REF=https://github.com/web-harvest/web-harvest` and `SESSION_MODE=auto`. The profile `.agent/project.yml` routes a first session to Coordinator election when no live lease exists; once a Coordinator lease is active, new sessions route to Worker and may select one ready independent task. Explicit `coordinator`, `worker`, `resume` and `audit` overrides remain available. The Worker role catalog is project-specific.
 
-The maintainer still opens chats manually. The universal prompt does not create, message, pause or terminate other conversations. A session must not switch projects without handing off its current project's work and creating a new project-scoped Session ID.
+The WebHarvest profile permits up to three concurrently active Worker sessions. This count uses unexpired Worker claims/heartbeats, not the number of open PRs: expired claims free a chat slot, while the associated open PR and branch remain occupied and cannot be reassigned. The maintainer still opens chats manually. The universal prompt does not create, message, pause or terminate other conversations. A session must not switch projects without handing off its current project's work and creating a new project-scoped Session ID.
 
 
 ## 16. Codex and multi-agent execution environments
