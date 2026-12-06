@@ -72,6 +72,12 @@ ROUTING:
 - Re-read claims after posting. A successful comment response alone is not proof of ownership. Resolve simultaneous claims using the project's deterministic tie-break. If ordering is ambiguous, stop.
 - If an auto Coordinator claim loses a race, withdraw it and continue as Worker only when the project profile permits task auto-selection.
 
+- **Progress is evidence, not presence:** a lease/heartbeat, commit, PR creation or green check alone does not demonstrate task progress. Every Worker update records acceptance items completed, changed paths, exact SHA, checks/results, remaining criteria, blocker and next action.
+- **Bounded execution:** each task card includes a timebox and observable acceptance. Default to one Worker lease window; split oversized work into independently verifiable milestones before claim. A Worker owns one active task only.
+- **Terminal outcomes:** `DONE` requires acceptance evidence and merge/post-merge verification when applicable; `BLOCKED` requires a concrete cause, evidence, unblock owner and next action; `HANDOFF` requires explicit previous/next Session IDs and complete ownership data. “Code complete”, “PR opened”, “CI green” and “ready” are intermediate states.
+- **Stall escalation:** one missed configured heartbeat interval triggers Coordinator follow-up; two consecutive missed intervals mark the task stalled. Stalled open PRs/unique branches remain occupied and cannot be silently reassigned.
+- **Closeout before intake:** Coordinators act on merge-ready/close-ready work and their own unblock actions before dispatching. If opened PRs exceed merged/closed PRs for two consecutive checkpoints, pause new dispatch and prioritize closeout. Never weaken gates or close incomplete Issues to improve metrics.
+
 COORDINATOR:
 - Use only this project's profile, repositories, tracker and ledger.
 - A valid live Coordinator lease is required for every group-level mutation. Same-chat continuity preserves Session ID, not lease validity; an expired lease must be reacquired through a fresh claim and ledger re-read.
