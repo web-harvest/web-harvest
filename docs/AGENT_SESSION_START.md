@@ -18,6 +18,37 @@ Optional inputs:
 - `SESSION_REF`: the previous Session ID when replacing/recovering a lost chat.
 - `SESSION_MODE`: `coordinator`, `worker`, `resume` or `audit` for an explicit override; normally leave it as `auto`.
 
+## Session continuity: reuse or replace
+
+**Default: continue the existing chat.** Do not open a replacement chat just to refresh context or resume work. The same chat keeps its Session ID and role; GitHub is used to reconstruct the current task, branch, lease and exact head.
+
+| Situation | User input | Expected behavior |
+|---|---|---|
+| Continue the existing Coordinator chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Coordinator Session ID; validate/renew its lease before group-level writes. |
+| Continue the existing Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Worker Session ID and task/branch; verify ownership and exact head before continuing. |
+| Same Worker chat, previous task fully closed | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Close out/release the previous task first; the same Worker chat may claim one new independent task without creating a new Session ID. |
+| Start an additional independent Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest SESSION_MODE=worker` | Create a new Session ID and select one ready, unowned task only if a Worker slot is available. |
+| Replace a lost/retired Coordinator chat | See the recovery prompt below | Create a new Coordinator Session ID, point to the predecessor and follow lease-transfer rules. |
+| Replace a Worker chat | See the recovery prompt below | Create a new Session ID. Continue the old branch only after an explicit owner handoff or maintainer-authorized transfer. |
+
+### Copy-ready replacement prompt
+
+Use this only in a **new chat** when the old chat is unavailable or intentionally retired. Replace the Session ID with the exact predecessor ID from the GitHub claim/ledger.
+
+```text
+PROJECT_REF=https://github.com/web-harvest/web-harvest
+SESSION_MODE=resume
+SESSION_REF=<exact predecessor Session ID>
+
+Recover the predecessor's recorded role and task from GitHub. Create a new Session ID; never impersonate the predecessor. Re-read the complete relevant ledger/task comments, current branch and PR head, ownership, lease and exact-head checks before acting.
+
+If the predecessor is the Coordinator and its lease is still active, do not silently take it over. I explicitly authorize immediate Coordinator lease transfer from that predecessor to this replacement session. Record this authorization, create the new claim, re-read the ledger and verify the winning claim before any group-level mutation. If this authorization sentence is absent, wait for a valid handoff or lease expiry.
+
+If the predecessor is a Worker, do not edit or push its branch until the canonical Issue/PR records an explicit handoff or maintainer-authorized ownership transfer. If ownership cannot be established, stop without creating a duplicate task or branch.
+```
+
+Do not use `SESSION_REF` when continuing the same chat. A new chat is a new session, even when it resumes the same work. Never start a second chat just because a Worker is waiting on CI; the original Worker can continue monitoring and close out in its existing chat.
+
 ## WebHarvest auto mode
 
 The profile enables automatic task selection for Worker sessions and sets the default concurrency to one Coordinator plus at most three actively claimed Worker sessions. Expired Worker claims do not consume an active session slot, but an open PR remains occupied and cannot be reassigned.
