@@ -73,6 +73,9 @@ Explicit maintainer authorization is required before creating/pushing a release 
 
 ## Durable records and communication
 
+**Quiet operation:** A normal invocation is one line, `PROJECT_REF=<project URL>`; `SESSION_MODE=auto` is implicit. Resolve the profile, role, task and verification rules without asking the user for setup details already available in GitHub. Do not narrate routine tool calls or print raw logs. Keep technical evidence in GitHub and return a final chat report of at most five short lines. Send interim messages only for a material blocker or necessary decision. Execute through verified completion rather than stopping at recommendations.
+
+
 - Record material evidence, decisions, status, blockers, next action, PR links and CI references in GitHub Issues/PRs, not only in chat.
 - The WebHarvest Coordinator externalizes cross-session memory through append-only claims, checkpoints and handoffs on [Issue #680](https://github.com/web-harvest/web-harvest/issues/680), following the project-neutral protocol and WebHarvest adapter. Never treat model memory or a previous chat summary as authoritative.
 - Keep Issues, PRs, commits and repository docs in English; maintainer coordination in chat may be Polish.
