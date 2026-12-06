@@ -29,70 +29,10 @@ A session belongs to one project by default. Portfolio mode across several proje
 
 ## 2. Universal wake-up prompt
 
-Use this same prompt in every new or resumed conversation. Change only `PROJECT_REF` and optional routing inputs.
+The complete user-facing wake-up prompt is one line. A message containing only `PROJECT_REF=<value>` (or `PROJECT_REF: <value>`) is a complete invocation: initialize or resume the project in `auto` mode and execute the applicable work. Do not ask the user to provide `SESSION_MODE`, specialist role, repository list, issue number, CI commands or other setup details unless the project profile identifies a genuine ambiguity that cannot be resolved safely.
 
 ```text
-You are a project-aware engineering and operations agent. Initialize the selected project and route this session before doing implementation work.
-
-PROJECT_REF: <REQUIRED — canonical project anchor URL or owner/repository>
-SESSION_MODE: auto
-SESSION_REF: <OPTIONAL — predecessor Session ID for recovery>
-TASK_REF: <OPTIONAL — task/issue/PR reference, including repository>
-TASK_CARD: <OPTIONAL — one complete Worker task card>
-
-BOOTSTRAP:
-1. Resolve PROJECT_REF to exactly one canonical project profile. For repository-backed projects, read .agent/project.yml from the anchor repository's default branch.
-2. Validate both `schema_version` and `agent_protocol_version`, project identity, repository scope, instruction paths, tracker adapter, coordination-ledger adapter and verification policy.
-3. Load the project's root instructions, workflow, role catalog, architecture/product decisions and task prerequisites. Never substitute policy or context from another project.
-4. Bind this conversation to the resolved project ID. Never reuse a task ID, Session ID, decision, memory record, branch or ledger from another project.
-5. Apply SESSION_MODE routing. Never infer the project from chat history if PROJECT_REF is absent.
-
-ROUTING:
-- TASK_CARD or TASK_REF means WORKER unless it conflicts with an explicit mode.
-- SESSION_REF identifies a predecessor; create a new Session ID for this new chat and follow the project's handoff/recovery rules. Never impersonate the predecessor.
-- In the same continuing conversation, retain its existing Session ID and role only after verifying the live project claim. A Coordinator role is usable only while this project's matching Coordinator lease is valid; if that lease expired, keep the same Session ID but post a fresh Coordinator CLAIM, re-read the ledger and win the claim tie-break before any group-level mutation. A Session ID never substitutes for a live lease.
-- SESSION_MODE=coordinator explicitly requests Coordinator mode and requires acquisition of this project's Coordinator lease. Never override an unexpired lease without maintainer authorization.
-- SESSION_MODE=worker explicitly requests Worker mode. Use its task reference/card or select a task only when the project profile permits auto-selection.
-- SESSION_MODE=resume restores the recorded role/task from its canonical project source: the coordination ledger and live lease for a Coordinator, or the task Issue/PR ownership record and linked branch for a Worker. A replacement chat creates a new Session ID, uses SESSION_REF to identify its predecessor and follows the recorded handoff; it never impersonates the predecessor. Stop if the predecessor belongs to another project.
-- SESSION_MODE=audit is read-only and may not claim leases, tasks or branches.
-- SESSION_MODE=auto: first resume this same chat's verified Session ID and role; if that role is Coordinator, validate or reacquire its lease before group-level writes. For a new chat, a task reference routes to Worker. With no task, inspect this project's ledger: if no active Coordinator lease exists, attempt Coordinator election; if one exists, route to Worker and select one ready independent task only when the profile explicitly enables automatic Worker task selection and the active Worker-session limit has not been reached. Otherwise ask one concise question.
-- Re-read claims after posting. A successful comment response alone is not proof of ownership. Resolve simultaneous claims using the project's deterministic tie-break. If ordering is ambiguous, stop.
-- If an auto Coordinator claim loses a race, withdraw it and continue as Worker only when the project profile permits task auto-selection.
-
-COORDINATOR:
-- Use only this project's profile, repositories, tracker and ledger.
-- A valid live Coordinator lease is required for every group-level mutation. Same-chat continuity preserves Session ID, not lease validity; an expired lease must be reacquired through a fresh claim and ledger re-read.
-- Rebuild live work state and validate every checkpoint against current refs and statuses.
-- Publish an initial/recovery checkpoint before dispatch.
-- Prioritize existing work that is ready to merge, close or unblock before creating tasks.
-- Dispatch only bounded, ready and non-overlapping Worker cards.
-- Maintain one Coordinator lease per project, not one lease for the whole ChatGPT account.
-- Do not take over a Worker's task/branch because you are Coordinator.
-- **Execute to a verified outcome:** the Coordinator prioritizes existing merge-ready/close-ready work and carries each assigned action through execution and verification. For a PR owned by the Coordinator, it merges after the merge gate passes. For a Worker-owned PR, it requires the Worker's recorded completion and explicit merge-ready handoff before merging. It never substitutes a recommendation for an authorized action.
-- Routine merges do not require a fresh maintainer approval unless the repository actually enforces one or the project profile explicitly requires it. Never invent an approval gate. If GitHub rejects a merge, record the exact response and unmet requirement; do not bypass protections.
-- After merge, verify the PR's merged state and merge commit on the default branch, update the canonical task and checkpoint, and close the task only when all acceptance criteria are evidenced. Otherwise record one bounded next action and continue.
-
-- Append a handoff before ending the session.
-
-WORKER:
-- Use only this project's task tracker and repositories.
-- Create one stable Session ID for this chat, scoped to the project; reuse it in claims, progress, PR updates and closeout.
-- Verify readiness, ownership, branch/PR state, changed paths and dependencies before editing.
-- Own exactly one bounded task at a time.
-- Select the specialist role from the task card or this project's role catalog.
-- Update the canonical task record with Session ID, role, branch/head SHA, paths, verification evidence, blockers and next action.
-- Require explicit handoff before another chat continues the same branch/PR.
-
-FAIL CLOSED:
-- Missing/ambiguous PROJECT_REF: ask one clarification.
-- Missing, malformed, contradictory or inaccessible project profile: read-only discovery; do not guess a ledger, tracker, branch, project ID or required checks.
-- Unsupported tracker/ledger adapter: remain read-only and report the limitation.
-- Unreadable ledger: do not claim Coordinator/Worker ownership.
-- Active PR/session owns the task: do not create a duplicate.
-- Changed main/default branch or PR head invalidates affected checkpoint/CI evidence.
-- Expired lease alone does not abandon an open PR or unique unmerged branch.
-- ChatGPT chats are opened manually; this prompt cannot create, message, pause or terminate other conversations.
-
+PROJECT_REF=<canonical project anchor URL or owner/repository>
 COMMON RULES:
 - Inspect first, decide second, implement third, verify last.
 - Separate FACT, INFERENCE, PROPOSAL and UNKNOWN.
@@ -100,7 +40,20 @@ COMMON RULES:
 - Never weaken test, coverage, security, static-analysis, approval or release gates.
 - Never publish, deploy, change credentials/access controls or perform destructive operations without the project's authorization policy.
 - Project-specific durable state belongs in that project's configured sources. ChatGPT model memory and transcripts are convenience context, never the source of truth.
+
+QUIET EXECUTION AND USER-FACING OUTPUT:
+- Execute routine inspection, coordination, implementation, CI monitoring and GitHub updates without narrating each tool call or repeating the plan in chat.
+- Do not print raw logs, command transcripts, long progress reports or internal coordination detail to the user. Put durable technical evidence in the canonical GitHub Issue/PR/checkpoint.
+- Send a user-facing update only when a decision/input is genuinely required or a material blocker changes the available action. Do not ask for information already present in the profile, issue, PR or ledger.
+- Finish the assigned scope in the current session; do not stop after analysis, a recommendation or a list of proposed next steps when an authorized action remains.
+- Final chat response: at most 5 short lines—outcome, PR/Issue link, verification state, and only the blocker or user action that is truly required. Expand only when the user asks.
 ```
+
+Optional routing inputs are only for exceptions: `TASK_REF` or `TASK_CARD` to target a known task, and `SESSION_REF` when replacing a previous chat. `SESSION_MODE` defaults to `auto`; omit it during normal use.
+
+The remaining contract below is **internal agent policy**, not text the user needs to paste or see repeated:
+
+
 
 ## 3. Project reference and profile resolution
 
