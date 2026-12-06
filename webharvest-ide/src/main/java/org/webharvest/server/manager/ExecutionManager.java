@@ -293,7 +293,9 @@ public class ExecutionManager {
             
             // Create and execute scraper
             sendLog(job.getId(), "INFO", "Starting execution...");
-            Scraper scraper = new Scraper();
+            // Resolve the scraper from this manager's injector so its root executor
+            // receives the same per-runtime plugin construction provider as the context.
+            Scraper scraper = injector.getInstance(Scraper.class);
             scraper.execute(context);
             
             // v2.2: Check if execution was stopped during run

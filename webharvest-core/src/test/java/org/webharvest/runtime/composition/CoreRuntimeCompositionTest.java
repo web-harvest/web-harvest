@@ -39,14 +39,12 @@ import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginsRegistrar;
-import org.webharvest.ioc.InjectorHelper;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.core.DefPlugin;
@@ -56,16 +54,13 @@ import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.variables.Variable;
 
-import com.google.inject.Guice;
-import com.google.inject.Injector;
-
 /**
  * Foundation contracts for the #422 plain-Java CoreRuntime composition seam.
  */
 public class CoreRuntimeCompositionTest {
 
     @Test
-    public void plainJavaBootstrapOwnsCoreDispatchWithoutConsultingInjectorHelper()
+    public void plainJavaBootstrapOwnsCoreDispatchWithoutGuice()
             throws Exception {
         AtomicInteger constructions = new AtomicInteger();
         PluginConstructionPort port = pluginClass -> {
@@ -141,36 +136,6 @@ public class CoreRuntimeCompositionTest {
             Plugin viaRuntime = runtime.createPlugin("set-var", nestedConfig);
             assertTrue(viaRuntime instanceof SetVarPlugin);
             assertEquals(constructions.get(), 3);
-        }
-    }
-
-    @Test
-    public void runtimeFactoryIgnoresProcessGlobalInjectorHelper() throws Exception {
-        Injector previous = InjectorHelper.getInjector();
-        Injector sentinel = Guice.createInjector();
-        setInjectorHelper(sentinel);
-        try {
-            AtomicInteger constructions = new AtomicInteger();
-            PluginConstructionPort port = pluginClass -> {
-                constructions.incrementAndGet();
-                assertSame(InjectorHelper.getInjector(), sentinel,
-                    "Test pollution may leave an injector, but the factory must not use it");
-                return new ReflectivePluginConstructionPort().create(pluginClass);
-            };
-
-            try (CoreRuntime runtime = CoreRuntime.builder()
-                    .runtimeId("ignore-injector")
-                    .constructionPort(port)
-                    .build()) {
-                DefaultPluginConfiguration config = new DefaultPluginConfiguration(
-                    "def", "http://org.webharvest/schema/2.1/core", "def");
-                config.setProperty("var", "ignored");
-                config.setProperty("value", "ok");
-                assertTrue(runtime.createPlugin("def", config) instanceof DefPlugin);
-                assertEquals(constructions.get(), 1);
-            }
-        } finally {
-            setInjectorHelper(previous);
         }
     }
 
@@ -283,9 +248,4 @@ public class CoreRuntimeCompositionTest {
         assertEquals(generation.getGenerationId().getRuntimeId(), "core-dispatch");
     }
 
-    private static void setInjectorHelper(Injector injector) throws Exception {
-        Field field = InjectorHelper.class.getDeclaredField("injector");
-        field.setAccessible(true);
-        field.set(null, injector);
-    }
 }

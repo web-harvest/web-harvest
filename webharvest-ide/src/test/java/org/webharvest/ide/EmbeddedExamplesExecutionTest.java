@@ -229,7 +229,9 @@ public class EmbeddedExamplesExecutionTest {
         context.setSession(session);
         session.markRunning(context);
 
-        Scraper scraper = new Scraper();
+        // This fixture owns a Guice injector (including the HttpService stub),
+        // so obtain the scraper from that injector rather than using the plain-Java constructor.
+        Scraper scraper = injector.getInstance(Scraper.class);
         scraper.execute(context);
 
         return context;

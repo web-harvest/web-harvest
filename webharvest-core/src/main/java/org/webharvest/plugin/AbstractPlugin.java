@@ -48,6 +48,10 @@ import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.google.inject.Inject;
+import com.google.inject.Injector;
+import com.google.inject.Provider;
+
 /**
  * Abstract base class for all WebHarvest plugins.
  * Provides common functionality and template methods for plugin lifecycle management.
@@ -69,6 +73,20 @@ public abstract class AbstractPlugin implements Plugin {
     private PluginConfiguration configuration;
     private Plugin parentPlugin;
     private int runningLevel = 1;
+
+    /** Optional Guice adapter; runtime composition remains available without Guice. */
+    @Inject(optional = true)
+    private Provider<Injector> injectorProvider;
+
+    /**
+     * Creates a child executor bound to this plugin's runtime-owned construction providers.
+     *
+     * @param context active execution context
+     * @return executor that preserves this plugin's runtime composition for nested children
+     */
+    protected final DefaultPluginBodyExecutor createBodyExecutor(DynamicScopeContext context) {
+        return DefaultPluginBodyExecutor.forContext(context, injectorProvider);
+    }
 
     /**
      * {@inheritDoc}
@@ -364,7 +382,7 @@ public abstract class AbstractPlugin implements Plugin {
         if (configuration != null && Boolean.TRUE.equals(configuration.hasChildren())) {
             LOGGER.debug("Using ULTRA-LEAN architecture: PluginBodyExecutor with {} children", configuration.getChildren().size());
             try {
-                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context);
+                PluginBodyExecutor executor = createBodyExecutor(context);
                 return executor.executeBody(configuration, context);
             } catch (ScraperExecutionExitException e) {
                 throw e;
@@ -508,7 +526,7 @@ public abstract class AbstractPlugin implements Plugin {
             LOGGER.debug("Using ULTRA-LEAN architecture: PluginBodyExecutor.getBodyTextContent() with {} children", 
                         configuration.getChildren().size());
             try {
-                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context);
+                PluginBodyExecutor executor = createBodyExecutor(context);
                 return executor.getBodyTextContent(configuration, context);
             } catch (ScraperExecutionExitException e) {
                 throw e;

@@ -36,9 +36,9 @@ public class ScrapingInterceptorTest {
 
     @BeforeMethod
     public void setUp() {
-        interceptor = new ScrapingInterceptor();
         methodInvocation = mock(MethodInvocation.class);
         injector = mock(Injector.class);
+        interceptor = new ScrapingInterceptor(() -> injector);
         harvester = mock(Harvester.class);
         when(injector.getInstance(ExecutionScopeContext.class))
                 .thenReturn(new ExecutionScopeContext());

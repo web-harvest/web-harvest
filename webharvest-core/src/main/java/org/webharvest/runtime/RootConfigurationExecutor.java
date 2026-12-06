@@ -32,6 +32,10 @@
  */
 package org.webharvest.runtime;
 
+import com.google.inject.Inject;
+import com.google.inject.Injector;
+import com.google.inject.Provider;
+
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,12 +70,16 @@ class RootConfigurationExecutor {
 
     private final PluginBodyExecutor bodyExecutor;
 
+    /** Optional host injector for legacy Guice-managed scraper composition. */
+    @Inject(optional = true)
+    private Provider<Injector> injectorProvider;
+
     /**
-     * Creates a legacy executor that constructs nested plugins through the
-     * process-global registry path.
+     * Creates a legacy executor that uses its injected host provider when Guice-managed,
+     * or the registry and reflective fallback when used without an IoC container.
      */
     RootConfigurationExecutor() {
-        this(new DefaultPluginBodyExecutor());
+        this.bodyExecutor = null;
     }
 
     /**
@@ -79,7 +87,7 @@ class RootConfigurationExecutor {
      *
      * @param pluginFactory runtime-owned factory shared with root construction
      */
-    RootConfigurationExecutor(RuntimePluginFactory pluginFactory) {
+    RootConfigurationExecutor(final RuntimePluginFactory pluginFactory) {
         this(new DefaultPluginBodyExecutor(pluginFactory));
     }
 
@@ -88,11 +96,11 @@ class RootConfigurationExecutor {
      *
      * @param bodyExecutor body executor used for config children
      */
-    RootConfigurationExecutor(PluginBodyExecutor bodyExecutor) {
-        this.bodyExecutor = bodyExecutor;
+    RootConfigurationExecutor(final PluginBodyExecutor providedBodyExecutor) {
+        this.bodyExecutor = providedBodyExecutor;
     }
 
-    void execute(PluginConfigurationTree rootTree, DynamicScopeContext context) throws InterruptedException {
+    void execute(final PluginConfigurationTree rootTree, final DynamicScopeContext context) throws InterruptedException {
         if (rootTree == null) {
             LOGGER.warn("Root configuration tree is null; nothing to execute");
             return;
@@ -100,12 +108,12 @@ class RootConfigurationExecutor {
 
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug("Root tree has {} direct children", rootTree.getChildCount());
-            for (PluginConfigurationTree child : rootTree.getChildren()) {
+            for (final PluginConfigurationTree child : rootTree.getChildren()) {
                 LOGGER.debug("Root child element: {}", child.getPluginElementName());
             }
         }
 
-        PluginConfiguration configuration = rootTree.getConfiguration();
+        final PluginConfiguration configuration = rootTree.getConfiguration();
         if (configuration == null) {
             LOGGER.warn("Root configuration is null; nothing to execute");
             return;
@@ -115,11 +123,17 @@ class RootConfigurationExecutor {
         ensureChildConfigurationConsistency(rootTree, configuration);
         LOGGER.debug("Root config children after sync: {}", configuration.getChildren().size());
 
-        Variable result = bodyExecutor.executeBody(configuration, context);
+        final PluginBodyExecutor executor;
+        if (bodyExecutor != null) {
+            executor = bodyExecutor;
+        } else {
+            executor = DefaultPluginBodyExecutor.forContext(context, injectorProvider);
+        }
+        final Variable result = executor.executeBody(configuration, context);
         context.setLocalVar("configResult", result != null ? result : EmptyVariable.INSTANCE);
     }
 
-    private void applyRuntimeSettings(PluginConfiguration configuration, DynamicScopeContext context) {
+    private void applyRuntimeSettings(final PluginConfiguration configuration, final DynamicScopeContext context) {
         String charsetName = configuration.getProperty("charset", "UTF-8");
         charsetName = charsetName.trim();
 
@@ -149,7 +163,7 @@ class RootConfigurationExecutor {
         LOGGER.debug("Root configuration script language set to {}", scriptingLanguage);
     }
 
-    private String validateCharset(String charsetName) {
+    private String validateCharset(final String charsetName) {
         try {
             Charset.forName(charsetName);
             return charsetName;
@@ -159,21 +173,22 @@ class RootConfigurationExecutor {
         }
     }
 
-    private void ensureChildConfigurationConsistency(PluginConfigurationTree rootTree, PluginConfiguration configuration) {
+    private void ensureChildConfigurationConsistency(final PluginConfigurationTree rootTree,
+                                                     final PluginConfiguration configuration) {
         if (!rootTree.hasChildren()) {
             LOGGER.debug("Root tree reports no children");
             return;
         }
 
-        List<PluginConfiguration> childConfigs = configuration.getChildren();
+        final List<PluginConfiguration> childConfigs = configuration.getChildren();
         if (childConfigs != null && !childConfigs.isEmpty()) {
             LOGGER.debug("Configuration already has {} children", childConfigs.size());
             return;
         }
 
         if (configuration instanceof org.webharvest.plugin.DefaultPluginConfiguration) {
-            List<PluginConfiguration> syncedChildren = new ArrayList<>();
-            for (PluginConfigurationTree childTree : rootTree.getChildren()) {
+            final List<PluginConfiguration> syncedChildren = new ArrayList<>();
+            for (final PluginConfigurationTree childTree : rootTree.getChildren()) {
                 syncedChildren.add(childTree.getConfiguration());
             }
             ((org.webharvest.plugin.DefaultPluginConfiguration) configuration).setChildren(syncedChildren);
