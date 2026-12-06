@@ -270,7 +270,7 @@ Every Worker must:
 3. Create a stable Session ID once for this Worker chat (role + Issue number + UTC start timestamp). Claim the canonical task Issue before editing; include Session ID, specialist role, branch, expected paths and UTC time. Reuse this ID in every progress, PR update and closeout comment.
 4. Own one bounded task/PR at a time; do not take a second issue to fill idle time.
 5. Update the task Issue/PR with meaningful checkpoints, Session ID, specialist role, exact branch/head SHA, changed paths, actual test commands/results, exact-head CI, blockers and next action.
-6. Before ending, post a Worker closeout/handoff: completed criteria, PR/commit links, exact SHA, CI evidence, remaining risks, branch state and next action.
+6. Before ending, post a Worker closeout/handoff that includes Session ID and specialist role, completed criteria, PR/commit links, exact SHA, CI evidence, remaining risks, branch state and next action.
 7. Never transfer another Worker’s branch/PR without explicit owner handoff or maintainer direction. The handoff must identify the previous and new Session IDs; the new session creates its own ID and claim.
 
 The Coordinator verifies Worker closeout against live GitHub state. A Worker saying “done” in chat is not completion evidence.

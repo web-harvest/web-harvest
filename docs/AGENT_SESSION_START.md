@@ -132,7 +132,7 @@ Suggested setup:
 1. Create a Project named `WebHarvest`.
 2. Add the repository's `AGENTS.md`, `docs/AGENT_WORKFLOW.md`, `docs/AGENT_ROLES.md` and `docs/AGENT_SESSION_START.md` as project sources, or keep the canonical repository links in Project instructions.
 3. Set Project instructions to: "For repository work, follow the current GitHub version of AGENTS.md, docs/AGENT_WORKFLOW.md and docs/AGENT_ROLES.md. GitHub is the source of truth; always reconstruct live state."
-4. Start the Coordinator chat inside that Project, then create Worker chats in the same Project and paste task cards.
+4. Start the Coordinator chat inside that Project with the Universal WebHarvest start/resume prompt plus an explicit Coordinator designation; start each Worker chat with the same universal prompt plus exactly one task card.
 
 Official guide: [Projects in ChatGPT](https://help.openai.com/en/articles/10169521-projects-in-chatgpt).
 
