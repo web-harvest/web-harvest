@@ -59,7 +59,7 @@ COORDINATOR MODE:
 WORKER MODE:
 - Do not claim or renew the Coordinator lease and do not write group checkpoints to #680.
 - Reconstruct current main, assigned Issue/comments, linked PRs, branch/head SHA, changed-file conflicts and exact-head CI.
-- Re-read the canonical Issue comments, post a Worker claim if still unowned, then re-read comments to resolve races.
+- Re-read the canonical Issue comments. If an open PR or branch is owned by a different session, do not claim or modify it; request an explicit GitHub handoff from the previous owner or maintainer. If the existing branch/PR is confirmed as this session's own continuation, reuse it and verify its current SHA. If unowned, post a Worker claim and re-read comments to resolve races.
 - Own exactly one bounded task. Follow the supplied task card; if no card was supplied but the maintainer explicitly requested Worker selection, choose one independent ready issue under the Core-first workflow.
 - Determine the specialist role from the card or verified task scope. Do not invent a role when evidence is ambiguous.
 - Implement using inspect → decide → implement → verify. Keep changes on one owned branch/PR; do not touch another session's branch.
@@ -76,7 +76,7 @@ COMMON SAFETY:
 
 ### How the bootstrap determines activity
 
-The bootstrap does not launch a new chat or magically assign a task to an empty conversation. It routes the current conversation:
+The bootstrap does not launch a new chat or magically assign a task to an empty conversation. It routes the current conversation and refuses to take over another Worker's PR without an explicit handoff:
 - explicit Coordinator designation → coordination inventory, lease, checkpoint, dispatch and handoff;
 - task card → Worker startup using the card's specialist role;
 - explicit Issue/PR resume → Worker recovery from the canonical ownership record;
