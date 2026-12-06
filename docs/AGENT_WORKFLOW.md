@@ -36,12 +36,13 @@ No agent may publish a release, push a release tag, deploy Maven artifacts, alte
 GitHub is the only upstream and source of truth. SourceForge is legacy only: never fetch, sync, cite as upstream or use as fallback.
 
 At session start:
-1. Read `AGENTS.md` and this workflow.
-2. Read Issue #1 and its Release Stabilization Gate.
-3. Inspect current `main` SHA, open PRs and relevant CI.
-4. Read target issue and all material comments, linked PRs and dependencies.
-5. Revalidate issue scope and evidence against current `main`.
-6. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (§8).
+1. Require `PROJECT_REF=https://github.com/web-harvest/web-harvest`; load `.agent/project.yml` and `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`. The profile resolves the project identity, tracker, ledger, policies and verification gates.
+2. Read `AGENTS.md` and this WebHarvest workflow.
+3. Read Issue #1 and its Release Stabilization Gate.
+4. Inspect current `main` SHA, open PRs and relevant CI.
+5. Read target issue and all material comments, linked PRs and dependencies.
+6. Revalidate issue scope and evidence against current `main`.
+7. Before creating a branch, inspect existing branches and open PRs; reuse an active matching branch when scope and ownership align (§8).
 
 
 ### 2.1 Session startup, resume and ownership handshake
@@ -50,7 +51,7 @@ Every agent session must reconstruct the current repository state before selecti
 
 **Startup/resume inventory**
 
-1. Read `AGENTS.md`, this workflow, and `.agents/skills/webharvest-agent/SKILL.md`. Cursor sessions also read `.cursor/commands/start-or-resume.md`.
+1. Read `PROJECT_REF` and the selected project's profile; for this pilot resolve `.agent/project.yml`. Then read `AGENTS.md`, this workflow, `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` and `.agents/skills/webharvest-agent/SKILL.md`. Cursor sessions also read `.cursor/commands/start-or-resume.md`.
 2. Read roadmap Issue #1 and its Release Stabilization Gate.
 3. Read the current `main` SHA; enumerate open issues, open PRs and active branches. Inspect PR head/base SHAs, draft/state, linked issues, changed paths, latest comments and relevant Actions runs.
 4. Reconcile any previously used issue/PR/branch against the live state. Continue only if it is still open, not superseded, and the session's ownership is explicit.

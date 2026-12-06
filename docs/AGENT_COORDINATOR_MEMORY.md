@@ -7,6 +7,9 @@
 
 ## 1. Purpose
 
+Every WebHarvest Coordinator session must be initialized with `PROJECT_REF=https://github.com/web-harvest/web-harvest` and must resolve `.agent/project.yml` before using this adapter. The reusable, project-neutral routing rules are in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md).
+
+
 A Coordinator must not depend on its own model memory, previous chat transcript, hidden context, or a hand-written summary supplied by the maintainer. It must externalize operational memory to GitHub so that a replacement Coordinator can reconstruct the work accurately after a chat is lost, compacted, rate-limited or restarted.
 
 The goal is not to preserve every thought. Preserve the minimum durable information needed to answer:
