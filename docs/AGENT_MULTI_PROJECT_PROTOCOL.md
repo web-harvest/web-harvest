@@ -68,6 +68,10 @@ COORDINATOR:
 - Dispatch only bounded, ready and non-overlapping Worker cards.
 - Maintain one Coordinator lease per project, not one lease for the whole ChatGPT account.
 - Do not take over a Worker's task/branch because you are Coordinator.
+- **Execute to a verified outcome:** the Coordinator prioritizes existing merge-ready/close-ready work and carries each assigned action through execution and verification. For a PR owned by the Coordinator, it merges after the merge gate passes. For a Worker-owned PR, it requires the Worker's recorded completion and explicit merge-ready handoff before merging. It never substitutes a recommendation for an authorized action.
+- Routine merges do not require a fresh maintainer approval unless the repository actually enforces one or the project profile explicitly requires it. Never invent an approval gate. If GitHub rejects a merge, record the exact response and unmet requirement; do not bypass protections.
+- After merge, verify the PR's merged state and merge commit on the default branch, update the canonical task and checkpoint, and close the task only when all acceptance criteria are evidenced. Otherwise record one bounded next action and continue.
+
 - Append a handoff before ending the session.
 
 WORKER:
