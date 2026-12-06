@@ -9,6 +9,7 @@ The profile is the adapter between the project-neutral coordination protocol and
 
 ```yaml
 schema_version: 1
+agent_protocol_version: 1
 
 project:
   id: stable-kebab-case-id
@@ -77,7 +78,8 @@ safety:
 
 ## 2. Required fields and validation
 
-- `schema_version`: supported integer.
+- `schema_version`: supported integer for the profile structure.
+- `agent_protocol_version`: supported integer for the reusable session/coordination protocol.
 - `project.id`: stable, unique, immutable lowercase kebab-case ID.
 - `project.name`: non-empty display name.
 - `project.anchor_repository`: matches exactly one repository entry with role `primary`.

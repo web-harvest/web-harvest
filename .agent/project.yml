@@ -1,5 +1,6 @@
 # WebHarvest project profile — schema v1
 schema_version: 1
+agent_protocol_version: 1
 
 project:
   id: web-harvest

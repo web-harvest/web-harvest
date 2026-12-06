@@ -42,7 +42,7 @@ TASK_CARD: <OPTIONAL — one complete Worker task card>
 
 BOOTSTRAP:
 1. Resolve PROJECT_REF to exactly one canonical project profile. For repository-backed projects, read .agent/project.yml from the anchor repository's default branch.
-2. Validate profile schema/version, project identity, repository scope, instruction paths, tracker adapter, coordination-ledger adapter and verification policy.
+2. Validate both `schema_version` and `agent_protocol_version`, project identity, repository scope, instruction paths, tracker adapter, coordination-ledger adapter and verification policy.
 3. Load the project's root instructions, workflow, role catalog, architecture/product decisions and task prerequisites. Never substitute policy or context from another project.
 4. Bind this conversation to the resolved project ID. Never reuse a task ID, Session ID, decision, memory record, branch or ledger from another project.
 5. Apply SESSION_MODE routing. Never infer the project from chat history if PROJECT_REF is absent.
@@ -142,10 +142,26 @@ The generic schema and WebHarvest example are in `docs/AGENT_PROJECT_PROFILE_SCH
 Generate one unique Session ID per chat and project:
 
 ```text
-<project-id>:<role>:<task-id-or-coordination>:<UTC-start>:<short-unique-suffix>
+<project-id>:<role>:<UTC-start>:<short-unique-suffix>
 ```
 
-Keep it stable for that chat and include it in every claim, heartbeat, checkpoint, PR update and handoff. A replacement chat receives a new ID and points to its predecessor via `SESSION_REF`; it does not reuse the predecessor's identity. Session ID is independent of the GitHub account.
+Keep it stable for that chat even when the Worker completes one task and receives another. Put the task reference in the claim, not in the Session ID. Include the ID in every claim, heartbeat, checkpoint, PR update and handoff. A replacement chat receives a new ID and points to its predecessor via `SESSION_REF`; it does not reuse the predecessor's identity. Session ID is independent of the GitHub account.
+
+Use this portable claim shape in the configured tracker/ledger:
+
+```text
+PROJECT SESSION CLAIM
+Project ID: <profile project.id>
+Session ID: <stable project-scoped chat ID>
+Role: <Coordinator or project specialist role>
+Task: <canonical task reference or TEAM_COORDINATION>
+Repository: <declared repository ID, or project-wide>
+Branch / head SHA: <branch and exact revision, or not created yet>
+Claimed at: <UTC timestamp>
+Lease until: <UTC timestamp, if the adapter uses leases>
+```
+
+Progress and handoff events retain the same Project ID and Session ID; a replacement chat names the predecessor and creates a new ID.
 
 | Evidence | Route | Action |
 |---|---|---|
