@@ -280,6 +280,18 @@ Every Worker must:
 
 The Coordinator verifies Worker closeout against live GitHub state. A Worker saying “done” in chat is not completion evidence.
 
+### 9.1 Progress quality, stall handling and delivery throughput
+
+A lease is an ownership/routing mechanism, not evidence that work is progressing. Require an evidence-bearing update at least once per 60-minute heartbeat interval. Each update records acceptance criteria completed, changed paths, exact head SHA, actual checks/results, remaining criteria, blocker and next action.
+
+- First progress evidence is due within 60 minutes of a Worker claim.
+- One missed interval: request status on the canonical task. Two consecutive missed intervals: mark `STALLED`, record last verified SHA/time and schedule follow-up.
+- A stalled open PR or unique branch remains occupied; never infer abandonment, create duplicate work or take over without explicit owner handoff or maintainer direction.
+- A Worker must finish its bounded task within the four-hour lease where practical. If it cannot, it must narrow to a verifiable milestone or post an evidence-backed `BLOCKED` update with an unblock owner and next action. Repeated lease renewals without changed evidence are invalid progress.
+- Coordinator dispatch is paused whenever a merge-ready PR, close-ready Issue, overdue Worker closeout or Coordinator-owned unblock action is waiting. Do not dispatch merely because a slot is free.
+- At each material checkpoint compare PRs opened with PRs merged/closed, Draft count/age, Issues closed, stalled tasks and exact-head CI failures. If intake exceeds completion for two consecutive checkpoints, stop new dispatch until the backlog trend reverses.
+- Worker outcomes are exactly `DONE`, `BLOCKED` or `HANDOFF`. `DONE` requires acceptance evidence, merge/post-merge verification where applicable, canonical Issue update and claim release. A PR being open, green or marked Ready is not task completion.
+
 ## 10. Decision and knowledge capture
 
 Capture only durable knowledge that changes future work:
