@@ -321,7 +321,7 @@ When switching projects, stop new work in the old project, reconcile/handoff old
 
 | Scenario | Required outcome |
 |---|---|
-| Effective lease is active | No replacement claim without HANDOFF or independent Maintainer authorization; explicit Coordinator recovery is WAITING. |
+| Effective lease is active | Without valid HANDOFF or independent Maintainer authorization naming the exact claim, explicit Coordinator recovery is WAITING and no replacement claim is allowed; with valid authority, only the authorized/named successor may claim after full read-back. |
 | Effective lease has expired | Fresh claim may be attempted after complete ledger read and successor check. |
 | Earlier invalid claim exists | Report it; exclude it from ownership; do not let it block election. |
 | Concurrent eligible claims | Raw `created_at` earliest wins; equal time uses lower numeric comment ID; unknown ordering blocks all writes. |
