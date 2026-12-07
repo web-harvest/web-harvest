@@ -294,3 +294,38 @@ A session is correctly initialized only when PROJECT_REF resolves to one project
 
 WebHarvest passing its pilot checks does not automatically validate another project's profile or tooling.
 
+## Mandatory session observability and status journal
+
+Every ChatGPT, Cursor, or other agent session MUST be externally visible even when it receives no task. The project ledger is also the session registry; task Issues remain the source of truth for task ownership and implementation progress.
+
+### Required lifecycle
+
+1. **STARTED:** After resolving the project profile and before lengthy repository inspection, append a SESSION STARTED event to the configured coordination ledger. Include project ID, unique Session ID, platform/runtime, invocation mode, predecessor/ref (if any), declared task reference (or NONE), and start intent. Use GitHub server created_at as the event time; if the connector omits it, retrieve the raw comment by ID. A session is not registered until the comment is fetched and verified.
+2. **ROUTED:** After inspecting the live Coordinator claim/checkpoint and routing rules, append SESSION ROUTED with resolved role, effective Coordinator Session ID/claim, task reference or NONE, routing decision, and evidence links/IDs. Do not claim a task merely to make the session visible.
+3. **ACTIVE / IDLE / BLOCKED:** Append a status event whenever state changes. IDLE is a valid, explicit result: explain whether Dispatch is PAUSED, no task is ready, capacity is full, or a permission/tool is unavailable. BLOCKED must identify evidence, unblock owner and next action. ACTIVE links the canonical task claim and current exact branch/head. A status event is not a lease and never creates or renews Coordinator/Worker ownership.
+4. **HEARTBEAT:** For a session that remains open, append a session heartbeat at the configured interval (normally 60 minutes), including last completed action, current state, last verified repository SHA, and next action. This heartbeat updates observability only; task/Coordinator leases are renewed separately under their existing rules.
+5. **HANDOFF / CLOSED:** Before a session ends, append a terminal status with outcome, task/PR/branch/head, claim release or successor, and next action. A session with unfinished work must end as HANDOFF or BLOCKED, never silently disappear. Do not mark CLOSED while an owned task/claim remains active unless ownership is explicitly handed off.
+
+### Event format and write discipline
+
+Use append-only comments on the configured ledger with these exact prefixes: SESSION STARTED, SESSION ROUTED, SESSION STATUS, SESSION HEARTBEAT, SESSION HANDOFF, SESSION CLOSED. Every event includes the same stable Session ID and project ID. The server comment created_at is authoritative; never invent a timestamp from the local clock. If a comment write succeeds but its ID/timestamp cannot be read back, report registration as UNVERIFIED and do not claim that cross-session visibility is established. Do not edit older events to simulate new status; append a new event. For session events no lease expiry is declared or implied.
+
+A Worker MUST write STARTED/ROUTED/IDLE or ACTIVE status to the project ledger as well as task-specific CLAIM/PROGRESS/CLOSEOUT to its canonical task Issue. The ledger event is only a session index; never move task ownership or detailed implementation history out of the canonical task Issue. A Coordinator reads the ledger to discover all sessions, then verifies each active task against its canonical Issue/PR and live branch/CI state.
+
+### Routing must always produce a visible result
+
+- If a valid Coordinator lease exists, a new auto session routes to Worker evaluation, NOT automatically to implementation.
+- If the newest checkpoint is PAUSED, stale, invalid, missing, or no eligible task/capacity exists, the session MUST publish SESSION STATUS: IDLE with the exact reason and stop without a Worker claim, branch, PR, or task mutation.
+- If a Worker task is selected, publish ROUTED then claim the canonical task Issue using the existing ownership/timestamp protocol; only after read-back verification publish ACTIVE with task/claim/branch/head references.
+- If Coordinator election loses or cannot be completed, publish IDLE/BLOCKED with the conflicting claim/expiry and do not perform group-level writes.
+- Any failure to write/read the ledger must be surfaced immediately in the chat response as SESSION REGISTRATION: FAILED/UNVERIFIED; never silently continue as if observable.
+
+### Chat response contract
+
+Immediately after routing, send a short user-visible startup report containing: Session ID, resolved role, registry event link/ID, task or IDLE reason, Coordinator/Dispatch evidence, and next action. Do not wait until implementation finishes. At every material state transition, update the ledger and send a concise status message. At session end, send a terminal report with the ledger event link and exact verified outcome. A final response in chat does not replace the GitHub record, and a GitHub record does not replace the immediate chat acknowledgement.
+
+### Coordinator and observer contract
+
+At each resume/checkpoint, the Coordinator reads all session-registry events since its prior checkpoint, builds the latest state per Session ID, identifies sessions without a terminal status or timely heartbeat, and reconciles each claimed task against canonical Issues/PRs. It must distinguish: registered and active; registered and idle; blocked; handed off; closed; and unverified/unknown. It must never infer that a session did not start merely because it has no task claim. It must never infer task progress from a session heartbeat. The Coordinator records the session inventory and discrepancies in its next #680 checkpoint.
+
+The session registry is append-only operational telemetry, not a new task tracker. Do not create Issues, PRs, branches or labels for session monitoring.
