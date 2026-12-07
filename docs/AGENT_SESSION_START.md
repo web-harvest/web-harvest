@@ -28,7 +28,7 @@ Optional inputs:
 | Continue the same Coordinator chat after lease expiry | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Session ID, post a fresh Coordinator CLAIM, re-read #680 and win the claim race before group-level writes. Do not use `SESSION_REF`. |
 | Continue the existing Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Worker Session ID and task/branch; verify ownership and exact head before continuing. |
 | Same Worker chat, previous task fully closed | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Close out/release the previous task first; the same Worker chat may claim one new independent task without creating a new Session ID. |
-| Start an additional independent Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest SESSION_MODE=worker` | Create a new Session ID and select one ready, unowned task only if a Worker slot is available. |
+| Start an additional independent Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest SESSION_MODE=worker` | Create a new Session ID; self-select only if a Worker slot is available and the latest fresh Coordinator checkpoint explicitly says `Dispatch state: OPEN`. Otherwise remain unclaimed. |
 | Replace a lost/retired Coordinator chat | See the recovery prompt below | Create a new Coordinator Session ID, point to the predecessor and follow lease-transfer rules. |
 | Replace a Worker chat | See the recovery prompt below | Create a new Session ID. Continue the old branch only after an explicit owner handoff or maintainer-authorized transfer. |
 
@@ -54,7 +54,7 @@ Do not use `SESSION_REF` when continuing the same chat. A new chat is a new sess
 
 The profile enables automatic task selection for Worker sessions and sets the default concurrency to one Coordinator plus at most two actively claimed Worker sessions. Expired Worker claims do not consume an active session slot, but an open PR remains occupied and cannot be reassigned.
 
-For lease calculations, GitHub's server-side comment `created_at` is authoritative. Claim/heartbeat text and the timestamp embedded in a Session ID are consistency checks only; a material mismatch or future timestamp invalidates the claim for routing until corrected, but never releases an open PR or unique branch.
+For lease calculations, GitHub's server-side comment `created_at` is authoritative. On a CLAIM, `Claimed at`/`Started at` (when used as the claim time) must match `created_at`; on HEARTBEAT/PROGRESS, `Heartbeat at`/`Progress at`/`Checked at` must match that comment's `created_at`. A persistent `Started at` is the original session start and is not compared with later heartbeat comments. `Lease until` must match `created_at + configured lease duration`, each within five minutes. Missing/malformed event-time or expiry fields cannot establish or renew a lease. Session IDs are opaque and their embedded timestamps do not determine lease validity. An inconsistent declared event/expiry time invalidates the claim/renewal for routing, but never releases an open PR or unique branch.
 
 1. If this same chat already has a verified WebHarvest Session ID, it resumes that role after checking the live claim. A Coordinator must reacquire an expired #680 lease with a fresh claim before any group-level mutation; the Session ID alone does not keep the lease alive.
 2. If a task reference or task card is supplied, the session routes to the relevant specialist Worker role.

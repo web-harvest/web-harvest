@@ -97,11 +97,11 @@ Then:
 - Compare expected paths against all open PR changed-file lists. Same-file overlap is a hard stop unless both owners agree on exact non-overlapping hunks and record that agreement in GitHub.
 - Shared CI workflows, Maven root/build files, action lockfiles, plugin SPI and runtime contracts require an explicit issue and ownership check.
 - Never commit to another agent's branch, force-push it, or add commits to its PR by default.
-- If all obvious work is active, choose the next independent, ready issue in the Core-first dependency order. Do not create an issue just to get work. Search for an existing canonical issue first.
+- If all obvious work is active, an auto Worker may choose the next independent, ready issue in the Core-first dependency order only when the latest fresh Coordinator checkpoint explicitly says `Dispatch state: OPEN`, the profile permits it and a Worker slot is available. If dispatch is `PAUSED`, missing or stale, remain unclaimed and await a task card. Do not create an issue just to get work; search for an existing canonical issue first.
 
 ## Phase C — choose the right task
 
-1. Select one bounded, incomplete, unblocked issue with observable acceptance criteria.
+1. For an auto-selected task, verify the latest fresh Coordinator checkpoint explicitly says `Dispatch state: OPEN`; otherwise stop without a claim or branch. Then select one bounded, incomplete, unblocked issue with observable acceptance criteria.
 2. Apply Core-first dependency order from `docs/AGENT_WORKFLOW.md`; release readiness is a separate evidence gate.
 3. Keep critical correctness/security issues visible, but do not let optional adapters displace Core architecture without evidence.
 4. Exclude completed, duplicate, superseded, needs-analysis, blocked and deferred work from implementation.
