@@ -187,7 +187,7 @@ Do not select solely by age, convenience, title prefix, issue count pressure, ad
 - Before editing, record the ownership claim in the canonical issue and compare expected paths with every open PR's changed-file set.
 - Same-file overlap is prohibited unless both owners agree on exact non-overlapping hunks and record the agreement in GitHub.
 - Batch all related changes into one logical commit; do not push one commit per file or use repeated pushes as a substitute for local verification.
-- One PR owner controls commits, rebase, CI-fix iterations and merge readiness. Other sessions must not push to that branch without explicit ownership transfer.
+- Task/branch/PR ownership and transfer are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5. Other sessions must not push to an owned branch without a valid transfer and read-back.
 - Never create a PR for work already represented by an open PR or canonical issue; update the existing thread instead.
 - PR body states issue link, problem/evidence, scope/non-goals, implementation, compatibility/security risks, tests/commands actually run, skipped/pending/environment-limited checks and exact head SHA.
 - Use `Closes #N` only when the PR fully satisfies the issue.
@@ -195,45 +195,23 @@ Do not select solely by age, convenience, title prefix, issue count pressure, ad
 
 ## 9. Technical self-review, verification and merge
 
-For ordinary bounded FF work, a separate independent reviewer is **not required by default**. The implementing agent performs a documented technical self-review. This is not independent review and must never be represented as such.
-
-Self-review checklist, proportionate to risk:
+Before requesting merge, the PR owner performs and records a substantive technical self-review proportionate to the change:
 - Read the complete diff and inspect affected call sites/contracts.
 - Check error paths, resource lifecycle, concurrency and security implications where relevant.
 - Check API/XML/plugin/runtime compatibility and packaging effects where relevant.
 - Confirm tests exercise behavior rather than merely implementation details.
 - Inspect generated artifacts/configuration changes and ensure no secrets or unrelated files.
-- Record findings and their resolution in the PR or issue.
+- Record findings and their resolution in the PR or Issue.
 
-Escalate to the maintainer when the change entails unresolved product/architecture choices, high-risk security judgment, release publication, production deployment, destructive actions or missing authorization. Do not require a second reviewer merely because one is unavailable.
+For WebHarvest verification, use the exact-revision gates in `.agent/project.yml` and this workflow. A new commit invalidates earlier exact-HEAD evidence. Preserve Core/FTP coverage, H2 integration when affected, Java 17 reactor/static analysis, XML compatibility, Groovy/JSR-223, SBOM/OSV and dependency lockfile gates. Never weaken a gate to obtain green CI.
 
-Before merge:
-- Verify all applicable required checks on the exact current PR head SHA. A new commit invalidates earlier verification.
-- Resolve substantive findings; no unresolved correctness/security blocker.
-- Do not merge with failing, pending or missing required checks.
-- Preserve coverage, tests, security scans and static-analysis gates. Never weaken them to get green CI.
-- Branch protection is deferred; do not enable/change it without explicit authorization.
+Ownership and merge authority—including the default that no separate independent review is required, the PR owner's merge right, Coordinator merge-ready HANDOFF, actually enforced approval/queue requirements and expected-HEAD guard—are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This workflow does not define a second merge policy.
 
-### 9.1 Autonomous merge and completion contract
+### 9.1 WebHarvest post-merge closeout evidence
 
-For ordinary bounded Fire-and-Forget work, **merge is an execution step, not a recommendation to the maintainer**. The session that owns the PR must continue through merge and post-merge verification when all conditions below are met:
+After a permitted merge, record the merged PR state, merge commit SHA, reachability from the default branch, exact-head CI evidence, applicable post-merge checks, completed acceptance criteria and remaining Issue work. Close the canonical Issue only when every acceptance criterion is demonstrably complete. Update the Coordinator checkpoint when acting as Coordinator.
 
-1. The PR is open, targets the intended default branch, and its exact current head SHA has been reviewed.
-2. All applicable required checks are completed successfully on that exact SHA; no pending, missing, skipped-required or failed gate is treated as green.
-3. The owner completed and recorded substantive technical self-review; no unresolved correctness, security, compatibility or scope blocker remains.
-4. Any repository-enforced approval or merge-queue requirement is actually satisfied.
-5. The configured GitHub operation is available and the session has authority under this workflow.
-
-When all five conditions hold, merge the PR using the repository's permitted merge method and an expected-head-SHA guard. Do not stop at "ready", "recommended", "awaiting maintainer merge" or a similar status. A maintainer does not need to repeat authorization for routine merges already permitted by this policy.
-
-**Ownership boundary:** a Worker merges the PR it owns. A Coordinator may merge a Worker PR only after the owner has recorded completion and an explicit handoff/merge-ready transfer in the canonical Issue or PR. Coordinator status alone does not transfer branch ownership. Never push to or rewrite another session's branch.
-
-If merge is rejected, do not simulate success or merely recommend a human action. Capture GitHub's exact rejection, identify the specific unsatisfied rule/permission/check, record the smallest unblock action and continue other independent work. Do not bypass branch protection, approvals, required checks or merge queues.
-
-**Post-merge definition of done:** re-fetch the PR and verify merged=true, capture the merge commit SHA, verify that commit is reachable from the default branch and that required post-merge checks are accurately classified. Update the canonical Issue with the merge commit, exact-head CI evidence, completed acceptance criteria and remaining work. Close the Issue only when every acceptance criterion is demonstrably complete; otherwise leave it open with a bounded next action. Update the Coordinator checkpoint when acting as Coordinator.
-
-A session must not end while a safe, authorized next action remains in its assigned scope. Reports summarize completed outcomes; they are not substitutes for performing them.
-
+Escalate unresolved product/architecture choices, high-risk security judgment, release publication, production deployment, destructive actions or missing authorization to the Maintainer. Do not bypass branch protection, approvals, required checks or merge queues.
 
 ## 10. Fire-and-forget CI cadence
 
