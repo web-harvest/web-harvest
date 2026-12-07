@@ -67,7 +67,7 @@ The authoritative session lifecycle, claim eligibility, lease validation, Coordi
 WebHarvest adapter procedure:
 
 1. Resolve the project profile and confirm the ledger is Issue #680.
-2. Read the complete #680 comment history and raw GitHub metadata for every claim/heartbeat/handoff that can affect the effective owner.
+2. Read the complete #680 comment history and raw GitHub metadata for every claim/heartbeat/handoff that can affect the effective owner. If a typed comment action returns `created_at: null`, fetch the exact comment at `https://api.github.com/repos/web-harvest/web-harvest/issues/comments/{comment_id}`. To establish the newest #680 event, page through `https://api.github.com/repos/web-harvest/web-harvest/issues/680/comments?per_page=100&page=N` until an empty array, inspect every page, then re-fetch the exact winning claim/checkpoint IDs. A null typed projection is not a missing raw server timestamp.
 3. Apply the normative state machine; never treat an invalid claim as a predecessor or blocker.
 4. Rebuild live main, open PR/Issue, branch, changed-path and exact-head CI inventory.
 5. Publish a timestamp-valid Coordinator checkpoint before dispatch or other group-level scheduling decisions.
