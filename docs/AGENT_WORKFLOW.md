@@ -373,7 +373,17 @@ Never calculate a ledger event timestamp from the browser's local clock, a model
 Because the server-generated created_at is known only after posting, every lease-bearing event and every Coordinator checkpoint must use this two-phase procedure:
 
 1. Post the event comment with the applicable event-time field set to the literal PENDING_SERVER_TIMESTAMP. For a CLAIM/HEARTBEAT/PROGRESS, also set Lease until: PENDING_SERVER_TIMESTAMP. A pending event is invalid and grants no ownership or dispatch permission.
-2. Fetch that exact comment from GitHub and read its raw server created_at value. Use the UTC timestamp exactly as returned, including the Z suffix.
+2. Fetch that exact comment's raw GitHub REST representation and read its server `created_at` value. Use the UTC timestamp exactly as returned, including the `Z` suffix.
+
+   **Important connector fallback:** the typed `fetch_issue_comments` result may expose `created_at: null` even though GitHub has the timestamp. That is a projection limitation, not evidence that the server field is absent. Fetch the exact comment by ID using:
+   `GET https://api.github.com/repos/{owner}/{repo}/issues/comments/{comment_id}`
+   For this repository, comment `7483666373` is fetched from:
+   `https://api.github.com/repos/web-harvest/web-harvest/issues/comments/7483666373`
+   Use the raw GitHub REST fetch action and inspect the JSON object's `id`, `created_at` and `body`. Do not infer the timestamp from `updated_at`, local time or another comment.
+
+   When establishing which checkpoint is newest, do not inspect only the nominated comment. Fetch the raw ledger:
+   `GET https://api.github.com/repos/{owner}/{repo}/issues/{ledger_issue_number}/comments?per_page=100&page=1`
+   Increment `page` until the returned array is empty; inspect every page in server order for later claims, handoffs, withdrawals and checkpoints. Re-read the exact winning claim and newest checkpoint by their individual comment IDs. If the typed connector shows `created_at: null` but the raw endpoint returns a timestamp, continue using the raw value. Fail closed only when the raw REST representation itself omits or nulls `created_at`, cannot be fetched, or cannot be read back after updating.
 3. Edit the same comment (do not create a replacement event): set Claimed at, Heartbeat at, Progress at, Checked at, Ended at or Withdrawn at to that exact created_at. For a lease-bearing event, calculate Lease until as raw created_at plus the configured lease duration.
 4. Fetch the exact comment again. Confirm its immutable server created_at, declared event time and calculated expiry agree within five minutes. Confirm no later claim, handoff or withdrawal supersedes the event.
 5. Only after this read-back validation may the claim, heartbeat or checkpoint be used for ownership, Worker routing or group-level writes.

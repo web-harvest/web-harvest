@@ -106,3 +106,5 @@ A WebHarvest Session ID and ledger entry must never be reused for another projec
 ## Server timestamp stamping
 
 For every claim, heartbeat, progress event or Coordinator checkpoint, follow the two-phase procedure in `docs/AGENT_WORKFLOW.md`: post with `PENDING_SERVER_TIMESTAMP`, fetch the exact comment's raw GitHub `created_at`, edit that same comment with the exact UTC value and calculated lease expiry, fetch again, and validate before ownership or dispatch. Never put a browser-local time behind a `Z` suffix.
+
+When a typed GitHub comment-list action returns `created_at: null`, do not stop yet: fetch the exact raw comment at `https://api.github.com/repos/{owner}/{repo}/issues/comments/{comment_id}` and read `created_at` from its JSON body. For #680, establish the newest event by paging through `https://api.github.com/repos/web-harvest/web-harvest/issues/680/comments?per_page=100&page=N` until an empty page, then re-fetch the exact winning claim and newest checkpoint by ID. A null value in the typed projection is not a null value in GitHub's raw REST record.
