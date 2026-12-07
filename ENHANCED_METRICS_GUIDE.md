@@ -15,7 +15,7 @@ This guide describes the current implementation on the repository's canonical `m
 
 ## Verified implementation status
 
-**Source baseline:** `main` at `1ff0f4302fa191bc431cd682ad64a1d22891a74e` (2026-12-06).
+**Source audit baseline:** `1ff0f4302fa191bc431cd682ad64a1d22891a74e` (2026-12-06). The integration `main` at the time of this source audit was `63acc30216cff990789131ceb473c6558b72c04d`; the only commit after the source audit baseline changes this guide, not the runtime source paths used in the audit.
 
 | Metric | Current implementation | Important limitation |
 |---|---|---|
@@ -169,6 +169,7 @@ The example's plugin timings are illustrative measured-duration fields; the zero
 
 ---
 
-**Verified against:** `main` at `1ff0f4302fa191bc431cd682ad64a1d22891a74e`  
-**Review date:** 2026-12-06  
-**Status:** Session duration and plugin elapsed-time metrics are measured; HTTP/token resource metrics remain unpopulated by the built-in runtime.
+**Source evidence baseline:** `1ff0f4302fa191bc431cd682ad64a1d22891a74e`  
+**Integration main at audit time:** `63acc30216cff990789131ceb473c6558b72c04d` (the intervening commit was documentation-only; audited runtime source was unchanged).  
+**Review date:** 2026-12-07  
+**Status:** Session duration and plugin elapsed-time metrics are measured; built-in HTTP/token resource metrics remain unpopulated, and CPU/memory are not measured.
