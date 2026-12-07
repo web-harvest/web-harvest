@@ -15,7 +15,7 @@ PROJECT_REF=https://github.com/web-harvest/web-harvest
 Optional inputs:
 - `TASK_REF`: a WebHarvest Issue or PR URL when starting a specific Worker task.
 - `TASK_CARD`: one complete Worker card from the Coordinator.
-- `SESSION_REF`: the previous Session ID when replacing/recovering a lost chat.
+- `SESSION_REF`: the previous Session ID when replacing/recovering a lost chat. In a new Coordinator chat, use the reserved value `latest-coordinator` to resolve the predecessor from ledger #680; for Worker recovery, supply the exact predecessor Session ID.
 - `SESSION_MODE`: `coordinator`, `worker`, `resume` or `audit` for an explicit override; normally leave it as `auto`.
 
 ## Session continuity: reuse or replace
@@ -32,21 +32,33 @@ Optional inputs:
 | Replace a lost/retired Coordinator chat | See the recovery prompt below | Create a new Coordinator Session ID, point to the predecessor and follow lease-transfer rules. |
 | Replace a Worker chat | See the recovery prompt below | Create a new Session ID. Continue the old branch only after an explicit owner handoff or maintainer-authorized transfer. |
 
-### Copy-ready replacement prompt
+### New chat: recover the Coordinator
 
-Use this only in a **new chat** when the old chat is unavailable or intentionally retired. Replace the Session ID with the exact predecessor ID from the GitHub claim/ledger.
+Use this in a **new chat** when the previous Coordinator chat is unavailable or intentionally retired. You do not need to know the old Session ID; the new chat resolves it from the configured ledger.
 
 ```text
 PROJECT_REF=https://github.com/web-harvest/web-harvest
 SESSION_MODE=resume
-SESSION_REF=<exact predecessor Session ID>
+SESSION_REF=latest-coordinator
 
-Recover the predecessor's recorded role and task from GitHub. Create a new Session ID; never impersonate the predecessor. Re-read the complete relevant ledger/task comments, current branch and PR head, ownership, lease and exact-head checks before acting.
+Recover the latest valid Coordinator session from this project's configured ledger (WebHarvest: Issue #680). Treat `latest-coordinator` as a ledger lookup instruction, not as a Session ID. Create a new Session ID; never impersonate the predecessor. Read the complete ledger, resolve the predecessor's latest valid claim/heartbeat/handoff, calculate lease validity from GitHub server-side timestamps, and reconstruct current main, queue, ownership and exact-head checks.
 
-If the predecessor is the Coordinator and its lease is still active, do not silently take it over. I explicitly authorize immediate Coordinator lease transfer from that predecessor to this replacement session. Record this authorization, create the new claim, re-read the ledger and verify the winning claim before any group-level mutation. If this authorization sentence is absent, wait for a valid handoff or lease expiry.
+If the predecessor recorded HANDOFF or its lease has expired, acquire a fresh Coordinator claim. Re-read the full ledger after posting and verify that this new claim won before any group-level mutation. Publish a recovery checkpoint with the current main SHA and `Dispatch state: PAUSED` until the queue and closeout-first gate have been reviewed.
 
-If the predecessor is a Worker, do not edit or push its branch until the canonical Issue/PR records an explicit handoff or maintainer-authorized ownership transfer. If ownership cannot be established, stop without creating a duplicate task or branch.
+If the predecessor lease is still active and there is no HANDOFF, do not claim, do not act as Worker and do not mutate group state. Stop and report the predecessor Session ID and exact lease expiry; wait for HANDOFF/expiry or ask the maintainer for a separate, explicit early-transfer authorization.
 ```
+
+### Early transfer while the old Coordinator lease is still active
+
+This is **not** part of the normal recovery prompt. Only when the maintainer has intentionally decided to transfer the active lease immediately, send a separate message in the new chat naming the resolved predecessor and stating:
+
+```text
+I explicitly authorize immediate Coordinator lease transfer from <exact predecessor Session ID> to this replacement session. Record this authorization in the new claim, then re-read #680 and verify that the new claim won before any group-level mutation.
+```
+
+### New chat: replace a Worker
+
+For Worker recovery, use `SESSION_MODE=resume` with the exact predecessor Worker Session ID. Create a new Session ID. Do not edit or push the old branch until the canonical Issue/PR records an explicit owner HANDOFF or maintainer-authorized transfer. If ownership cannot be established, stop without creating a duplicate branch or PR.
 
 Do not use `SESSION_REF` when continuing the same chat. A new chat is a new session, even when it resumes the same work. Never start a second chat just because a Worker is waiting on CI; the original Worker can continue monitoring and close out in its existing chat.
 
