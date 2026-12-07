@@ -106,3 +106,7 @@ A WebHarvest Session ID and ledger entry must never be reused for another projec
 ## Server timestamp stamping
 
 For every claim, heartbeat, progress event or Coordinator checkpoint, follow the two-phase procedure in `docs/AGENT_WORKFLOW.md`: post with `PENDING_SERVER_TIMESTAMP`, fetch the exact comment's raw GitHub `created_at`, edit that same comment with the exact UTC value and calculated lease expiry, fetch again, and validate before ownership or dispatch. Never put a browser-local time behind a `Z` suffix.
+
+## Session visibility requirement
+
+Before doing extended work, register this chat in the configured project ledger with SESSION STARTED; after live-state routing, publish SESSION ROUTED and the current ACTIVE, IDLE or BLOCKED status. Always acknowledge startup in chat with the Session ID, role, ledger event link, task or idle reason, and next action. See docs/AGENT_MULTI_PROJECT_PROTOCOL.md for the event contract. A Worker routed while Dispatch is PAUSED must report IDLE rather than disappearing without a record.
