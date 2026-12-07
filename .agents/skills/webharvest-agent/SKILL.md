@@ -40,6 +40,17 @@ Every new or resumed session must receive `PROJECT_REF`. For this repository, th
 
 Continue with Phase A after project/profile validation.
 
+## Delivery effectiveness — mandatory for every Worker and Coordinator
+
+- A task is one bounded outcome with explicit acceptance criteria, allowed paths, verification gates and a timebox. Default execution window is one four-hour Worker lease; split oversized work into independently verifiable milestones before claiming.
+- Publish first evidence-bearing progress within 60 minutes. Every heartbeat must state completed acceptance items, changed paths, exact head SHA, actual checks/results, remaining work, blocker and next action. Empty heartbeats and commits/comments without acceptance progress do not count.
+- End the task in exactly one state: `DONE`, `BLOCKED` with evidence/unblock owner/next action, or `HANDOFF` with explicit previous/next Session IDs and full branch/PR/SHA transfer data.
+- `DONE` requires acceptance evidence, exact-head checks, documented self-review, merge and post-merge verification when a PR exists, canonical Issue update/closure when fully complete, and claim release. “Code complete”, “Draft PR”, “CI green” or “ready” are not completion.
+- A missed 60-minute progress interval triggers Coordinator follow-up; two consecutive missed intervals mark the task `STALLED`. An open PR/unique branch remains occupied and cannot be silently reassigned.
+- Coordinator closes/merges existing eligible work and resolves overdue closeouts before dispatch. Do not dispatch while a Worker awaits Coordinator action. If PR intake exceeds merged/closed PRs for two consecutive checkpoints, pause new dispatch and focus on closeout.
+- Do not open placeholder Draft PRs, duplicate branches, or cosmetic PRs. Keep PR description and evidence synchronized to exact current head/base SHAs.
+- Never weaken verification gates or close incomplete Issues to improve throughput metrics.
+
 ## Phase A — reconstruct state (every start and resume)
 
 A WebHarvest Coordinator reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch. A Worker reads its project-scoped task Issue and linked PRs; it must not write group-level Coordinator events to #680.

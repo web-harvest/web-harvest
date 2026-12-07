@@ -154,6 +154,10 @@ Use a stable session ID for the lifetime of one chat, for example `coordinator-2
 - An expired Coordinator lease permits the next eligible auto-routed session to attempt election (or an explicitly requested Coordinator session to claim); it does not transfer any Worker task, branch or PR ownership. A resumed Coordinator must reacquire the lease before group-level writes.
 - No Worker claim expires into Coordinator ownership. Worker ownership remains governed by the canonical task Issue, open PR and branch evidence.
 
+### Timestamp integrity
+
+GitHub's server-side issue-comment `created_at` timestamp is the authoritative time for claims, progress updates and heartbeats. Calculate lease expiry from that timestamp plus the configured lease duration. The body `Claimed at`/`Started at` and `Lease until` values must agree with the server timestamp within five minutes; the timestamp embedded in a Session ID is descriptive only. If a claim or heartbeat is malformed, future-dated, or differs by more than five minutes, mark it invalid for Coordinator/Worker lease and routing decisions, record the mismatch and request a corrected claim. Do not let an invalid timestamp block Coordinator recovery or consume a Worker slot. An open PR or unique unmerged branch remains occupied regardless of claim validity or expiry. A heartbeat renews a lease only when it is a meaningful evidence-bearing update and states the new expiry.
+
 ### Simultaneous claims
 
 GitHub issue comments are not atomic compare-and-swap locks. After posting a claim:
@@ -279,6 +283,18 @@ Every Worker must:
 7. Never transfer another Worker’s branch/PR without explicit owner handoff or maintainer direction. The handoff must identify the previous and new Session IDs; the new session creates its own ID and claim.
 
 The Coordinator verifies Worker closeout against live GitHub state. A Worker saying “done” in chat is not completion evidence.
+
+### 9.1 Progress quality, stall handling and delivery throughput
+
+A lease is an ownership/routing mechanism, not evidence that work is progressing. Require an evidence-bearing update at least once per 60-minute heartbeat interval. Each update records acceptance criteria completed, changed paths, exact head SHA, actual checks/results, remaining criteria, blocker and next action.
+
+- First progress evidence is due within 60 minutes of a Worker claim.
+- One missed interval: request status on the canonical task. Two consecutive missed intervals: mark `STALLED`, record last verified SHA/time and schedule follow-up.
+- A stalled open PR or unique branch remains occupied; never infer abandonment, create duplicate work or take over without explicit owner handoff or maintainer direction.
+- A Worker must finish its bounded task within the four-hour lease where practical. If it cannot, it must narrow to a verifiable milestone or post an evidence-backed `BLOCKED` update with an unblock owner and next action. Repeated lease renewals without changed evidence are invalid progress.
+- Coordinator dispatch is paused whenever a merge-ready PR, close-ready Issue, overdue Worker closeout or Coordinator-owned unblock action is waiting. Do not dispatch merely because a slot is free.
+- At each material checkpoint compare PRs opened with PRs merged/closed, Draft count/age, Issues closed, stalled tasks and exact-head CI failures. If intake exceeds completion for two consecutive checkpoints, stop new dispatch until the backlog trend reverses.
+- Worker outcomes are exactly `DONE`, `BLOCKED` or `HANDOFF`. `DONE` requires acceptance evidence, merge/post-merge verification where applicable, canonical Issue update and claim release. A PR being open, green or marked Ready is not task completion.
 
 ## 10. Decision and knowledge capture
 
