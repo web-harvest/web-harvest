@@ -241,22 +241,43 @@ After merge, verify merged state and merge commit on the default branch, classif
 
 ## 6. Dispatch and checkpoints
 
-A Coordinator checkpoint is a current navigation snapshot, not an ownership event. It MUST identify the Coordinator Session ID, exact effective Coordinator claim, raw server timestamp, live main SHA, queue/ownership inventory, blockers, unknowns, next actions and `Dispatch state: OPEN | PAUSED`.
+A Coordinator checkpoint is a current navigation snapshot, not an ownership event. It MUST identify the Coordinator Session ID, exact effective Coordinator claim, raw server timestamp, live main SHA, queue/ownership inventory, blockers, unknowns, next actions and Dispatch state: OPEN | PAUSED.
+
+**OPEN is queue eligibility, not proof of delivery.** It means a ready task may be assigned under the gates below. It does not mean a Worker was started, notified, or has accepted work. A Coordinator MUST NOT report a task as dispatched merely because it posted an Issue/PR comment, created a task card, or invoked a GitHub Actions workflow.
 
 Dispatch defaults to PAUSED. OPEN is permitted only after a fresh review establishes that:
 - the Coordinator claim is valid and unexpired;
-- the checkpoint's own `Checked at` matches its raw GitHub `created_at`;
-- `Main SHA` equals live main;
+- the checkpoint's own Checked at matches its raw GitHub created_at;
+- Main SHA equals live main;
 - no merge-ready, close-ready or Coordinator-owned unblock action is waiting;
 - a concrete task is ready, bounded and dependency-clear;
 - no task/PR/branch/path conflict exists; and
 - a Worker slot is available.
 
+### 6.1 Dispatch delivery and acknowledgement
+
+Every concrete assignment MUST have one append-only DISPATCH STATUS event on the project ledger and a matching reference on the canonical task Issue/PR. The first event creates a Dispatch ID; use its GitHub comment ID as that ID in every later event. It MUST include the Coordinator Session ID and claim, task/Issue, task-card reference and version or exact text, target role, target Worker Session ID or NEW_SESSION_REQUIRED, expected base/main SHA, expected existing PR/branch/HEAD where applicable, changed-path boundaries, acceptance criteria, required verification gates, transport, acknowledgement deadline and current status.
+
+Use these statuses in order where applicable:
+- PREPARED: the Coordinator has validated ownership/readiness and written the complete bounded task card. This is not delivery.
+- READY_FOR_MAINTAINER_START: the configured transport requires a person to open a new ChatGPT/Codex session and provide the task card. The Coordinator MUST tell the Maintainer exactly how to start it. Do not label this SENT or DISPATCHED.
+- SENT: a configured machine transport has accepted the dispatch and returned a durable receipt identifying the receiving agent/session or queue item. Record the transport, receipt ID and delivery timestamp. A GitHub comment, workflow run, or Actions dispatch is not a receipt unless the configured adapter contract proves that it delivered the task to an agent runtime.
+- ACKNOWLEDGED: the intended Worker has read and accepted the exact Dispatch ID, posted the acknowledgement on the canonical task Issue, and identified its Session ID, role, task, expected SHA and dispatch reference. A claim alone is not acknowledgement; an acknowledgement alone is not an ownership claim.
+- ACTIVE: the Worker acknowledgement is present, its claim is valid under Sections 3 and 5, and the Coordinator has read back the claim, task, branch/PR and exact current HEAD.
+- BLOCKED, FAILED, TIMED_OUT or CANCELLED: record the reason, evidence, responsible party and smallest next action. These statuses do not themselves release any task, Issue, PR, branch or path ownership.
+
+A manual-session adapter MUST stop at READY_FOR_MAINTAINER_START until the Maintainer starts the session. The new Worker session must receive the Dispatch ID and canonical task reference, then acknowledge that exact dispatch before implementation. The Coordinator may report dispatch completion only after ACKNOWLEDGED and ACTIVE have been verified.
+
+A machine transport may use GitHub Actions only if an installed agent runner actually consumes the task and returns a verifiable receipt and Worker acknowledgement. Workflows that only comment, rebase branches, or run CI are not agent dispatchers. If no such adapter is configured, declare the transport as manual and do not imply background wake-up, cross-chat messaging, or automatic retry.
+
+At the acknowledgement deadline, the Coordinator records TIMED_OUT and performs a fresh ownership read. It MUST NOT silently create a duplicate Worker, take over an open PR/branch, or treat timeout/lease expiry as HANDOFF. Reassignment still requires the exact ownership-transfer authority and fresh claim required by Section 5.2. If the task has no existing resources and no valid Worker claim, it may be offered again only after the previous dispatch is explicitly closed and a fresh readiness check passes.
+
 A Worker without a direct task may self-select only from the newest valid OPEN checkpoint matching the currently effective Coordinator claim. Missing, stale, malformed, superseded or PAUSED means fail closed; never fall back to an older OPEN checkpoint. A direct Maintainer task assignment bypasses only auto-selection, not existing ownership, readiness or changed-path checks.
 
 After any ownership-changing operation, perform the complete read-back before dispatch or group-level changes. Never dispatch a Worker merely because a Coordinator lease is active or a slot is free.
 
-### 6.1 Worker-slot capacity accounting
+### 6.2 Worker-slot capacity accounting
+
 
 The project's `max_parallel_workers` limits concurrent Worker task assignments, not the number of non-terminal chat/session records.
 
