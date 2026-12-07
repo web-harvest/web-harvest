@@ -65,6 +65,7 @@ import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.resource.LedgerExecutionResourceCoordinator;
 import org.webharvest.runtime.resource.ResourceLedger;
+import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.NodeVariable;
@@ -79,6 +80,20 @@ import org.webharvest.utils.KeyValuePair;
  * Time: 12:43:00 AM
  */
 public class ScraperContextTest extends UnitilsTestNG {
+
+    @Test
+    public void acceptsExplicitScriptEngineFactoryWithoutIoC() {
+        ScriptEngineFactory factory = scriptSource -> null;
+
+        ScraperContext explicit = new ScraperContext(factory);
+
+        assertSame(factory, explicit.getScriptEngineFactory());
+    }
+
+    @Test
+    public void noArgumentConstructorKeepsScriptEngineFactoryOptional() {
+        assertNull(context.getScriptEngineFactory());
+    }
 
     @TestedObject
     private ScraperContext context;
