@@ -1105,14 +1105,18 @@ public class ScriptPlugin extends AbstractPlugin {
         final ScriptSource scriptSource = new ScriptSource(sourceCode,
                 evaluateScriptingLanguage(context));
         
-        // Use ScriptEngineFactory if available, otherwise fallback to BaseTemplater
-        if (scriptEngineFactory != null) {
-            return CommonUtil.createVariable(scriptEngineFactory
+        // Prefer the host-injected factory, then the factory supplied by a plain-Java
+        // execution context. This keeps script execution independent of field injection.
+        final ScriptEngineFactory contextFactory = context.getScriptEngineFactory();
+        final ScriptEngineFactory resolvedFactory =
+            scriptEngineFactory != null ? scriptEngineFactory : contextFactory;
+        if (resolvedFactory != null) {
+            return CommonUtil.createVariable(resolvedFactory
                     .getEngine(scriptSource).evaluate(context, scriptSource));
-        } else {
-            LOGGER.warn("ScriptEngineFactory not injected, using BaseTemplater fallback");
-            return BaseTemplater.evaluateToVariable(sourceCode, evaluateScriptingLanguage(context), context);
         }
+
+        LOGGER.warn("ScriptEngineFactory not available on plugin or execution context; using legacy templater fallback");
+        return BaseTemplater.evaluateToVariable(sourceCode, evaluateScriptingLanguage(context), context);
     }
 
     private ScriptingLanguage evaluateScriptingLanguage(
