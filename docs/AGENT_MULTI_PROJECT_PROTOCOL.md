@@ -68,7 +68,7 @@ UNCLAIMED → CLAIMED → RENEWED → RELEASED | EXPIRED | SUPERSEDED
 - **UNCLAIMED:** no valid current claim is established.
 - **CLAIMED:** a claim passed eligibility, timestamp, ordering and read-back validation.
 - **RENEWED:** a valid HEARTBEAT/lease-renewing PROGRESS extended the exact claim before its prior expiry. It remains the same claim chain.
-- **RELEASED:** the exact claim was explicitly closed by a valid HANDOFF or CLAIM WITHDRAWN event.
+- **RELEASED:** the exact effective claim was explicitly closed by a valid HANDOFF. CLAIM WITHDRAWN applies only to an invalid/losing claim; it cannot release the effective owner's claim.
 - **EXPIRED:** the effective lease reached its expiry without a valid renewal. Expiry releases only the time-bounded session slot; it does not transfer an open Issue, PR or unique branch.
 - **SUPERSEDED:** the exact claim was replaced by a valid, authorized successor claim or transfer. An invalid claim cannot supersede or block a valid owner.
 
@@ -102,7 +102,7 @@ A claim is valid only if it was permitted by the ownership state that existed wh
 
 A new claim is eligible only when one of these conditions is true:
 
-1. No previous effective claim exists for the same scope.
+1. No previous effective claim exists for the exact scope, and no existing Issue/PR/unique branch in that scope is already occupied by an untransferred owner. If existing work is present, the takeover rules in §5.2 apply.
 2. The exact effective predecessor lease had already expired at the new claim's raw GitHub `created_at`, and no valid HANDOFF or later valid claim names another successor.
 3. A valid HANDOFF from the effective owner names this new Session ID as successor.
 4. A valid HANDOFF explicitly says `UNASSIGNED — released for election`, and a full ledger read confirms no later valid claim exists.
