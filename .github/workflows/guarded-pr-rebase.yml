@@ -12,14 +12,14 @@ concurrency:
 
 jobs:
   rebase:
-    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/rebase ')
+    if: startsWith(github.event.comment.body, '/rebase ')
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
       actions: write
       contents: write
       issues: write
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: Validate the request and current PR state
         id: request
@@ -29,8 +29,15 @@ jobs:
           PR_NUMBER: ${{ github.event.issue.number }}
           COMMENT_BODY: ${{ github.event.comment.body }}
           AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association }}
+          ISSUE_HTML_URL: ${{ github.event.issue.html_url }}
         run: |
           set -euo pipefail
+
+          if [[ "$ISSUE_HTML_URL" != *"/pull/"* ]]; then
+            echo "::error::The /rebase command is valid only on pull request comments."
+            exit 1
+          fi
+          echo "is_pr=true" >> "$GITHUB_OUTPUT"
 
           if [[ ! "$AUTHOR_ASSOCIATION" =~ ^(OWNER|MEMBER|COLLABORATOR)$ ]]; then
             echo "::error::Only repository owners, members or collaborators may request a rebase."
@@ -93,6 +100,8 @@ jobs:
           }
 
           base_sha="$(git rev-parse refs/remotes/origin/main)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           merge_commits="$(git rev-list --merges "$EXPECTED_HEAD" "^$base_sha")"
           [[ -z "$merge_commits" ]] || {
             echo "::error::The PR branch contains merge commits; this guarded rebase supports linear PR histories only."
@@ -213,7 +222,7 @@ jobs:
           exit "$overall"
 
       - name: Report the outcome in the pull request
-        if: always()
+        if: always() && steps.request.outputs.is_pr == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
