@@ -1,6 +1,6 @@
 # WebHarvest project profile — schema v1
 schema_version: 1
-agent_protocol_version: 1
+agent_protocol_version: 2
 
 project:
   id: web-harvest
@@ -51,6 +51,12 @@ coordination:
     - COORDINATOR CHECKPOINT
     - COORDINATOR HANDOFF
     - COORDINATOR CLAIM WITHDRAWN
+    - SESSION STARTED
+    - SESSION ROUTED
+    - SESSION STATUS
+    - SESSION HEARTBEAT
+    - SESSION HANDOFF
+    - SESSION CLOSED
 
 work_selection:
   priority_policy: docs/AGENT_WORKFLOW.md

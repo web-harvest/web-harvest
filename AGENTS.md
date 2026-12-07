@@ -17,12 +17,9 @@ The reusable startup and coordination contract is [docs/AGENT_MULTI_PROJECT_PROT
 
 ## Session coordination
 
-- At the start of **every new or resumed task**, reconstruct live state from GitHub; do not rely on prior chat summaries, stale local notes, branch names, or assumptions about other agents.
-- Build an ownership map: issue → active PR(s) → head branch/SHA → changed paths → owner + stable Session ID → latest status/next action. Treat an open PR as owned work even when its author is a bot or the assignee is empty.
-- Before implementation, post a concise claim comment on the canonical issue naming the stable Session ID, declared role, bounded scope, branch and expected files. Use the mandatory two-phase GitHub server timestamp stamping procedure in docs/AGENT_WORKFLOW.md; never derive UTC event times from the browser clock. If another active claim or PR owns the same scope, do not claim it.
-- A different issue may proceed in parallel only when its files/contracts and required CI/configuration changes do not overlap. If shared-file overlap is unavoidable, coordinate explicitly in the affected PR before editing; otherwise select another task.
-- When all obvious tasks are active, an auto Worker may select the next independent, ready issue in the Core-first dependency order only when the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. Otherwise remain unclaimed and await a direct task card/reference. Do not create a new issue merely to obtain work. Create one only after searching for an existing canonical issue and proving a genuinely missing deliverable.
-- Never commit to another session's branch, force-push it, or add “small” fixes to another agent's PR without explicit coordination and ownership transfer.
+Follow the single normative lifecycle, routing, claim/lease, recovery, WAITING, dispatch, ownership-transfer and closeout contract in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md). WebHarvest-specific values and operational procedures are in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md), [docs/AGENT_SESSION_START.md](docs/AGENT_SESSION_START.md), [docs/AGENT_COORDINATOR_MEMORY.md](docs/AGENT_COORDINATOR_MEMORY.md) and `.agent/project.yml`.
+
+At every start/resume, reconstruct the live GitHub state and ownership map. Never infer ownership from authorship, assignees, branch names, missing heartbeat or elapsed time. Before changing an existing task/PR/branch, satisfy the normative takeover and exact-HEAD read-back requirements. The Coordinator uses #680; Workers use their canonical task Issue/PR.
 
 ## Branch reuse
 
@@ -51,21 +48,13 @@ Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLO
 
 ## Pull requests, self-review and verification
 
-- Link every implementation PR to its issue. Use `Closes #N` only when all acceptance criteria are satisfied.
+- Link every implementation PR to its canonical Issue. Use `Closes #N` only when all acceptance criteria are satisfied.
 - PR descriptions state scope, decisions, risks, tests/commands actually run, checks not run/pending, and exact head SHA.
-- Perform and document a substantive technical self-review before requesting merge: inspect the complete diff, call sites, compatibility implications, tests, error paths and security implications relevant to the change.
-- A separate independent reviewer is **not required by default** for ordinary bounded FF work. Do not block solely because another reviewer is unavailable. Never describe self-review as independent review or fabricate approvals.
-- Resolve substantive findings before merge. Escalate genuinely ambiguous, high-risk architectural/security/release decisions to the maintainer rather than inventing approval.
-- Verify all applicable required checks against the exact current PR head SHA. A new commit invalidates prior exact-head verification.
-- Never claim pending, cancelled, skipped, missing or failed checks passed. Do not weaken tests, coverage, security scanning or static-analysis gates to obtain green CI.
-- Do not merge with failing/missing required checks or unresolved substantive findings.
-- Follow the Fire-and-Forget cadence in `docs/AGENT_WORKFLOW.md`; do not waste time polling unrelated Actions runs.
+- Perform and document substantive technical self-review of the complete diff, affected call sites/contracts, compatibility, tests, error paths and relevant security implications.
+- Resolve substantive findings before merge. Escalate genuinely ambiguous, high-risk architectural/security/release decisions to the maintainer.
+- Verify every applicable required check against the exact current PR head SHA. A new commit invalidates prior exact-head verification. Never report pending, cancelled, skipped, missing or failed checks as PASS; do not weaken gates.
+- PR ownership, merge authority, Coordinator merge-ready HANDOFF, expected-HEAD guard and post-merge verification are governed exclusively by [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3.
 - Branch protection is deferred; do not enable or change it without explicit authorization.
-
-- **Routine merge is part of FF completion, not a maintainer recommendation.** The PR-owning session must merge its own PR once the exact-head checks, documented self-review, substantive-finding resolution and any actually enforced approval/queue requirements are satisfied. Use an expected-head-SHA guard, then verify the merged PR and merge commit on main.
-- A Coordinator may merge a Worker-owned PR only after the Worker records completion and explicitly hands off merge-ready ownership in the canonical Issue/PR. Coordinator role alone does not transfer branch ownership.
-- If GitHub rejects merge, record the exact response and the specific unmet rule/permission; do not stop at "recommend merge", invent a human approval requirement, or bypass protections. Continue independent authorized work.
-- Post-merge closeout updates the canonical Issue with exact SHA/check evidence and closes it only when all acceptance criteria are complete. A report/recommendation is not a substitute for execution.
 
 ## Release and production safety
 
@@ -97,6 +86,10 @@ Do not delete branches belonging to other sessions, or branches with unverified 
 
 ## Project-aware session entry point
 
-Every new or resumed session must identify its project with `PROJECT_REF`. For this pilot use `https://github.com/web-harvest/web-harvest`; `.agent/project.yml` resolves the repositories, policies, roles, tracker, ledger and verification gates. The generic router in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` selects Coordinator/Worker activity using `SESSION_MODE=auto` by default. WebHarvest-specific role definitions are in `docs/AGENT_ROLES.md`; operator details are in `docs/AGENT_SESSION_START.md`. A Coordinator is elected per project through its configured ledger; Workers never inherit Coordinator authority merely because they have no task card.
+Every new or resumed session must identify its project with `PROJECT_REF`. For this pilot use `https://github.com/web-harvest/web-harvest`; `.agent/project.yml` resolves the repositories, policies, roles, tracker, ledger and verification gates. All project-neutral routing, Coordinator election and Worker eligibility rules are defined exclusively in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` §4. WebHarvest-specific role definitions are in `docs/AGENT_ROLES.md`; operator details are in `docs/AGENT_SESSION_START.md`. The WebHarvest Coordinator ledger is Issue #680; Workers record their own task work on canonical task Issues/PRs.
 
 A role is a responsibility boundary, not a separate codebase or permanent identity. A session may change role only after closing or explicitly handing off its current task and updating the canonical GitHub record.
+
+## Mandatory session visibility
+
+Follow the normative lifecycle and event contract in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 7. The WebHarvest registry is Issue #680 and its event prefixes are configured in `.agent/project.yml`. Do not duplicate lifecycle transitions or redefine WAITING/IDLE/ACTIVE semantics in root instructions.
