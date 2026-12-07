@@ -256,6 +256,20 @@ A Worker without a direct task may self-select only from the newest valid OPEN c
 
 After any ownership-changing operation, perform the complete read-back before dispatch or group-level changes. Never dispatch a Worker merely because a Coordinator lease is active or a slot is free.
 
+### 6.1 Worker-slot capacity accounting
+
+The project's `max_parallel_workers` limits concurrent Worker task assignments, not the number of non-terminal chat/session records.
+
+Count one Worker slot as occupied when either:
+- the session has a valid, unreleased Worker task claim (regardless of whether its latest session status is ACTIVE, IDLE, WAITING or BLOCKED); or
+- the session has an explicit, concrete Worker task assignment and its latest non-terminal status is ACTIVE, WAITING or BLOCKED while it is completing the claim/readiness transition.
+
+A Worker session whose latest status is IDLE, with no task assignment and no Worker task claim, consumes **no Worker slot**. It may remain non-terminal and may later resume in the same chat; the Coordinator must not close it, rewrite its status, or claim that the session itself has ended merely to recover capacity.
+
+IDLE never releases an existing task/Issue/PR/branch claim. If an IDLE session still has a valid Worker task claim, that claim continues to occupy its task and Worker slot until valid HANDOFF, release, expiry or supersession. Worker-lease expiry releases the slot but does not free the underlying Issue, PR, branch or path.
+
+Build capacity from the latest valid event per Session ID together with the complete Worker-claim ledger. Do not count every non-terminal Worker-routed session as an occupied slot. If a concrete task assignment or claim cannot be classified, reserve that session's slot and fail closed for that slot; do not alter its status or ownership. Record the counted sessions, exact claim IDs, task references and the resulting `occupied/max_parallel_workers` value in the checkpoint.
+
 ## 7. Session registry and event contract
 
 The project-configured ledger is an append-only session registry and coordination journal, not a second task tracker. Task-specific claims/progress/closeouts remain on the canonical task Issue/PR.
