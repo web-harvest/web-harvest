@@ -29,16 +29,7 @@ Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the
 
 ## Phase 0 — resolve project and route the session
 
-Every new or resumed session must receive `PROJECT_REF`. For this repository, the canonical value is `https://github.com/web-harvest/web-harvest`. Resolve `.agent/project.yml` and follow the universal routing rules in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`.
-
-- `SESSION_MODE=auto` is the default: resume this chat's verified Session ID and role; a task reference/card means Worker; with no task and no active #680 lease, attempt Coordinator election; with an active lease, route to Worker. A Worker may self-select only from the newest `COORDINATOR CHECKPOINT` whose Session ID and exact claim comment match the current valid Coordinator lease, whose `Checked at` matches its GitHub `created_at` within five minutes and is within the profile heartbeat interval, whose `Main SHA` equals live main, and which says `Dispatch state: OPEN`; a Worker slot must also be available. Missing, malformed, stale, superseded or `PAUSED` means no claim or branch; never fall back to an older `OPEN` checkpoint.
-- Explicit Coordinator mode must acquire the WebHarvest #680 lease and may not override an unexpired lease without maintainer authorization.
-- Worker mode never claims the Coordinator lease or writes group-level checkpoints to #680.
-- A replacement chat receives a new Session ID and uses `SESSION_REF=latest-coordinator` for Coordinator recovery, or `SESSION_REF=task-owner` plus one `TASK_REF` for Worker recovery (an exact predecessor ID is also accepted). A Worker replacement needs a valid handoff or explicit maintainer transfer; it never impersonates the previous chat.
-- Missing/malformed profile, unsupported adapter or unreadable ledger means read-only discovery; do not guess or mutate.
-- A session is scoped to one project. A different PROJECT_REF requires handoff from this project and a new project-scoped Session ID.
-
-Continue with Phase A after project/profile validation.
+Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative lifecycle, routing, claim/lease, Coordinator recovery, WAITING, Worker takeover and ownership rules in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. This skill does not define a parallel state machine. A same-chat continuation retains its verified Session ID; a replacement chat creates a new one. Missing/malformed profile, unsupported adapter or unreadable ledger means fail closed for ownership-changing operations.
 
 ## Delivery effectiveness — mandatory for every Worker and Coordinator
 
@@ -53,53 +44,15 @@ Continue with Phase A after project/profile validation.
 
 ## Phase A — reconstruct state (every start and resume)
 
-A WebHarvest Coordinator reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch.
+A Coordinator reads the complete #680 ledger and validates the effective claim chain using raw GitHub metadata; a Worker reads its canonical task Issue/PR. Rebuild live main, open Issues/PRs, branches, changed paths and exact-head checks. Publish the appropriate session event and, for a Coordinator, a timestamp-valid checkpoint before dispatch. All claim eligibility, lease renewal, WAITING and takeover decisions follow [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–7.
 
-All #680 claims, renewals and checkpoints must follow the two-phase server timestamp stamping procedure in `docs/AGENT_WORKFLOW.md`: post with `PENDING_SERVER_TIMESTAMP`, fetch the exact comment's raw GitHub `created_at`, edit that same comment with the exact UTC value and calculated expiry, fetch again, and validate before any ownership or dispatch decision. Never hand-author a local time with a `Z` suffix. A Worker reads its project-scoped task Issue and linked PRs; it must not write group-level Coordinator events to #680.
-
-Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent. A new chat can recover only committed/pushed remote state and canonical GitHub records; uncommitted local edits and private reasoning are not durable.
-
-1. Read current `main` SHA.
-2. Enumerate open Issues, open PRs and remote branches (paginate fully).
-3. For each relevant PR inspect:
-   - issue relationship and acceptance criteria;
-   - state, draft/ready status, head/base branch and exact SHAs;
-   - changed file list and meaningful diff;
-   - latest issue/PR comments and owner/coordination notes;
-   - current Actions runs for its exact head.
-4. Inspect the local repository too: current branch, HEAD, worktree/index status, uncommitted changes, all worktrees, remote refs and upstreams.
-5. Build this ownership map before choosing work:
-
-   | Issue | Active PR | Branch / head SHA | Changed paths | Owner / Session ID | Current status / next action |
-   |---|---|---|---|---|---|
-
-6. Treat every open PR as active work, including drafts, even if it has no assignee. A closed unmerged PR is not proof that its branch is safe to reuse or delete.
-
-If the live state cannot be read, state the precise limitation. Do not guess, create a parallel task, or mutate shared state.
+Inspect local branch/worktree status when the execution environment provides a local checkout. A new chat can recover only committed/pushed remote state and canonical GitHub records.
 
 ## Phase B — claim and collision check
 
-Before editing or creating a branch, post a comment to the canonical issue:
+Before editing or creating a branch, satisfy the normative claim-eligibility and ownership-read-back requirements in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3 and 5. WebHarvest uses the canonical task Issue/PR for Worker ownership and #680 for Coordinator ownership. Do not duplicate claim templates, timestamp rules or transfer logic here.
 
-```text
-Agent claim — <UTC timestamp>
-Session ID: <stable unique ID for this chat>
-Role: <Coordinator or specialist Worker role>
-Scope: <one bounded outcome>
-Branch: <existing branch or “not created yet”>
-Expected paths: <paths/modules>
-Coordination: checked open PRs and branches; no conflicting owner found
-```
-
-Create a stable Session ID once per chat, for example `worker-core-issue-346-20261206T170000Z`; reuse it in all progress and closeout comments for that chat. A replacement chat must create a new ID and record the explicit ownership handoff.
-
-Then:
-- If the same issue/scope is already owned by an active PR/session, do not create another branch or PR.
-- Continue an existing branch only when its owner explicitly transferred/confirmed ownership.
-- Compare expected paths against all open PR changed-file lists. Same-file overlap is a hard stop unless both owners agree on exact non-overlapping hunks and record that agreement in GitHub.
-- Shared CI workflows, Maven root/build files, action lockfiles, plugin SPI and runtime contracts require an explicit issue and ownership check.
-- Never commit to another agent's branch, force-push it, or add commits to its PR by default.
-- If all obvious work is active, an auto Worker may choose the next independent, ready issue in the Core-first dependency order only when the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. Do not create an issue just to get work; search for an existing canonical issue first.
+Compare expected paths against all open PR changed-file lists. Shared CI workflows, Maven root/build files, action lockfiles, plugin SPI and runtime contracts require an explicit issue and ownership check. Never commit to another agent's branch or add commits to another PR without a verified transfer.
 
 ## Phase C — choose the right task
 
@@ -134,32 +87,26 @@ Then:
 
 ## Phase F — PR, merge and closeout
 
+The generic distinction between PR ownership and merge authority is defined in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. Apply the following WebHarvest delivery procedure.
+
 PR body must state:
 - canonical issue and correct relationship (`Closes` only if all acceptance criteria are complete; otherwise `Part of`);
 - evidence, scope, non-goals and changed files;
 - compatibility/security implications;
 - tests/commands actually run and not run;
 - exact head SHA and CI status;
-- self-review findings and resolution;
-- remaining issue acceptance criteria and next action.
+- substantive self-review findings and resolution;
+- remaining Issue acceptance criteria and next action.
 
 Before merge:
 1. Review the complete diff and affected call sites/contracts.
-2. Verify applicable required checks on the exact current head SHA.
+2. Verify applicable required checks on the exact current HEAD SHA.
 3. Resolve substantive findings; never weaken gates to obtain green.
-4. Do not merge another session's PR or claim independent review when only self-review occurred.
-5. Do not publish/deploy or change branch protection without explicit maintainer authorization.
+4. A separate independent review is not required by default; do not claim one when only self-review occurred.
+5. Do not publish/deploy or change branch protection without explicit Maintainer authorization.
+6. The PR owner may merge after all exact-HEAD checks, documented self-review, substantive-finding resolution and actually enforced approval/queue requirements pass. Use an expected-head-SHA guard and verify the resulting merge commit on main.
+7. A Coordinator may merge a Worker-owned PR only after the Worker records a formal merge-ready HANDOFF to that Coordinator at the exact HEAD. Coordinator role alone never transfers branch ownership.
+8. If GitHub rejects merge, record its exact response and the specific unmet rule/permission. Never invent a Maintainer approval requirement or bypass branch protection.
+9. Update the canonical Issue after merge and close it only when every acceptance criterion is evidenced as complete.
 
-6. Do not end Phase F with a merge recommendation when routine merge is authorized. The PR-owning Worker must merge its own PR after exact-head gates, self-review and any actually enforced approval/queue requirements pass. Use an expected-head-SHA guard and verify the resulting merge commit on main.
-7. A Coordinator may merge a Worker PR only after the Worker has recorded completion and an explicit merge-ready handoff in the canonical Issue/PR; Coordinator role alone never transfers branch ownership.
-8. If GitHub rejects merge, record its exact response and the specific unmet rule/permission. Never invent a maintainer approval requirement or bypass branch protection. Continue independent authorized work.
-9. Update the canonical Issue after merge and close it only when every acceptance criterion is evidenced as complete. A recommendation/report is not completion.
-
-Before ending:
-- inspect local status, worktrees, branch and remote refs;
-- verify own PR/branch state and exact SHA;
-- update the canonical issue/PR with evidence and next action;
-- delete only the agent's own merged branch when safe and not used as another PR's base;
-- preserve other sessions' branches and all unverified unique work;
-- leave unfinished work safely resumable.
-
+Before ending, inspect local status/worktrees/branch refs when available; update the canonical Issue/PR with evidence and next action; delete only the agent's own merged branch when safe; preserve all other sessions' branches and unverified unique work.
