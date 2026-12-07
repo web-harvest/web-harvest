@@ -57,6 +57,7 @@ coordination:
     - SESSION HEARTBEAT
     - SESSION HANDOFF
     - SESSION CLOSED
+    - DISPATCH STATUS
 
 work_selection:
   priority_policy: docs/AGENT_WORKFLOW.md
