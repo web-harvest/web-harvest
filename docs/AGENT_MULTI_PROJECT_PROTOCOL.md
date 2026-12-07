@@ -20,6 +20,8 @@ TASK_CARD=<one bounded task card>
 
 `SESSION_MODE` defaults to `auto`. `latest-coordinator` is a lookup selector valid only with `SESSION_MODE=resume` and no `TASK_REF`. `task-owner` is a lookup selector valid only with `SESSION_MODE=resume` and exactly one `TASK_REF`. Selectors are not Session IDs. A replacement chat always creates a new Session ID and never impersonates its predecessor.
 
+A message containing only `PROJECT_REF=<value>` is a complete normal invocation in `auto` mode. Resolve the profile, load the required project instructions, route the chat and execute the authorized work; do not ask for routine setup details already present in the profile. Optional mode/task/session inputs are for explicit exceptions only.
+
 A same-chat continuation is not recovery: retain the verified Session ID and role, re-read live ownership and continue under the rules below. Do not invent a new Session ID or claim merely because the user resumed the same chat.
 
 A session is project-scoped. Do not reuse Session IDs, claims, task records, branches or decisions across projects.
@@ -273,6 +275,8 @@ A Worker routed while Dispatch is PAUSED records IDLE. Explicit Coordinator reco
 
 ## 8. Project profile and provider adapter
 
+Resolve `PROJECT_REF` to exactly one anchor project and read its profile from the default branch before routing. Validate the schema/protocol versions, project identity, repository scope, instruction paths, tracker/ledger adapters and verification policy. Load the configured root instructions, workflow, roles, durable decisions and task prerequisites. Never infer a project from chat history or silently include adjacent repositories.
+
 The project profile is the source for:
 - project ID, anchor repository and repository scope;
 - root instructions, workflow, roles and local adapter paths;
@@ -282,7 +286,9 @@ The project profile is the source for:
 - exact-revision verification gates; and
 - release, production and destructive-operation boundaries.
 
-If a profile, ledger or required provider operation is missing, malformed, inaccessible or ambiguous, remain read-only for the affected operation. Do not guess.
+A provider adapter must support the operations needed for the requested work: listing/paginating tasks, reading bodies/comments, recording claims and handoffs, enumerating active PRs/branches and changed paths, inspecting revisions, and reading exact-revision CI. If a profile, ledger or required provider operation is missing, malformed, inaccessible or ambiguous, remain read-only for the affected operation. Do not guess.
+
+Authority order is accepted repository policy/decisions → live tracker/repository objects → latest valid checkpoint as a navigation hint → chat context. The ledger is not a manually maintained copy of the complete queue; detailed task state remains in canonical Issues/PRs and repository objects.
 
 ## 9. Task cards and bounded execution
 
