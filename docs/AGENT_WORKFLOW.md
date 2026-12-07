@@ -74,15 +74,17 @@ Every agent session must reconstruct the current repository state before selecti
 - Keep the claim current with progress, Session ID, role, branch/head SHA, PR link, verification and next action. Reuse the same Session ID for the lifetime of the chat; a replacement chat creates a new ID and records the explicit handoff. The issue/PR thread is the durable coordination record; chat alone is insufficient.
 - If another session already has an active PR or claim for the same issue/scope, do not create a second branch or PR. Continue only on the same branch when ownership has explicitly been transferred; otherwise select independent work.
 - Different issues may proceed in parallel only when their changed files, shared contracts, build configuration and CI ownership do not overlap. Same-file overlap is a hard stop until the owners agree on exact non-overlapping hunks and record that agreement in GitHub.
-- If all obvious tasks are active, select the next independent, unblocked, ready issue using §7. Do not create a new issue simply to obtain work. Search for a canonical issue first; create one only for a proven missing deliverable.
+- If all obvious tasks are active, an auto Worker may select the next independent, unblocked, ready issue using §7 only when the latest valid Coordinator checkpoint explicitly says `Dispatch state: OPEN`, is fresh against current `main`, matches the currently valid Coordinator claim, and an active Worker slot is available. Otherwise remain unclaimed and await a direct assignment. Do not create a new issue simply to obtain work. Search for a canonical issue first; create one only for a proven missing deliverable.
 - Do not use stale labels or branch names as proof of ownership. Inspect latest comments and live PR/branch state. If ownership cannot be established, preserve the work and choose another task.
 
 **Resume rules**
 
 - Re-check the exact branch SHA and working tree before continuing. Never assume a previous local edit was pushed or a previous CI result still applies.
+- **Durable recovery boundary:** a replacement chat can resume only from committed/pushed GitHub state and canonical Issue/PR/ledger records. Uncommitted local files, unpushed commits and private chat reasoning are not available to a new chat. Before a planned context transition, persist material changes and record exact branch/head SHA, completed acceptance items, pending exact-head checks, blockers and next action. After unexpected loss, start from the last verified remote SHA; do not reconstruct uncommitted work from memory.
 - If the branch is merged, closed, deleted, or superseded, stop editing it and reconcile the issue/PR before selecting further work.
 - If the branch moved unexpectedly, another agent pushed, or files overlap, stop and coordinate; do not force-push or rewrite another session's commits.
 - One issue/PR owner is responsible for batching related edits, exact-head verification and closeout. Other sessions must not add commits to that PR by default.
+- A replacement Worker uses `SESSION_MODE=resume`, one canonical `TASK_REF` and `SESSION_REF=task-owner` (or the exact predecessor ID). Resolve one unique predecessor claim, linked branch and exact head from the task records; never infer ownership from PR authorship/assignee. A valid HANDOFF transfers ownership. Without HANDOFF, require explicit maintainer transfer authorization and record old/new Session IDs plus the exact branch/head on the canonical task record before editing. An expired Worker lease alone does not transfer an open PR or branch.
 
 ## 2.2 Delivery cadence, progress evidence and stalled work
 

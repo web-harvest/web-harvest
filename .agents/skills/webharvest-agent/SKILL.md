@@ -34,7 +34,7 @@ Every new or resumed session must receive `PROJECT_REF`. For this repository, th
 - `SESSION_MODE=auto` is the default: resume this chat's verified Session ID; a task reference/card means Worker; with no task and no active #680 lease, attempt Coordinator election; with an active lease, route to Worker. A Worker may self-select only when the latest valid #680 checkpoint explicitly says `Dispatch state: OPEN`, the profile enables auto-selection, and a slot is available. Missing, stale or `PAUSED` means no claim/branch; await a direct task card or later `OPEN` checkpoint.
 - Explicit Coordinator mode must acquire the WebHarvest #680 lease and may not override an unexpired lease without maintainer authorization.
 - Worker mode never claims the Coordinator lease or writes group-level checkpoints to #680.
-- A replacement chat receives a new Session ID and uses SESSION_REF/handoff; it never impersonates the previous chat.
+- A replacement chat receives a new Session ID and uses `SESSION_REF=latest-coordinator` for Coordinator recovery, or `SESSION_REF=task-owner` plus one `TASK_REF` for Worker recovery (an exact predecessor ID is also accepted). A Worker replacement needs a valid handoff or explicit maintainer transfer; it never impersonates the previous chat.
 - Missing/malformed profile, unsupported adapter or unreadable ledger means read-only discovery; do not guess or mutate.
 - A session is scoped to one project. A different PROJECT_REF requires handoff from this project and a new project-scoped Session ID.
 
@@ -55,7 +55,7 @@ Continue with Phase A after project/profile validation.
 
 A WebHarvest Coordinator reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch. A Worker reads its project-scoped task Issue and linked PRs; it must not write group-level Coordinator events to #680.
 
-Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent.
+Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent. A new chat can recover only committed/pushed remote state and canonical GitHub records; uncommitted local edits and private reasoning are not durable.
 
 1. Read current `main` SHA.
 2. Enumerate open Issues, open PRs and remote branches (paginate fully).

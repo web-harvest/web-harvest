@@ -85,15 +85,15 @@ Read the target issue/PR and linked decisions before proposing implementation. D
 1. Fetch Issue #680 and all its comments (paginate to the end).
 2. Read comments newest-to-oldest to find the latest valid Coordinator event, then read the active claim/heartbeat chain it refers to.
 3. Identify the current Coordinator session ID, lease expiry, latest checkpoint and any explicit handoff/withdrawal.
-4. If a different Coordinator has an unexpired lease and has not handed off, do not run a second Coordinator. A new SESSION_MODE=auto chat routes to Worker under the normal dispatch gate. A replacement explicitly requesting `SESSION_MODE=resume` with `SESSION_REF=latest-coordinator` is different: resolve the predecessor, but do not claim or route as Worker while its lease is active unless it hands off or the maintainer separately authorizes early transfer.
+4. If a different Coordinator has an unexpired lease and has not handed off, do not run a second Coordinator. A new SESSION_MODE=auto chat routes to Worker under the normal dispatch gate. A replacement explicitly requesting `SESSION_MODE=resume` with `SESSION_REF=latest-coordinator` must resolve the predecessor, then STOP: do not claim, route as Worker or write group state while the lease is active. Only a separate, explicit maintainer authorization naming the exact predecessor claim permits this branch to continue.
 5. If no active Coordinator lease exists because the prior lease expired or the prior Coordinator handed off, an eligible SESSION_MODE=auto chat with no task may attempt election; SESSION_MODE=coordinator may also attempt a claim. A same-chat Coordinator keeps its Session ID but must post a fresh CLAIM after lease expiry. A replacement chat creates a new Session ID and references its predecessor with SESSION_REF.
-5a. If continuing in the same chat, do not set SESSION_REF: retain the verified Session ID and use the normal PROJECT_REF-only invocation. If the same-chat Coordinator lease expired, post a fresh claim with the same Session ID, re-read #680 and verify the winning claim before group-level writes.
-5b. In a new chat replacing the Coordinator, use `SESSION_MODE=resume` and `SESSION_REF=latest-coordinator` to resolve the latest valid predecessor from #680; an exact predecessor Session ID is also accepted. This selector is a ledger lookup, not an identity. Create a new Session ID. If the predecessor handed off or its server-time lease expired, post a new claim, re-read the complete ledger, verify the claim won and publish a recovery checkpoint with Dispatch PAUSED until queue review. If the predecessor lease remains active, stop without claiming or routing as Worker; report the exact predecessor and expiry, then wait for HANDOFF/expiry or a separate explicit maintainer authorization for early transfer.
-5c. For a replacement Worker, require `SESSION_MODE=resume` and its exact predecessor Session ID; do not edit the existing branch until the canonical task Issue/PR records an explicit owner HANDOFF or maintainer-authorized transfer.
-6. Post a new claim, then fetch the comments again. Confirm that no competing claim won the race before performing Coordinator writes.
-7. If the comments cannot be read or claim order cannot be established, stop coordination writes. Do not pretend the lease is exclusive.
+5a. If continuing in the same chat, do not set SESSION_REF: retain the verified Session ID and use the normal PROJECT_REF-only invocation. If the same-chat Coordinator lease expired, post a fresh CLAIM with the same Session ID and a new claim event; re-read #680, verify the claim won, and only then perform group-level writes.
+5b. In a new chat replacing the Coordinator, use `SESSION_MODE=resume` and `SESSION_REF=latest-coordinator` (or the exact predecessor Session ID) to resolve the last valid claim chain from #680. This selector is a ledger lookup, not an identity. Create a new Session ID. If the predecessor handed off or its server-time lease expired, the replacement is eligible to claim; if the lease is still active, stop unless a separate explicit maintainer authorization names the predecessor claim and authorizes early transfer.
+5c. For a replacement Worker, use `SESSION_MODE=resume` with `SESSION_REF=task-owner` and exactly one `TASK_REF`, or the exact predecessor Session ID plus TASK_REF. Resolve the predecessor and current branch/head from the canonical task Issue/PR. Do not edit the existing branch until a valid owner HANDOFF or a separate explicit maintainer transfer authorization is recorded on that task.
+6. ONLY after Steps 4–5 establish an eligible claim path, post a new CLAIM. Re-read the complete ledger and confirm this is the winning, unexpired claim before any group-level write. If Step 4 selected STOP, terminate the recovery path; Step 6 must not run. If using early transfer, the new claim must record the separate maintainer authorization and `Supersedes claim comment: #680 comment <predecessor claim ID>`.
+7. If comments/timestamps cannot be read or claim order cannot be established, stop coordination writes. Do not pretend the lease is exclusive.
 
-A valid handoff or withdrawal closes the prior session's lease immediately. A checkpoint alone does not close it. A HEARTBEAT renews the lease only when it explicitly includes a new expiry.
+A valid HANDOFF or CLAIM WITHDRAWN closes only the exact claim comment it names; its Session ID must match that claim. A checkpoint alone never closes or renews a lease. A COORDINATOR HEARTBEAT renews only the exact claim comment it references, only when posted before that claim's effective expiry, and only when its event timestamp and new expiry validate.
 
 ### Step 3 — validate the last checkpoint
 
@@ -134,8 +134,8 @@ The Coordinator lease serializes group-level coordination as far as GitHub comme
 ```text
 COORDINATOR CLAIM
 
-Session: <stable unique session ID>
-Started at: <UTC ISO-8601>
+Session ID: <stable unique session ID>
+Claimed at: <UTC ISO-8601 matching this comment's server created_at>
 Lease until: <UTC ISO-8601; normally four hours>
 Role: COORDINATOR
 Purpose: <bounded coordination responsibility>
@@ -143,12 +143,29 @@ Main SHA observed: <full SHA>
 Latest checkpoint read: <comment URL or “none”>
 ```
 
+### Heartbeat format
+
+```text
+COORDINATOR HEARTBEAT
+
+Session ID: <same stable session ID>
+Claim comment: #680 comment <exact CLAIM comment ID>
+Started at: <original session start; informational only>
+Heartbeat at: <UTC ISO-8601 matching this comment's server created_at>
+Lease until: <UTC ISO-8601; normally four hours after server created_at>
+Main SHA: <full SHA>
+Progress: <acceptance items completed, exact links/SHAs/check results>
+Next action: <one bounded action>
+```
+
+A heartbeat must reference the exact claim it renews. It must be posted before that claim expires. A checkpoint or a heartbeat referring to an older/superseded claim cannot renew a different claim.
+
 Use a stable session ID for the lifetime of one chat, for example `coordinator-20261206T164858Z`. Do not reuse another chat's ID.
 
 ### Lease rules
 
 - Default lease duration is four hours.
-- For a long-running active session, append a HEARTBEAT at least once per hour, before expiry, including the new lease expiry and what coordination work is active.
+- For a long-running active session, append an evidence-bearing HEARTBEAT at least once per configured hour and before expiry. Include the exact `Claim comment` ID, `Heartbeat at`, new `Lease until`, main SHA, completed work/evidence and next action. Do not renew after the old lease has expired; post a fresh CLAIM instead.
 - Append HANDOFF before voluntarily ending the session, switching this chat to Worker mode, or transferring the Coordinator role.
 - A session that has lost its chat cannot renew its lease. A replacement must wait for expiry unless the maintainer explicitly directs an immediate takeover.
 - Same-chat continuation is preferred: retain the existing Coordinator Session ID and validate its current lease. Do not create a replacement Coordinator chat just to refresh context.
@@ -158,19 +175,19 @@ Use a stable session ID for the lifetime of one chat, for example `coordinator-2
 
 ### Timestamp integrity
 
-GitHub's server-side issue-comment `created_at` timestamp is the authoritative event time. For a `CLAIM`, compare `Claimed at` (or `Started at` when it is the claim event time) with `created_at` within five minutes. For a `HEARTBEAT`/`PROGRESS`, compare `Heartbeat at`, `Progress at` or `Checked at` with that comment's `created_at`; a persistent `Started at` field remains the original session start and is not compared with a later heartbeat. A declared `Lease until` must match `created_at + configured lease duration` within five minutes. Missing/malformed event-time or expiry fields do not establish or renew a lease; use server time for ordering and request correction. Treat Session IDs as opaque identifiers and never derive lease time from their embedded text or invalidate a lease solely because the ID embeds a different timestamp. Future-dated or materially inconsistent declared event-time/expiry fields invalidate that claim/renewal for routing; record the discrepancy and request correction. Do not let an invalid claim block Coordinator recovery or consume a Worker slot. An open PR or unique unmerged branch remains occupied regardless of claim validity or expiry. A heartbeat renews a lease only when it is a meaningful evidence-bearing update and states the new expiry.
+GitHub's server-side issue-comment `created_at` timestamp is authoritative. `CLAIM` uses `Claimed at`; `HEARTBEAT` uses `Heartbeat at` and must reference the exact claim comment it renews; `CHECKPOINT` uses `Checked at`; `HANDOFF` and `CLAIM WITHDRAWN` use `Ended at`/`Withdrawn at`. Each declared event time must match that comment's `created_at` within five minutes. A persistent `Started at` records original session start and is never compared with later events. A declared `Lease until` must match `created_at + configured lease duration` within five minutes. A heartbeat is valid only when posted before the current claim expiry; a late heartbeat cannot revive it. Checkpoints never renew leases. Missing/malformed event time, claim reference or expiry cannot establish/renew a lease; retrieve the server timestamp if omitted, otherwise stop ownership-changing writes. Session IDs are opaque and their embedded timestamps are not lease evidence. Future-dated or materially inconsistent event/expiry values invalidate that event for routing. An invalid claim cannot block recovery or consume a Worker slot, but an open PR/unique unmerged branch remains occupied regardless of claim validity or expiry.
 
 ### Simultaneous claims
 
 GitHub issue comments are not atomic compare-and-swap locks. After posting a claim:
 
 1. Fetch all #680 comments again.
-2. Compare all unclosed, overlapping Coordinator claims by GitHub server `created_at`; use the lower comment ID as a deterministic fallback when the connector omits timestamps.
-3. The earliest claim wins. The losing session appends `COORDINATOR CLAIM WITHDRAWN`, names the winning comment and performs no further Coordinator mutations.
+2. Compare all overlapping Coordinator CLAIM events by server `created_at`; use the lower numeric comment ID only when two available timestamps are equal. If `created_at` is omitted, fetch raw GitHub comment metadata; if it remains unavailable, lease validity cannot be established and both sessions stop ownership-changing writes.
+3. The earliest valid claim wins among claims that overlap in time. A later heartbeat can renew only its own referenced claim and only before that claim expires; it cannot resurrect an expired claim or displace a successor that already won. The sole exception is a successor claim that records separate explicit maintainer authorization and names the exact predecessor claim it supersedes; this is not an ordinary first-claim race.
 4. If ordering is ambiguous, both sessions stop coordination writes and the maintainer resolves the conflict.
 5. Never infer that a claim won merely because the post-comment request returned successfully.
 
-A replacement Coordinator must not silently overwrite an unexpired lease. Explicit maintainer direction and a durable HANDOFF are preferred for early transfer.
+A replacement Coordinator must not silently overwrite an unexpired lease. A checkpoint is not a handoff. Early transfer requires a separate explicit maintainer direction naming the predecessor; record the authority and both claim IDs in the successor claim.
 
 ## 6. Checkpoint and handoff cadence
 
@@ -193,8 +210,9 @@ Avoid noisy comments: do not post a heartbeat/checkpoint for every read-only too
 ```text
 COORDINATOR CHECKPOINT
 
-Session: <session ID>
-Checked at: <UTC ISO-8601>
+Session ID: <session ID whose Coordinator lease is currently valid>
+Coordinator claim comment: #680 comment <exact CLAIM comment ID>
+Checked at: <UTC ISO-8601 matching this comment's server created_at>
 Recovery: <yes/no>
 Main SHA: <full SHA>
 Inventory: <open PR count>; <open Issue count>; checked at <UTC timestamp>
@@ -241,8 +259,10 @@ Do not copy the full open queue into this comment. List active assignments and i
 ```text
 COORDINATOR HANDOFF
 
-Session: <session ID>
-Ended at: <UTC ISO-8601>
+Session ID: <predecessor session ID>
+Claim comment: #680 comment <exact CLAIM comment ID being released>
+Transferred to Session ID: <exact successor Session ID, or UNASSIGNED — released for election>
+Ended at: <UTC ISO-8601 matching this comment's server created_at>
 Final main SHA observed: <full SHA>
 Last checkpoint: <comment URL>
 Lease: released
@@ -270,7 +290,21 @@ Recovery instructions:
 4. Publish a recovery checkpoint before dispatch.
 ```
 
-The HANDOFF itself releases the Coordinator lease. If the session ends unexpectedly, the last CLAIM/HEARTBEAT remains visible and the next Coordinator follows the expiry/recovery procedure.
+The HANDOFF releases only the exact claim it names. Use `Transferred to Session ID: UNASSIGNED — released for election` when no successor is known. A `COORDINATOR CLAIM WITHDRAWN` event must name the exact losing claim comment, Session ID, withdrawal time, winning claim comment and reason. If the session ends unexpectedly, no handoff is implied: the last CLAIM/HEARTBEAT remains visible and the next Coordinator follows the expiry/recovery procedure.
+
+### Claim withdrawal format
+
+```text
+COORDINATOR CLAIM WITHDRAWN
+
+Session ID: <losing session ID>
+Claim comment: #680 comment <exact losing CLAIM comment ID>
+Winning claim comment: #680 comment <winning CLAIM comment ID>
+Withdrawn at: <UTC ISO-8601 matching this comment's server created_at>
+Reason: <claim race or explicit cancellation>
+```
+
+A withdrawal closes only the named losing claim; it cannot release a different claim from the same or another Session ID.
 
 ## 9. Worker contract and Coordinator/Worker boundary
 
@@ -280,10 +314,10 @@ Every Worker must:
 
 1. Read the task card, canonical task Issue, its comments and all linked PRs.
 2. Revalidate current `main`, issue state, ownership and changed-file conflicts.
-3. Create a stable Session ID once for this Worker chat (role + Issue number + UTC start timestamp). Claim the canonical task Issue before editing; include Session ID, specialist role, branch, expected paths and UTC time. Reuse this ID in every progress, PR update and closeout comment.
+3. Create a stable Session ID once for this Worker chat (role + task reference + UTC start + short unique suffix). Before editing, claim the canonical task Issue with `Session ID`, role, `Claimed at`, `Lease until`, branch, expected paths and acceptance scope. Every progress comment names the exact claim comment ID it extends, records event time, new lease expiry, exact head SHA and evidence. Reuse the Session ID for this chat's sequential tasks.
 4. Own one bounded task/PR at a time; do not take a second issue to fill idle time.
 5. Update the task Issue/PR with meaningful checkpoints, Session ID, specialist role, exact branch/head SHA, changed paths, actual test commands/results, exact-head CI, blockers and next action.
-6. Before ending, post a Worker closeout/handoff that includes Session ID and specialist role, completed criteria, PR/commit links, exact SHA, CI evidence, remaining risks, branch state and next action.
+6. Before ending, post a `WORKER CLOSEOUT` on the task Issue/PR. State `Outcome: DONE | BLOCKED | HANDOFF`, Session ID, predecessor/successor IDs when transferred, exact claim comment ID, branch/PR/head SHA, completed and remaining acceptance criteria, exact-head CI evidence, risks and next action. State `Worker lease: released` when the task is terminal and the chat will not continue active work. A HANDOFF must name the successor; a maintainer-authorized transfer must record the authorization and exact branch/head. A new task may be claimed by the same chat only after the prior task's claim is explicitly released.
 7. Never transfer another Worker’s branch/PR without explicit owner handoff or maintainer direction. The handoff must identify the previous and new Session IDs; the new session creates its own ID and claim.
 
 The Coordinator verifies Worker closeout against live GitHub state. A Worker saying “done” in chat is not completion evidence.
@@ -349,4 +383,4 @@ A Coordinator is ready to dispatch only when all are true:
 - [ ] It has recorded a checkpoint with exact SHA, counts, blockers, unknowns and next actions.
 - [ ] Every proposed task card is ready, bounded and non-overlapping.
 
-A Coordinator session is safely resumable only when its latest material changes are represented in canonical Issues/PRs and a current CHECKPOINT or HANDOFF exists in #680.
+A session is safely resumable only to its last durable GitHub state: every material change must be committed and pushed to the canonical branch, and the task Issue/PR (Worker) or #680 (Coordinator) must record the current Session ID, exact branch/head SHA, completed acceptance items, pending checks, blockers and next action. A Coordinator needs a current CHECKPOINT or HANDOFF in #680. Uncommitted local files, unpushed commits and private chat reasoning are not available to a replacement chat and must never be assumed recoverable. Before a planned context transition, push or otherwise persist the work and append the required checkpoint/handoff; after an unexpected loss, resume only from the last verified remote SHA.

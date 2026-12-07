@@ -15,7 +15,7 @@ PROJECT_REF=https://github.com/web-harvest/web-harvest
 Optional inputs:
 - `TASK_REF`: a WebHarvest Issue or PR URL when starting a specific Worker task.
 - `TASK_CARD`: one complete Worker card from the Coordinator.
-- `SESSION_REF`: the previous Session ID when replacing/recovering a lost chat. In a new Coordinator chat, use the reserved value `latest-coordinator` to resolve the predecessor from ledger #680; for Worker recovery, supply the exact predecessor Session ID.
+- `SESSION_REF`: the exact predecessor Session ID, or reserved `latest-coordinator` / `task-owner` lookup selector for a replacement chat. `latest-coordinator` resolves from ledger #680; `task-owner` resolves from the one TASK_REF.
 - `SESSION_MODE`: `coordinator`, `worker`, `resume` or `audit` for an explicit override; normally leave it as `auto`.
 
 ## Session continuity: reuse or replace
@@ -58,7 +58,18 @@ I explicitly authorize immediate Coordinator lease transfer from <exact predeces
 
 ### New chat: replace a Worker
 
-For Worker recovery, use `SESSION_MODE=resume` with the exact predecessor Worker Session ID. Create a new Session ID. Do not edit or push the old branch until the canonical Issue/PR records an explicit owner HANDOFF or maintainer-authorized transfer. If ownership cannot be established, stop without creating a duplicate branch or PR.
+Use this when the previous Worker chat is unavailable/retired and you know the canonical task Issue or PR, but not the old Session ID:
+
+```text
+PROJECT_REF=https://github.com/web-harvest/web-harvest
+SESSION_MODE=resume
+SESSION_REF=task-owner
+TASK_REF=<canonical Issue or PR URL>
+
+I explicitly authorize this replacement session to take over the task and existing branch/PR identified by TASK_REF from its currently recorded owner, provided the predecessor Session ID, repository, branch and exact head SHA resolve uniquely. Create a new Session ID; record the predecessor, successor, authorization and exact head in the canonical task Issue/PR before editing. If any ownership/path/head evidence is ambiguous or missing, stop without changing the branch or creating a duplicate.
+```
+
+`task-owner` is a lookup selector, not an identity. The replacement must inspect the task Issue and linked PR comments to resolve exactly one predecessor claim; PR authorship or GitHub assignee alone is not ownership evidence. A valid owner HANDOFF is sufficient. Without HANDOFF, the explicit maintainer authorization in the prompt is required even if the old Worker lease expired; expiry frees a concurrency slot but never transfers an open PR or unique branch. If you already know the predecessor ID, use that exact ID instead of `task-owner`, retaining the same TASK_REF and authorization rule.
 
 Do not use `SESSION_REF` when continuing the same chat. A new chat is a new session, even when it resumes the same work. Never start a second chat just because a Worker is waiting on CI; the original Worker can continue monitoring and close out in its existing chat.
 
@@ -74,7 +85,9 @@ For lease calculations, GitHub's server-side comment `created_at` is authoritati
 4. If a valid Coordinator lease already exists, the session routes to Worker mode. A Worker without an explicit task may select one unclaimed, ready, independent Issue only when the latest valid #680 checkpoint says `Dispatch state: OPEN`, the profile permits auto-selection and a Worker slot is available. If the state is `PAUSED`, missing, stale or invalid, do not claim or create a branch; await a direct task card or a later `OPEN` checkpoint.
 5. If task ownership or claim ordering is ambiguous, it makes no repository changes and reports the exact blocker.
 
-The Coordinator ledger is [GitHub Issue #680](https://github.com/web-harvest/web-harvest/issues/680). It is WebHarvest-specific; another project must use its own profile and ledger.
+The last recoverable point is the latest verified remote commit and its canonical GitHub record—not an unpushed local edit or an earlier chat summary. Before ending or deliberately switching chats, commit/push material work and update the task Issue/PR (Worker) or #680 (Coordinator) with exact branch/head SHA, acceptance progress, checks, blocker and next action. A replacement chat must re-fetch current refs and exact-head checks before continuing. Uncommitted local files and private chat reasoning cannot be recovered by a different chat.
+
+The Coordinator ledger is
 
 ## WebHarvest policy sources
 
