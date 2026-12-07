@@ -169,7 +169,7 @@ Use a stable session ID for the lifetime of one chat, for example `coordinator-2
 - Append HANDOFF before voluntarily ending the session, switching this chat to Worker mode, or transferring the Coordinator role.
 - A session that has lost its chat cannot renew its lease. A replacement must wait for expiry unless the maintainer explicitly directs an immediate takeover.
 - Same-chat continuation is preferred: retain the existing Coordinator Session ID and validate its current lease. Do not create a replacement Coordinator chat just to refresh context.
-- A replacement chat must use a new Session ID and exact SESSION_REF. For an unexpired lease, an explicit maintainer instruction authorizing immediate transfer must be recorded in the replacement claim; otherwise wait for predecessor HANDOFF or lease expiry. Re-read the ledger after claiming.
+- A replacement Coordinator chat uses a new Session ID and `SESSION_REF=latest-coordinator` (or the exact predecessor Session ID). This is a lookup only; never reuse the predecessor's identity. For Worker replacement, use `SESSION_REF=task-owner` with one canonical TASK_REF (or exact predecessor ID plus TASK_REF), following §9's ownership-transfer rule.
 - An expired Coordinator lease permits the next eligible auto-routed session to attempt election (or an explicitly requested Coordinator session to claim); it does not transfer any Worker task, branch or PR ownership. A resumed Coordinator must reacquire the lease before group-level writes.
 - No Worker claim expires into Coordinator ownership. Worker ownership remains governed by the canonical task Issue, open PR and branch evidence.
 

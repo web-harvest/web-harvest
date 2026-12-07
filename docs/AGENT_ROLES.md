@@ -141,7 +141,7 @@ Boundaries:
 1. The project's configured session router elects or resumes one Coordinator per project; for WebHarvest, the #680 lease is authoritative.
 2. When a Coordinator lease is active, new auto-routed sessions become Workers, subject to the active Worker-session limit in the project profile.
 3. The Coordinator assigns a specialist role based on the task card.
-4. If a Worker has no task card, it selects one independent ready issue only when the project profile permits automatic selection, the active Worker-session limit has room, live queue/ownership checks pass, and the latest valid Coordinator checkpoint explicitly says `Dispatch state: OPEN`. A missing, stale or `PAUSED` state means no self-selection; remain unclaimed until a direct task card or a later `OPEN` checkpoint.
+4. If a Worker has no task card, it selects one independent ready issue only when the project profile permits automatic selection, the active Worker-session limit has room, live queue/ownership checks pass, and the newest #680 Coordinator checkpoint explicitly says `Dispatch state: OPEN`, names the currently valid Coordinator Session ID and exact claim comment, and its Coordinator lease is still valid. `Checked at` must match the checkpoint comment's GitHub `created_at` within five minutes and be within the configured heartbeat interval; `Main SHA` must equal live main. If the newest checkpoint is absent, malformed, stale, superseded or `PAUSED`, fail closed; do not fall back to an older `OPEN` checkpoint.
 5. A Worker keeps one task until closeout. It may change role only after the issue/PR handoff is recorded.
 6. If the task crosses role boundaries, one Worker remains accountable; consult another role through a documented task split rather than sharing a branch.
 
