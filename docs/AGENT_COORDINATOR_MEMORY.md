@@ -62,7 +62,7 @@ A recovery checkpoint is a `COORDINATOR CHECKPOINT` with `Recovery: yes`.
 
 ## 4. Mandatory Coordinator startup and recovery algorithm
 
-Run this sequence whenever the project-aware router assigns or resumes Coordinator mode. Every chat uses the same universal wake-up prompt and supplies PROJECT_REF; SESSION_MODE defaults to auto. A task reference/card routes to Worker. With no task, auto mode attempts Coordinator election only when no valid lease exists; while a valid lease exists, new auto sessions route to Worker. A Worker without a task may self-select only when the latest valid Coordinator checkpoint explicitly says `Dispatch state: OPEN`; otherwise it remains unclaimed. Never use separate Coordinator and Worker prompts.
+Run this sequence whenever the project-aware router assigns or resumes Coordinator mode. Every chat uses the same universal wake-up prompt and supplies PROJECT_REF; SESSION_MODE defaults to auto. A task reference/card routes to Worker. With no task, auto mode attempts Coordinator election only when no valid lease exists; while a valid lease exists, new auto sessions route to Worker. A Worker without a task may self-select only when the newest checkpoint is explicitly OPEN, matches the currently valid Coordinator Session ID and exact claim comment, the Coordinator lease remains valid, `Checked at` matches its server `created_at` and is within the configured heartbeat interval, `Main SHA` equals live main, and a Worker slot is available; otherwise remain unclaimed. Never use separate Coordinator and Worker prompts.
 
 ### Step 1 — load the contract
 

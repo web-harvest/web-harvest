@@ -82,12 +82,12 @@ For lease calculations, GitHub's server-side comment `created_at` is authoritati
 1. If this same chat already has a verified WebHarvest Session ID, it resumes that role after checking the live claim. A Coordinator must reacquire an expired #680 lease with a fresh claim before any group-level mutation; the Session ID alone does not keep the lease alive.
 2. If a task reference or task card is supplied, the session routes to the relevant specialist Worker role.
 3. If there is no task reference and no active Coordinator lease in #680, the session attempts the Coordinator claim. It must re-read #680 comments and resolve any simultaneous claim race before acting.
-4. If a valid Coordinator lease already exists, the session routes to Worker mode. A Worker without an explicit task may select one unclaimed, ready, independent Issue only when the latest valid #680 checkpoint says `Dispatch state: OPEN`, the profile permits auto-selection and a Worker slot is available. If the state is `PAUSED`, missing, stale or invalid, do not claim or create a branch; await a direct task card or a later `OPEN` checkpoint.
+4. If a valid Coordinator lease already exists, the session routes to Worker mode. A Worker without an explicit task may self-select only from the newest `COORDINATOR CHECKPOINT` whose Session ID and exact Coordinator claim comment match that live lease, whose Coordinator lease is still valid, whose `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the configured heartbeat interval, whose `Main SHA` equals live main, and which explicitly says `Dispatch state: OPEN`. Missing, malformed, stale, superseded or `PAUSED` means fail closed; never fall back to an older `OPEN` checkpoint.
 5. If task ownership or claim ordering is ambiguous, it makes no repository changes and reports the exact blocker.
 
 The last recoverable point is the latest verified remote commit and its canonical GitHub record—not an unpushed local edit or an earlier chat summary. Before ending or deliberately switching chats, commit/push material work and update the task Issue/PR (Worker) or #680 (Coordinator) with exact branch/head SHA, acceptance progress, checks, blocker and next action. A replacement chat must re-fetch current refs and exact-head checks before continuing. Uncommitted local files and private chat reasoning cannot be recovered by a different chat.
 
-The Coordinator ledger is
+The Coordinator ledger is [GitHub Issue #680](https://github.com/web-harvest/web-harvest/issues/680). It is specific to WebHarvest; other projects must use the ledger configured in their own project profile.
 
 ## WebHarvest policy sources
 
