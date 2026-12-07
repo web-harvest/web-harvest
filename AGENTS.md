@@ -86,7 +86,7 @@ Do not delete branches belonging to other sessions, or branches with unverified 
 
 ## Project-aware session entry point
 
-Every new or resumed session must identify its project with `PROJECT_REF`. For this pilot use `https://github.com/web-harvest/web-harvest`; `.agent/project.yml` resolves the repositories, policies, roles, tracker, ledger and verification gates. The generic router in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` selects Coordinator/Worker activity using `SESSION_MODE=auto` by default. WebHarvest-specific role definitions are in `docs/AGENT_ROLES.md`; operator details are in `docs/AGENT_SESSION_START.md`. A Coordinator is elected per project through its configured ledger; Workers never inherit Coordinator authority merely because they have no task card.
+Every new or resumed session must identify its project with `PROJECT_REF`. For this pilot use `https://github.com/web-harvest/web-harvest`; `.agent/project.yml` resolves the repositories, policies, roles, tracker, ledger and verification gates. All project-neutral routing, Coordinator election and Worker eligibility rules are defined exclusively in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md` §4. WebHarvest-specific role definitions are in `docs/AGENT_ROLES.md`; operator details are in `docs/AGENT_SESSION_START.md`. The WebHarvest Coordinator ledger is Issue #680; Workers record their own task work on canonical task Issues/PRs.
 
 A role is a responsibility boundary, not a separate codebase or permanent identity. A session may change role only after closing or explicitly handing off its current task and updating the canonical GitHub record.
 
