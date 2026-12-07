@@ -121,7 +121,7 @@ The Coordinator must know the full open PR inventory and the full open Issue inv
 
 Once the inventory is verified, append a `COORDINATOR CHECKPOINT` to #680 with `Recovery: yes` when this is a replacement/restarted Coordinator. Include the exact current `main` SHA, UTC inventory time, queue counts, active assignments, blockers, material decisions, unknowns and next actions.
 
-Only after publishing this checkpoint may the Coordinator dispatch new work or make group-level scheduling decisions. Set `Dispatch state: OPEN` only when the closeout-first gate is clear; otherwise record `PAUSED` and its reason. Auto Workers must not self-select against a missing, stale or paused checkpoint.
+Only after publishing this checkpoint may the Coordinator dispatch new work or make group-level scheduling decisions. Set `Dispatch state: OPEN` only when the closeout-first gate is clear; otherwise record `PAUSED` and its reason. An `OPEN` checkpoint is fresh only while its `Checked at` age is within the configured Coordinator heartbeat interval and its `Main SHA` equals live main. Auto Workers must not self-select against a missing, stale or paused checkpoint.
 
 ## 5. Coordinator lease and claim-race protocol
 
