@@ -3,6 +3,7 @@ name: Verify GitHub Actions dependency lockfile
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches:
       - main
