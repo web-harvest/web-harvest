@@ -205,7 +205,7 @@ Before requesting merge, the PR owner performs and records a substantive technic
 
 For WebHarvest verification, use the exact-revision gates in `.agent/project.yml` and this workflow. A new commit invalidates earlier exact-HEAD evidence. Preserve Core/FTP coverage, H2 integration when affected, Java 17 reactor/static analysis, XML compatibility, Groovy/JSR-223, SBOM/OSV and dependency lockfile gates. Never weaken a gate to obtain green CI.
 
-Ownership and merge authority—including the default that no separate independent review is required, the PR owner's merge right, Coordinator merge-ready HANDOFF, actually enforced approval/queue requirements and expected-HEAD guard—are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This workflow does not define a second merge policy.
+PR ownership and merge authority are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This workflow does not define a second merge policy.
 
 ### 9.1 WebHarvest post-merge closeout evidence
 
@@ -275,7 +275,7 @@ Before ending every session:
 
 ## 14. Session roles and group coordination
 
-The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Every session declares one active role after resolving the WebHarvest project profile. In `SESSION_MODE=auto`, the #680 lease elects one Coordinator per project; a valid active lease routes a new session to Worker evaluation, not directly to implementation. A Worker needs a valid Dispatch OPEN checkpoint and all task/ownership gates. Explicit mode overrides follow the generic protocol, including WAITING for explicit Coordinator recovery while an effective predecessor lease is active.
+The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Resolve routing, recovery and session state exclusively through [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §4. WebHarvest's Coordinator ledger is Issue #680; this section defines only local role boundaries and task-card fields.
 
 **Coordinator responsibilities**
 - Reconstruct the live queue from GitHub; do not rely on other chats' summaries.
