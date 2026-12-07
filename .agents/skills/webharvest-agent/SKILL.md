@@ -53,7 +53,9 @@ Continue with Phase A after project/profile validation.
 
 ## Phase A — reconstruct state (every start and resume)
 
-A WebHarvest Coordinator reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch. A Worker reads its project-scoped task Issue and linked PRs; it must not write group-level Coordinator events to #680.
+A WebHarvest Coordinator reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch.
+
+All #680 claims, renewals and checkpoints must follow the two-phase server timestamp stamping procedure in `docs/AGENT_WORKFLOW.md`: post with `PENDING_SERVER_TIMESTAMP`, fetch the exact comment's raw GitHub `created_at`, edit that same comment with the exact UTC value and calculated expiry, fetch again, and validate before any ownership or dispatch decision. Never hand-author a local time with a `Z` suffix. A Worker reads its project-scoped task Issue and linked PRs; it must not write group-level Coordinator events to #680.
 
 Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent. A new chat can recover only committed/pushed remote state and canonical GitHub records; uncommitted local edits and private reasoning are not durable.
 

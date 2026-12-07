@@ -177,6 +177,23 @@ Use a stable session ID for the lifetime of one chat, for example `coordinator-2
 
 GitHub's server-side issue-comment `created_at` timestamp is authoritative. `CLAIM` uses `Claimed at`; `HEARTBEAT` uses `Heartbeat at` and must reference the exact claim comment it renews; `CHECKPOINT` uses `Checked at`; `HANDOFF` and `CLAIM WITHDRAWN` use `Ended at`/`Withdrawn at`. Each declared event time must match that comment's `created_at` within five minutes. A persistent `Started at` records original session start and is never compared with later events. A declared `Lease until` must match `created_at + configured lease duration` within five minutes. A heartbeat is valid only when posted before the current claim expiry; a late heartbeat cannot revive it. Checkpoints never renew leases. Missing/malformed event time, claim reference or expiry cannot establish/renew a lease; retrieve the server timestamp if omitted, otherwise stop ownership-changing writes. Session IDs are opaque and their embedded timestamps are not lease evidence. Future-dated or materially inconsistent event/expiry values invalidate that event for routing. An invalid claim cannot block recovery or consume a Worker slot, but an open PR/unique unmerged branch remains occupied regardless of claim validity or expiry.
 
+### Two-phase GitHub server timestamp stamping (mandatory)
+
+Never calculate a ledger event timestamp from the browser's local clock, a model time estimate, a Session ID, or a guessed UTC offset. Never put a local wall-clock value behind a Z suffix.
+
+Because the server-generated created_at is known only after posting, every lease-bearing event and every Coordinator checkpoint must use this two-phase procedure:
+
+1. Post the event comment with the applicable event-time field set to the literal PENDING_SERVER_TIMESTAMP. For a CLAIM/HEARTBEAT/PROGRESS, also set Lease until: PENDING_SERVER_TIMESTAMP. A pending event is invalid and grants no ownership or dispatch permission.
+2. Fetch that exact comment from GitHub and read its raw server created_at value. Use the UTC timestamp exactly as returned, including the Z suffix.
+3. Edit the same comment (do not create a replacement event): set Claimed at, Heartbeat at, Progress at, Checked at, Ended at or Withdrawn at to that exact created_at. For a lease-bearing event, calculate Lease until as raw created_at plus the configured lease duration.
+4. Fetch the exact comment again. Confirm its immutable server created_at, declared event time and calculated expiry agree within five minutes. Confirm no later claim, handoff or withdrawal supersedes the event.
+5. Only after this read-back validation may the claim, heartbeat or checkpoint be used for ownership, Worker routing or group-level writes.
+
+If the adapter omits created_at, retrieve the raw GitHub REST comment object by comment ID. If the timestamp cannot be read or the same comment cannot be updated and verified, fail closed: do not claim work, dispatch Workers or mutate shared coordination state. Never repair a bad timestamp by editing an older event into a new event; append a fresh event instead.
+
+A pending or invalid CHECKPOINT is not an OPEN dispatch gate. A valid checkpoint never renews a Coordinator lease. A lease is always computed from the exact claim/heartbeat event's server created_at, not from the checkpoint time.
+
+
 ### Simultaneous claims
 
 GitHub issue comments are not atomic compare-and-swap locks. After posting a claim:
