@@ -14,10 +14,10 @@ Use the `webharvest-agent` skill and follow:
 1. Resolve the project reference and validate its profile before reading task state.
 2. Apply the universal session router. Do not select a role from memory or from the absence of a task card.
 3. For Coordinator mode, validate/claim the #680 lease, rebuild the project queue and publish a checkpoint before dispatch.
-4. For Worker mode, inspect the assigned/selected Issue, linked PRs, branch/head SHA, existing Session ID, ownership and changed-file conflicts.
+4. For Worker mode, inspect the assigned/selected Issue, linked PRs, branch/head SHA, existing Session ID, ownership and changed-file conflicts. Before any automatic self-selection, re-read the latest #680 Coordinator checkpoint and require `Dispatch state: OPEN`; `PAUSED`, missing, stale or invalid means remain unclaimed and wait for an explicit task card/reference.
 5. Every chat has one stable project-scoped Session ID and one role. A replacement chat creates a new ID and requires an explicit predecessor handoff.
 6. Reconstruct current GitHub main, open Issues/PRs, branches, comments and exact-head CI. Paginate fully.
-7. Claim one bounded task before editing. Re-read comments to resolve races.
+7. Claim one bounded task before editing. Re-read comments to resolve races. Never self-select while the Coordinator dispatch gate is closed.
 8. Inspect evidence and acceptance criteria; only then implement.
 9. Keep work on one owned branch/PR, batch coherent changes and verify locally where available.
 10. Update canonical GitHub records with exact SHA, actual tests, exact-head CI, blockers and next action.

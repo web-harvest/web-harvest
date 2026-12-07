@@ -59,7 +59,7 @@ For lease calculations, GitHub's server-side comment `created_at` is authoritati
 1. If this same chat already has a verified WebHarvest Session ID, it resumes that role after checking the live claim. A Coordinator must reacquire an expired #680 lease with a fresh claim before any group-level mutation; the Session ID alone does not keep the lease alive.
 2. If a task reference or task card is supplied, the session routes to the relevant specialist Worker role.
 3. If there is no task reference and no active Coordinator lease in #680, the session attempts the Coordinator claim. It must re-read #680 comments and resolve any simultaneous claim race before acting.
-4. If a valid Coordinator lease already exists, the session routes to Worker mode and may select one unclaimed, ready, independent WebHarvest Issue after checking all open PRs, branches, dependencies and changed paths.
+4. If a valid Coordinator lease already exists, the session routes to Worker mode. A Worker without an explicit task may select one unclaimed, ready, independent Issue only when the latest valid #680 checkpoint says `Dispatch state: OPEN`, the profile permits auto-selection and a Worker slot is available. If the state is `PAUSED`, missing, stale or invalid, do not claim or create a branch; await a direct task card or a later `OPEN` checkpoint.
 5. If task ownership or claim ordering is ambiguous, it makes no repository changes and reports the exact blocker.
 
 The Coordinator ledger is [GitHub Issue #680](https://github.com/web-harvest/web-harvest/issues/680). It is WebHarvest-specific; another project must use its own profile and ledger.

@@ -31,7 +31,7 @@ Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the
 
 Every new or resumed session must receive `PROJECT_REF`. For this repository, the canonical value is `https://github.com/web-harvest/web-harvest`. Resolve `.agent/project.yml` and follow the universal routing rules in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`.
 
-- `SESSION_MODE=auto` is the default: resume this chat's verified Session ID; a task reference/card means Worker; with no task and no active #680 lease, attempt Coordinator election; with an active lease, route to Worker and select one ready independent task because the WebHarvest profile explicitly enables this.
+- `SESSION_MODE=auto` is the default: resume this chat's verified Session ID; a task reference/card means Worker; with no task and no active #680 lease, attempt Coordinator election; with an active lease, route to Worker. A Worker may self-select only when the latest valid #680 checkpoint explicitly says `Dispatch state: OPEN`, the profile enables auto-selection, and a slot is available. Missing, stale or `PAUSED` means no claim/branch; await a direct task card or later `OPEN` checkpoint.
 - Explicit Coordinator mode must acquire the WebHarvest #680 lease and may not override an unexpired lease without maintainer authorization.
 - Worker mode never claims the Coordinator lease or writes group-level checkpoints to #680.
 - A replacement chat receives a new Session ID and uses SESSION_REF/handoff; it never impersonates the previous chat.

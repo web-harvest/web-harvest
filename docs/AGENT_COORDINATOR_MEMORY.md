@@ -62,11 +62,11 @@ A recovery checkpoint is a `COORDINATOR CHECKPOINT` with `Recovery: yes`.
 
 ## 4. Mandatory Coordinator startup and recovery algorithm
 
-Run this sequence whenever the project-aware router assigns or resumes Coordinator mode. Every chat uses the same universal wake-up prompt and supplies PROJECT_REF; SESSION_MODE defaults to auto. A task reference/card routes to Worker. With no task, auto mode attempts Coordinator election only when no valid lease exists; while a valid lease exists, new auto sessions route to Worker and may auto-select one independent task when the profile permits. Never use separate Coordinator and Worker prompts.
+Run this sequence whenever the project-aware router assigns or resumes Coordinator mode. Every chat uses the same universal wake-up prompt and supplies PROJECT_REF; SESSION_MODE defaults to auto. A task reference/card routes to Worker. With no task, auto mode attempts Coordinator election only when no valid lease exists; while a valid lease exists, new auto sessions route to Worker. A Worker without a task may self-select only when the latest valid Coordinator checkpoint explicitly says `Dispatch state: OPEN`; otherwise it remains unclaimed. Never use separate Coordinator and Worker prompts.
 
 ### Step 1 — load the contract
 
-The universal router selects the branch below from SESSION_MODE, verified same-chat identity, task references and the project lease. With SESSION_MODE=auto, no task reference and no active lease means an election attempt; an active lease routes a new chat to Worker. A task card/reference routes to Worker unless it conflicts with an explicit mode, in which case stop and clarify.
+The universal router selects the branch below from SESSION_MODE, verified same-chat identity, task references and the project lease. With SESSION_MODE=auto, no task reference and no active lease means an election attempt; an active lease routes a new chat to Worker. A task card/reference routes to Worker unless it conflicts with an explicit mode, in which case stop and clarify. A Worker auto-selection attempt is gated by the latest valid #680 checkpoint; missing, stale or `PAUSED` dispatch state prohibits self-selection.
 
 Read the current versions from the WebHarvest anchor repository's `main`:
 
@@ -85,7 +85,7 @@ Read the target issue/PR and linked decisions before proposing implementation. D
 1. Fetch Issue #680 and all its comments (paginate to the end).
 2. Read comments newest-to-oldest to find the latest valid Coordinator event, then read the active claim/heartbeat chain it refers to.
 3. Identify the current Coordinator session ID, lease expiry, latest checkpoint and any explicit handoff/withdrawal.
-4. If a different Coordinator has an unexpired lease and has not handed off, do not run a second Coordinator. A new SESSION_MODE=auto chat routes to Worker and may auto-select one ready independent task only when the profile enables it and the Worker-session limit has room. An explicit Coordinator request must stop unless the maintainer authorizes an early transfer.
+4. If a different Coordinator has an unexpired lease and has not handed off, do not run a second Coordinator. A new SESSION_MODE=auto chat routes to Worker. It may auto-select only when the profile enables it, the Worker-session limit has room, and the latest valid Coordinator checkpoint explicitly says `Dispatch state: OPEN`. Otherwise it stays unclaimed. An explicit Coordinator request must stop unless the maintainer authorizes an early transfer.
 5. If no active Coordinator lease exists because the prior lease expired or the prior Coordinator handed off, an eligible SESSION_MODE=auto chat with no task may attempt election; SESSION_MODE=coordinator may also attempt a claim. A same-chat Coordinator keeps its Session ID but must post a fresh CLAIM after lease expiry. A replacement chat creates a new Session ID and references its predecessor with SESSION_REF.
 5a. If continuing in the same chat, do not set SESSION_REF: retain the verified Session ID and use the normal PROJECT_REF-only invocation. If opening a replacement chat, require SESSION_MODE=resume plus the exact predecessor SESSION_REF; do not infer the predecessor from memory or a nearby claim.
 6. Post a new claim, then fetch the comments again. Confirm that no competing claim won the race before performing Coordinator writes.
@@ -121,7 +121,7 @@ The Coordinator must know the full open PR inventory and the full open Issue inv
 
 Once the inventory is verified, append a `COORDINATOR CHECKPOINT` to #680 with `Recovery: yes` when this is a replacement/restarted Coordinator. Include the exact current `main` SHA, UTC inventory time, queue counts, active assignments, blockers, material decisions, unknowns and next actions.
 
-Only after publishing this checkpoint may the Coordinator dispatch new work or make group-level scheduling decisions.
+Only after publishing this checkpoint may the Coordinator dispatch new work or make group-level scheduling decisions. Set `Dispatch state: OPEN` only when the closeout-first gate is clear; otherwise record `PAUSED` and its reason. Auto Workers must not self-select against a missing, stale or paused checkpoint.
 
 ## 5. Coordinator lease and claim-race protocol
 
@@ -197,6 +197,8 @@ Recovery: <yes/no>
 Main SHA: <full SHA>
 Inventory: <open PR count>; <open Issue count>; checked at <UTC timestamp>
 Ledger: #680 comment <ID/URL>; lease until <UTC ISO-8601>
+Dispatch state: <OPEN | PAUSED>
+Dispatch reason: <required when PAUSED>
 
 Queue changes since previous checkpoint:
 - <merged/closed/reopened/created item + exact link + evidence>

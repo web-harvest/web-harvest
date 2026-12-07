@@ -116,6 +116,8 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 **Coordinator throughput rules**
 - Before dispatching any new task, act on existing merge-ready/close-ready PRs, overdue Worker closeouts, stale PR metadata and blockers that the Coordinator can resolve.
 - Do not dispatch a new Worker while an existing Worker is waiting for a Coordinator action, or while a merge-ready PR can be safely integrated. Never exceed the profile’s Worker limit.
+- Every Coordinator checkpoint must state `Dispatch state: OPEN` or `PAUSED`, with a reason when paused. Default to `PAUSED`; set `OPEN` only after a fresh queue/ownership/CI review confirms that no merge-ready, close-ready or Coordinator-owned unblock action is waiting and the active Worker limit has capacity.
+- A Worker without an explicit task card/reference may self-select only when the latest valid checkpoint explicitly says `Dispatch state: OPEN` and its `main` SHA still matches current main. `PAUSED`, missing, stale or invalid state means no claim and no branch creation; remain unclaimed and await a direct assignment or a later `OPEN` checkpoint. Explicit maintainer TASK_CARD/TASK_REF is a direct assignment, but all normal readiness and ownership checks still apply.
 - Each coordination cycle must end with at least one of: a verified merge/Issue close; a blocker removed; a stalled task explicitly classified and followed up; or a checkpoint showing why no safe closeout action is currently possible. “Reviewed the queue” is not an outcome.
 - Prefer reusing a Worker chat for its next task only after the previous task reaches a terminal state and its claim is released. Never give one Worker multiple active tasks.
 - Track opened versus merged/closed PRs, open Draft count and age, issues closed, stalled assignments, and exact-head CI failures at each material checkpoint. If opened work exceeds completed work across two consecutive checkpoints, stop new dispatch and focus exclusively on closeout until the trend reverses.
@@ -193,7 +195,7 @@ For every open issue, inspect body, comments, linked PRs, current `main` and evi
 7. If the next architectural step is underspecified, perform a bounded evidence-first analysis and update the canonical issue/roadmap before coding.
 8. Deliver and close complete issues with exact-head CI evidence. Prefer real acceptance/closure over creating additional PRs or splitting work into cosmetic increments.
 
-Do not select solely by age, convenience, title prefix, issue count pressure, adapter availability or the presence of a P0 label. Do not let a large umbrella issue monopolize all engineering capacity when independent Core milestones can be completed.
+Do not select solely by age, convenience, title prefix, issue count pressure, adapter availability or the presence of a P0 label. Do not let a large umbrella issue monopolize all engineering capacity when independent Core milestones can be completed. Before any auto-selected Worker claim, apply the explicit dispatch gate in §2.2; a missing or stale `OPEN` checkpoint is a fail-closed pause.
 
 ## 8. Branch and PR workflow
 
