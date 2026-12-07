@@ -344,6 +344,8 @@ Expected paths: <paths>
 Dependencies: <issues/PRs or none>
 Do not touch: <active PR paths/shared contracts>
 Verification: <required tests/checks>
+Timebox: <default one four-hour Worker lease, or a smaller explicit window>
+First progress due: <within the configured Worker heartbeat interval>
 Branch: <reuse existing branch or proposed new branch>
 ```
 
@@ -351,12 +353,13 @@ Branch: <reuse existing branch or proposed new branch>
 - A GitHub issue comment is an advisory claim, not an atomic lock. GitHub does not provide a compare-and-swap operation for comments; do not describe this process as a transactional lock.
 - After posting a claim, re-read the issue comments and relevant open PRs before editing. If another claim for the same scope appeared, the earliest GitHub `created_at` timestamp wins. The later claimant must not edit; it withdraws its claim with a comment and selects another task.
 - If timestamps are equal or order cannot be established, neither session edits until the Coordinator resolves the conflict.
-- Claims include `Lease until: <UTC timestamp>`, normally four hours after claim. Renew with a progress comment before expiry. An expired claim may be considered stale only when no active PR exists, the branch has not advanced, and no recent work evidence exists. Confirm on GitHub before takeover.
+- GitHub's server-side comment `created_at` is the authoritative event time. Calculate lease expiry as `created_at + configured lease duration`; the body `Claimed at`/`Started at` and `Lease until` values must agree within five minutes. A Session ID's embedded timestamp is descriptive only. If a body timestamp is malformed, future-dated, or differs by more than five minutes, mark that claim/heartbeat invalid for lease and routing decisions, record the discrepancy and request correction. This does not release ownership of an open PR or unique branch.
+- Claims include `Lease until: <UTC timestamp>`, normally four hours after the GitHub comment creation time. Renew with an evidence-bearing progress/heartbeat comment before expiry. An expired claim may be considered stale only when no active PR exists, the branch has not advanced, and no recent work evidence exists. Confirm on GitHub before takeover.
 - An open PR is active ownership regardless of claim expiry. A branch with unique unmerged work is not abandoned merely because its claim expired.
 - Ownership transfer requires a GitHub comment from the previous owner or explicit maintainer direction, followed by a fresh claim from the new owner.
 
 **Concurrency limits**
-- Recommended operating mode: one Coordinator plus two or three Workers. Increase only when changed-file and contract boundaries are demonstrably independent.
+- Default operating mode: one Coordinator plus at most two actively claimed Workers. Do not exceed the profile limit; any increase requires an explicit maintainer-approved profile change after evidence that changed-file, contract and CI boundaries are independent.
 - Keep one active implementation task per Worker. Do not create a new PR just because another chat is available.
 - Existing PR owners continue to own their PRs; the Coordinator may audit readiness but must not push to their branches. Merge authority follows the existing exact-head checks and maintainer authorization rules.
 
@@ -366,7 +369,7 @@ ChatGPT conversations are independent user-facing sessions. A repository agent c
 
 For this WebHarvest pilot, the only required input is `PROJECT_REF=https://github.com/web-harvest/web-harvest`; SESSION_MODE defaults to `auto`. The profile `.agent/project.yml` routes an eligible session to Coordinator election when no live lease exists; once a Coordinator lease is active, new auto-routed sessions become Workers and may select one ready independent task. A same-chat Coordinator resume retains its Session ID but must reacquire an expired lease before group-level writes. Explicit `coordinator`, `worker`, `resume` and `audit` overrides remain available. All modes use the same universal prompt; the Worker role catalog is project-specific.
 
-The WebHarvest profile permits up to three concurrently active Worker sessions. This count uses unexpired Worker claims/heartbeats, not the number of open PRs: expired claims free a chat slot, while the associated open PR and branch remain occupied and cannot be reassigned. The maintainer still opens chats manually. The universal prompt does not create, message, pause or terminate other conversations. A session must not switch projects without handing off its current project's work and creating a new project-scoped Session ID.
+The WebHarvest profile permits up to two concurrently active Worker sessions. This count uses unexpired Worker claims/heartbeats, not the number of open PRs: expired claims free a chat slot, while the associated open PR and branch remain occupied and cannot be reassigned. The maintainer still opens chats manually. The universal prompt does not create, message, pause or terminate other conversations. A session must not switch projects without handing off its current project's work and creating a new project-scoped Session ID.
 
 
 ## 16. Codex and multi-agent execution environments

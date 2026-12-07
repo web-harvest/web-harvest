@@ -154,6 +154,10 @@ Use a stable session ID for the lifetime of one chat, for example `coordinator-2
 - An expired Coordinator lease permits the next eligible auto-routed session to attempt election (or an explicitly requested Coordinator session to claim); it does not transfer any Worker task, branch or PR ownership. A resumed Coordinator must reacquire the lease before group-level writes.
 - No Worker claim expires into Coordinator ownership. Worker ownership remains governed by the canonical task Issue, open PR and branch evidence.
 
+### Timestamp integrity
+
+GitHub's server-side issue-comment `created_at` timestamp is the authoritative time for claims, progress updates and heartbeats. Calculate lease expiry from that timestamp plus the configured lease duration. The body `Claimed at`/`Started at` and `Lease until` values must agree with the server timestamp within five minutes; the timestamp embedded in a Session ID is descriptive only. If a claim or heartbeat is malformed, future-dated, or differs by more than five minutes, mark it invalid for Coordinator/Worker lease and routing decisions, record the mismatch and request a corrected claim. Do not let an invalid timestamp block Coordinator recovery or consume a Worker slot. An open PR or unique unmerged branch remains occupied regardless of claim validity or expiry. A heartbeat renews a lease only when it is a meaningful evidence-bearing update and states the new expiry.
+
 ### Simultaneous claims
 
 GitHub issue comments are not atomic compare-and-swap locks. After posting a claim:
