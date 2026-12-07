@@ -42,6 +42,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
@@ -233,7 +235,24 @@ public class HttpPlugin extends AbstractPlugin {
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.HttpPlugin");
 
     @Inject
-    private HttpService httpService;
+    private volatile HttpService httpService;
+
+    /**
+     * Supplies a runtime-composed HTTP service only when the host construction adapter
+     * has not already injected one.
+     *
+     * <p>The provider is evaluated lazily so a host-provided service remains authoritative
+     * and does not cause an unused default HTTP client to be created.</p>
+     *
+     * @param serviceProvider provider for the runtime's HTTP service
+     */
+    public synchronized void setHttpServiceIfAbsent(Supplier<? extends HttpService> serviceProvider) {
+        if (httpService == null) {
+            httpService = Objects.requireNonNull(serviceProvider, "HTTP service provider cannot be null")
+                .get();
+            Objects.requireNonNull(httpService, "HTTP service provider returned null");
+        }
+    }
     
     /**
      * Accepts configuration; no additional HTTP-specific initialization state is required.
