@@ -9,7 +9,7 @@ The profile is the adapter between the project-neutral coordination protocol and
 
 ```yaml
 schema_version: 1
-agent_protocol_version: 1
+agent_protocol_version: 2
 
 project:
   id: stable-kebab-case-id
@@ -102,7 +102,7 @@ Never store credentials, access tokens, passwords, private keys or secret values
 ## 4. Multi-repository identity
 
 A logical project may include many repositories but has one anchor profile:
-- `project.anchor_repository` is the canonical PROJECT_REF for repository-backed protocol v1;
+- `project.anchor_repository` is the canonical PROJECT_REF for repository-backed protocol v2;
 - exactly one repository has role `primary` and matches the anchor;
 - the profile is maintained in the primary repository;
 - secondary-repository task references retain their own repository identity;
