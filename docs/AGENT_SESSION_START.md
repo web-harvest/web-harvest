@@ -25,6 +25,7 @@ Optional inputs:
 | Situation | User input | Expected behavior |
 |---|---|---|
 | Continue the existing Coordinator chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Coordinator Session ID; validate/renew its lease before group-level writes. |
+| Continue the same Coordinator chat after lease expiry | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Session ID, post a fresh Coordinator CLAIM, re-read #680 and win the claim race before group-level writes. Do not use `SESSION_REF`. |
 | Continue the existing Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Worker Session ID and task/branch; verify ownership and exact head before continuing. |
 | Same Worker chat, previous task fully closed | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Close out/release the previous task first; the same Worker chat may claim one new independent task without creating a new Session ID. |
 | Start an additional independent Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest SESSION_MODE=worker` | Create a new Session ID and select one ready, unowned task only if a Worker slot is available. |
@@ -51,7 +52,9 @@ Do not use `SESSION_REF` when continuing the same chat. A new chat is a new sess
 
 ## WebHarvest auto mode
 
-The profile enables automatic task selection for Worker sessions and sets the default concurrency to one Coordinator plus at most three actively claimed Worker sessions. Expired Worker claims do not consume an active session slot, but an open PR remains occupied and cannot be reassigned.
+The profile enables automatic task selection for Worker sessions and sets the default concurrency to one Coordinator plus at most two actively claimed Worker sessions. Expired Worker claims do not consume an active session slot, but an open PR remains occupied and cannot be reassigned.
+
+For lease calculations, GitHub's server-side comment `created_at` is authoritative. Claim/heartbeat text and the timestamp embedded in a Session ID are consistency checks only; a material mismatch or future timestamp invalidates the claim for routing until corrected, but never releases an open PR or unique branch.
 
 1. If this same chat already has a verified WebHarvest Session ID, it resumes that role after checking the live claim. A Coordinator must reacquire an expired #680 lease with a fresh claim before any group-level mutation; the Session ID alone does not keep the lease alive.
 2. If a task reference or task card is supplied, the session routes to the relevant specialist Worker role.

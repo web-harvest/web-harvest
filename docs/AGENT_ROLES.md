@@ -10,6 +10,16 @@ This is the WebHarvest specialist role catalog selected by the WebHarvest projec
 
 Do not start all possible roles as separate chats. Start only as many Workers as there are independent, ready tasks.
 
+### Coordinator delivery discipline
+
+In addition to queue ownership, the Coordinator is accountable for flow efficiency:
+- Resolve merge-ready and close-ready work before dispatching new implementation.
+- Require evidence-bearing Worker progress at least every 60 minutes; flag two missed intervals as `STALLED` and record the follow-up in the canonical task and ledger.
+- Do not keep a Worker slot occupied by a task with no measurable progress; do not confuse an expired claim with permission to take over an open PR.
+- Keep no more than the profile's configured number of active Workers, and do not dispatch while a Worker is waiting on a Coordinator decision/action.
+- At each material checkpoint, report PRs opened versus merged/closed, Draft backlog/age, Issues closed, stalled work and blockers. If intake exceeds completion for two checkpoints, pause new dispatch and prioritize closeout.
+- Every assignment must have a bounded outcome, acceptance criteria, expected paths, verification gates and a timebox. Require a terminal `DONE`, `BLOCKED` or explicit `HANDOFF` outcome.
+
 ## Roles
 
 ### 1. Coordinator / Dispatcher
