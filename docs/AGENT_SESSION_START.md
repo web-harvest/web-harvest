@@ -24,9 +24,9 @@ Optional inputs:
 
 | Situation | User input | Expected behavior |
 |---|---|---|
-| Continue the existing Coordinator chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Coordinator Session ID; validate/renew its lease before group-level writes. |
+| Continue the existing Coordinator chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Coordinator Session ID; validate its live lease. Renew only with an evidence-bearing HEARTBEAT before expiry; if it expired, post a fresh CLAIM (not a late heartbeat), re-read #680 and win the claim race before group-level writes. |
 | Continue the same Coordinator chat after lease expiry | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Session ID, post a fresh Coordinator CLAIM, re-read #680 and win the claim race before group-level writes. Do not use `SESSION_REF`. |
-| Continue the existing Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Worker Session ID and task/branch; verify ownership and exact head before continuing. |
+| Continue the existing Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Worker Session ID and task/branch; verify ownership and exact head before continuing. If its Worker lease expired, post a fresh Worker CLAIM (not a late heartbeat), re-read task comments and live PR/branch state, and verify this chat still owns the task before editing. |
 | Same Worker chat, previous task fully closed | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Close out/release the previous task first; auto-select a new independent task only with a fresh `Dispatch state: OPEN` checkpoint and an available slot. Otherwise remain unclaimed; reuse the Session ID. |
 | Start an additional independent Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest SESSION_MODE=worker` | Create a new Session ID; self-select only if a Worker slot is available and the latest fresh Coordinator checkpoint explicitly says `Dispatch state: OPEN`. Otherwise remain unclaimed. |
 | Replace a lost/retired Coordinator chat | See the recovery prompt below | Create a new Coordinator Session ID, point to the predecessor and follow lease-transfer rules. |
@@ -43,7 +43,7 @@ SESSION_REF=latest-coordinator
 
 Recover the latest valid Coordinator session from this project's configured ledger (WebHarvest: Issue #680). Treat `latest-coordinator` as a ledger lookup instruction, not as a Session ID. Create a new Session ID; never impersonate the predecessor. Read the complete ledger, resolve the predecessor's latest valid claim/heartbeat/handoff, calculate lease validity from GitHub server-side timestamps, and reconstruct current main, queue, ownership and exact-head checks.
 
-If the predecessor recorded HANDOFF or its lease has expired, acquire a fresh Coordinator claim. Re-read the full ledger after posting and verify that this new claim won before any group-level mutation. Publish a recovery checkpoint with the current main SHA and `Dispatch state: PAUSED` until the queue and closeout-first gate have been reviewed.
+If the predecessor claim expired without a named successor, or a valid HANDOFF names this new Session ID or `UNASSIGNED — released for election`, acquire a fresh Coordinator claim. If HANDOFF names another Session ID, follow that successor's claim chain; do not claim on its behalf. If the chain is missing or ambiguous, stop and report it.
 
 If the predecessor lease is still active and there is no HANDOFF, do not claim, do not act as Worker and do not mutate group state. Stop and report the predecessor Session ID and exact lease expiry; wait for HANDOFF/expiry or ask the maintainer for a separate, explicit early-transfer authorization.
 ```
@@ -53,7 +53,7 @@ If the predecessor lease is still active and there is no HANDOFF, do not claim, 
 This is **not** part of the normal recovery prompt. Only when the maintainer has intentionally decided to transfer the active lease immediately, send a separate message in the new chat naming the resolved predecessor and stating:
 
 ```text
-I explicitly authorize immediate Coordinator lease transfer from <exact predecessor Session ID> to this replacement session. Record this authorization in the new claim, then re-read #680 and verify that the new claim won before any group-level mutation.
+I explicitly authorize immediate Coordinator transfer from the currently effective Coordinator claim to this replacement session. Resolve the current claim from the complete #680 handoff chain, record the exact predecessor Session ID and `Supersedes claim comment: #680 comment <ID>` together with this authorization in the new claim, then re-read #680 and verify that the new claim won before any group-level mutation. Do not supersede any later named successor unless this instruction resolves and explicitly names that effective claim.
 ```
 
 ### New chat: replace a Worker
@@ -69,7 +69,7 @@ TASK_REF=<canonical Issue or PR URL>
 I explicitly authorize this replacement session to take over the task and existing branch/PR identified by TASK_REF from its currently recorded owner, provided the predecessor Session ID, repository, branch and exact head SHA resolve uniquely. Create a new Session ID; record the predecessor, successor, authorization and exact head in the canonical task Issue/PR before editing. If any ownership/path/head evidence is ambiguous or missing, stop without changing the branch or creating a duplicate.
 ```
 
-`task-owner` is a lookup selector, not an identity. The replacement must inspect the task Issue and linked PR comments to resolve exactly one predecessor claim; PR authorship or GitHub assignee alone is not ownership evidence. A valid owner HANDOFF is sufficient. Without HANDOFF, the explicit maintainer authorization in the prompt is required even if the old Worker lease expired; expiry frees a concurrency slot but never transfers an open PR or unique branch. If you already know the predecessor ID, use that exact ID instead of `task-owner`, retaining the same TASK_REF and authorization rule.
+`task-owner` is a lookup selector, not an identity. The replacement must inspect the task Issue and linked PR comments to resolve exactly one predecessor claim; PR authorship or GitHub assignee alone is not ownership evidence. A valid owner HANDOFF is sufficient only when it names this replacement Session ID as successor. A HANDOFF addressed to another Session ID cannot be reused. Without such a HANDOFF, the explicit maintainer authorization in the prompt is required even if the old Worker lease expired; expiry frees a concurrency slot but never transfers an open PR or unique branch. If you already know the predecessor ID, use that exact ID instead of `task-owner`, retaining the same TASK_REF and authorization rule.
 
 Do not use `SESSION_REF` when continuing the same chat. A new chat is a new session, even when it resumes the same work. Never start a second chat just because a Worker is waiting on CI; the original Worker can continue monitoring and close out in its existing chat.
 
