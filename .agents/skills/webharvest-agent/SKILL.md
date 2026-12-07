@@ -31,10 +31,10 @@ Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the
 
 Every new or resumed session must receive `PROJECT_REF`. For this repository, the canonical value is `https://github.com/web-harvest/web-harvest`. Resolve `.agent/project.yml` and follow the universal routing rules in `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`.
 
-- `SESSION_MODE=auto` is the default: resume this chat's verified Session ID; a task reference/card means Worker; with no task and no active #680 lease, attempt Coordinator election; with an active lease, route to Worker and select one ready independent task because the WebHarvest profile explicitly enables this.
+- `SESSION_MODE=auto` is the default: resume this chat's verified Session ID and role; a task reference/card means Worker; with no task and no active #680 lease, attempt Coordinator election; with an active lease, route to Worker. A Worker may self-select only from the newest `COORDINATOR CHECKPOINT` whose Session ID and exact claim comment match the current valid Coordinator lease, whose `Checked at` matches its GitHub `created_at` within five minutes and is within the profile heartbeat interval, whose `Main SHA` equals live main, and which says `Dispatch state: OPEN`; a Worker slot must also be available. Missing, malformed, stale, superseded or `PAUSED` means no claim or branch; never fall back to an older `OPEN` checkpoint.
 - Explicit Coordinator mode must acquire the WebHarvest #680 lease and may not override an unexpired lease without maintainer authorization.
 - Worker mode never claims the Coordinator lease or writes group-level checkpoints to #680.
-- A replacement chat receives a new Session ID and uses SESSION_REF/handoff; it never impersonates the previous chat.
+- A replacement chat receives a new Session ID and uses `SESSION_REF=latest-coordinator` for Coordinator recovery, or `SESSION_REF=task-owner` plus one `TASK_REF` for Worker recovery (an exact predecessor ID is also accepted). A Worker replacement needs a valid handoff or explicit maintainer transfer; it never impersonates the previous chat.
 - Missing/malformed profile, unsupported adapter or unreadable ledger means read-only discovery; do not guess or mutate.
 - A session is scoped to one project. A different PROJECT_REF requires handoff from this project and a new project-scoped Session ID.
 
@@ -55,7 +55,7 @@ Continue with Phase A after project/profile validation.
 
 A WebHarvest Coordinator reads Issue #680 and all claim/heartbeat/checkpoint/handoff comments, validates the four-hour lease, then rebuilds all live PR/Issue/branch/check state and publishes a checkpoint before dispatch. A Worker reads its project-scoped task Issue and linked PRs; it must not write group-level Coordinator events to #680.
 
-Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent.
+Do not trust chat summaries, memory, stale local notes, branch names or assumptions about another agent. A new chat can recover only committed/pushed remote state and canonical GitHub records; uncommitted local edits and private reasoning are not durable.
 
 1. Read current `main` SHA.
 2. Enumerate open Issues, open PRs and remote branches (paginate fully).
@@ -97,11 +97,11 @@ Then:
 - Compare expected paths against all open PR changed-file lists. Same-file overlap is a hard stop unless both owners agree on exact non-overlapping hunks and record that agreement in GitHub.
 - Shared CI workflows, Maven root/build files, action lockfiles, plugin SPI and runtime contracts require an explicit issue and ownership check.
 - Never commit to another agent's branch, force-push it, or add commits to its PR by default.
-- If all obvious work is active, choose the next independent, ready issue in the Core-first dependency order. Do not create an issue just to get work. Search for an existing canonical issue first.
+- If all obvious work is active, an auto Worker may choose the next independent, ready issue in the Core-first dependency order only when the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. Do not create an issue just to get work; search for an existing canonical issue first.
 
 ## Phase C — choose the right task
 
-1. Select one bounded, incomplete, unblocked issue with observable acceptance criteria.
+1. Before claiming an auto-selected task, verify that the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. Then select one bounded, incomplete, unblocked issue with observable acceptance criteria.
 2. Apply Core-first dependency order from `docs/AGENT_WORKFLOW.md`; release readiness is a separate evidence gate.
 3. Keep critical correctness/security issues visible, but do not let optional adapters displace Core architecture without evidence.
 4. Exclude completed, duplicate, superseded, needs-analysis, blocked and deferred work from implementation.

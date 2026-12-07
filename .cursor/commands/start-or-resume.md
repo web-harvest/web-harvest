@@ -14,10 +14,10 @@ Use the `webharvest-agent` skill and follow:
 1. Resolve the project reference and validate its profile before reading task state.
 2. Apply the universal session router. Do not select a role from memory or from the absence of a task card.
 3. For Coordinator mode, validate/claim the #680 lease, rebuild the project queue and publish a checkpoint before dispatch.
-4. For Worker mode, inspect the assigned/selected Issue, linked PRs, branch/head SHA, existing Session ID, ownership and changed-file conflicts.
-5. Every chat has one stable project-scoped Session ID and one role. A replacement chat creates a new ID and requires an explicit predecessor handoff.
+4. For Worker mode, inspect the assigned/selected Issue, linked PRs, branch/head SHA, existing Session ID, ownership and changed-file conflicts. Before any automatic self-selection, require that the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. A direct task card/reference does not bypass ownership, readiness or changed-path checks.
+5. Every chat has one stable project-scoped Session ID and one role. A replacement Coordinator uses `SESSION_REF=latest-coordinator`; a replacement Worker uses `SESSION_REF=task-owner` plus one `TASK_REF` (or an exact predecessor ID). Create a new ID, never impersonate the predecessor, and require a valid owner HANDOFF or explicit maintainer transfer before editing an existing Worker branch.
 6. Reconstruct current GitHub main, open Issues/PRs, branches, comments and exact-head CI. Paginate fully.
-7. Claim one bounded task before editing. Re-read comments to resolve races.
+7. Claim one bounded task before editing. Re-read comments to resolve races. Never self-select while the Coordinator dispatch gate is closed.
 8. Inspect evidence and acceptance criteria; only then implement.
 9. Keep work on one owned branch/PR, batch coherent changes and verify locally where available.
 10. Update canonical GitHub records with exact SHA, actual tests, exact-head CI, blockers and next action.

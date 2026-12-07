@@ -15,7 +15,7 @@ PROJECT_REF=https://github.com/web-harvest/web-harvest
 Optional inputs:
 - `TASK_REF`: a WebHarvest Issue or PR URL when starting a specific Worker task.
 - `TASK_CARD`: one complete Worker card from the Coordinator.
-- `SESSION_REF`: the previous Session ID when replacing/recovering a lost chat.
+- `SESSION_REF`: the exact predecessor Session ID, or reserved `latest-coordinator` / `task-owner` lookup selector for a replacement chat. `latest-coordinator` resolves from ledger #680; `task-owner` resolves from the one TASK_REF.
 - `SESSION_MODE`: `coordinator`, `worker`, `resume` or `audit` for an explicit override; normally leave it as `auto`.
 
 ## Session continuity: reuse or replace
@@ -24,29 +24,52 @@ Optional inputs:
 
 | Situation | User input | Expected behavior |
 |---|---|---|
-| Continue the existing Coordinator chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Coordinator Session ID; validate/renew its lease before group-level writes. |
+| Continue the existing Coordinator chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Coordinator Session ID; validate its live lease. Renew only with an evidence-bearing HEARTBEAT before expiry; if it expired, post a fresh CLAIM (not a late heartbeat), re-read #680 and win the claim race before group-level writes. |
 | Continue the same Coordinator chat after lease expiry | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Session ID, post a fresh Coordinator CLAIM, re-read #680 and win the claim race before group-level writes. Do not use `SESSION_REF`. |
-| Continue the existing Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Worker Session ID and task/branch; verify ownership and exact head before continuing. |
-| Same Worker chat, previous task fully closed | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Close out/release the previous task first; the same Worker chat may claim one new independent task without creating a new Session ID. |
-| Start an additional independent Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest SESSION_MODE=worker` | Create a new Session ID and select one ready, unowned task only if a Worker slot is available. |
+| Continue the existing Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Keep the same Worker Session ID and task/branch; verify ownership and exact head before continuing. If its Worker lease expired, post a fresh Worker CLAIM (not a late heartbeat), re-read task comments and live PR/branch state, and verify this chat still owns the task before editing. |
+| Same Worker chat, previous task fully closed | `PROJECT_REF=https://github.com/web-harvest/web-harvest` | Close out/release the previous task first; reuse the Session ID. A new task may be auto-selected only when the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. |
+| Start an additional independent Worker chat | `PROJECT_REF=https://github.com/web-harvest/web-harvest SESSION_MODE=worker` | Create a new Session ID; self-select only when the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. |
 | Replace a lost/retired Coordinator chat | See the recovery prompt below | Create a new Coordinator Session ID, point to the predecessor and follow lease-transfer rules. |
 | Replace a Worker chat | See the recovery prompt below | Create a new Session ID. Continue the old branch only after an explicit owner handoff or maintainer-authorized transfer. |
 
-### Copy-ready replacement prompt
+### New chat: recover the Coordinator
 
-Use this only in a **new chat** when the old chat is unavailable or intentionally retired. Replace the Session ID with the exact predecessor ID from the GitHub claim/ledger.
+Use this in a **new chat** when the previous Coordinator chat is unavailable or intentionally retired. You do not need to know the old Session ID; the new chat resolves it from the configured ledger.
 
 ```text
 PROJECT_REF=https://github.com/web-harvest/web-harvest
 SESSION_MODE=resume
-SESSION_REF=<exact predecessor Session ID>
+SESSION_REF=latest-coordinator
 
-Recover the predecessor's recorded role and task from GitHub. Create a new Session ID; never impersonate the predecessor. Re-read the complete relevant ledger/task comments, current branch and PR head, ownership, lease and exact-head checks before acting.
+Recover the latest valid Coordinator session from this project's configured ledger (WebHarvest: Issue #680). Treat `latest-coordinator` as a ledger lookup instruction, not as a Session ID. Create a new Session ID; never impersonate the predecessor. Read the complete ledger, resolve the predecessor's latest valid claim/heartbeat/handoff, calculate lease validity from GitHub server-side timestamps, and reconstruct current main, queue, ownership and exact-head checks.
 
-If the predecessor is the Coordinator and its lease is still active, do not silently take it over. I explicitly authorize immediate Coordinator lease transfer from that predecessor to this replacement session. Record this authorization, create the new claim, re-read the ledger and verify the winning claim before any group-level mutation. If this authorization sentence is absent, wait for a valid handoff or lease expiry.
+If the predecessor claim expired without a named successor, or a valid HANDOFF names this new Session ID or `UNASSIGNED — released for election`, acquire a fresh Coordinator claim. If HANDOFF names another Session ID, follow that successor's claim chain; do not claim on its behalf. If the chain is missing or ambiguous, stop and report it.
 
-If the predecessor is a Worker, do not edit or push its branch until the canonical Issue/PR records an explicit handoff or maintainer-authorized ownership transfer. If ownership cannot be established, stop without creating a duplicate task or branch.
+If the predecessor lease is still active and there is no HANDOFF, do not claim, do not act as Worker and do not mutate group state. Stop and report the predecessor Session ID and exact lease expiry; wait for HANDOFF/expiry or ask the maintainer for a separate, explicit early-transfer authorization.
 ```
+
+### Early transfer while the old Coordinator lease is still active
+
+This is **not** part of the normal recovery prompt. Only when the maintainer has intentionally decided to transfer the active lease immediately, send a separate message in the new chat naming the resolved predecessor and stating:
+
+```text
+I explicitly authorize immediate Coordinator transfer from the currently effective Coordinator claim to this replacement session. Resolve the current claim from the complete #680 handoff chain, record the exact predecessor Session ID and `Supersedes claim comment: #680 comment <ID>` together with this authorization in the new claim, then re-read #680 and verify that the new claim won before any group-level mutation. Do not supersede any later named successor unless this instruction resolves and explicitly names that effective claim.
+```
+
+### New chat: replace a Worker
+
+Use this when the previous Worker chat is unavailable/retired and you know the canonical task Issue or PR, but not the old Session ID:
+
+```text
+PROJECT_REF=https://github.com/web-harvest/web-harvest
+SESSION_MODE=resume
+SESSION_REF=task-owner
+TASK_REF=<canonical Issue or PR URL>
+
+I explicitly authorize this replacement session to take over the task and existing branch/PR identified by TASK_REF from its currently recorded owner, provided the predecessor Session ID, repository, branch and exact head SHA resolve uniquely. Create a new Session ID; record the predecessor, successor, authorization and exact head in the canonical task Issue/PR before editing. If any ownership/path/head evidence is ambiguous or missing, stop without changing the branch or creating a duplicate.
+```
+
+`task-owner` is a lookup selector, not an identity. The replacement must inspect the task Issue and linked PR comments to resolve exactly one predecessor claim; PR authorship or GitHub assignee alone is not ownership evidence. A valid owner HANDOFF is sufficient only when it names this replacement Session ID as successor. A HANDOFF addressed to another Session ID cannot be reused. Without such a HANDOFF, the explicit maintainer authorization in the prompt is required even if the old Worker lease expired; expiry frees a concurrency slot but never transfers an open PR or unique branch. If you already know the predecessor ID, use that exact ID instead of `task-owner`, retaining the same TASK_REF and authorization rule.
 
 Do not use `SESSION_REF` when continuing the same chat. A new chat is a new session, even when it resumes the same work. Never start a second chat just because a Worker is waiting on CI; the original Worker can continue monitoring and close out in its existing chat.
 
@@ -54,15 +77,17 @@ Do not use `SESSION_REF` when continuing the same chat. A new chat is a new sess
 
 The profile enables automatic task selection for Worker sessions and sets the default concurrency to one Coordinator plus at most two actively claimed Worker sessions. Expired Worker claims do not consume an active session slot, but an open PR remains occupied and cannot be reassigned.
 
-For lease calculations, GitHub's server-side comment `created_at` is authoritative. Claim/heartbeat text and the timestamp embedded in a Session ID are consistency checks only; a material mismatch or future timestamp invalidates the claim for routing until corrected, but never releases an open PR or unique branch.
+For lease calculations, GitHub's server-side comment `created_at` is authoritative. A `COORDINATOR CLAIM` must use `Claimed at` matching its own `created_at`; a persistent `Started at` is informational only and never establishes or renews a lease. A `HEARTBEAT` must name the exact `Claim comment`, use `Heartbeat at` matching its own `created_at`, and be posted before the current lease expires; a late heartbeat cannot revive an expired claim. A `CHECKPOINT` uses `Checked at` matching its own `created_at` and never renews a lease. A `HANDOFF`/`CLAIM WITHDRAWN` must name the exact claim it closes and use `Ended at`/`Withdrawn at` matching its own `created_at`. Any `Lease until` must equal `created_at + configured lease duration` within five minutes. Missing or malformed event time, claim reference or expiry means no lease/renewal; fetch raw GitHub metadata, and if it is still unavailable stop ownership-changing writes. Session IDs are opaque and embedded timestamps are not lease evidence. An invalid claim cannot block recovery, but an open PR or unique branch remains occupied.
 
 1. If this same chat already has a verified WebHarvest Session ID, it resumes that role after checking the live claim. A Coordinator must reacquire an expired #680 lease with a fresh claim before any group-level mutation; the Session ID alone does not keep the lease alive.
 2. If a task reference or task card is supplied, the session routes to the relevant specialist Worker role.
 3. If there is no task reference and no active Coordinator lease in #680, the session attempts the Coordinator claim. It must re-read #680 comments and resolve any simultaneous claim race before acting.
-4. If a valid Coordinator lease already exists, the session routes to Worker mode and may select one unclaimed, ready, independent WebHarvest Issue after checking all open PRs, branches, dependencies and changed paths.
+4. If a valid Coordinator lease already exists, the session routes to Worker mode. A Worker without an explicit task may self-select only from the newest `COORDINATOR CHECKPOINT` whose Session ID and exact Coordinator claim comment match that live lease, whose Coordinator lease is still valid, whose `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the configured heartbeat interval, whose `Main SHA` equals live main, and which explicitly says `Dispatch state: OPEN`. Missing, malformed, stale, superseded or `PAUSED` means fail closed; never fall back to an older `OPEN` checkpoint.
 5. If task ownership or claim ordering is ambiguous, it makes no repository changes and reports the exact blocker.
 
-The Coordinator ledger is [GitHub Issue #680](https://github.com/web-harvest/web-harvest/issues/680). It is WebHarvest-specific; another project must use its own profile and ledger.
+The last recoverable point is the latest verified remote commit and its canonical GitHub record—not an unpushed local edit or an earlier chat summary. Before ending or deliberately switching chats, commit/push material work and update the task Issue/PR (Worker) or #680 (Coordinator) with exact branch/head SHA, acceptance progress, checks, blocker and next action. A replacement chat must re-fetch current refs and exact-head checks before continuing. Uncommitted local files and private chat reasoning cannot be recovered by a different chat.
+
+The Coordinator ledger is [GitHub Issue #680](https://github.com/web-harvest/web-harvest/issues/680). It is specific to WebHarvest; other projects must use the ledger configured in their own project profile.
 
 ## WebHarvest policy sources
 
