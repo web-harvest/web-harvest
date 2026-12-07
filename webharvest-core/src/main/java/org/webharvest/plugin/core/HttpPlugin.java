@@ -290,7 +290,7 @@ public class HttpPlugin extends AbstractPlugin {
         
         // Check if HttpService is properly injected
         if (httpService == null) {
-            throw new IllegalStateException("HttpService is not properly injected. Check Guice configuration.");
+            throw new IllegalStateException("HttpService is not available from the runtime or host composition.");
         }
         
         try {
