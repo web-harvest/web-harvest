@@ -241,14 +241,14 @@ After merge, verify merged state and merge commit on the default branch, classif
 
 ## 6. Dispatch and checkpoints
 
-A Coordinator checkpoint is a current navigation snapshot, not an ownership event. It MUST identify the Coordinator Session ID, exact effective Coordinator claim, raw server timestamp, live main SHA, queue/ownership inventory, blockers, unknowns, next actions and Dispatch state: OPEN | PAUSED.
+A Coordinator checkpoint is a current navigation snapshot, not an ownership event. It MUST identify the Coordinator Session ID, exact effective Coordinator claim, raw server timestamp, live main SHA, queue/ownership inventory, blockers, unknowns, next actions and `Dispatch state: OPEN | PAUSED`.
 
 **OPEN is queue eligibility, not proof of delivery.** It means a ready task may be assigned under the gates below. It does not mean a Worker was started, notified, or has accepted work. A Coordinator MUST NOT report a task as dispatched merely because it posted an Issue/PR comment, created a task card, or invoked a GitHub Actions workflow.
 
 Dispatch defaults to PAUSED. OPEN is permitted only after a fresh review establishes that:
 - the Coordinator claim is valid and unexpired;
-- the checkpoint's own Checked at matches its raw GitHub created_at;
-- Main SHA equals live main;
+- the checkpoint's own `Checked at` matches its raw GitHub `created_at`;
+- `Main SHA` equals live main;
 - no merge-ready, close-ready or Coordinator-owned unblock action is waiting;
 - a concrete task is ready, bounded and dependency-clear;
 - no task/PR/branch/path conflict exists; and
@@ -257,6 +257,20 @@ Dispatch defaults to PAUSED. OPEN is permitted only after a fresh review establi
 ### 6.1 Dispatch delivery and acknowledgement
 
 Every concrete assignment MUST have one append-only DISPATCH STATUS event on the project ledger and a matching reference on the canonical task Issue/PR. The first event creates a Dispatch ID; use its GitHub comment ID as that ID in every later event. It MUST include the Coordinator Session ID and claim, task/Issue, task-card reference and version or exact text, target role, target Worker Session ID or NEW_SESSION_REQUIRED, expected base/main SHA, expected existing PR/branch/HEAD where applicable, changed-path boundaries, acceptance criteria, required verification gates, transport, acknowledgement deadline and current status.
+
+The initial event MUST use Status: PREPARED and Dispatch ID: THIS_COMMENT. After GitHub creates it, use the raw comment ID as the Dispatch ID in all subsequent status events and task-thread references. Each subsequent status is a new comment; never edit an earlier event to change its historical status. Stamp the event time using the two-phase server timestamp procedure in Section 3.5.
+
+Minimum event fields:
+- Dispatch ID (THIS_COMMENT for the initial event; otherwise the original comment ID)
+- Status and Event time
+- Coordinator Session ID and exact Coordinator claim comment
+- Task/Issue and exact task-card reference
+- Target role and target Worker Session ID, or NEW_SESSION_REQUIRED
+- Expected main/base SHA; existing PR, branch and HEAD if applicable
+- Changed-path boundaries, acceptance criteria and required verification gates
+- Transport and acknowledgement deadline
+- Receipt ID for SENT; Worker Session ID and claim reference for ACKNOWLEDGED/ACTIVE
+- Evidence, blocker or next action
 
 Use these statuses in order where applicable:
 - PREPARED: the Coordinator has validated ownership/readiness and written the complete bounded task card. This is not delivery.
@@ -277,7 +291,6 @@ A Worker without a direct task may self-select only from the newest valid OPEN c
 After any ownership-changing operation, perform the complete read-back before dispatch or group-level changes. Never dispatch a Worker merely because a Coordinator lease is active or a slot is free.
 
 ### 6.2 Worker-slot capacity accounting
-
 
 The project's `max_parallel_workers` limits concurrent Worker task assignments, not the number of non-terminal chat/session records.
 
