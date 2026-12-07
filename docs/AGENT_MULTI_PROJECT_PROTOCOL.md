@@ -274,6 +274,7 @@ Minimum event fields:
 
 Use these statuses in order where applicable:
 - PREPARED: the Coordinator has validated ownership/readiness and written the complete bounded task card. This is not delivery.
+- SELF_SELECTED: a Worker selects a task from the newest valid OPEN checkpoint, records that exact checkpoint and Coordinator claim plus the task/path-readiness evidence, then proceeds to claim it. This is the self-selection path, not transport delivery.
 - READY_FOR_MAINTAINER_START: the configured transport requires a person to open a new ChatGPT/Codex session and provide the task card. The Coordinator MUST tell the Maintainer exactly how to start it. Do not label this SENT or DISPATCHED.
 - SENT: a configured machine transport has accepted the dispatch and returned a durable receipt identifying the receiving agent/session or queue item. Record the transport, receipt ID and delivery timestamp. A GitHub comment, workflow run, or Actions dispatch is not a receipt unless the configured adapter contract proves that it delivered the task to an agent runtime.
 - ACKNOWLEDGED: the intended Worker has read and accepted the exact Dispatch ID, posted the acknowledgement on the canonical task Issue, and identified its Session ID, role, task, expected SHA and dispatch reference. A claim alone is not acknowledgement; an acknowledgement alone is not an ownership claim.
@@ -286,7 +287,7 @@ A machine transport may use GitHub Actions only if an installed agent runner act
 
 At the acknowledgement deadline, the Coordinator records TIMED_OUT and performs a fresh ownership read. It MUST NOT silently create a duplicate Worker, take over an open PR/branch, or treat timeout/lease expiry as HANDOFF. Reassignment still requires the exact ownership-transfer authority and fresh claim required by Section 5.2. If the task has no existing resources and no valid Worker claim, it may be offered again only after the previous dispatch is explicitly closed and a fresh readiness check passes.
 
-A Worker without a direct task may self-select only from the newest valid OPEN checkpoint matching the currently effective Coordinator claim. Missing, stale, malformed, superseded or PAUSED means fail closed; never fall back to an older OPEN checkpoint. A direct Maintainer task assignment bypasses only auto-selection, not existing ownership, readiness or changed-path checks.
+A Worker without a direct task may self-select only from the newest valid OPEN checkpoint matching the currently effective Coordinator claim. Before creating its task claim, it MUST record a DISPATCH STATUS event with Status: SELF_SELECTED, the exact checkpoint comment ID, Coordinator claim, task reference, changed-path/readiness evidence and expected main SHA. Missing, stale, malformed, superseded or PAUSED means fail closed; never fall back to an older OPEN checkpoint. A direct Maintainer task assignment bypasses only auto-selection, not existing ownership, readiness or changed-path checks.
 
 After any ownership-changing operation, perform the complete read-back before dispatch or group-level changes. Never dispatch a Worker merely because a Coordinator lease is active or a slot is free.
 
