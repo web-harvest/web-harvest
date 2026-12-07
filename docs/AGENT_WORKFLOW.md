@@ -296,14 +296,14 @@ Before ending every session:
 
 ## 14. Session roles and group coordination
 
-The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Every session declares one active role after resolving the WebHarvest project profile. In `SESSION_MODE=auto`, the #680 lease elects one Coordinator per project; a valid active lease routes additional sessions to Worker mode. Explicit mode overrides follow the generic protocol and cannot bypass an unexpired lease.
+The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Every session declares one active role after resolving the WebHarvest project profile. In `SESSION_MODE=auto`, the #680 lease elects one Coordinator per project; a valid active lease routes a new session to Worker evaluation, not directly to implementation. A Worker needs a valid Dispatch OPEN checkpoint and all task/ownership gates. Explicit mode overrides follow the generic protocol, including WAITING for explicit Coordinator recovery while an effective predecessor lease is active.
 
 **Coordinator responsibilities**
 - Reconstruct the live queue from GitHub; do not rely on other chats' summaries.
 - Prioritize verifying and closing existing PRs/issues before dispatching additional implementation.
 - Produce task cards only for ready, bounded, independent work. Include issue, objective, acceptance, allowed/expected paths, dependencies, exclusions, branch expectation and verification.
 - Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner + Session ID → status.
-- Do not silently take over a Worker branch or PR. If implementation is needed, claim a separate bounded issue as a Worker or record an explicit handoff.
+- Do not silently take over a Worker branch or PR. Takeover requires the valid owner HANDOFF or the exact Maintainer authorization path in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2, followed by a fresh claim and complete read-back. Otherwise, claim a separate bounded issue as a Worker.
 - The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts chats and pastes the same project-aware wake-up prompt plus a task card when desired.
 
 **Worker responsibilities**
