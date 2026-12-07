@@ -92,6 +92,11 @@ Every agent session must reconstruct the current repository state before selecti
 
 The purpose of coordination is completed, verified work—not occupied Worker slots, claims, commits, Draft PRs or green checks in isolation.
 
+**Product backlog versus coordination journal**
+- Do not create Issues or PRs merely to start/resume chats, assign or monitor Workers, renew leases, record Coordinator checkpoints, report session status, or perform routine agent-process housekeeping. Record these events in the permanent [Coordinator ledger, Issue #680](https://github.com/web-harvest/web-harvest/issues/680) and keep the canonical process documentation synchronized in one consolidated change when necessary.
+- The normal Issue/PR backlog is for WebHarvest deliverables: product behavior, architecture, defects, technical debt, test/quality work, security/release engineering, and documentation that serves product users or contributors. Every such Issue must state a concrete outcome and acceptance criteria; every PR must implement or verify that outcome.
+- The Coordinator ledger is an operational control-plane record, not a product task. Keep it open, exclude it from product-roadmap/backlog counts and routine Worker task selection, and do not create duplicate management Issues. A process-policy change is maintainer-directed governance work; batch it rather than opening one Issue/PR per session or checkpoint.
+
 **Bound each assignment**
 - A task card must state one observable outcome, explicit acceptance criteria, expected paths, dependencies, verification gates, owner and a timebox.
 - Default Worker execution window is one four-hour lease. Select work that can reach a merge/close decision within that window. If the true scope is larger, split it before claiming into independently verifiable milestones; do not let an umbrella issue become an indefinite assignment.
