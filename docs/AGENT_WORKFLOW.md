@@ -96,6 +96,10 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 - Track opened versus merged/closed PRs, open Draft count and age, issues closed, stalled assignments, and exact-head CI failures at each material checkpoint. If opened work exceeds completed work across two consecutive checkpoints, stop new dispatch and focus exclusively on closeout until the trend reverses.
 - Do not optimize the metrics by weakening gates, closing incomplete Issues, deleting unique branches, or splitting work into cosmetic PRs.
 
+## 2.3 Session registry adapter
+
+The generic lifecycle, event meanings and observer contract are defined exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 7. WebHarvest stores the append-only registry in Issue #680; its event prefixes are declared in `.agent/project.yml`. This section adds no alternative lifecycle or ownership semantics.
+
 ## 3. Product priority and issue triage
 
 Product architecture priority and issue-severity labels are separate dimensions. A P0 label does not automatically make an optional adapter the next engineering task.
@@ -355,7 +359,3 @@ Official references:
 - [Codex with a ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
 - [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex)
 - [OpenAI Multi-agent orchestration](https://developers.openai.com/api/docs/guides/agents-api/multi-agent)
-
-## 2.3 Session registry adapter
-
-The generic lifecycle, event meanings and observer contract are defined exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 7. WebHarvest stores the append-only registry in Issue #680; its event prefixes are declared in `.agent/project.yml`. This section adds no alternative lifecycle or ownership semantics.

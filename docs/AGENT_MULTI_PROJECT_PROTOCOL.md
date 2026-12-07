@@ -60,10 +60,7 @@ A session may publish status updates among ACTIVE, IDLE, WAITING and BLOCKED whi
 Each ownership claim is scoped to a specific resource and role. Track task ownership, branch ownership, PR ownership and merge authority separately; one does not automatically imply the others.
 
 ```text
-UNCLAIMED → CLAIMED → RENEWED
-                       ↘ RELEASED
-                       ↘ EXPIRED
-                       ↘ SUPERSEDED
+UNCLAIMED → CLAIMED → RENEWED → RELEASED | EXPIRED | SUPERSEDED
 ```
 
 - **UNCLAIMED:** no valid current claim is established.
@@ -73,7 +70,7 @@ UNCLAIMED → CLAIMED → RENEWED
 - **EXPIRED:** the effective lease reached its expiry without a valid renewal. Expiry releases only the time-bounded session slot; it does not transfer an open Issue, PR or unique branch.
 - **SUPERSEDED:** the exact claim was replaced by a valid, authorized successor claim or transfer. An invalid claim cannot supersede or block a valid owner.
 
-A resource may have different ownership states at the same time: a Worker session lease can be EXPIRED while its open PR and unique branch remain occupied by the recorded former owner. Do not collapse these into one generic “owner” field.
+A resource may have different ownership states at the same time: a Worker session lease can be EXPIRED while its open PR and unique branch remain occupied by the recorded former owner. Do not collapse these into one generic “owner” field. RELEASED, EXPIRED or SUPERSEDED may follow either CLAIMED or RENEWED; renewal is not required before a terminal ownership transition.
 
 ## 3. Authoritative claim validation
 
