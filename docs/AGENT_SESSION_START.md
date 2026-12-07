@@ -101,3 +101,8 @@ The Coordinator ledger is [GitHub Issue #680](https://github.com/web-harvest/web
 
 A WebHarvest Session ID and ledger entry must never be reused for another project. If an existing chat switches to a different project, it must first hand off its WebHarvest work, then initialize the new project's own profile and session identity. Keep one project per chat by default.
 
+
+
+## Server timestamp stamping
+
+For every claim, heartbeat, progress event or Coordinator checkpoint, follow the two-phase procedure in `docs/AGENT_WORKFLOW.md`: post with `PENDING_SERVER_TIMESTAMP`, fetch the exact comment's raw GitHub `created_at`, edit that same comment with the exact UTC value and calculated lease expiry, fetch again, and validate before ownership or dispatch. Never put a browser-local time behind a `Z` suffix.
