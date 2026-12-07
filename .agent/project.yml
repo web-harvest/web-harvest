@@ -24,8 +24,7 @@ instructions:
   profile_schema: docs/AGENT_PROJECT_PROFILE_SCHEMA.md
   skill: .agents/skills/webharvest-agent/SKILL.md
   additional:
-    - .github/copilot-instructions.md
-    - .cursor/commands/start-or-resume.md
+    - docs/CHATGPT_WEB_COORDINATOR.md
 
 decisions:
   sources:
@@ -43,20 +42,29 @@ coordination:
     issue: 680
   lease_hours: 4
   heartbeat_minutes: 60
-  worker_lease_hours: 4
-  worker_heartbeat_minutes: 60
   event_prefixes:
     - COORDINATOR CLAIM
     - COORDINATOR HEARTBEAT
     - COORDINATOR CHECKPOINT
     - COORDINATOR HANDOFF
     - COORDINATOR CLAIM WITHDRAWN
+agent_execution:
+  provider: chatgpt-web
+  authentication: chatgpt-account
+  execution_environment: browser-conversation
+  delegation: none
+  max_parallel_workers: 0
+  worker_self_selection: false
+  background_execution: false
+  repository_write_provider: github-mcp-write
+  verification_provider: github-actions
+
 
 work_selection:
   priority_policy: docs/AGENT_WORKFLOW.md
   readiness_policy: docs/AGENT_WORKFLOW.md
-  auto_select_worker_task: true
-  max_parallel_workers: 2
+  auto_select_worker_task: false
+  max_parallel_workers: 0
   selection_order:
     - existing merge-ready and close-ready work
     - Core kernel and IoC-neutral runtime

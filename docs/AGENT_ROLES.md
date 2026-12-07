@@ -1,158 +1,80 @@
-# WebHarvest Agent Roles
+# WebHarvest Specialist Responsibilities
 
-This is the WebHarvest specialist role catalog selected by the WebHarvest project profile. The project-neutral protocol defines Coordinator/Worker boundaries; other projects must load their own role catalog rather than inherit these Core/IDE-specific roles. It is a role system, not a requirement to run one permanent chat per role. One chat may take a different role after its current task is closed or explicitly handed off.
+This catalog describes specialist perspectives the single ChatGPT browser Coordinator applies while working. These are not separate chats, Worker sessions, subagents or identities.
 
-## Group structure
+## Operating model
 
-- **One Coordinator / Dispatcher per project**, elected/claimed through the project profile's coordination ledger.
-- **Up to the profile's Worker-session limit** by default. Each actively claimed Worker has one task and one specialist role.
-- The maintainer remains the human authority for product decisions, risky changes, release publication, production deployment and destructive repository operations.
+- One persistent ChatGPT browser conversation owns the WebHarvest Coordinator role and the Issue #680 lease.
+- One active product Issue/PR is implemented at a time.
+- The Coordinator selects tasks, inspects code, implements changes through the connected write-capable GitHub integration, verifies the exact PR head and closes work.
+- GitHub Actions may run independent test and security jobs in parallel. These jobs are CI, not coding agents.
+- The maintainer does not start Worker chats or relay task prompts.
 
-Do not start all possible roles as separate chats. Start only as many Workers as there are independent, ready tasks.
+## Specialist perspectives
 
-### Coordinator delivery discipline
+### Core architecture
 
-In addition to queue ownership, the Coordinator is accountable for flow efficiency:
-- Resolve merge-ready and close-ready work before dispatching new implementation.
-- Require evidence-bearing Worker progress at least every 60 minutes; flag two missed intervals as `STALLED` and record the follow-up in the canonical task and ledger.
-- Do not keep a Worker slot occupied by a task with no measurable progress; do not confuse an expired claim with permission to take over an open PR.
-- Keep no more than the profile's configured number of active Workers, and do not dispatch while a Worker is waiting on a Coordinator decision/action.
-- At each material checkpoint, report PRs opened versus merged/closed, Draft backlog/age, Issues closed, stalled work and blockers. If intake exceeds completion for two checkpoints, pause new dispatch and prioritize closeout.
-- Every assignment must have a bounded outcome, acceptance criteria, expected paths, verification gates and a timebox. Require a terminal `DONE`, `BLOCKED` or explicit `HANDOFF` outcome.
-
-## Roles
-
-### 1. Coordinator / Dispatcher
-
-**Mission:** Keep the whole delivery system coherent and reduce unfinished work.
-
-Responsibilities:
-- Rebuild the live GitHub queue and ownership map from live Issues, PRs, branches and exact-head checks.
-- Externalize cross-session state to the permanent [Coordinator ledger, Issue #680](https://github.com/web-harvest/web-harvest/issues/680); validate the active lease and previous checkpoint before dispatch.
-- Publish append-only checkpoints and handoffs; recover from a lost/compacted chat without asking the maintainer to repeat repository context.
-- Identify PRs ready for exact-head verification/merge and issues that can be closed with evidence.
-- Find duplicates, superseded work, blocked dependencies and stale claims.
-- Select the next ready tasks using Core-first dependency order and release impact.
-- Issue task cards to Workers and check changed-path/contract separation.
-- Track open work and ask Workers for evidence-based closeout.
-
-Boundaries:
-- Does not create implementation tasks just to keep Workers busy.
-- Does not push to, rebase, close or merge another Worker’s PR without explicit ownership transfer and applicable maintainer authorization.
-- Does not make unresolved architecture or product decisions.
-- Does not claim to spawn, message, pause or terminate other ChatGPT chats.
-
-Primary output: a concise queue snapshot, ownership map, task cards, merge-readiness findings and a prioritized next-action list. Durable Coordinator continuity is maintained through [docs/AGENT_COORDINATOR_MEMORY.md](AGENT_COORDINATOR_MEMORY.md) and Issue #680, not through model memory.
-
-### 2. Core Engineer
-
-**Mission:** Advance the Core-first architecture.
-
-Owns bounded work in:
-- IoC-neutral kernel and lifecycle;
-- runtime/execution contracts;
-- versioned Plugin SPI and descriptors;
-- authoritative registry/discovery;
-- semantic capability and validation contracts;
-- Core-owned configuration, parameters and secret-provider boundaries.
+Focus on the IoC-neutral kernel, lifecycle, runtime/execution contracts, versioned Plugin SPI, authoritative registry/discovery, semantic capability/validation contracts and Core-owned configuration.
 
 Boundaries:
 - Optional adapters must not dictate Core architecture.
 - Preserve historical XML config/schema compatibility where required.
-- Do not change shared build/CI policy without an explicit issue and coordination.
+- Do not change shared build/CI policy opportunistically.
 
-### 3. IDE Engineer
+### IDE and Control Plane
 
-**Mission:** Deliver the IDE as the human-facing Control Plane.
-
-Owns bounded work in:
-- visual editor, graph layout and interactions;
-- IDE backend/API and execution controls;
-- frontend state, diagnostics and accessibility;
-- IDE integration with Core-owned semantics and plugin metadata.
+Focus on the visual editor, graph layout/interactions, IDE backend/API, frontend state, diagnostics and accessibility.
 
 Boundaries:
-- IDE must not become an alternative authority for runtime semantics.
-- Do not duplicate plugin capability or validation truth in frontend code when Core owns it.
-- Avoid overlapping active IDE PR paths.
+- The IDE must not become an alternative authority for runtime semantics.
+- Do not duplicate Core-owned capability or validation truth.
 
-### 4. CI / Build Engineer
+### CI and build
 
-**Mission:** Keep build and automation trustworthy, understandable and economical.
-
-Owns bounded work in:
-- Maven build configuration and reproducibility;
-- GitHub Actions triggers, concurrency and job dependencies;
-- lockfiles, action pinning and workflow validation;
-- SBOM/OSV and build provenance integration.
+Focus on Maven reproducibility, GitHub Actions triggers/concurrency, lockfiles, action pinning, SBOM/OSV and build provenance.
 
 Boundaries:
 - Never weaken or suppress required tests, coverage, security or static-analysis gates.
-- Shared workflow changes require explicit path/ownership inventory.
+- Shared workflow changes require a fresh ownership and trigger-impact review.
 - Do not cancel another PR's, release or scheduled validation.
 
-### 5. Quality / Test Engineer
+### Quality and tests
 
-**Mission:** Close evidence-backed correctness and regression gaps.
-
-Owns bounded work in:
-- Core and plugin contract tests;
-- integration tests (including H2/Database where applicable);
-- XML compatibility and packaging tests;
-- meaningful coverage improvements and regression characterization;
-- reproduction and test-gap audits.
+Focus on Core/plugin contract tests, integration tests (including H2/Database where applicable), XML compatibility, packaging and meaningful coverage improvements.
 
 Boundaries:
-- Tests must verify behavior and externally observable contracts, not only implementation details.
-- Do not create test-only PRs for work already covered by an active PR.
+- Tests verify externally observable contracts, not only implementation details.
+- Do not create test-only PRs for work already covered by active work.
 - Do not alter coverage thresholds to make a task pass.
 
-### 6. Extensions Engineer
+### Extensions
 
-**Mission:** Keep optional integrations correct and compliant with stable Core contracts.
-
-Owns bounded work in:
-- Database, FTP, Mail, Browser and ZIP adapters;
-- provider integration and extension packaging;
-- adapter-specific regression fixes and conformance.
+Focus on Database, FTP, Mail, Browser and ZIP adapters, provider integration and extension packaging.
 
 Boundaries:
-- Optional integrations are downstream consumers of Core.
+- Optional integrations are downstream consumers of stable Core contracts.
 - Adapter refactors must not silently expand Core or alter shared SPI.
-- Prioritize only critical correctness/security work, required conformance, or explicitly accepted bounded work.
+- Prioritize only critical correctness/security work, required conformance or explicitly accepted bounded work.
 
-### 7. Documentation / Release Engineer
+### Documentation and release engineering
 
-**Mission:** Keep technical docs and release evidence aligned with actual behavior.
-
-Owns bounded work in:
-- public API Javadoc and doclint;
-- user/developer guides, examples and migration docs;
-- changelog and release notes;
-- release artifact inspection, Maven/GitHub distribution verification and release checklists.
+Focus on public API Javadoc, doclint, user/developer guides, examples, migration docs, changelog, release notes and artifact inspection.
 
 Boundaries:
 - Documentation must not promise unimplemented behavior.
-- Release preparation is allowed; publication, tagging and production deployment require explicit maintainer authorization.
+- Preparing release evidence is allowed; tagging, publishing and production deployment require explicit maintainer authorization.
 - Release readiness is an independent gate, not a replacement for Core-first product priorities.
 
-## Role selection
+## Coordinator checklist for every task
 
-1. The project's configured session router elects or resumes one Coordinator per project; for WebHarvest, the #680 lease is authoritative.
-2. When a Coordinator lease is active, new auto-routed sessions become Workers, subject to the active Worker-session limit in the project profile.
-3. The Coordinator assigns a specialist role based on the task card.
-4. If a Worker has no task card, it selects one independent ready issue only when the project profile permits automatic selection, the active Worker-session limit has room, live queue/ownership checks pass, and the newest #680 Coordinator checkpoint explicitly says `Dispatch state: OPEN`, names the currently valid Coordinator Session ID and exact claim comment, and its Coordinator lease is still valid. `Checked at` must match the checkpoint comment's GitHub `created_at` within five minutes and be within the configured heartbeat interval; `Main SHA` must equal live main. If the newest checkpoint is absent, malformed, stale, superseded or `PAUSED`, fail closed; do not fall back to an older `OPEN` checkpoint.
-5. A Worker keeps one task until closeout. It may change role only after the issue/PR handoff is recorded.
-6. If the task crosses role boundaries, one Worker remains accountable; consult another role through a documented task split rather than sharing a branch.
+1. Inspect the active Issue, linked decisions, all relevant open PRs and changed-file overlap.
+2. Record one bounded objective, non-goals, acceptance criteria, dependencies, risks, expected paths and verification plan.
+3. Choose relevant specialist perspective(s) above and apply them in this same Coordinator conversation.
+4. Implement one task/branch/PR. Do not invent independent Worker identities.
+5. Run exact relevant tests/checks and review the complete diff.
+6. Merge only after exact-head gates pass; verify the merge commit and post-merge checks.
+7. Update the canonical Issue and #680 checkpoint with evidence and the next action.
 
 ## Escalation
 
-Stop and ask the maintainer before:
-- unresolved product or architecture choices;
-- high-risk security judgments without clear policy;
-- release publication, production deployment or credential/signing changes;
-- branch protection/ruleset changes;
-- destructive branch/repository operations;
-- any change that requires weakening a required CI gate.
-
-For ordinary bounded FF work, perform and document technical self-review; do not block by default waiting for a separate reviewer.
+Stop and ask the maintainer before unresolved product/architecture choices, high-risk security judgments without clear policy, release publication, production deployment, credential/signing changes, branch protection changes, destructive repository actions or any change that requires weakening a required CI gate.

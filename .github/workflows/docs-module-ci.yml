@@ -6,12 +6,21 @@ on:
       - main
     paths:
       - "docs/**"
+      - ".agent/**"
+      - ".agents/skills/**"
+      - "tools/agent/**"
+      - "AGENTS.md"
+      - "docs/CHATGPT_WEB_COORDINATOR.md"
   push:
     branches:
       - main
       - "maintenance/**"
     paths:
       - "docs/**"
+      - ".agent/**"
+      - ".agents/skills/**"
+      - "tools/agent/**"
+      - "AGENTS.md"
       - ".github/workflows/docs-module-ci.yml"
   workflow_dispatch:
 
@@ -23,6 +32,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  agent-process-verify:
+    name: ChatGPT browser Coordinator configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate single-Coordinator execution contract
+        run: python3 tools/agent/validate-config.py
+
   docs-verify:
     name: Docs module verify (Java 17)
     runs-on: ubuntu-latest

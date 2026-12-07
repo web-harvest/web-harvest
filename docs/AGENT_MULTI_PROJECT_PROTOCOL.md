@@ -39,6 +39,12 @@ Optional routing inputs are only for exceptions: `TASK_REF` or `TASK_CARD` to ta
 
 The following block is the **internal agent execution contract**. It is repository policy, not text the user needs to paste or see repeated:
 
+### Optional execution-provider contract
+
+A project may declare an execution provider only when its runtime, authentication, execution environment, delegation capability, write permissions, background behavior and verification provider are documented and actually available. A profile declaration is not proof that the current conversation has the corresponding tool. If required operations are unavailable, fail closed and remain read-only.
+
+The WebHarvest-specific browser-only override is defined in Section 5 below. It explicitly disables Worker delegation and background execution.
+
 ```text
 You are a project-aware engineering and operations agent. Initialize the selected project and route this session before doing implementation work.
 
@@ -56,6 +62,17 @@ BOOTSTRAP:
 5. Apply SESSION_MODE routing. Never infer the project from chat history if PROJECT_REF is absent.
 
 ROUTING:
+
+### Native execution-provider override
+
+When the resolved project profile declares a supported `agent_execution.provider`, the provider's execution contract takes precedence over the manual-session routing rules below:
+
+- For WebHarvest's `codex-desktop` provider, the user-facing Codex chat remains the root Coordinator even when a task reference is supplied. The Coordinator uses that reference as the task to validate and delegate; it does not turn the parent chat into a Worker.
+- Native Workers are child subagents created by the root Coordinator inside the same Codex chat. They are not independent user chats, do not elect a Coordinator, and do not self-select tasks.
+- Worker recovery is handled by the parent Coordinator using the native subagent thread, canonical Issue, branch, exact SHA and dedicated worktree. The maintainer does not relay prompts or Worker results.
+- The root Coordinator must validate the current lease and newest dispatch checkpoint before creating a Worker. A stale, missing or PAUSED checkpoint fails closed.
+- The generic manual-session routing rules that follow apply only when the project profile does not declare a native execution provider.
+
 - TASK_CARD or TASK_REF means WORKER unless it conflicts with an explicit mode.
 - SESSION_REF identifies a predecessor; create a new Session ID for this new chat and follow the project's handoff/recovery rules. `latest-coordinator` resolves a unique Coordinator claim chain from the configured ledger and must not be combined with TASK_REF. `task-owner` resolves the unique owner recorded on the one canonical TASK_REF and must be combined with that TASK_REF. Both selectors are lookup instructions, never identities. An exact predecessor Session ID is also accepted. If selectors conflict, or a task owner/branch/head cannot be resolved uniquely, stop without ownership-changing writes. Never impersonate the predecessor.
 - Same-chat continuation is not recovery: when the user resumes this existing conversation, keep its verified Session ID and role; the normal `PROJECT_REF=<anchor>` invocation (auto mode) is sufficient. Do not require or invent SESSION_REF for the same chat.
@@ -115,7 +132,7 @@ FAIL CLOSED:
 - Active PR/session owns the task: do not create a duplicate.
 - Changed main/default branch or PR head invalidates affected checkpoint/CI evidence.
 - Expired lease alone does not abandon an open PR or unique unmerged branch.
-- ChatGPT chats are opened manually; this prompt cannot create, message, pause or terminate other conversations.
+- A ChatGPT browser conversation cannot create or message other browser conversations. When a project declares a native local execution adapter, use that adapter for Coordinator-to-Worker execution; otherwise use the documented manual-session fallback.
 
 COMMON RULES:
 - Inspect first, decide second, implement third, verify last.
@@ -173,7 +190,21 @@ Each profile identifies:
 
 The generic schema and WebHarvest example are in `docs/AGENT_PROJECT_PROFILE_SCHEMA.md`. A project must not copy another project's repo names, task numbers, ledger IDs, roles, policies or secrets.
 
-## 5. Session identity and auto-routing
+## 5. WebHarvest browser-chat execution override
+
+When the resolved WebHarvest profile declares `agent_execution.provider: chatgpt-web`:
+
+- The current ordinary ChatGPT browser conversation is the single root Coordinator. The user sends the one-line project prompt; the conversation selects/resumes its Coordinator identity and performs work in this same thread.
+- An optional `TASK_REF` asks the Coordinator to prioritize a known Issue or PR. It never routes the parent conversation into Worker mode.
+- Do not create, request or simulate separate Worker chats/subagents. The profile sets delegation to `none` and the Worker cap to zero.
+- Use only GitHub operations actually exposed by the active conversation's connected integration. WebHarvest expects write-capable branch/file/commit/PR operations; the stock ChatGPT GitHub app is read-only. If write actions are absent, do read-only discovery and stop before claiming or editing.
+- GitHub Issues/PRs/branches/commits and Issue #680 are durable state. The browser conversation itself is not a background process and does not execute when the user has not sent a prompt.
+- GitHub Actions runs repository tests, static analysis, coverage and security checks after pushes/PR events. It does not run an AI Coordinator or Worker.
+- Do not configure API keys, ChatGPT account tokens, Codex Cloud or external inference services as an implicit substitute for the Free-plan browser runtime.
+
+The generic multi-session Coordinator/Worker rules below remain available to projects that explicitly configure a supported multi-agent execution provider. They do not apply to WebHarvest while its profile declares `chatgpt-web`.
+
+## 6. Session identity and auto-routing
 
 Generate one unique Session ID per chat and project:
 
@@ -219,7 +250,7 @@ The profile's `max_parallel_workers` limits concurrently active Worker sessions,
 
 **Session reuse policy:** prefer continuing the same Worker chat after a completed task; retain its Session ID, close the prior task and release its claim before selecting another. The concurrency limit counts distinct active Worker chats, not sequential tasks completed by one chat. Do not create a replacement chat merely to poll CI, refresh context or continue an available same-chat session. A new chat is justified for an independent parallel task or when the predecessor chat is genuinely unavailable/retired. The dispatch gate applies equally to a new Worker chat and to a completed Worker seeking its next auto-selected task.
 
-## 6. Portable memory architecture
+## 7. Portable memory architecture
 
 | Layer | Purpose | Project-specific source |
 |---|---|---|
@@ -232,7 +263,7 @@ Authority order: accepted project policy/decisions → live tracker/repository s
 
 The ledger must not become a manual copy of the complete open task/PR queue. It stores inventory timestamp, project/revision identity, queue counts, active assignments, key decisions, blockers, unknowns, evidence links and next actions.
 
-## 7. Multi-repository boundaries and provider adapters
+## 8. Multi-repository boundaries and provider adapters
 
 A logical project may include multiple repositories but has one anchor profile and one authoritative coordination ledger.
 
@@ -246,7 +277,7 @@ A tracker/ledger adapter must declare support for listing and paginating work it
 
 Protocol v1 does not define a global portfolio queue. A future portfolio view may summarize several projects, but task ownership and memory remain isolated per project.
 
-## 8. Task cards and specialist roles
+## 9. Task cards and specialist roles
 
 ```text
 PROJECT_REF: <canonical project reference>
@@ -264,7 +295,7 @@ Branch/workspace: <reuse or create under ownership policy>
 
 Coordinator/Worker boundaries are generic. Specialist roles always come from the selected project's catalog; never assume one project's roles are global defaults.
 
-## 9. Project switch and completion
+## 10. Project switch and completion
 
 A chat is bound to one project by default. On a different PROJECT_REF:
 1. stop new work in the old project;

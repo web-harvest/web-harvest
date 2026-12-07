@@ -3,7 +3,7 @@
 **Schema version:** 1  
 **Canonical path:** `.agent/project.yml` at the project's anchor repository root.
 
-The profile is the adapter between the project-neutral coordination protocol and one project's repositories, policies, trackers, ledger and verification gates. It is configuration, not executable code. Missing or contradictory mandatory fields cause read-only discovery; agents must not guess replacements.
+The profile connects the project-neutral coordination protocol to one project's repositories, policies, trackers, ledger, execution runtime and verification gates. Missing or contradictory mandatory fields cause read-only discovery; agents must not guess replacements.
 
 ## 1. Structure
 
@@ -13,7 +13,7 @@ agent_protocol_version: 1
 
 project:
   id: stable-kebab-case-id
-  name: Human readable project name
+  name: Human readable name
   description: Short scope statement
   anchor_repository: https://github.com/example/project-anchor
 
@@ -47,8 +47,6 @@ coordination:
     issue: 1
   lease_hours: 4
   heartbeat_minutes: 60
-  worker_lease_hours: 4
-  worker_heartbeat_minutes: 60
   event_prefixes:
     - COORDINATOR CLAIM
     - COORDINATOR HEARTBEAT
@@ -56,11 +54,22 @@ coordination:
     - COORDINATOR HANDOFF
     - COORDINATOR CLAIM WITHDRAWN
 
+agent_execution:
+  provider: chatgpt-web
+  authentication: chatgpt-account
+  execution_environment: browser-conversation
+  delegation: none
+  max_parallel_workers: 0
+  worker_self_selection: false
+  background_execution: false
+  repository_write_provider: github-mcp-write
+  verification_provider: github-actions
+
 work_selection:
   priority_policy: docs/AGENT_WORKFLOW.md
   readiness_policy: docs/AGENT_WORKFLOW.md
   auto_select_worker_task: false
-  max_parallel_workers: 2
+  max_parallel_workers: 0
 
 verification:
   policy: docs/AGENT_WORKFLOW.md
@@ -88,14 +97,20 @@ safety:
 - `instructions.roles`: existing role catalog or explicitly null.
 - `work_tracking.provider`: supported adapter; `work_tracking.repositories` references only declared repository IDs.
 - `coordination.provider` and `coordination.ledger`: supported and readable before any ownership claim.
-- `work_selection.auto_select_worker_task`: explicit boolean; default false.
-- `work_selection.max_parallel_workers`: positive integer; counts active Worker sessions with unexpired claims/heartbeats, not all open PRs. An open PR remains occupied after its Worker lease expires.
+- `agent_execution.provider`: actual runtime adapter, not an aspiration.
+- `agent_execution.repository_write_provider`: a connector exposing real branch/file/commit/PR write operations. Read-only search is insufficient.
+- `agent_execution.background_execution`: explicit boolean. Do not imply background work when false.
+- `agent_execution.delegation`: `none` disables independent Worker sessions.
+- `agent_execution.max_parallel_workers` and `work_selection.max_parallel_workers`: both zero when delegation is `none`; otherwise a positive cap no greater than the execution provider supports.
+- `work_selection.auto_select_worker_task`: explicit boolean; must be false when delegation is `none`.
 - `verification.policy`: existing source of project verification rules.
 - `safety.*`: explicit authority boundaries; no implicit permission to publish, deploy or destroy.
 
+For the WebHarvest `chatgpt-web` adapter, the current ordinary ChatGPT browser conversation is the only Coordinator. It does not create, message or simulate Worker chats. The standard ChatGPT GitHub app is read-only; the named write provider must be present in the active conversation or repository mutations fail closed. GitHub Actions verifies code and security; it does not run an LLM.
+
 ## 3. Extension rules
 
-Profiles may add repository roles, decision sources, Coordinator and Worker lease/heartbeat settings, readiness/priority policy, non-substitutable verification gates, project safety rules and non-secret adapter configuration. Extensions may not redefine schema v1 fields.
+Profiles may add repository roles, decision sources, Coordinator lease/heartbeat settings, readiness/priority policy, non-substitutable verification gates, project safety rules and non-secret adapter configuration. Extensions may not redefine schema v1 fields.
 
 Never store credentials, access tokens, passwords, private keys or secret values in the profile.
 
@@ -110,11 +125,10 @@ A logical project may include many repositories but has one anchor profile:
 
 ## 5. Adapter contract
 
-Provider strings identify actual integrations, not aspirations. The pilot adapters are:
+Provider strings identify actual integrations, not aspirations. The baseline work-tracking and coordination adapters are:
 - `github-issues-pulls`
 - `github-issue-comment-ledger`
 
 Other providers may be declared only when their operations and read/write guarantees are documented and available. Otherwise, sessions remain read-only.
 
-The checked-in `.agent/project.yml` is the WebHarvest reference profile. Its repository, roadmap, ledger Issue, roles, priority rules and CI gates are deliberately outside this generic schema.
-
+The checked-in `.agent/project.yml` is the WebHarvest reference profile. It uses one prompt-driven browser Coordinator, no AI Worker delegation and GitHub Actions for deterministic verification.
