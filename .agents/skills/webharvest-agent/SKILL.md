@@ -33,14 +33,12 @@ Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative
 
 ## Delivery effectiveness — mandatory for every Worker and Coordinator
 
-- A task is one bounded outcome with explicit acceptance criteria, allowed paths, verification gates and a timebox. Default execution window is one four-hour Worker lease; split oversized work into independently verifiable milestones before claiming.
-- Publish first evidence-bearing progress within 60 minutes. Every heartbeat must state completed acceptance items, changed paths, exact head SHA, actual checks/results, remaining work, blocker and next action. Empty heartbeats and commits/comments without acceptance progress do not count.
-- End the task in exactly one state: `DONE`, `BLOCKED` with evidence/unblock owner/next action, or `HANDOFF` with explicit previous/next Session IDs and full branch/PR/SHA transfer data.
-- `DONE` requires acceptance evidence, exact-head checks, documented self-review, merge and post-merge verification when a PR exists, canonical Issue update/closure when fully complete, and claim release. “Code complete”, “Draft PR”, “CI green” or “ready” are not completion.
-- A missed 60-minute progress interval triggers Coordinator follow-up; two consecutive missed intervals mark the task `STALLED`. An open PR/unique branch remains occupied and cannot be silently reassigned.
-- Coordinator closes/merges existing eligible work and resolves overdue closeouts before dispatch. Do not dispatch while a Worker awaits Coordinator action. If PR intake exceeds merged/closed PRs for two consecutive checkpoints, pause new dispatch and focus on closeout.
-- Do not open placeholder Draft PRs, duplicate branches, or cosmetic PRs. Keep PR description and evidence synchronized to exact current head/base SHAs.
-- Never weaken verification gates or close incomplete Issues to improve throughput metrics.
+- A task is one bounded outcome with explicit acceptance criteria, allowed paths, verification gates and a timebox. WebHarvest's default Worker execution window is four hours; split oversized work into independently verifiable milestones before claiming.
+- Publish first evidence-bearing task progress within 60 minutes. Each task update records completed acceptance items, changed paths, exact HEAD, checks/results, remaining work, blocker and next action.
+- WebHarvest's progress follow-up cadence is one missed 60-minute interval for a status request and two consecutive missed intervals for a STALLED classification.
+- Coordinator scheduling is closeout-first: resolve merge-ready/close-ready work and Coordinator-owned blockers before new dispatch. Keep Dispatch PAUSED until the workflow's closeout-first conditions and the normative dispatch gate both pass.
+- Do not open placeholder Draft PRs, duplicate branches or cosmetic PRs. Keep PR descriptions and evidence synchronized to exact current HEAD/base SHAs.
+- Task terminal states, ownership release/transfer, occupied PR/branch behavior and merge authority are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 5.
 
 ## Phase A — reconstruct state (every start and resume)
 
@@ -56,12 +54,13 @@ Compare expected paths against all open PR changed-file lists. Shared CI workflo
 
 ## Phase C — choose the right task
 
-1. Before claiming an auto-selected task, verify that the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. Then select one bounded, incomplete, unblocked issue with observable acceptance criteria.
-2. Apply Core-first dependency order from `docs/AGENT_WORKFLOW.md`; release readiness is a separate evidence gate.
-3. Keep critical correctness/security issues visible, but do not let optional adapters displace Core architecture without evidence.
-4. Exclude completed, duplicate, superseded, needs-analysis, blocked and deferred work from implementation.
-5. If a design or prerequisite is unclear, perform a bounded audit and update the canonical issue before coding.
-6. Prefer completing an existing issue/PR over creating additional issues/PRs. Close only with acceptance and verification evidence.
+1. Apply the Core-first dependency order in `docs/AGENT_WORKFLOW.md`; release readiness is a separate evidence gate.
+2. Keep critical correctness/security issues visible, but do not let optional adapters displace Core architecture without evidence.
+3. Exclude completed, duplicate, superseded, needs-analysis, blocked and deferred work from implementation.
+4. If a design or prerequisite is unclear, perform a bounded audit and update the canonical Issue before coding.
+5. Prefer completing an existing Issue/PR over creating additional Issues/PRs. Close only with acceptance and verification evidence.
+
+The dispatch gate and ownership eligibility are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3–6.
 
 ## Phase D — implement with low coordination cost
 
@@ -87,14 +86,14 @@ Compare expected paths against all open PR changed-file lists. Shared CI workflo
 
 ## Phase F — PR, merge and closeout
 
-The generic distinction between PR ownership and merge authority is defined in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. Apply the following WebHarvest delivery procedure.
+The generic distinction between PR ownership and merge authority is defined exclusively in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. Apply the following WebHarvest delivery procedure.
 
 PR body must state:
-- canonical issue and correct relationship (`Closes` only if all acceptance criteria are complete; otherwise `Part of`);
+- canonical Issue and correct relationship (`Closes` only if all acceptance criteria are complete; otherwise `Part of`);
 - evidence, scope, non-goals and changed files;
 - compatibility/security implications;
 - tests/commands actually run and not run;
-- exact head SHA and CI status;
+- exact HEAD SHA and CI status;
 - substantive self-review findings and resolution;
 - remaining Issue acceptance criteria and next action.
 
@@ -104,9 +103,8 @@ Before merge:
 3. Resolve substantive findings; never weaken gates to obtain green.
 4. A separate independent review is not required by default; do not claim one when only self-review occurred.
 5. Do not publish/deploy or change branch protection without explicit Maintainer authorization.
-6. The PR owner may merge after all exact-HEAD checks, documented self-review, substantive-finding resolution and actually enforced approval/queue requirements pass. Use an expected-head-SHA guard and verify the resulting merge commit on main.
-7. A Coordinator may merge a Worker-owned PR only after the Worker records a formal merge-ready HANDOFF to that Coordinator at the exact HEAD. Coordinator role alone never transfers branch ownership.
-8. If GitHub rejects merge, record its exact response and the specific unmet rule/permission. Never invent a Maintainer approval requirement or bypass branch protection.
-9. Update the canonical Issue after merge and close it only when every acceptance criterion is evidenced as complete.
+6. Apply the normative merge-authority and HANDOFF rule in §5.3. Use an expected-HEAD guard and verify the resulting merge commit on main.
+7. If GitHub rejects merge, record its exact response and the specific unmet rule/permission. Never invent a Maintainer approval requirement or bypass branch protection.
+8. Update the canonical Issue after merge and close it only when every acceptance criterion is evidenced as complete.
 
 Before ending, inspect local status/worktrees/branch refs when available; update the canonical Issue/PR with evidence and next action; delete only the agent's own merged branch when safe; preserve all other sessions' branches and unverified unique work.

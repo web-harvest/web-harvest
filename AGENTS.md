@@ -48,21 +48,14 @@ Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLO
 
 ## Pull requests, self-review and verification
 
-- Link every implementation PR to its issue. Use `Closes #N` only when all acceptance criteria are satisfied.
+- Link every implementation PR to its canonical Issue. Use `Closes #N` only when all acceptance criteria are satisfied.
 - PR descriptions state scope, decisions, risks, tests/commands actually run, checks not run/pending, and exact head SHA.
-- Perform and document a substantive technical self-review before requesting merge: inspect the complete diff, call sites, compatibility implications, tests, error paths and security implications relevant to the change.
-- A separate independent reviewer is **not required by default** for ordinary bounded FF work. Do not block solely because another reviewer is unavailable. Never describe self-review as independent review or fabricate approvals.
-- Resolve substantive findings before merge. Escalate genuinely ambiguous, high-risk architectural/security/release decisions to the maintainer rather than inventing approval.
-- Verify all applicable required checks against the exact current PR head SHA. A new commit invalidates prior exact-head verification.
-- Never claim pending, cancelled, skipped, missing or failed checks passed. Do not weaken tests, coverage, security scanning or static-analysis gates to obtain green CI.
-- Do not merge with failing/missing required checks or unresolved substantive findings.
-- Follow the Fire-and-Forget cadence in `docs/AGENT_WORKFLOW.md`; do not waste time polling unrelated Actions runs.
+- Perform and document substantive technical self-review of the complete diff, affected call sites/contracts, compatibility, tests, error paths and relevant security implications.
+- A separate independent reviewer is **not required by default** for ordinary bounded FF work. Never describe self-review as independent review or fabricate approvals.
+- Resolve substantive findings before merge. Escalate genuinely ambiguous, high-risk architectural/security/release decisions to the maintainer.
+- Verify every applicable required check against the exact current PR head SHA. A new commit invalidates prior exact-head verification. Never report pending, cancelled, skipped, missing or failed checks as PASS; do not weaken gates.
+- PR ownership, merge authority, Coordinator merge-ready HANDOFF, expected-HEAD guard and post-merge verification are governed exclusively by [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3.
 - Branch protection is deferred; do not enable or change it without explicit authorization.
-
-- **Routine merge is part of FF completion, not a maintainer recommendation.** The PR-owning session must merge its own PR once the exact-head checks, documented self-review, substantive-finding resolution and any actually enforced approval/queue requirements are satisfied. Use an expected-head-SHA guard, then verify the merged PR and merge commit on main.
-- A Coordinator may merge a Worker-owned PR only after the Worker records completion and explicitly hands off merge-ready ownership in the canonical Issue/PR. Coordinator role alone does not transfer branch ownership.
-- If GitHub rejects merge, record the exact response and the specific unmet rule/permission; do not stop at "recommend merge", invent a human approval requirement, or bypass protections. Continue independent authorized work.
-- Post-merge closeout updates the canonical Issue with exact SHA/check evidence and closes it only when all acceptance criteria are complete. A report/recommendation is not a substitute for execution.
 
 ## Release and production safety
 

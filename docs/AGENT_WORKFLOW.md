@@ -78,8 +78,7 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 **Draft PR and closeout discipline**
 - Do not open a Draft PR as a placeholder before there is a coherent, reviewable implementation or evidence artifact. Prefer local verification before the first push; open one PR for the bounded task, not a series of cosmetic PRs.
 - Once a PR exists, keep its body synchronized with the actual head SHA, base SHA, changed paths, acceptance matrix, self-review and exact-head checks. Refresh stale evidence whenever the head or base changes.
-- A Worker owning a merge-ready PR must complete self-review, satisfy exact-head gates, merge with an expected-head-SHA guard, verify the merge commit and update/close the canonical Issue. Do not wait for the Coordinator to perform the Worker’s own closeout.
-- If the Worker cannot merge, record GitHub’s exact rejection and the smallest unblock action. The Coordinator may act only after explicit merge-ready handoff under the ownership rules.
+- PR ownership and merge authority are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This adapter adds no separate merge-eligibility or transfer rule.
 
 **Stall detection and recovery**
 - A claim is expected to receive evidence-bearing progress at least once per 60-minute heartbeat interval. One missed interval triggers a Coordinator status request on the canonical Issue/PR; two consecutive missed intervals mark the task `STALLED` in the ledger/checkpoint.
@@ -332,7 +331,7 @@ All claim eligibility, raw timestamp ordering, predecessor authorization, heartb
 **Concurrency limits**
 - Default operating mode: one Coordinator plus at most two actively claimed Workers. Do not exceed the profile limit; any increase requires an explicit maintainer-approved profile change after evidence that changed-file, contract and CI boundaries are independent.
 - Keep one active implementation task per Worker. Do not create a new PR just because another chat is available.
-- Existing PR owners continue to own their PRs; the Coordinator may audit readiness but must not push to their branches. Merge authority follows the existing exact-head checks and maintainer authorization rules.
+- Existing PR/branch ownership and merge authority follow [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5; this workflow defines only the WebHarvest delivery gates and task priority.
 
 ## 15. Project-aware ChatGPT session adapter
 

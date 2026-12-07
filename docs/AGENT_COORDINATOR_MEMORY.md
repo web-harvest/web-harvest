@@ -100,7 +100,7 @@ Append a checkpoint when it materially helps another session resume. Required po
 - after a blocker appears or is removed;
 - before a long context transition, model/context compaction, or any planned pause.
 
-Append a HANDOFF before ending the Coordinator session, including when there are no active Workers. Do not wait until the chat is almost out of context.
+Before ending the Coordinator session, publish the terminal HANDOFF or CLOSED event required by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §2. Use the WebHarvest-specific event and checkpoint templates below.
 
 Avoid noisy comments: do not post a heartbeat/checkpoint for every read-only tool call or repeated poll. Group observations into one evidence-backed checkpoint.
 
@@ -189,21 +189,7 @@ Recovery instructions:
 4. Publish a recovery checkpoint before dispatch.
 ```
 
-The HANDOFF releases only the exact claim it names. Use `Transferred to Session ID: UNASSIGNED — released for election` when no successor is known. A `COORDINATOR CLAIM WITHDRAWN` event must name the exact losing claim comment, Session ID, withdrawal time, winning claim comment and reason. If the session ends unexpectedly, no handoff is implied: the last CLAIM/HEARTBEAT remains visible and the next Coordinator follows the expiry/recovery procedure.
-
-### Claim withdrawal format
-
-```text
-COORDINATOR CLAIM WITHDRAWN
-
-Session ID: <losing session ID>
-Claim comment: #680 comment <exact losing CLAIM comment ID>
-Winning claim comment: #680 comment <winning CLAIM comment ID>
-Withdrawn at: <UTC ISO-8601 matching this comment's server created_at>
-Reason: <claim race or explicit cancellation>
-```
-
-A withdrawal closes only the named losing claim; it cannot release a different claim from the same or another Session ID.
+The ownership effect and validity of HANDOFF/CLAIM WITHDRAWN are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §3. This template is the WebHarvest ledger adapter.
 
 ## 9. Worker task-record adapter and Coordinator boundary
 
