@@ -401,3 +401,7 @@ A Coordinator is ready to dispatch only when all are true:
 - [ ] Every proposed task card is ready, bounded and non-overlapping.
 
 A session is safely resumable only to its last durable GitHub state: every material change must be committed and pushed to the canonical branch, and the task Issue/PR (Worker) or #680 (Coordinator) must record the current Session ID, exact branch/head SHA, completed acceptance items, pending checks, blockers and next action. A Coordinator needs a current CHECKPOINT or HANDOFF in #680. Uncommitted local files, unpushed commits and private chat reasoning are not available to a replacement chat and must never be assumed recoverable. Before a planned context transition, push or otherwise persist the work and append the required checkpoint/handoff; after an unexpected loss, resume only from the last verified remote SHA.
+
+## Session registry is mandatory
+
+On every recovery/checkpoint, inspect the SESSION STARTED, SESSION ROUTED, SESSION STATUS, SESSION HEARTBEAT, SESSION HANDOFF and SESSION CLOSED events in the configured ledger. Build the latest state per Session ID, flag unverified or stale sessions, and reconcile ACTIVE sessions against their canonical task Issue/PR. Explicit IDLE sessions are not missing work and must not be assigned a task unless a fresh valid Dispatch OPEN gate permits it. Session heartbeats are not ownership-lease renewals. Record the inventory and discrepancies in the next Coordinator checkpoint. See docs/AGENT_MULTI_PROJECT_PROTOCOL.md.
