@@ -204,11 +204,11 @@ Progress and handoff events retain the same Project ID and Session ID; a replace
 | Same chat has verified Session ID | Resume | Validate role, owner record and current SHA; reacquire an expired Coordinator lease before group-level writes |
 | TASK_CARD or TASK_REF | Worker | Verify task and claim ownership |
 | Explicit coordinator mode | Coordinator attempt | Acquire lease; stop on an unexpired competing lease |
-| Explicit worker mode | Worker | Use task; self-select only when every condition in the full Explicit dispatch gate below is satisfied |
+| Explicit worker mode | Worker | Use task; self-select only when every condition in the full Explicit dispatch gate above is satisfied |
 | Resume + SESSION_REF | Recovery | Read predecessor, create new Session ID and hand off |
 | Audit mode | Read-only audit | No claims or mutations |
 | Auto, no task and no active Coordinator | Coordinator election | Post claim, re-read ledger and apply tie-break |
-| Auto, active Coordinator exists | Worker | Select one task only when every condition in the full Explicit dispatch gate below is satisfied; otherwise remain unclaimed |
+| Auto, active Coordinator exists | Worker | Select one task only when every condition in the full Explicit dispatch gate above is satisfied; otherwise remain unclaimed |
 | No valid profile or ledger | Read-only onboarding | No ownership mutations |
 
 Mode/task contradictions require clarification, not guesswork.
