@@ -101,7 +101,6 @@ Before merge:
 1. Review the complete diff and affected call sites/contracts.
 2. Verify applicable required checks on the exact current HEAD SHA.
 3. Resolve substantive findings; never weaken gates to obtain green.
-4. A separate independent review is not required by default; do not claim one when only self-review occurred.
 5. Do not publish/deploy or change branch protection without explicit Maintainer authorization.
 6. Apply the normative merge-authority and HANDOFF rule in §5.3. Use an expected-HEAD guard and verify the resulting merge commit on main.
 7. If GitHub rejects merge, record its exact response and the specific unmet rule/permission. Never invent a Maintainer approval requirement or bypass branch protection.

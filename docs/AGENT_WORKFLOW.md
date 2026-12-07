@@ -69,32 +69,33 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 - Every progress update states: completed acceptance items; changed paths and exact head SHA; checks actually run and their result; remaining acceptance items; blocker (if any); one next action and expected completion/checkpoint time.
 - A commit, PR creation, comment, or CI run alone is not meaningful progress unless it advances a named acceptance criterion.
 
-**Completion states are exclusive**
-- `DONE`: every acceptance criterion is evidenced; the PR is merged (or no PR was needed); merge commit is verified on `main`; applicable post-merge checks are classified; the canonical Issue is closed only if its full scope is complete.
-- `BLOCKED`: progress cannot continue because of a specific external prerequisite, reproducible failure, unavailable permission/tool, or unresolved maintainer decision. State the exact evidence, owner of the unblock action, and smallest next action. Continue independent work; do not relabel ordinary unfinished work as blocked.
-- `HANDOFF`: ownership is explicitly transferred. Name previous and next Session IDs, issue/PR, branch, exact head SHA, changed paths, completed criteria, remaining work, checks and risks. A checkpoint or expired lease is not a handoff.
+**Task completion states**
+
+- `DONE`: every task acceptance criterion is evidenced; the PR is merged (or no PR was needed); the merge commit is verified on `main`; applicable post-merge checks are classified; the canonical Issue is closed only when its full scope is complete.
+- `BLOCKED`: progress cannot continue because of a specific external prerequisite, reproducible failure, unavailable permission/tool, or unresolved Maintainer decision. State the evidence, unblock owner and smallest next action. Continue independent work; do not relabel ordinary unfinished work as blocked.
+- `HANDOFF`: a task-level terminal outcome. Record it on the canonical task Issue/PR using the ownership transfer and event requirements in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7 and 5.2.
 - “Code complete”, “PR opened”, “CI green”, “ready for review” and “awaiting merge” are intermediate states, never `DONE`.
 
 **Draft PR and closeout discipline**
 - Do not open a Draft PR as a placeholder before there is a coherent, reviewable implementation or evidence artifact. Prefer local verification before the first push; open one PR for the bounded task, not a series of cosmetic PRs.
-- Once a PR exists, keep its body synchronized with the actual head SHA, base SHA, changed paths, acceptance matrix, self-review and exact-head checks. Refresh stale evidence whenever the head or base changes.
+- Once a PR exists, keep its body synchronized with the actual HEAD SHA, base SHA, changed paths, acceptance matrix, self-review and exact-head checks. Refresh stale evidence whenever the HEAD or base changes.
 - PR ownership and merge authority are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This adapter adds no separate merge-eligibility or transfer rule.
 
 **Stall detection and recovery**
-- A claim is expected to receive evidence-bearing progress at least once per 60-minute heartbeat interval. One missed interval triggers a Coordinator status request on the canonical Issue/PR; two consecutive missed intervals mark the task `STALLED` in the ledger/checkpoint.
-- A stalled task is not automatically abandoned. An open PR or unique unmerged branch remains occupied. Do not create a duplicate task/branch or silently take it over.
-- The Coordinator records the last verified SHA, last meaningful progress timestamp, missing acceptance items, status request and next review time. If the owner does not respond, continue other independent work and request maintainer-directed transfer only when reassignment is genuinely necessary.
-- A Worker that discovers it cannot finish within its timebox must narrow to a safe, independently verifiable outcome or post `BLOCKED` with evidence and a concrete recovery plan. Do not keep extending a lease with no measurable progress.
+- One missed 60-minute progress interval triggers a Coordinator status request on the canonical Issue/PR; two consecutive missed intervals mark the task `STALLED` in the ledger/checkpoint.
+- A stalled task is not automatically abandoned. Open PR/branch occupancy and takeover remain governed by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2.
+- The Coordinator records the last verified SHA, last meaningful progress timestamp, missing acceptance items, status request and next review time. If the owner does not respond, continue other independent work and request Maintainer-directed transfer only when reassignment is genuinely necessary.
+- A Worker that cannot finish within its timebox must narrow to a safe, independently verifiable outcome or post `BLOCKED` with evidence and a concrete recovery plan. Do not extend a lease with no measurable progress.
 
-**Coordinator throughput rules**
-- Before dispatching any new task, act on existing merge-ready/close-ready PRs, overdue Worker closeouts, stale PR metadata and blockers that the Coordinator can resolve.
-- Do not dispatch a new Worker while an existing Worker is waiting for a Coordinator action, or while a merge-ready PR can be safely integrated. Never exceed the profile’s Worker limit.
-- Every Coordinator checkpoint must state `Dispatch state: OPEN` or `PAUSED`, identify the Coordinator `Session ID` and exact Coordinator claim comment ID, and include a `Checked at` matching its own GitHub `created_at`. Default to `PAUSED`; set `OPEN` only after a fresh queue/ownership/CI review confirms that no merge-ready, close-ready or Coordinator-owned unblock action is waiting and the active Worker limit has capacity.
-- A Worker without an explicit task card/reference may self-select only from the newest `COORDINATOR CHECKPOINT` in #680 when it explicitly says `Dispatch state: OPEN`, names the currently valid Coordinator Session ID and exact claim comment, and that Coordinator lease is still valid. `Checked at` must match the checkpoint comment's GitHub `created_at` within five minutes and be no older than the configured Coordinator heartbeat interval; `Main SHA` must equal live main. No later claim, handoff or withdrawal may supersede that Coordinator claim. If the newest checkpoint is missing, malformed, invalid, stale, unlinked to the current claim or `PAUSED`, fail closed; never fall back to an older `OPEN` checkpoint. Explicit maintainer TASK_CARD/TASK_REF is a direct assignment, but does not bypass active ownership, readiness or changed-path checks.
+**Coordinator throughput and dispatch adapter**
+- Before dispatching any new task, act on existing merge-ready/close-ready PRs, overdue Worker closeouts, stale PR metadata and blockers the Coordinator can resolve.
+- Do not dispatch a new Worker while an existing Worker awaits a Coordinator action or while a merge-ready PR can be safely integrated. Never exceed the profile's Worker limit.
+- Use the checkpoint format and timestamp rules in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.5 and 6. WebHarvest defaults to `Dispatch state: PAUSED`; set `OPEN` only when the normative dispatch gate and this workflow's closeout-first conditions both pass.
+- A direct Maintainer task card/reference bypasses only auto-selection, not existing ownership, readiness or changed-path checks.
 - Each coordination cycle must end with at least one of: a verified merge/Issue close; a blocker removed; a stalled task explicitly classified and followed up; or a checkpoint showing why no safe closeout action is currently possible. “Reviewed the queue” is not an outcome.
 - Prefer reusing a Worker chat for its next task only after the previous task reaches a terminal state and its claim is released. Never give one Worker multiple active tasks.
-- Track opened versus merged/closed PRs, open Draft count and age, issues closed, stalled assignments, and exact-head CI failures at each material checkpoint. If opened work exceeds completed work across two consecutive checkpoints, stop new dispatch and focus exclusively on closeout until the trend reverses.
-- Do not optimize the metrics by weakening gates, closing incomplete Issues, deleting unique branches, or splitting work into cosmetic PRs.
+- Track opened versus merged/closed PRs, open Draft count and age, Issues closed, stalled assignments and exact-head CI failures at each material checkpoint. If opened work exceeds completion for two consecutive checkpoints, stop new dispatch and focus exclusively on closeout until the trend reverses.
+- Do not optimize metrics by weakening gates, closing incomplete Issues, deleting unique branches or splitting work into cosmetic PRs.
 
 ## 2.3 Session registry adapter
 

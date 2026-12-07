@@ -240,7 +240,7 @@ No part of correctness depends on paid ChatGPT plans, ChatGPT Projects, Codex, W
 A Coordinator is ready to dispatch only when all are true:
 
 - [ ] It has read the current operating policy and this protocol.
-- [ ] It has a valid Coordinator claim/lease in #680 and re-read comments after posting.
+- [ ] It has validated the Coordinator claim/lease and complete read-back under [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3–4.
 - [ ] It has validated the previous checkpoint against live main, PR heads, branches and exact-head checks.
 - [ ] It has enumerated all open PRs and Issues (including pagination).
 - [ ] It has an ownership map for all active PRs/Workers and relevant issues.

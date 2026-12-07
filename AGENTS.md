@@ -51,7 +51,6 @@ Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLO
 - Link every implementation PR to its canonical Issue. Use `Closes #N` only when all acceptance criteria are satisfied.
 - PR descriptions state scope, decisions, risks, tests/commands actually run, checks not run/pending, and exact head SHA.
 - Perform and document substantive technical self-review of the complete diff, affected call sites/contracts, compatibility, tests, error paths and relevant security implications.
-- A separate independent reviewer is **not required by default** for ordinary bounded FF work. Never describe self-review as independent review or fabricate approvals.
 - Resolve substantive findings before merge. Escalate genuinely ambiguous, high-risk architectural/security/release decisions to the maintainer.
 - Verify every applicable required check against the exact current PR head SHA. A new commit invalidates prior exact-head verification. Never report pending, cancelled, skipped, missing or failed checks as PASS; do not weaken gates.
 - PR ownership, merge authority, Coordinator merge-ready HANDOFF, expected-HEAD guard and post-merge verification are governed exclusively by [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3.
