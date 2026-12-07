@@ -1,0 +1,246 @@
+name: Guarded Pull Request Rebase
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  group: guarded-pr-rebase-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  rebase:
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/rebase ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Validate the request and current PR state
+        id: request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$AUTHOR_ASSOCIATION" =~ ^(OWNER|MEMBER|COLLABORATOR)$ ]]; then
+            echo "::error::Only repository owners, members or collaborators may request a rebase."
+            exit 1
+          fi
+
+          if [[ ! "$COMMENT_BODY" =~ ^/rebase[[:space:]]([0-9a-f]{40})$ ]]; then
+            echo "::error::Use exactly: /rebase <40-character-current-head-sha>"
+            exit 1
+          fi
+          expected_head="${BASH_REMATCH[1]}"
+
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
+          state="$(jq -r '.state' <<<"$pr")"
+          base_ref="$(jq -r '.base.ref' <<<"$pr")"
+          head_sha="$(jq -r '.head.sha' <<<"$pr")"
+          head_repo="$(jq -r '.head.repo.full_name // ""' <<<"$pr")"
+          branch="$(jq -r '.head.ref' <<<"$pr")"
+
+          [[ "$state" == "open" ]] || { echo "::error::PR is not open."; exit 1; }
+          [[ "$base_ref" == "main" ]] || { echo "::error::Only PRs targeting main may be rebased."; exit 1; }
+          [[ "$branch" != "main" ]] || { echo "::error::The main branch cannot be a PR head."; exit 1; }
+          [[ "$head_repo" == "$GITHUB_REPOSITORY" ]] || { echo "::error::Fork PRs are not eligible."; exit 1; }
+          [[ "$head_sha" == "$expected_head" ]] || {
+            echo "::error::Stale expected HEAD. Current PR HEAD is $head_sha."
+            exit 1
+          }
+          [[ "$branch" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::Invalid branch name."; exit 1; }
+          git check-ref-format "refs/heads/$branch"
+
+          {
+            echo "expected_head=$expected_head"
+            echo "branch=$branch"
+            echo "pr_number=$PR_NUMBER"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Rebase and update only with an exact force-with-lease
+        id: update
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ steps.request.outputs.expected_head }}
+          BRANCH: ${{ steps.request.outputs.branch }}
+        run: |
+          set -euo pipefail
+
+          git fetch --no-tags origin \
+            "+refs/heads/main:refs/remotes/origin/main" \
+            "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+
+          remote_head="$(git rev-parse "refs/remotes/origin/$BRANCH")"
+          [[ "$remote_head" == "$EXPECTED_HEAD" ]] || {
+            echo "::error::Remote branch moved after PR validation; expected $EXPECTED_HEAD, found $remote_head."
+            exit 1
+          }
+
+          base_sha="$(git rev-parse refs/remotes/origin/main)"
+          merge_commits="$(git rev-list --merges "$EXPECTED_HEAD" "^$base_sha")"
+          [[ -z "$merge_commits" ]] || {
+            echo "::error::The PR branch contains merge commits; this guarded rebase supports linear PR histories only."
+            exit 1
+          }
+          git checkout --detach "$EXPECTED_HEAD"
+          git switch -c "$BRANCH"
+          git -c rebase.autoStash=false rebase "$base_sha"
+
+          # Fail closed if main moved while the rebase was running.
+          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+          latest_main="$(git rev-parse refs/remotes/origin/main)"
+          [[ "$latest_main" == "$base_sha" ]] || {
+            echo "::error::main advanced during rebase; remote PR branch was not changed. Retry against the new main."
+            exit 1
+          }
+
+          new_head="$(git rev-parse HEAD)"
+          git push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_HEAD" \
+            origin "HEAD:refs/heads/$BRANCH"
+
+          {
+            echo "base_sha=$base_sha"
+            echo "new_head=$new_head"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch all required checks against the rebased HEAD
+        id: dispatch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.request.outputs.branch }}
+          BASE_SHA: ${{ steps.update.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.update.outputs.new_head }}
+        run: |
+          set -euo pipefail
+          dispatch_started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          # Keep this list aligned with the project's non-substitutable verification gates.
+          workflows=(
+            semantic-core-ci.yml
+            java17-reactor-compatibility.yml
+            ftp-coverage.yml
+            verify-lockfile.yml
+            osv-scanner-pr.yml
+          )
+
+          for workflow in "${workflows[@]}"; do
+            if [[ "$workflow" == "osv-scanner-pr.yml" ]]; then
+              payload="$(jq -n --arg ref "$BRANCH" --arg base_sha "$BASE_SHA" --arg head_sha "$HEAD_SHA" \
+                '{ref: $ref, inputs: {base_sha: $base_sha, head_sha: $head_sha}}')"
+              printf '%s\n' "$payload" | gh api --method POST \
+                "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/dispatches" \
+                --input -
+            else
+              gh api --method POST \
+                "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/dispatches" \
+                -f "ref=$BRANCH"
+            fi
+          done
+
+          echo "dispatch_started=$dispatch_started" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "${workflows[@]}" > "$RUNNER_TEMP/rebase-workflows.txt"
+
+      - name: Wait for and verify exact-HEAD workflow results
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.request.outputs.branch }}
+          HEAD_SHA: ${{ steps.update.outputs.new_head }}
+          DISPATCH_STARTED: ${{ steps.dispatch.outputs.dispatch_started }}
+        run: |
+          set -uo pipefail
+          overall=0
+          report="$RUNNER_TEMP/rebase-ci-report.txt"
+          : > "$report"
+
+          while IFS= read -r workflow; do
+            [[ -n "$workflow" ]] || continue
+            run_id=""
+            for _ in {1..60}; do
+              runs="$(gh run list --workflow "$workflow" --branch "$BRANCH" \
+                --event workflow_dispatch \
+                --json databaseId,headSha,status,conclusion,createdAt,url --limit 30 2>/dev/null || echo '[]')"
+              run_id="$(jq -r --arg sha "$HEAD_SHA" --arg since "$DISPATCH_STARTED" \
+                '[.[] | select(.headSha == $sha and .createdAt >= $since)] | sort_by(.createdAt) | last | .databaseId // empty' \
+                <<<"$runs")"
+              [[ -n "$run_id" ]] && break
+              sleep 10
+            done
+
+            if [[ -z "$run_id" ]]; then
+              echo "$workflow: MISSING — no workflow_dispatch run found for $HEAD_SHA" | tee -a "$report"
+              overall=1
+              continue
+            fi
+
+            if gh run watch "$run_id" --exit-status --interval 20; then
+              :
+            else
+              overall=1
+            fi
+
+            detail="$(gh run view "$run_id" --json headSha,status,conclusion,url)"
+            run_sha="$(jq -r '.headSha' <<<"$detail")"
+            status="$(jq -r '.status' <<<"$detail")"
+            conclusion="$(jq -r '.conclusion // "null"' <<<"$detail")"
+            url="$(jq -r '.url' <<<"$detail")"
+
+            if [[ "$run_sha" == "$HEAD_SHA" && "$status" == "completed" && "$conclusion" == "success" ]]; then
+              echo "$workflow: PASS — $url — $run_sha" | tee -a "$report"
+            else
+              echo "$workflow: FAIL — status=$status conclusion=$conclusion sha=$run_sha url=$url" | tee -a "$report"
+              overall=1
+            fi
+          done < "$RUNNER_TEMP/rebase-workflows.txt"
+
+          exit "$overall"
+
+      - name: Report the outcome in the pull request
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          BRANCH: ${{ steps.request.outputs.branch }}
+          EXPECTED_HEAD: ${{ steps.request.outputs.expected_head }}
+          BASE_SHA: ${{ steps.update.outputs.base_sha }}
+          NEW_HEAD: ${{ steps.update.outputs.new_head }}
+          REBASE_OUTCOME: ${{ steps.update.outcome }}
+          DISPATCH_OUTCOME: ${{ steps.dispatch.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          set -euo pipefail
+          body="## Guarded rebase result
+
+          - Rebase step: $REBASE_OUTCOME
+          - CI dispatch: $DISPATCH_OUTCOME
+          - Exact-head CI verification: $VERIFY_OUTCOME
+          - Expected old HEAD: ${EXPECTED_HEAD:-NOT VALIDATED}
+          - Rebase base SHA: ${BASE_SHA:-NOT REACHED}
+          - Resulting HEAD: ${NEW_HEAD:-NOT UPDATED}
+          - Branch: ${BRANCH:-UNKNOWN}
+
+          No automatic merge was performed. See the workflow run for full evidence."
+
+          if [[ -f "$RUNNER_TEMP/rebase-ci-report.txt" ]]; then
+            body+=$'\n\n### Exact-head checks\n'
+            body+="$(cat "$RUNNER_TEMP/rebase-ci-report.txt")"
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body"

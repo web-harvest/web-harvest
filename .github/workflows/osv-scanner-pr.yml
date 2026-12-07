@@ -7,9 +7,19 @@ on:
   merge_group:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: "Exact main/base commit to compare"
+        required: true
+        type: string
+      head_sha:
+        description: "Exact rebased PR head commit to compare"
+        required: true
+        type: string
 
 concurrency:
-  group: osv-pr-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: osv-pr-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}-${{ github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -45,8 +55,8 @@ jobs:
         id: revisions
         shell: bash
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.head_sha }}
           GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           EVENT_SHA: ${{ github.sha }}
