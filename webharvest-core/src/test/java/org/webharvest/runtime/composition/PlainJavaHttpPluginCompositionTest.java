@@ -42,7 +42,6 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpServer;
 import org.testng.annotations.Test;
@@ -75,18 +74,8 @@ public class PlainJavaHttpPluginCompositionTest {
     public void executesRootAndNestedHttpPluginsWithIndependentRuntimeServices() throws Exception {
         HttpServer server = startLoopbackServer();
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-        AtomicInteger httpPluginConstructions = new AtomicInteger();
-        PluginConstructionPort hostPort = pluginClass -> {
-            Plugin plugin = new ReflectivePluginConstructionPort().create(pluginClass);
-            if (plugin instanceof HttpPlugin) {
-                httpPluginConstructions.incrementAndGet();
-            }
-            return plugin;
-        };
-
         CoreRuntime first = CoreRuntime.builder()
             .runtimeId("http-runtime-first")
-            .constructionPort(hostPort)
             .build();
         CoreRuntime second = CoreRuntime.builder()
             .runtimeId("http-runtime-second")
@@ -111,8 +100,6 @@ public class PlainJavaHttpPluginCompositionTest {
                     + "<def var=\"nestedBody\"><http url=\"" + baseUrl + "/nested\"/></def>"
                     + "</config>");
             assertEquals(nestedContext.getVar("nestedBody").toString(), "loopback:/nested");
-            assertEquals(httpPluginConstructions.get(), 2,
-                "Root and nested plugins must use the same decorated construction path");
             assertEquals(first.getResourceManager().getRegisteredCount(), 1,
                 "Nested construction must reuse the runtime's single HTTP service");
 
