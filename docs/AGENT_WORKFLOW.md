@@ -416,3 +416,11 @@ Official references:
 - [Codex with a ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
 - [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex)
 - [OpenAI Multi-agent orchestration](https://developers.openai.com/api/docs/guides/agents-api/multi-agent)
+
+## 2.3 Mandatory session registry and visible startup reports
+
+Every agent session, including idle Workers and failed/aborted startups, must register in the project ledger #680. Follow the project-neutral protocol section “Mandatory session observability and status journal”. The ledger indexes session lifecycle only; Worker task claims, progress, evidence and closeouts remain on the canonical task Issue.
+
+No session may silently stop after routing. It must publish STARTED, ROUTED, and then ACTIVE, IDLE or BLOCKED; update status on material transitions; and publish HANDOFF or CLOSED before ending. An IDLE Worker is expected when Dispatch is PAUSED and must explicitly report the reason without claiming a task. Session heartbeats are observability only and never renew task or Coordinator leases. The Coordinator must include a latest-per-Session-ID inventory in each material checkpoint and reconcile claimed tasks against live Issues, PRs, branches and exact-head CI.
+
+The session event prefixes are configured in .agent/project.yml. All events use GitHub server created_at; if the connector omits it, retrieve raw comment metadata. If event read-back fails, report registration as UNVERIFIED in chat and do not claim the session is visible to other agents.
