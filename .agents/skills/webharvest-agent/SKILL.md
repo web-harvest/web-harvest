@@ -29,7 +29,7 @@ Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the
 
 ## Phase 0 — resolve project and route the session
 
-Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative lifecycle, routing, claim/lease, Coordinator recovery, WAITING, Worker takeover and ownership rules in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. This skill does not define a parallel state machine. A same-chat continuation retains its verified Session ID; a replacement chat creates a new one. Missing/malformed profile, unsupported adapter or unreadable ledger means fail closed for ownership-changing operations.
+Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative lifecycle, routing, claim/lease, Coordinator recovery, WAITING, Worker takeover and ownership rules in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. This skill does not define a parallel state machine. A same-chat continuation retains its verified Session ID; a replacement chat creates a new one. Missing/malformed profile, unsupported adapter or unreadable ledger means fail closed for ownership-changing operations.
 
 ## Delivery effectiveness — mandatory for every Worker and Coordinator
 
@@ -38,17 +38,17 @@ Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative
 - WebHarvest's progress follow-up cadence is one missed 60-minute interval for a status request and two consecutive missed intervals for a STALLED classification.
 - Coordinator scheduling is closeout-first: resolve merge-ready/close-ready work and Coordinator-owned blockers before new dispatch. Keep Dispatch PAUSED until the workflow's closeout-first conditions and the normative dispatch gate both pass.
 - Do not open placeholder Draft PRs, duplicate branches or cosmetic PRs. Keep PR descriptions and evidence synchronized to exact current HEAD/base SHAs.
-- Task terminal states, ownership release/transfer, occupied PR/branch behavior and merge authority are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 5.
+- Task terminal states, ownership release/transfer, occupied PR/branch behavior and merge authority are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 5.
 
 ## Phase A — reconstruct state (every start and resume)
 
-A Coordinator reads the complete #680 ledger and validates the effective claim chain using raw GitHub metadata; a Worker reads its canonical task Issue/PR. Rebuild live main, open Issues/PRs, branches, changed paths and exact-head checks. Publish the appropriate session event and, for a Coordinator, a timestamp-valid checkpoint before dispatch. All claim eligibility, lease renewal, WAITING and takeover decisions follow [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–7.
+A Coordinator reads the complete #680 ledger and validates the effective claim chain using raw GitHub metadata; a Worker reads its canonical task Issue/PR. Rebuild live main, open Issues/PRs, branches, changed paths and exact-head checks. Publish the appropriate session event and, for a Coordinator, a timestamp-valid checkpoint before dispatch. All claim eligibility, lease renewal, WAITING and takeover decisions follow [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–7.
 
 Inspect local branch/worktree status when the execution environment provides a local checkout. A new chat can recover only committed/pushed remote state and canonical GitHub records.
 
 ## Phase B — claim and collision check
 
-Before editing or creating a branch, satisfy the normative claim-eligibility and ownership-read-back requirements in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3 and 5. WebHarvest uses the canonical task Issue/PR for Worker ownership and #680 for Coordinator ownership. Do not duplicate claim templates, timestamp rules or transfer logic here.
+Before editing or creating a branch, satisfy the normative claim-eligibility and ownership-read-back requirements in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3 and 5. WebHarvest uses the canonical task Issue/PR for Worker ownership and #680 for Coordinator ownership. Do not duplicate claim templates, timestamp rules or transfer logic here.
 
 Compare expected paths against all open PR changed-file lists. Shared CI workflows, Maven root/build files, action lockfiles, plugin SPI and runtime contracts require an explicit issue and ownership check. Never commit to another agent's branch or add commits to another PR without a verified transfer.
 
@@ -60,7 +60,7 @@ Compare expected paths against all open PR changed-file lists. Shared CI workflo
 4. If a design or prerequisite is unclear, perform a bounded audit and update the canonical Issue before coding.
 5. Prefer completing an existing Issue/PR over creating additional Issues/PRs. Close only with acceptance and verification evidence.
 
-The dispatch gate and ownership eligibility are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3–6.
+The dispatch gate and ownership eligibility are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3–6.
 
 ## Phase D — implement with low coordination cost
 
@@ -86,7 +86,7 @@ The dispatch gate and ownership eligibility are defined only in [docs/AGENT_MULT
 
 ## Phase F — PR, merge and closeout
 
-The generic distinction between PR ownership and merge authority is defined exclusively in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. Apply the following WebHarvest delivery procedure.
+The generic distinction between PR ownership and merge authority is defined exclusively in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. Apply the following WebHarvest delivery procedure.
 
 PR body must state:
 - canonical Issue and correct relationship (`Closes` only if all acceptance criteria are complete; otherwise `Part of`);
