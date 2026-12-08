@@ -55,6 +55,7 @@ coordination:
     - COORDINATOR CHECKPOINT
     - COORDINATOR HANDOFF
     - COORDINATOR CLAIM WITHDRAWN
+    - MAINTAINER AUTHORIZATION
 
 work_selection:
   priority_policy: docs/AGENT_WORKFLOW.md
