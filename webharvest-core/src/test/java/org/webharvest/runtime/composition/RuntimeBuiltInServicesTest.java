@@ -31,13 +31,13 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -55,13 +55,10 @@ import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.core.FilePlugin;
 import org.webharvest.plugin.core.IncludePlugin;
 import org.webharvest.plugin.core.ScriptPlugin;
-import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
-import org.webharvest.runtime.scripting.ScriptEngine;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
-import org.webharvest.runtime.scripting.ScriptSource;
 
- /**
+/**
  * Plain-Java composition contracts for the built-ins that previously required
  * Guice field injection.
  */
@@ -191,8 +188,8 @@ public class RuntimeBuiltInServicesTest {
                 .scriptEngineFactory(builderScriptFactory)
                 .workingDirectory(builderDirectory.toString())
                 .build()) {
-            assertEquals(runtime.getBuiltInServices().getConfigFactory(), builderConfigFactory);
-            assertEquals(runtime.getBuiltInServices().getScriptEngineFactory(), builderScriptFactory);
+            assertSame(runtime.getBuiltInServices().getConfigFactory(), builderConfigFactory);
+            assertSame(runtime.getBuiltInServices().getScriptEngineFactory(), builderScriptFactory);
             assertEquals(runtime.getBuiltInServices().getWorkingDirectory(), builderDirectory.toString());
 
             Config parent = load(mainFile);
