@@ -263,6 +263,7 @@ Protocol v3 uses exactly one authoritative pre-edit validation and one closeout 
 5. **Ownership chain:** predecessor Session ID and task-level authority match the task thread. Normally cite the effective predecessor task claim; if a Coordinator received the resources through a valid HANDOFF and has no task-scoped claim, validate that exact HANDOFF and the released historical Worker claim instead. Never substitute the Coordinator project lease for a task claim or reuse a released historical claim. The complete task thread contains no later valid competing claim, HANDOFF, withdrawal or conflicting transfer. Preserve invalid/historical events without rewriting them.
 6. **Live resources:** canonical Issue is open; PR state, merge state, branch ref, exact HEAD and live base SHA match the authorization and claim; branch ref equals PR head SHA; base ref equals the configured default branch's live SHA.
 7. **Scope and collision:** changed paths and intended writes are within the authorized allowlist; no conflicting open PR or other owner controls those paths/resources; all prohibited actions remain excluded.
+8. **Execution environment:** the Worker inspected the available local/remote editing and build capabilities and the repository's actual CI workflows before relying on an environment limitation. If an environment/tooling blocker is cited, the §9.1 mandatory evidence is present and a viable remote fallback was not overlooked.
 
 Output exactly VALID or BLOCKED, followed by the concrete checks and evidence IDs/SHAs. Any failed, unknown or unavailable check means BLOCKED; do not edit or try to repair authority by inference. Record the compact result on the canonical task Issue/PR as one PRE-EDIT VALIDATION note. This note is evidence, not a claim or authority event.
 
@@ -275,6 +276,7 @@ Output exactly VALID or BLOCKED, followed by the concrete checks and evidence ID
 5. Every applicable CI check is classified against the exact final HEAD (success/failure/queued/in-progress/cancelled/skipped/unavailable); stale-head success is not accepted.
 6. Open risks/blockers and next action are explicit; PR and Issue remain open/unmerged unless separately authorized.
 7. Handoff names the exact Coordinator successor, final SHA, CI evidence and transferred resources; merge authority and Issue-closure authority are explicitly NONE unless a separate exact authorization says otherwise.
+8. Any environment/tooling blocker satisfies §9.1, including inspected workflow capabilities and alternatives; an unverified local-only limitation is not accepted as a terminal BLOCKED outcome.
 
 Output VALID or BLOCKED with concrete failed checks. A BLOCKED closeout must not claim resources were transferred; state the blocker and preserve ownership. A VALID closeout is recorded in the single terminal WORKER HANDOFF/WORKER CLOSEOUT event.
 
@@ -463,6 +465,32 @@ Timebox: <configured lease window or smaller>
 ```
 
 A Worker owns one active task at a time. Progress must identify completed acceptance items, changed paths, exact SHA, checks actually run, remaining work, blockers and next action. A commit, PR, heartbeat or green check alone is not task progress.
+
+## 9.1 Execution-environment discovery and verification fallback — mandatory
+
+A Worker MUST select a viable execution path before declaring a task blocked. The absence of a local checkout, local build tool, package manager, runtime, network route or local test environment is not by itself a task blocker. The Worker must inspect the repository's configured CI workflows and available GitHub-backed editing/commit capabilities before deciding that implementation or verification is impossible.
+
+**Required environment preflight (before any environment-based BLOCKED outcome):**
+
+1. Identify the change type and required verification gates from the project profile, task card, repository instructions and affected paths.
+2. Inspect the repository for active workflows, their triggers/path filters, required toolchain setup, test/build commands, artifacts and manual dispatch support. Read the actual workflow on the target base revision; do not infer capability from its filename or a prior run.
+3. Identify available execution capabilities in this session: local checkout/edit/build, GitHub-backed file edit/commit, Codespaces or another configured workspace, and CI workflow dispatch. Record FACT versus UNKNOWN; never assume a capability exists.
+4. Select the least risky supported path that can produce reviewable source changes and exact-revision evidence. A supported GitHub-backed edit/commit path plus PR-triggered GitHub Actions is a valid implementation/verification route even when local Maven/build tools or network access are unavailable.
+5. Before creating a branch or writing, complete all ordinary ownership, authorization, scope and collision checks. Environment fallback does not bypass any authority or resource-ownership gate.
+
+**Execution-path decision:**
+
+- Prefer local edit/build/test when the environment is available and the local result is useful; do not require local execution when repository CI is the authoritative reproducible gate.
+- If local execution is unavailable, inspect and use a supported remote editing/commit path and the repository's configured CI. Create one task branch, make coherent commits, open one PR and verify the exact PR HEAD through the applicable workflow(s).
+- If the PR trigger does not run, inspect why (path filters, branch filters, workflow state, permissions or event configuration). Use `workflow_dispatch` only when the workflow explicitly supports it and the available integration can invoke it. Do not claim that a workflow ran merely because it exists or was dispatched.
+- A workflow's green result is valid only for the exact current PR HEAD and only for the gates it actually executes. A changed HEAD invalidates prior exact-head evidence. Classify each required gate as PASS, FAIL, PENDING, SKIPPED, NOT_APPLICABLE or UNAVAILABLE; explain any required gate not covered by the workflow.
+- Never weaken, skip or silently substitute a configured required gate. A narrower workflow result is not proof of the full reactor, coverage, security, compatibility or release gate.
+- If the session has no supported source-edit/commit capability, stop before claiming implementation is complete. Report the exact missing operation (for example, repository contents write permission or branch/PR creation), what was inspected, which remote/local alternatives were available or unavailable, and the smallest actionable unblock. Do not mislabel missing local Maven, local checkout, DNS or an unavailable local network as the root blocker when a verified remote path exists.
+- If source changes can be made but no configured or accessible CI path can verify them, preserve the PR as unmerged and report the exact missing check/permission. Do not claim tests passed. Continue any independent safe work that does not depend on the missing gate.
+
+**Mandatory blocker evidence:** Before recording BLOCKED for environment/tooling, the Worker must include (a) the exact required operation, (b) attempted capability and observed error/result, (c) repository workflow(s) inspected and their actual capabilities, (d) alternative paths considered and why each is unavailable, (e) exact missing permission/tool/integration, and (f) smallest next action and responsible owner. A generic statement such as “cannot clone”, “Maven unavailable”, “DNS failed” or “tests cannot run locally” is insufficient.
+
+The Coordinator's pre-edit and closeout validation must verify that this environment discovery was completed whenever the Worker cites an environment/tooling blocker. A closeout marked BLOCKED without this evidence is incomplete and must be returned for correction; it must not be accepted as a terminal task blocker.
 
 ## 10. Project switch and closeout
 

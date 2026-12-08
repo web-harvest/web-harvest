@@ -190,7 +190,7 @@ Do not select solely by age, convenience, title prefix, issue count pressure, ad
 - An agent must not overwrite or delete branches belonging to another active session.
 - Before editing, record the ownership claim in the canonical issue and compare expected paths with every open PR's changed-file set.
 - Same-file overlap is prohibited unless both owners agree on exact non-overlapping hunks and record the agreement in GitHub.
-- Batch all related changes into one logical commit; do not push one commit per file or use repeated pushes as a substitute for local verification.
+- Batch all related changes into one logical commit. Prefer useful local verification when available, but do not make a local checkout, local build tool or local network a prerequisite when a supported remote editing/commit path and configured GitHub Actions can validate the exact PR HEAD. Follow the mandatory environment discovery and fallback policy in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §9.1.
 - Task/branch/PR ownership and transfer are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5. Other sessions must not push to an owned branch without a valid transfer and read-back.
 - Never create a PR for work already represented by an open PR or canonical issue; update the existing thread instead.
 - PR body states issue link, problem/evidence, scope/non-goals, implementation, compatibility/security risks, tests/commands actually run, skipped/pending/environment-limited checks and exact head SHA.
@@ -198,6 +198,20 @@ Do not select solely by age, convenience, title prefix, issue count pressure, ad
 - Update the canonical issue with PR link, status, dependencies, evidence and next action.
 
 ## 9. Technical self-review, verification and merge
+
+### 9.0 Remote Core verification path
+
+For changes affecting `webharvest-core/**`, the active `.github/workflows/semantic-core-ci.yml` is the primary remote verification path when local Maven/build execution is unavailable or impractical. On the inspected `main` workflow revision it:
+
+- runs for pull requests targeting `main` when the changed paths include `webharvest-core/**`, `pom.xml`, `checkstyle.xml`, `spotbugs-include.xml` or the workflow itself;
+- provisions Ubuntu, Temurin Java 17 and Maven caching;
+- runs `mvn --batch-mode --no-transfer-progress -U -Dquality=true -pl webharvest-core -am verify`;
+- performs independent Checkstyle/Failsafe diagnostics on failure and checks/uploads JaCoCo diagnostics;
+- runs the Groovy 5.1.3 production dependency/runtime and JSR-223 checks for PRs targeting `main`; and
+- supports `workflow_dispatch`.
+
+Workers MUST re-read the workflow on the current base/PR revision because its triggers and commands can change. A successful run proves only the checks actually executed by that run; it does not automatically satisfy unrelated reactor, FTP, database, SBOM/OSV, lockfile, XML compatibility or release gates. Verify every applicable gate separately against the exact PR HEAD. If the PR trigger does not execute, diagnose the trigger/permissions and use manual dispatch only when available. GitHub Actions is a CI/build/test executor, not a ChatGPT Worker/session runtime.
+
 
 Before requesting merge, the PR owner performs and records a substantive technical self-review proportionate to the change:
 - Read the complete diff and inspect affected call sites/contracts.
@@ -219,7 +233,7 @@ Escalate unresolved product/architecture choices, high-risk security judgment, r
 
 ## 10. Fire-and-forget CI cadence
 
-1. Batch related changes and run available local/source checks before pushing; avoid avoidable push-triggered CI fan-out.
+1. Batch related changes and run useful available local/source checks when practical; local checks are not a prerequisite when configured GitHub Actions provide the authoritative exact-HEAD verification. Follow [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §9.1.
 2. After a commit/PR, record exact SHA and run links when available.
 3. Continue independent work rather than polling/waiting on unrelated Actions.
 4. Revisit runs at merge, Gate-completion and closeout decision points.
