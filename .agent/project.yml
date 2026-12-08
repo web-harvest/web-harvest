@@ -58,6 +58,7 @@ coordination:
     - SESSION HANDOFF
     - SESSION CLOSED
     - DISPATCH STATUS
+    - MAINTAINER AUTHORIZATION
 
 work_selection:
   priority_policy: docs/AGENT_WORKFLOW.md
