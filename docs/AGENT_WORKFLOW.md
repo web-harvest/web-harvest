@@ -199,6 +199,20 @@ Do not select solely by age, convenience, title prefix, issue count pressure, ad
 
 ## 9. Technical self-review, verification and merge
 
+### 9.0 Remote Core verification path
+
+For changes affecting `webharvest-core/**`, the active `.github/workflows/semantic-core-ci.yml` is the primary remote verification path when local Maven/build execution is unavailable or impractical. On the inspected `main` workflow revision it:
+
+- runs for pull requests targeting `main` when the changed paths include `webharvest-core/**`, `pom.xml`, `checkstyle.xml`, `spotbugs-include.xml` or the workflow itself;
+- provisions Ubuntu, Temurin Java 17 and Maven caching;
+- runs `mvn --batch-mode --no-transfer-progress -U -Dquality=true -pl webharvest-core -am verify`;
+- performs independent Checkstyle/Failsafe diagnostics on failure and checks/uploads JaCoCo diagnostics;
+- runs the Groovy 5.1.3 production dependency/runtime and JSR-223 checks for PRs targeting `main`; and
+- supports `workflow_dispatch`.
+
+Workers MUST re-read the workflow on the current base/PR revision because its triggers and commands can change. A successful run proves only the checks actually executed by that run; it does not automatically satisfy unrelated reactor, FTP, database, SBOM/OSV, lockfile, XML compatibility or release gates. Verify every applicable gate separately against the exact PR HEAD. If the PR trigger does not execute, diagnose the trigger/permissions and use manual dispatch only when available. GitHub Actions is a CI/build/test executor, not a ChatGPT Worker/session runtime.
+
+
 Before requesting merge, the PR owner performs and records a substantive technical self-review proportionate to the change:
 - Read the complete diff and inspect affected call sites/contracts.
 - Check error paths, resource lifecycle, concurrency and security implications where relevant.
