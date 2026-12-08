@@ -632,12 +632,12 @@ public class ExecutionManager {
         }
         
         LOG.info("Resuming execution: {}", executionId);
-        if (!job.requestResume()) {
-            return false;
-        }
-        sendLog(executionId, "INFO", "▶ Execution resumed");
-        sendUpdate(executionId, "RUNNING", "Execution resumed", job.getProgress(), null);
-        return true;
+        return job.requestResume(() -> {
+            // Publish RUNNING while the worker is still held at its pause checkpoint.
+            // requestResume() releases the worker only after this callback returns.
+            sendLog(executionId, "INFO", "▶ Execution resumed");
+            sendUpdate(executionId, "RUNNING", "Execution resumed", job.getProgress(), null);
+        });
     }
     
     /**

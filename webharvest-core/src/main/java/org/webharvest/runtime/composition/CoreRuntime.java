@@ -63,6 +63,7 @@ public final class CoreRuntime implements AutoCloseable {
     private final RuntimeEventPort eventPort;
     private final RuntimePluginFactory pluginFactory;
     private final RuntimeResourceManager resourceManager;
+    private final RuntimeBuiltInServices builtInServices;
     private final boolean ownsEventPort;
     private final boolean ownsResourceManager;
 
@@ -73,6 +74,7 @@ public final class CoreRuntime implements AutoCloseable {
                         RuntimeEventPort eventPort,
                         RuntimePluginFactory pluginFactory,
                         RuntimeResourceManager resourceManager,
+                        RuntimeBuiltInServices builtInServices,
                         boolean ownsEventPort,
                         boolean ownsResourceManager) {
         this.runtimeId = runtimeId;
@@ -80,6 +82,7 @@ public final class CoreRuntime implements AutoCloseable {
         this.eventPort = eventPort;
         this.pluginFactory = pluginFactory;
         this.resourceManager = resourceManager;
+        this.builtInServices = builtInServices;
         this.ownsEventPort = ownsEventPort;
         this.ownsResourceManager = ownsResourceManager;
     }
@@ -136,6 +139,15 @@ public final class CoreRuntime implements AutoCloseable {
      */
     public RuntimeResourceManager getResourceManager() {
         return resourceManager;
+    }
+
+    /**
+     * Returns the typed built-in services available to plugins constructed by this runtime.
+     *
+     * @return runtime-scoped built-in services
+     */
+    public RuntimeBuiltInServices getBuiltInServices() {
+        return builtInServices;
     }
 
     /**
@@ -300,20 +312,24 @@ public final class CoreRuntime implements AutoCloseable {
             boolean ownsResourceManager = resourceManager == null;
             RuntimeResourceManager resolvedResourceManager =
                 ownsResourceManager ? new RuntimeResourceManager() : resourceManager;
+            ImmutablePluginDispatchGeneration resolvedGeneration =
+                resolveGeneration(resolvedRuntimeId);
+            RuntimeBuiltInServices resolvedBuiltInServices =
+                new RuntimeBuiltInServices(resolvedResourceManager);
             PluginConstructionPort resolvedConstructionPort =
                 constructionPort == null
                     ? new ReflectivePluginConstructionPort()
                     : constructionPort;
-            ImmutablePluginDispatchGeneration resolvedGeneration =
-                resolveGeneration(resolvedRuntimeId);
-            RuntimePluginFactory factory =
-                new RuntimePluginFactory(resolvedGeneration, resolvedConstructionPort);
+            RuntimePluginFactory factory = new RuntimePluginFactory(
+                resolvedGeneration,
+                resolvedBuiltInServices.decorate(resolvedConstructionPort));
             return new CoreRuntime(
                 resolvedRuntimeId,
                 resolvedGeneration,
                 resolvedEventPort,
                 factory,
                 resolvedResourceManager,
+                resolvedBuiltInServices,
                 ownsEventPort,
                 ownsResourceManager);
         }
