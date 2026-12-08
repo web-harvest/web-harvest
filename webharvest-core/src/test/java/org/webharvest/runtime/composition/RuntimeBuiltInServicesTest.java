@@ -38,6 +38,7 @@ import static org.testng.Assert.fail;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -78,8 +79,7 @@ public class RuntimeBuiltInServicesTest {
 
         write(mainFile, configuration(
             "<include path=\"sub/first.xml\"/>"
-                + "<file action=\"write\" path=\"written.txt\">plain-java-file</file>"
-                + "<script language=\"groovy\">1 + 2</script>"));
+                + "<file action=\"write\" path=\"written.txt\">plain-java-file</file>"));
         write(firstInclude, configuration("<include path=\"nested/second.xml\"/>"));
         write(nestedInclude, configuration("<def var=\"nestedValue\" value=\"included\"/>"));
 
@@ -98,7 +98,6 @@ public class RuntimeBuiltInServicesTest {
             PluginConfiguration root = parent.getConfigurationTree().getConfiguration();
             PluginConfiguration includeConfig = root.getChildren().get(0);
             PluginConfiguration fileConfig = root.getChildren().get(1);
-            PluginConfiguration scriptConfig = root.getChildren().get(2);
 
             Plugin include = runtime.createPlugin("include", includeConfig);
             assertTrue(include instanceof IncludePlugin);
@@ -113,7 +112,7 @@ public class RuntimeBuiltInServicesTest {
             assertEquals(new String(Files.readAllBytes(workingDirectory.resolve("written.txt")),
                 StandardCharsets.UTF_8), "plain-java-file");
 
-            Plugin script = runtime.createPlugin("script", scriptConfig);
+            Plugin script = runtime.createPlugin("script", scriptConfiguration("1 + 2"));
             assertTrue(script instanceof ScriptPlugin);
             assertEquals(script.execute(context).toString(), "3");
 
@@ -150,8 +149,7 @@ public class RuntimeBuiltInServicesTest {
         Path includedFile = directory.resolve("included.xml");
         write(mainFile, configuration(
             "<include path=\"included.xml\"/>"
-                + "<file action=\"write\" path=\"builder.txt\">builder-file</file>"
-                + "<script language=\"groovy\">1 + 2</script>"));
+                + "<file action=\"write\" path=\"builder.txt\">builder-file</file>"));
         write(includedFile, configuration("<def var=\"builderInclude\" value=\"used\"/>"));
 
         AtomicInteger configFactoryCalls = new AtomicInteger();
@@ -181,7 +179,7 @@ public class RuntimeBuiltInServicesTest {
             assertEquals(new String(Files.readAllBytes(workingDirectory.resolve("builder.txt")),
                 StandardCharsets.UTF_8), "builder-file");
 
-            assertEquals(runtime.createPlugin("script", root.getChildren().get(2))
+            assertEquals(runtime.createPlugin("script", scriptConfiguration("1 + 2"))
                 .execute(context).toString(), "builder-script");
         } finally {
             deleteTree(directory);
@@ -197,8 +195,7 @@ public class RuntimeBuiltInServicesTest {
         Path includedFile = directory.resolve("included.xml");
         write(mainFile, configuration(
             "<include path=\"included.xml\"/>"
-                + "<file action=\"write\" path=\"host.txt\">host-file</file>"
-                + "<script language=\"groovy\">1 + 2</script>"));
+                + "<file action=\"write\" path=\"host.txt\">host-file</file>"));
         write(includedFile, configuration("<def var=\"hostInclude\" value=\"used\"/>"));
 
         AtomicInteger builderConfigFactoryCalls = new AtomicInteger();
@@ -258,7 +255,7 @@ public class RuntimeBuiltInServicesTest {
             assertFalse(Files.exists(builderDirectory.resolve("host.txt")),
                 "Host-injected working directory must win over the runtime default");
 
-            assertEquals(runtime.createPlugin("script", root.getChildren().get(2))
+            assertEquals(runtime.createPlugin("script", scriptConfiguration("1 + 2"))
                 .execute(context).toString(), "host-script");
         } finally {
             deleteTree(directory);
@@ -295,6 +292,17 @@ public class RuntimeBuiltInServicesTest {
             assertEquals(expected.getMessage(), "expected-exit");
         }
         assertEquals(failureClosed.get(), 1);
+    }
+
+    private static PluginConfiguration scriptConfiguration(String sourceCode) {
+        DefaultPluginConfiguration script = new DefaultPluginConfiguration(
+            "script", NAMESPACE, "script");
+        script.setProperty("language", "groovy");
+        DefaultPluginConfiguration body = new DefaultPluginConfiguration(
+            "constant", NAMESPACE, "constant");
+        body.setProperty("_textContent", sourceCode);
+        script.setChildren(Collections.singletonList(body));
+        return script;
     }
 
     private static ScraperContext contextFor(CoreRuntime runtime) {
