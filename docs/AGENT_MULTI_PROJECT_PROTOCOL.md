@@ -284,6 +284,8 @@ Output VALID or BLOCKED with concrete failed checks. A BLOCKED closeout must not
 
 A Coordinator may issue a bounded read-only audit Dispatch under its valid, unexpired Coordinator claim. The Dispatch itself is the task authority for this limited path; it is not a MAINTAINER AUTHORIZATION and MUST NOT be reused to authorize implementation or repository mutation.
 
+This rule applies to read-only Dispatches issued under this protocol revision. Existing Dispatches, claims and Maintainer authorizations created under the earlier v3 gate remain valid historical authority and are not revoked or reinterpreted; complete those assignments under their recorded Task Card/authorization contract. Do not silently downgrade an existing write-capable or authorization-gated assignment to this path.
+
 A read-only Worker may claim and begin the audit after all checks below pass in one consolidated validation:
 
 1. **Coordinator authority:** the Dispatch was issued by the currently effective Coordinator Session under a valid, unexpired Coordinator claim; the claim and checkpoint chain are valid at Dispatch creation.
