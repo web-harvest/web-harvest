@@ -29,7 +29,7 @@ Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the
 
 ## Phase 0 — resolve project and route the session
 
-Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative lifecycle, routing, claim/lease, Coordinator recovery, WAITING, Worker takeover and ownership rules in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. This skill does not define a parallel state machine. A same-chat continuation retains its verified Session ID; a replacement chat creates a new one. Missing/malformed profile, unsupported adapter or unreadable ledger means fail closed for ownership-changing operations.
+Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative lifecycle, routing, claim/lease, Coordinator recovery, WAITING, Worker takeover and ownership rules in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. This skill does not define a parallel state machine. Before extended inspection, every new chat MUST register `SESSION STARTED` and derive its Session ID from the server-issued GitHub comment ID under Protocol §1.1; do not require or fabricate a ChatGPT/Codex conversation ID. A same-chat continuation retains its verified Session ID; a replacement chat creates a new one. Missing/malformed profile, unsupported adapter or unreadable ledger means fail closed for ownership-changing operations.
 
 ## Delivery effectiveness — mandatory for every Worker and Coordinator
 

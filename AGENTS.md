@@ -7,7 +7,7 @@ The reusable startup and coordination contract is [docs/AGENT_MULTI_PROJECT_PROT
 ## Mandatory startup
 
 1. Read this file, `docs/AGENT_WORKFLOW.md`, `docs/AGENT_COORDINATOR_MEMORY.md`, and the repository skill at `.agents/skills/webharvest-agent/SKILL.md` (if present). Cursor sessions must also follow `.cursor/commands/start-or-resume.md` when starting or resuming work.
-2. Require `PROJECT_REF=https://github.com/web-harvest/web-harvest`; resolve `.agent/project.yml` and follow `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`. Default to `SESSION_MODE=auto` unless the maintainer supplies an explicit mode/task override.
+2. Require `PROJECT_REF=https://github.com/web-harvest/web-harvest`; resolve `.agent/project.yml` and follow `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`. Default to `SESSION_MODE=auto` unless the maintainer supplies an explicit mode/task override. For every new chat, establish its stable Session ID using Protocol §1.1 before extended inspection; never invent a runtime chat ID.
 3. Let the project-aware router resolve Coordinator or Worker from the WebHarvest profile and ledger. A Coordinator reads Issue #680 and validates its lease/checkpoint/handoff chain; a Worker reads its task Issue/PR and ownership thread and never claims the Coordinator lease.
 4. Read roadmap Issue #1, especially its Release Stabilization Gate section; inspect current `main`, all open PRs, relevant open issues and active branches.
 5. Inspect the target issue and its comments, linked/superseding work, changed-file sets of open PRs, current `main`, and affected code/tests.

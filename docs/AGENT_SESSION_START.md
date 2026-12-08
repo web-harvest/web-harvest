@@ -20,7 +20,7 @@ Optional inputs:
 
 ## Session continuity: reuse or replace
 
-Continue the existing chat by default. A same-chat continuation retains its verified Session ID; a replacement chat creates a new Session ID and uses the appropriate lookup selector. All routing, WAITING, claim eligibility, lease, takeover and closeout behavior is defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7.
+Continue the existing chat by default. A same-chat continuation retains its verified Session ID; a replacement chat creates a new Session ID and uses the appropriate lookup selector. A new chat bootstraps that ID from its `SESSION STARTED` ledger comment as defined in Protocol §1.1 (`web-harvest:session:gh-comment:<comment-id>`); no runtime-provided chat ID is required or to be invented. All routing, WAITING, claim eligibility, lease, takeover and closeout behavior is defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7.
 
 ### Coordinator recovery invocation
 

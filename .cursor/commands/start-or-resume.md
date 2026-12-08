@@ -11,7 +11,7 @@ Use the `webharvest-agent` skill and follow:
 
 ## Startup / resume
 
-1. Resolve the project reference and validate its profile before reading task state.
+1. Resolve the project reference and validate its profile before reading task state. For a genuinely new chat, register `SESSION STARTED` and derive the stable Session ID from the raw GitHub comment ID under Protocol §1.1 before extended inspection; do not invent a runtime chat ID.
 2. Apply the universal session router. Do not select a role from memory or from the absence of a task card.
 3. For Coordinator mode, validate/claim the #680 lease, rebuild the project queue and publish a checkpoint before dispatch.
 4. For Worker mode, inspect the assigned/selected Issue, linked PRs, branch/head SHA, existing Session ID, ownership and changed-file conflicts. Before any automatic self-selection, require that the newest #680 checkpoint matches the currently valid Coordinator Session ID and exact claim comment; the Coordinator claim/lease is valid; `Checked at` matches the checkpoint comment's GitHub `created_at` within five minutes and is within the profile heartbeat interval; `Main SHA` equals live `main`; the checkpoint says `Dispatch state: OPEN`; and a Worker slot is available. Missing, malformed, stale, superseded or `PAUSED` means no self-claim or branch; never fall back to an older `OPEN` checkpoint. A direct task card/reference does not bypass ownership, readiness or changed-path checks.

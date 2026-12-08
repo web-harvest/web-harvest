@@ -26,6 +26,23 @@ A same-chat continuation is not recovery: retain the verified Session ID and rol
 
 A session is project-scoped. Do not reuse Session IDs, claims, task records, branches or decisions across projects.
 
+### 1.1 Server-backed Session ID bootstrap
+
+A project Session ID is a protocol identifier, not a ChatGPT, Codex or browser conversation identifier. The runtime may not expose a stable chat ID; that limitation MUST NOT block startup, and agents MUST NOT fabricate an environment-issued ID or use an unverified local clock/random value.
+
+For every genuinely new chat (Coordinator or Worker), establish its Session ID before extended inspection and before any ownership-changing operation:
+
+1. On the configured project session ledger, post one `SESSION STARTED` event using `Session ID: PENDING_SERVER_ID` and `Started at: PENDING_SERVER_TIMESTAMP`. Include the project ID, canonical `PROJECT_REF`, invocation mode, task reference (or `NONE`), and `Status: STARTED`. This bootstrap event is not a claim and grants no task, branch, PR or lease ownership.
+2. Fetch that exact comment through the raw GitHub REST API. Read its immutable numeric comment ID and raw `created_at`; do not rely on a typed connector projection if it omits either field.
+3. Derive the canonical Session ID as `<project.id>:session:gh-comment:<comment-id>`. For WebHarvest the format is `web-harvest:session:gh-comment:<comment-id>`. The GitHub comment ID is the server-issued identity seed; it is stable and unique within the project repository.
+4. Edit the same `SESSION STARTED` comment, replacing the placeholders with the derived Session ID and the exact raw `created_at` UTC timestamp. Fetch the comment again and verify its ID, project/repository, author, unchanged raw `created_at`, Session ID and declared start time.
+5. Only after this read-back may the session record its routing decision or attempt a claim. Use this same Session ID for every later event in this chat.
+6. A continuation in the same chat reuses the already verified Session ID and MUST NOT create another `SESSION STARTED` event. A replacement/new chat creates its own event and therefore a different Session ID; it never reuses or impersonates the predecessor.
+
+If the ledger cannot be written, the comment ID or raw timestamp cannot be read, or the same comment cannot be updated and verified, remain read-only for identity- or ownership-dependent operations and report the exact missing capability. Do not fall back to a timestamp-shaped or model-invented Session ID.
+
+Existing sessions with previously registered Session IDs remain valid; this rule applies when bootstrapping new chats and does not rewrite historical events.
+
 ## 2. The two independent state machines
 
 Session lifecycle and resource ownership are separate state machines. Neither state is evidence of the other.
@@ -318,7 +335,7 @@ Required session event prefixes are configured by the project profile. The gener
 - `SESSION HANDOFF`: terminal session transfer with exact successor/resource accounting.
 - `SESSION CLOSED`: terminal session closure with explicit ownership accounting.
 
-Every event carries the same Project ID and Session ID. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
+Every fully registered event carries the same Project ID and Session ID. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
 
 A Worker routed while Dispatch is PAUSED records IDLE. Explicit Coordinator recovery blocked by an active predecessor lease records non-terminal WAITING, never Worker/IDLE/CLOSED. The Coordinator inventories latest state per Session ID and reconciles every ACTIVE/WAITING resource claim against live Issues, PRs, branches and exact-head checks. Session heartbeat is never evidence of task progress.
 
