@@ -197,6 +197,21 @@ Workers own one bounded task at a time and record task claims, progress, evidenc
 
 WebHarvest task updates must include the stable Session ID, specialist role, acceptance progress, changed paths, exact branch/HEAD, checks actually run, remaining criteria, blockers and next action. A terminal task update uses `WORKER CLOSEOUT` with `Outcome: DONE | BLOCKED | HANDOFF`; a HANDOFF identifies the exact successor Session ID and transferred resources. The Coordinator verifies the closeout against live GitHub state.
 
+### 9.1 Maintainer-authorized task assignment and recovery
+
+The Coordinator reconstructs project lease ownership and each task's ownership chain independently. A Coordinator claim, checkpoint, dispatch card, Worker acknowledgement, assignee, or expired lease does not grant task/PR/branch/path ownership.
+
+When a task requires Maintainer-authorized assignment or recovery, use the canonical task Issue as the authority record:
+
+1. Verify the exact task, Dispatch ID/Task Card, live main SHA, current PR/branch/HEAD state and allowed paths.
+2. Determine whether a predecessor task claim exists. Record the exact effective predecessor Session ID and claim comment ID, or explicitly record `Predecessor task owner: NONE` and `Predecessor claim: NONE`. Never use the Coordinator claim as a substitute.
+3. The Maintainer posts a separate `MAINTAINER AUTHORIZATION` naming the exact successor Worker Session ID and exact scope. Explicitly record `PR: NONE` and `Branch: NONE` when no resources exist. The authorization is timestamp-stamped and verified before the successor claim.
+4. The successor posts a fresh Worker claim on the task Issue/PR, referencing the authorization, predecessor, Dispatch ID, current base SHA and resource state. It completes its own two-phase timestamp stamping and raw read-back.
+5. Re-read the complete task thread and any existing PR/branch. Confirm the named successor is the effective exclusive owner before edits. If the authorization, claim, timestamps, identities, or HEAD disagree, stop and preserve the existing state.
+6. Record the task outcome and explicit HANDOFF/CLOSEOUT on the task Issue/PR. The Coordinator reviews the evidence; it does not infer that ownership returned merely because a Worker stopped posting updates.
+
+The normative authorization schema, ordering, lease/ownership effects and audit-only `PR: NONE` / `Branch: NONE` example are defined exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §3.7. This adapter is an operational checklist only.
+
 Do not write group-level Coordinator checkpoints from a Worker session. A Worker must not take over another task/PR/branch based only on lease expiry, authorship, assignee or inactivity.
 
 ## 10. Decision and knowledge capture
