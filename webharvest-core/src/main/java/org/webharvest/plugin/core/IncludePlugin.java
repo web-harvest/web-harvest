@@ -141,6 +141,19 @@ public class IncludePlugin extends AbstractPlugin {
     private ConfigFactory configFactory;
 
     /**
+     * Supplies the runtime's plain-Java configuration factory when the host
+     * construction adapter has not already injected one.
+     *
+     * @param configFactory borrowed host factory or runtime-scoped default
+     */
+    public void setConfigFactoryIfAbsent(ConfigFactory configFactory) {
+        if (this.configFactory == null) {
+            this.configFactory = java.util.Objects.requireNonNull(
+                configFactory, "Config factory cannot be null");
+        }
+    }
+
+    /**
      * Metadata for IncludePlugin.
      * 
      * <p>Standalone plugin - loads external configuration files and executes them inline at the include point.</p>
