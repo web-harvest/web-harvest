@@ -35,6 +35,10 @@ work_tracking:
   provider: github-issues-pulls
   repositories:
     - web-harvest
+  task_authorization:
+    event_prefixes:
+      - MAINTAINER AUTHORIZATION
+    maintainer_allowlist: []
 
 coordination:
   provider: github-issue-comment-ledger
@@ -58,7 +62,6 @@ coordination:
     - SESSION HANDOFF
     - SESSION CLOSED
     - DISPATCH STATUS
-    - MAINTAINER AUTHORIZATION
 
 work_selection:
   priority_policy: docs/AGENT_WORKFLOW.md
