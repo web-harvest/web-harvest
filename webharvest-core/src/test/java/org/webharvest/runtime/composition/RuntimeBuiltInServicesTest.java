@@ -119,7 +119,7 @@ public class RuntimeBuiltInServicesTest {
 
             AtomicReference<ScraperExecutionExitEvent> exitEvent = new AtomicReference<>();
             runtime.getEventPort().subscribe(
-                ScraperExecutionExitEvent.class, exitEvent::set);
+                ScraperExecutionExitEvent.class, event -> exitEvent.set((ScraperExecutionExitEvent) event));
             DefaultPluginConfiguration exitConfig = new DefaultPluginConfiguration(
                 "exit", NAMESPACE, "exit");
             exitConfig.setProperty("condition", "true");
