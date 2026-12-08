@@ -9,7 +9,7 @@ The profile is the adapter between the project-neutral coordination protocol and
 
 ```yaml
 schema_version: 1
-agent_protocol_version: 2
+agent_protocol_version: 3
 
 project:
   id: stable-kebab-case-id
@@ -53,6 +53,11 @@ coordination:
   heartbeat_minutes: 60
   worker_lease_hours: 4
   worker_heartbeat_minutes: 60
+  transport:
+    mode: manual-chatgpt
+    automatic_session_creation: false
+    background_polling: false
+    worker_runtime: manual-chatgpt-only
   event_prefixes:
     - COORDINATOR CLAIM
     - COORDINATOR HEARTBEAT
@@ -101,6 +106,8 @@ safety:
 
 Profiles may add repository roles, decision sources, Coordinator and Worker lease/heartbeat settings, readiness/priority policy, non-substitutable verification gates, project safety rules and non-secret adapter configuration. Extensions may not redefine schema v1 fields.
 
+coordination.transport declares the actual session transport. For this WebHarvest adapter, mode: manual-chatgpt and worker_runtime: manual-chatgpt-only mean a human must open each chat; automatic_session_creation and background_polling are explicitly false. A chat cannot spawn/resume another chat or guarantee background polling. GitHub Actions is not an agent runtime and Copilot is not a Worker runtime. Do not configure aspirational or unavailable transports.
+
 `work_tracking.task_authorization` is a separate task-authority adapter, not part of `coordination.event_prefixes`:
 - `event_prefixes` lists task-scoped authority event names recorded on canonical task Issues/PRs; the Maintainer authorization event is not a Coordinator/session lease event.
 - `maintainer_allowlist` is an optional list of exact GitHub logins used only when the provider cannot expose repository collaborator permission. An empty or absent list disables this fallback. If collaborator permission is available, the author must independently have `admin` or `maintain`; an allowlist entry cannot override a returned lower permission.
@@ -112,7 +119,7 @@ Never store credentials, access tokens, passwords, private keys or secret values
 ## 4. Multi-repository identity
 
 A logical project may include many repositories but has one anchor profile:
-- `project.anchor_repository` is the canonical PROJECT_REF for repository-backed protocol v2;
+- `project.anchor_repository` is the canonical PROJECT_REF for repository-backed protocol v3;
 - exactly one repository has role `primary` and matches the anchor;
 - the profile is maintained in the primary repository;
 - secondary-repository task references retain their own repository identity;

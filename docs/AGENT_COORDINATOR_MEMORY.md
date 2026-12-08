@@ -77,7 +77,7 @@ This section is an operational sequence, not a second routing or claim policy.
 
 ## 5. Coordinator ledger event adapter
 
-Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping and invalid-claim report in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.
+Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping, invalid-claim report and consolidated pre-edit/closeout validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.8.
 
 WebHarvest-specific Coordinator event prefixes:
 - `COORDINATOR CLAIM`
@@ -197,23 +197,19 @@ Workers own one bounded task at a time and record task claims, progress, evidenc
 
 WebHarvest task updates must include the stable Session ID, specialist role, acceptance progress, changed paths, exact branch/HEAD, checks actually run, remaining criteria, blockers and next action. A terminal task update uses `WORKER CLOSEOUT` with `Outcome: DONE | BLOCKED | HANDOFF`; a HANDOFF identifies the exact successor Session ID and transferred resources. The Coordinator verifies the closeout against live GitHub state.
 
-### 9.1 Maintainer-authorized task assignment and recovery
+### 9.1 v3 Worker assignment adapter
 
-The Coordinator reconstructs project lease ownership and each task's ownership chain independently. A Coordinator claim, checkpoint, dispatch card, Worker acknowledgement, assignee, or expired lease does not grant task/PR/branch/path ownership.
+Follow the single Worker lifecycle and the consolidated validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7–3.8 and 6.1. The Coordinator must:
 
-When a task requires Maintainer-authorized assignment or recovery, use the canonical task Issue as the authority record:
+1. Verify the Task Card/Dispatch and live task, PR, branch, HEAD and base.
+2. Independently verify the raw Maintainer authorization author and repository permission; fail closed under Protocol §3.7.
+3. Require one fresh claim by the exact named Worker Session ID, with a raw timestamp later than authorization.
+4. Verify one complete pre-edit result of VALID before treating the Worker as ACTIVE.
+5. At closeout, verify the one terminal HANDOFF/CLOSEOUT and live resources/CI against the final SHA.
 
-1. Verify the exact task, Dispatch ID/Task Card, live main SHA, current PR/branch/HEAD state and allowed paths.
-2. Determine whether a predecessor task claim exists. Record the exact effective predecessor Session ID and claim comment ID, or explicitly record `Predecessor task owner: NONE` and `Predecessor claim: NONE`. Never use the Coordinator claim as a substitute.
-3. The Maintainer posts a separate `MAINTAINER AUTHORIZATION` naming the exact successor Worker Session ID and exact scope. Before accepting it, fetch the raw comment author login and independently verify repository permission is `admin` or `maintain`; if the provider cannot expose permission, require an exact login in the explicit `work_tracking.task_authorization.maintainer_allowlist`. Never trust self-declared author/role text or `author_association`; fail closed when identity/permission is unverifiable. A Coordinator may author the event only if it independently passes this same Maintainer check; otherwise it must request the Maintainer to post it. Explicitly record `PR: NONE` and `Branch: NONE` when no resources exist. The authorization is timestamp-stamped and verified before the successor claim.
-4. The successor posts a fresh Worker claim on the task Issue/PR, referencing the authorization, predecessor, Dispatch ID, current base SHA and resource state. It completes its own two-phase timestamp stamping and raw read-back.
-5. Re-read the complete task thread and any existing PR/branch. Confirm the named successor is the effective exclusive owner before edits. If the authorization, claim, timestamps, identities, or HEAD disagree, stop and preserve the existing state.
-6. Record the task outcome and explicit HANDOFF/CLOSEOUT on the task Issue/PR. The Coordinator reviews the evidence; it does not infer that ownership returned merely because a Worker stopped posting updates.
+The Worker registers and acknowledges the exact Dispatch in one SESSION STARTED event. Do not require a separate Worker ACK, routine ACTIVE status, or duplicate validation/read-back loops. A Coordinator lease, checkpoint, dispatch card, Worker registration, assignee or lease expiry never grants task/PR/branch/path ownership. The Coordinator lease and task Worker claim remain independent.
 
-The normative authorization schema, ordering, lease/ownership effects and audit-only `PR: NONE` / `Branch: NONE` example are defined exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §3.7. This adapter is an operational checklist only.
-
-Do not write group-level Coordinator checkpoints from a Worker session. A Worker must not take over another task/PR/branch based only on lease expiry, authorship, assignee or inactivity.
-
+WebHarvest uses manual ChatGPT sessions only. The Coordinator cannot spawn/resume another chat or guarantee background polling; a human must open the Worker chat. GitHub Actions is not an agent runtime and Copilot is not a Worker runtime.
 ## 10. Decision and knowledge capture
 
 Capture only durable knowledge that changes future work:
@@ -248,7 +244,7 @@ The default process is deliberately limited to capabilities available through or
 - Workers independently read/claim/update their own task records;
 - the repository contains all durable policies and handoff information.
 
-No part of correctness depends on paid ChatGPT plans, ChatGPT Projects, Codex, Work, a multi-agent API, background execution, programmatic chat creation or shared model memory. Those may be optional tools in environments where they are actually available, but are never prerequisites.
+No part of correctness depends on paid ChatGPT plans, ChatGPT Projects, Codex, Work, a multi-agent API, background execution, programmatic chat creation or shared model memory. WebHarvest's supported transport is manual ChatGPT session start: a chat cannot autonomously spawn or resume a separate chat, message another chat, or guarantee background polling/wake-up; a user turn is required. GitHub Actions is not an agent runtime, and Copilot is not used as a Worker (any separately authorized use is orchestration-only). These are explicit transport limits, not missing steps to simulate.
 
 ## 13. Completion criteria for a healthy Coordinator process
 

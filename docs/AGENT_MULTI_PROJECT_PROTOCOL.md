@@ -1,10 +1,16 @@
 # Multi-Project Agent Coordination Protocol
 
-**Protocol version:** 2  
+**Protocol version:** 3  
 **Purpose:** The single normative source for project-neutral agent session lifecycle, ownership, routing, recovery, dispatch, handoff and closeout.  
 **Project adapter:** The selected project's profile and local operating documents supply only repository/provider-specific values and procedures.
 
-This document is authoritative for the general rules. Project-specific documents MUST link here rather than restate or redefine its state machines, claim eligibility, lease validity, recovery or ownership-transfer rules. If a local adapter conflicts with this document, this document wins; the adapter must be corrected.
+This document is the sole normative state machine and authority contract. Project-specific documents MUST link here rather than restate or redefine lifecycle, claim eligibility, lease validity, recovery, validation or ownership-transfer rules. If a local adapter conflicts with this document, this document wins; the adapter must be corrected.
+
+## v2 → v3 migration
+
+Protocol v3 consolidates the successful manual Worker path into four authority-bearing records: one SESSION STARTED (including the exact Dispatch acknowledgement), one independent MAINTAINER AUTHORIZATION, one fresh TASK CLAIM, and one terminal WORKER HANDOFF/WORKER CLOSEOUT. A single pre-edit validator and a single closeout validator replace repeated checklist/read-back loops. No separate Worker ACK, ROUTED, ACTIVE or routine STATUS event is required.
+
+This is a forward-only migration. Existing v2 events, separate ACKs, claims, authorizations, timestamps, leases and handoffs remain historical evidence and are not rewritten, invalidated or reinterpreted. Existing verified Session IDs remain valid. New sessions and assignments follow v3; a v2 history is read using its original event meanings, then continued with v3 events. The ownership, raw-author authentication, fail-closed and append-only guarantees are unchanged.
 
 ## 1. Invocation and identity
 
@@ -32,11 +38,11 @@ A project Session ID is a protocol identifier, not a ChatGPT, Codex or browser c
 
 For every genuinely new chat (Coordinator or Worker), establish its Session ID before extended inspection and before any ownership-changing operation:
 
-1. On the configured project session ledger, post one `SESSION STARTED` event using `Session ID: PENDING_SERVER_ID` and `Started at: PENDING_SERVER_TIMESTAMP`. Include the project ID, canonical `PROJECT_REF`, invocation mode, task reference (or `NONE`), and `Status: STARTED`. This bootstrap event is not a claim and grants no task, branch, PR or lease ownership.
+1. On the configured project session ledger, post one SESSION STARTED event using Session ID: PENDING_SERVER_ID and Started at: PENDING_SERVER_TIMESTAMP. Include project ID, canonical PROJECT_REF, invocation mode, task reference (or NONE), exact Dispatch ID (or NONE), and Dispatch acknowledgement: ACCEPTED for a dispatched Worker (otherwise NOT_APPLICABLE). This single event is both session registration and dispatch receipt; do not post a separate Worker ACK. It grants no task, branch, PR or lease ownership.
 2. Fetch that exact comment through the raw GitHub REST API. Read its immutable numeric comment ID and raw `created_at`; do not rely on a typed connector projection if it omits either field.
 3. Derive the canonical Session ID as `<project.id>:session:gh-comment:<comment-id>`. For WebHarvest the format is `web-harvest:session:gh-comment:<comment-id>`. The GitHub comment ID is the server-issued identity seed; it is stable and unique within the project repository.
 4. Edit the same `SESSION STARTED` comment, replacing the placeholders with the derived Session ID and the exact raw `created_at` UTC timestamp. Fetch the comment again and verify its ID, project/repository, author, unchanged raw `created_at`, Session ID and declared start time.
-5. Only after this read-back may the session record its routing decision or attempt a claim. Use this same Session ID for every later event in this chat.
+5. Only after this read-back may the session validate authorization and attempt a claim. A successful manual Worker does not need separate SESSION ROUTED, SESSION STATUS: ACTIVE or ACK events; the Coordinator derives ACTIVE from the verified start/dispatch receipt, Maintainer authorization, claim and pre-edit validation. Use the same Session ID for every later event in this chat.
 6. A continuation in the same chat reuses the already verified Session ID and MUST NOT create another `SESSION STARTED` event. A replacement/new chat creates its own event and therefore a different Session ID; it never reuses or impersonates the predecessor.
 
 If the ledger cannot be written, the comment ID or raw timestamp cannot be read, or the same comment cannot be updated and verified, remain read-only for identity- or ownership-dependent operations and report the exact missing capability. Do not fall back to a timestamp-shaped or model-invented Session ID.
@@ -243,6 +249,34 @@ Status: AUTHORIZED_PENDING_TIMESTAMP_VERIFICATION
 
 After the raw GitHub comment is read and the same comment is updated/read back, the authorization timestamp is replaced with its exact raw `created_at`. Only then may the named Worker post a separate claim with its own pending timestamp and lease, verify that claim, and begin the authorized audit. An audit-only task may complete with `PR: NONE` and `Branch: NONE`; no resource should be invented to make the transfer appear complete.
 
+### 3.8 Consolidated validation — mandatory
+
+Protocol v3 uses exactly one authoritative pre-edit validation and one closeout validation per Worker assignment. Do not repeat the same full checklist after each event. Fetch the raw timestamp/author/permission evidence needed for each record, then perform one complete ownership-thread + live-resource read-back at each gate.
+
+**Pre-edit validator** — run after the fresh claim has been timestamp-stamped and read back, before any file edit. Check all of the following in one pass:
+
+1. **Identity and dispatch:** exact Project, Task, Task Card, Dispatch ID and Session ID agree across the task card, SESSION STARTED, authorization and claim; the start event contains Dispatch acknowledgement: ACCEPTED.
+2. **Raw event evidence:** raw GitHub created_at, numeric comment ID and raw user.login are fetched for the start, authorization, claim and relevant predecessor/handoff/Coordinator claim. No unresolved pending timestamp or model/local timestamp is accepted.
+3. **Authorization authenticity:** authorization raw author has independently verified repository permission admin or maintain; use the exact configured allowlist only if collaborator permission is unavailable, never to override a returned lower permission. Authorization names this exact successor, Dispatch, task, predecessor and resources.
+4. **Ordering and lease arithmetic:** SESSION STARTED precedes authorization; authorization precedes the fresh claim; claim raw time is later than authorization; lease expiry equals claim raw created_at plus configured Worker lease. The predecessor HANDOFF and Coordinator lease are separately validated; a Coordinator claim is never treated as a Worker task claim.
+5. **Ownership chain:** predecessor Session ID/claim and transfer evidence match the task thread; historical claims are not reused; the complete task thread contains no later valid competing claim, HANDOFF, withdrawal or conflicting transfer. Preserve invalid/historical events without rewriting them.
+6. **Live resources:** canonical Issue is open; PR state, merge state, branch ref, exact HEAD and live base SHA match the authorization and claim; branch ref equals PR head SHA; base ref equals the configured default branch's live SHA.
+7. **Scope and collision:** changed paths and intended writes are within the authorized allowlist; no conflicting open PR or other owner controls those paths/resources; all prohibited actions remain excluded.
+
+Output exactly VALID or BLOCKED, followed by the concrete checks and evidence IDs/SHAs. Any failed, unknown or unavailable check means BLOCKED; do not edit or try to repair authority by inference. Record the compact result on the canonical task Issue/PR as one PRE-EDIT VALIDATION note. This note is evidence, not a claim or authority event.
+
+**Closeout validator** — run once after the final commit and exact-head checks, immediately before the terminal handoff. Check:
+
+1. The effective claim and ownership chain remain valid; no conflicting transfer/claim appeared.
+2. Final commit SHA is the live PR HEAD and branch ref; base SHA is current and recorded.
+3. The complete diff contains only authorized paths and PR-description metadata; no source, tests, workflows, secrets, settings, billing, runtime or branch-protection changes.
+4. PR description reflects actual scope, evidence, tests/checks actually run, exact HEAD/base, remaining acceptance and risks.
+5. Every applicable CI check is classified against the exact final HEAD (success/failure/queued/in-progress/cancelled/skipped/unavailable); stale-head success is not accepted.
+6. Open risks/blockers and next action are explicit; PR and Issue remain open/unmerged unless separately authorized.
+7. Handoff names the exact Coordinator successor, final SHA, CI evidence and transferred resources; merge authority and Issue-closure authority are explicitly NONE unless a separate exact authorization says otherwise.
+
+Output VALID or BLOCKED with concrete failed checks. A BLOCKED closeout must not claim resources were transferred; state the blocker and preserve ownership. A VALID closeout is recorded in the single terminal WORKER HANDOFF/WORKER CLOSEOUT event.
+
 ## 4. Coordinator election and recovery
 
 ### 4.1 Mode routing
@@ -329,42 +363,33 @@ Dispatch defaults to PAUSED. OPEN is permitted only after a fresh review establi
 - no task/PR/branch/path conflict exists; and
 - a Worker slot is available.
 
-### 6.1 Dispatch delivery and acknowledgement
+### 6.1 v3 manual dispatch and Worker lifecycle
 
-Every concrete assignment MUST have one append-only DISPATCH STATUS event on the project ledger and a matching reference on the canonical task Issue/PR. The first event creates a Dispatch ID; use its GitHub comment ID as that ID in every later event. It MUST include the Coordinator Session ID and claim, task/Issue, task-card reference and version or exact text, target role, target Worker Session ID or NEW_SESSION_REQUIRED, expected base/main SHA, expected existing PR/branch/HEAD where applicable, changed-path boundaries, acceptance criteria, required verification gates, transport, acknowledgement deadline and current status.
+A concrete dispatch is a bounded Task Card with one exact Dispatch ID, canonical task, acceptance criteria, allowed paths, expected PR/branch/HEAD/base, verification gates and manual transport. The Coordinator records the card on the ledger and canonical task Issue. For manual transport its status is READY_FOR_MAINTAINER_START; this is not SENT, ACTIVE or proof that a chat exists.
 
-The initial event MUST use Status: PREPARED and Dispatch ID: THIS_COMMENT. After GitHub creates it, use the raw comment ID as the Dispatch ID in all subsequent status events and task-thread references. Each subsequent status is a new comment; never edit an earlier event to change its historical status. Stamp the event time using the two-phase server timestamp procedure in Section 3.5.
+The supported WebHarvest transport is **manual ChatGPT session start**:
 
-Minimum event fields:
-- Dispatch ID (THIS_COMMENT for the initial event; otherwise the original comment ID)
-- Status and Event time
-- Coordinator Session ID and exact Coordinator claim comment
-- Task/Issue and exact task-card reference
-- Target role and target Worker Session ID, or NEW_SESSION_REQUIRED
-- Expected main/base SHA; existing PR, branch and HEAD if applicable
-- Changed-path boundaries, acceptance criteria and required verification gates
-- Transport and acknowledgement deadline
-- Receipt ID for SENT; Worker Session ID and claim reference for ACKNOWLEDGED/ACTIVE
-- Evidence, blocker or next action
+- The Maintainer opens the new Worker chat and supplies the Task Card/Dispatch ID.
+- ChatGPT cannot autonomously spawn or resume a separate chat session, message another chat, or guarantee background polling/wake-up. A later user turn is required to continue a waiting chat.
+- GitHub Actions is not an agent runtime or session dispatcher. Copilot is not used as a Worker; any separately authorized Copilot use is orchestration-only.
+- Do not claim delivery, execution or retry merely because a GitHub comment or workflow run exists.
 
-Use these statuses in order where applicable:
-- PREPARED: the Coordinator has validated ownership/readiness and written the complete bounded task card. This is not delivery.
-- SELF_SELECTED: a Worker selects a task from the newest valid OPEN checkpoint, records that exact checkpoint and Coordinator claim plus the task/path-readiness evidence, then proceeds to claim it. This is the self-selection path, not transport delivery.
-- READY_FOR_MAINTAINER_START: the configured transport requires a person to open a new ChatGPT/Codex session and provide the task card. The Coordinator MUST tell the Maintainer exactly how to start it. Do not label this SENT or DISPATCHED.
-- SENT: a configured machine transport has accepted the dispatch and returned a durable receipt identifying the receiving agent/session or queue item. Record the transport, receipt ID and delivery timestamp. A GitHub comment, workflow run, or Actions dispatch is not a receipt unless the configured adapter contract proves that it delivered the task to an agent runtime.
-- ACKNOWLEDGED: the intended Worker has read and accepted the exact Dispatch ID, posted the acknowledgement on the canonical task Issue, and identified its Session ID, role, task, expected SHA and dispatch reference. A claim alone is not acknowledgement; an acknowledgement alone is not an ownership claim.
-- ACTIVE: the Worker acknowledgement is present, its claim is valid under Sections 3 and 5, and the Coordinator has read back the claim, task, branch/PR and exact current HEAD.
-- BLOCKED, FAILED, TIMED_OUT or CANCELLED: record the reason, evidence, responsible party and smallest next action. These statuses do not themselves release any task, Issue, PR, branch or path ownership.
+The Worker lifecycle is one compact sequence:
 
-A manual-session adapter MUST stop at READY_FOR_MAINTAINER_START until the Maintainer starts the session. The new Worker session must receive the Dispatch ID and canonical task reference, then acknowledge that exact dispatch before implementation. The Coordinator may report dispatch completion only after ACKNOWLEDGED and ACTIVE have been verified.
+1. **SESSION STARTED:** the new chat registers once on the configured ledger, includes the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED in that same event, and completes the §1.1 server-ID/timestamp read-back. This is registration/receipt only, not ownership.
+2. **MAINTAINER AUTHORIZATION:** an independently authenticated Maintainer posts a separate task-scoped authorization naming the exact Session ID, Dispatch, predecessor owner/claim, task and live PR/branch/HEAD/base. Verify it under §3.7. It is the authority grant, not the claim.
+3. **TASK CLAIM:** the named Worker posts one fresh task claim after authorization, stamps it in place, and completes §3.8 pre-edit validation. The verified claim activates task/resource ownership only within the authorization.
+4. **WORK + HANDOFF/CLOSEOUT:** the Worker implements only the authorized scope, runs the single §3.8 closeout validator, then posts one terminal task event returning the exact task/resources to the Coordinator (or naming another explicitly authorized successor).
 
-A machine transport may use GitHub Actions only if an installed agent runner actually consumes the task and returns a verifiable receipt and Worker acknowledgement. Workflows that only comment, rebase branches, or run CI are not agent dispatchers. If no such adapter is configured, declare the transport as manual and do not imply background wake-up, cross-chat messaging, or automatic retry.
+Do not add a separate Worker ACK, SESSION ROUTED, routine SESSION STATUS: ACTIVE, or duplicate ownership checkpoint to this sequence. The Coordinator verifies the four records and derives the Worker state; session telemetry is optional and never changes ownership. Use SESSION STATUS only for a material BLOCKED/WAITING condition that needs a durable update.
 
-At the acknowledgement deadline, the Coordinator records TIMED_OUT and performs a fresh ownership read. It MUST NOT silently create a duplicate Worker, take over an open PR/branch, or treat timeout/lease expiry as HANDOFF. Reassignment still requires the exact ownership-transfer authority and fresh claim required by Section 5.2. If the task has no existing resources and no valid Worker claim, it may be offered again only after the previous dispatch is explicitly closed and a fresh readiness check passes.
+The initial Coordinator dispatch record may use PREPARED followed by READY_FOR_MAINTAINER_START. A manual dispatch must never be labelled SENT or ACKNOWLEDGED; its Worker receipt is the exact Dispatch acknowledgement embedded in SESSION STARTED. Once the Worker claim and pre-edit validator pass, the Coordinator may record the dispatch as ACTIVE in its next normal checkpoint; no extra Worker event is needed.
 
-A Worker without a direct task may self-select only from the newest valid OPEN checkpoint matching the currently effective Coordinator claim. Before creating its task claim, it MUST record a DISPATCH STATUS event with Status: SELF_SELECTED, the exact checkpoint comment ID, Coordinator claim, task reference, changed-path/readiness evidence and expected main SHA. Missing, stale, malformed, superseded or PAUSED means fail closed; never fall back to an older OPEN checkpoint. A direct Maintainer task assignment bypasses only auto-selection, not existing ownership, readiness or changed-path checks.
+A machine transport, automated cross-chat spawning/resumption, background polling, GitHub Actions agent runtime or Copilot Worker is outside this protocol's supported WebHarvest operation. Do not implement or imply one without a separately approved protocol revision and actual verifiable runtime capability.
 
-After any ownership-changing operation, perform the complete read-back before dispatch or group-level changes. Never dispatch a Worker merely because a Coordinator lease is active or a slot is free.
+A Worker without a direct Task Card may self-select only under the newest valid OPEN checkpoint and all existing readiness/ownership gates. A direct Maintainer assignment bypasses auto-selection only; it does not bypass the independent authorization, fresh claim or §3.8 validator.
+
+After any ownership-changing operation, complete the single required read-back before editing or group-level changes. Never dispatch a Worker merely because a Coordinator lease is active or a slot is free.
 
 ### 6.2 Worker-slot capacity accounting
 
@@ -393,7 +418,7 @@ Required session event prefixes are configured by the project profile. The gener
 - `SESSION HANDOFF`: terminal session transfer with exact successor/resource accounting.
 - `SESSION CLOSED`: terminal session closure with explicit ownership accounting.
 
-Every fully registered event carries the same Project ID and Session ID. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
+Every fully registered event carries the same Project ID and Session ID. For a v3 manual Worker dispatch, the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED are fields of the one SESSION STARTED event; do not create a separate Worker ACK event. The session event is a receipt only; the independently verified Maintainer authorization grants scope and the fresh claim activates ownership. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
 
 A Worker routed while Dispatch is PAUSED records IDLE. Explicit Coordinator recovery blocked by an active predecessor lease records non-terminal WAITING, never Worker/IDLE/CLOSED. The Coordinator inventories latest state per Session ID and reconciles every ACTIVE/WAITING resource claim against live Issues, PRs, branches and exact-head checks. Session heartbeat is never evidence of task progress.
 
@@ -464,3 +489,33 @@ When switching projects, stop new work in the old project, reconcile/handoff old
 Distinguish FACT, INFERENCE, PROPOSAL and UNKNOWN. Do not claim tests/checks passed unless the configured tool reports success on the exact current revision. Do not invent approvals, ownership, timestamps, CI results or capabilities. Repository state, tracker records, raw server timestamps and exact-head checks outrank chat summaries or model memory.
 
 The protocol is generic. Local workflow, memory and session-start documents must link here and contain only project-specific adapter values, task-selection policy, commands, role boundaries and operator procedures.
+
+## 13. Standard v3 terminal Worker event
+
+Use one terminal event on the canonical task Issue/PR. The event is either a successful WORKER HANDOFF or a WORKER CLOSEOUT; do not publish both for the same terminal transition.
+
+```text
+WORKER HANDOFF
+
+Project / Task: <project and canonical Issue>
+Session ID: <exact Worker Session ID>
+Dispatch ID: <exact Dispatch ID>
+Task claim: <exact claim comment ID; raw timestamp and lease>
+Maintainer authorization: <exact authorization comment ID>
+Outcome: HANDOFF
+Transferred to Session ID: <exact Coordinator Session ID>
+PR: #<number> — OPEN, UNMERGED
+Branch: <exact branch>
+Final HEAD: <full SHA; must equal live PR and branch head>
+Base: <default branch @ full SHA>
+Changed paths: <complete authorized path list>
+Pre-edit validation: VALID — <evidence comment/link>
+Closeout validation: VALID — <evidence and exact-head check links>
+CI: <each applicable check, run ID, exact SHA and result>
+Open risks / blockers: <explicit list or NONE>
+Next Coordinator action: <one concrete action>
+Merge authority: NONE
+Issue closure authority: NONE
+```
+
+A HANDOFF transfers only the named task/PR/branch/path resources to the named successor. It does not renew or transfer the project-wide Coordinator lease. If the task is complete but resources remain open for review, use Outcome: HANDOFF, not DONE. Preserve the PR and Issue open unless a separate authorized Coordinator/Maintainer action closes them.
