@@ -32,10 +32,15 @@ package org.webharvest.runtime.composition;
 import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
+import org.webharvest.definition.ConfigFactory;
+import org.webharvest.plugin.core.FilePlugin;
 import org.webharvest.plugin.core.HttpPlugin;
+import org.webharvest.plugin.core.IncludePlugin;
+import org.webharvest.plugin.core.ScriptPlugin;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceImpl;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
+import org.webharvest.runtime.scripting.ScriptEngineFactory;
 
 /**
  * Typed, runtime-scoped services supplied to built-in Core plugins.
@@ -45,6 +50,11 @@ import org.webharvest.runtime.resource.RuntimeResourceManager;
  * {@link PluginConstructionPort}. This class decorates that port with the
  * narrow built-in service bindings currently required by plain-Java runtime
  * composition.</p>
+ *
+ * <p>Default configuration and script factories are created per runtime and
+ * retained for that runtime's lifetime. Host-supplied factories are borrowed;
+ * this class never closes host collaborators. The working directory is an
+ * immutable value, not an owned resource.</p>
  *
  * <p>The default HTTP service is created lazily and registered with the supplied
  * resource manager. A runtime-created manager is retired by {@link CoreRuntime};
@@ -56,11 +66,51 @@ import org.webharvest.runtime.resource.RuntimeResourceManager;
 public final class RuntimeBuiltInServices {
 
     private final RuntimeResourceManager resourceManager;
+    private final ConfigFactory configFactory;
+    private final ScriptEngineFactory scriptEngineFactory;
+    private final String workingDirectory;
     private HttpService httpService;
 
-    RuntimeBuiltInServices(RuntimeResourceManager resourceManager) {
+    RuntimeBuiltInServices(RuntimeResourceManager resourceManager,
+                           ConfigFactory configFactory,
+                           ScriptEngineFactory scriptEngineFactory,
+                           String workingDirectory) {
         this.resourceManager = Objects.requireNonNull(
             resourceManager, "Runtime resource manager cannot be null");
+        this.configFactory = Objects.requireNonNull(configFactory, "Config factory cannot be null");
+        this.scriptEngineFactory = Objects.requireNonNull(
+            scriptEngineFactory, "Script engine factory cannot be null");
+        if (workingDirectory == null || workingDirectory.trim().isEmpty()) {
+            throw new IllegalArgumentException("Working directory cannot be null or blank");
+        }
+        this.workingDirectory = workingDirectory;
+    }
+
+    /**
+     * Returns the configuration factory used for plain-Java Include construction.
+     *
+     * @return runtime default or borrowed host factory
+     */
+    public ConfigFactory getConfigFactory() {
+        return configFactory;
+    }
+
+    /**
+     * Returns the script engine factory used for plain-Java Script construction.
+     *
+     * @return runtime default or borrowed host factory
+     */
+    public ScriptEngineFactory getScriptEngineFactory() {
+        return scriptEngineFactory;
+    }
+
+    /**
+     * Returns the working directory supplied to unconfigured File plugins.
+     *
+     * @return working directory path
+     */
+    public String getWorkingDirectory() {
+        return workingDirectory;
     }
 
     /**
@@ -91,6 +141,12 @@ public final class RuntimeBuiltInServices {
             Plugin plugin = delegate.create(pluginClass);
             if (plugin instanceof HttpPlugin) {
                 ((HttpPlugin) plugin).setHttpServiceIfAbsent(this::getHttpService);
+            } else if (plugin instanceof IncludePlugin) {
+                ((IncludePlugin) plugin).setConfigFactoryIfAbsent(configFactory);
+            } else if (plugin instanceof FilePlugin) {
+                ((FilePlugin) plugin).setWorkingDirIfAbsent(workingDirectory);
+            } else if (plugin instanceof ScriptPlugin) {
+                ((ScriptPlugin) plugin).setScriptEngineFactoryIfAbsent(scriptEngineFactory);
             }
             return plugin;
         };
