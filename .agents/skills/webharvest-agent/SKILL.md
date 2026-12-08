@@ -48,10 +48,14 @@ Inspect local branch/worktree status when the execution environment provides a l
 
 ## Phase B — claim and collision check
 
-Before editing or creating a branch, satisfy the normative claim-eligibility and ownership-read-back requirements in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3 and 5. WebHarvest uses the canonical task Issue/PR for Worker ownership and #680 for Coordinator ownership. Do not duplicate claim templates, timestamp rules or transfer logic here.
+Before editing or creating a branch, follow the single normative Worker lifecycle in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3, 5 and 6.1:
 
-Compare expected paths against all open PR changed-file lists. Shared CI workflows, Maven root/build files, action lockfiles, plugin SPI and runtime contracts require an explicit issue and ownership check. Never commit to another agent's branch or add commits to another PR without a verified transfer.
+- One SESSION STARTED event must include the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED; do not post a separate Worker ACK.
+- Verify one independent MAINTAINER AUTHORIZATION against raw GitHub author identity and repository permission.
+- Create one fresh task claim only after authorization; stamp and read back its raw timestamp and lease.
+- Run the one consolidated §3.8 pre-edit validator. Edit only when its result is VALID; otherwise report BLOCKED.
 
+The Coordinator lease, dispatch, registration receipt, assignee or lease expiry is not task ownership. Do not duplicate claim templates, timestamp rules, authorization logic or validation loops here. Compare expected paths against open PR changed-file sets and never commit to another agent's branch without the verified transfer.
 ## Phase C — choose the right task
 
 1. Apply the Core-first dependency order in `docs/AGENT_WORKFLOW.md`; release readiness is a separate evidence gate.
@@ -106,4 +110,4 @@ Before merge:
 7. If GitHub rejects merge, record its exact response and the specific unmet rule/permission. Never invent a Maintainer approval requirement or bypass branch protection.
 8. Update the canonical Issue after merge and close it only when every acceptance criterion is evidenced as complete.
 
-Before ending, inspect local status/worktrees/branch refs when available; update the canonical Issue/PR with evidence and next action; delete only the agent's own merged branch when safe; preserve all other sessions' branches and unverified unique work.
+Before ending, run the single Protocol §3.8 closeout validator and publish one terminal HANDOFF/CLOSEOUT using Protocol §13. Include exact final SHA, exact-head CI evidence, open risks, transferred resources and explicit merge/Issue-closure authority. Do not merge or close unless separately authorized. Inspect local status/worktrees/branch refs when available; preserve all other sessions' branches and unverified unique work.

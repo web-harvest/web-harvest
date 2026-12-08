@@ -1,6 +1,6 @@
 # WebHarvest project profile — schema v1
 schema_version: 1
-agent_protocol_version: 2
+agent_protocol_version: 3
 
 project:
   id: web-harvest
@@ -35,6 +35,10 @@ work_tracking:
   provider: github-issues-pulls
   repositories:
     - web-harvest
+  task_authorization:
+    event_prefixes:
+      - MAINTAINER AUTHORIZATION
+    maintainer_allowlist: []
 
 coordination:
   provider: github-issue-comment-ledger
@@ -45,6 +49,11 @@ coordination:
   heartbeat_minutes: 60
   worker_lease_hours: 4
   worker_heartbeat_minutes: 60
+  transport:
+    mode: manual-chatgpt
+    automatic_session_creation: false
+    background_polling: false
+    worker_runtime: manual-chatgpt-only
   event_prefixes:
     - COORDINATOR CLAIM
     - COORDINATOR HEARTBEAT

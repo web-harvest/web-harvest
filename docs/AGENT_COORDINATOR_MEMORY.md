@@ -77,7 +77,7 @@ This section is an operational sequence, not a second routing or claim policy.
 
 ## 5. Coordinator ledger event adapter
 
-Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping and invalid-claim report in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.
+Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping, invalid-claim report and consolidated pre-edit/closeout validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.8.
 
 WebHarvest-specific Coordinator event prefixes:
 - `COORDINATOR CLAIM`
@@ -197,8 +197,19 @@ Workers own one bounded task at a time and record task claims, progress, evidenc
 
 WebHarvest task updates must include the stable Session ID, specialist role, acceptance progress, changed paths, exact branch/HEAD, checks actually run, remaining criteria, blockers and next action. A terminal task update uses `WORKER CLOSEOUT` with `Outcome: DONE | BLOCKED | HANDOFF`; a HANDOFF identifies the exact successor Session ID and transferred resources. The Coordinator verifies the closeout against live GitHub state.
 
-Do not write group-level Coordinator checkpoints from a Worker session. A Worker must not take over another task/PR/branch based only on lease expiry, authorship, assignee or inactivity.
+### 9.1 v3 Worker assignment adapter
 
+Follow the single Worker lifecycle and the consolidated validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7–3.8 and 6.1. The Coordinator must:
+
+1. Verify the Task Card/Dispatch and live task, PR, branch, HEAD and base.
+2. Independently verify the raw Maintainer authorization author and repository permission; fail closed under Protocol §3.7.
+3. Require one fresh claim by the exact named Worker Session ID, with a raw timestamp later than authorization.
+4. Verify one complete pre-edit result of VALID before treating the Worker as ACTIVE.
+5. At closeout, verify the one terminal HANDOFF/CLOSEOUT and live resources/CI against the final SHA.
+
+The Worker registers and acknowledges the exact Dispatch in one SESSION STARTED event. Do not require a separate Worker ACK, routine ACTIVE status, or duplicate validation/read-back loops. A Coordinator lease, checkpoint, dispatch card, Worker registration, assignee or lease expiry never grants task/PR/branch/path ownership. The Coordinator lease and task Worker claim remain independent.
+
+WebHarvest uses manual ChatGPT sessions only. The Coordinator cannot spawn/resume another chat or guarantee background polling; a human must open the Worker chat. GitHub Actions is not an agent runtime and Copilot is not a Worker runtime.
 ## 10. Decision and knowledge capture
 
 Capture only durable knowledge that changes future work:
@@ -233,7 +244,7 @@ The default process is deliberately limited to capabilities available through or
 - Workers independently read/claim/update their own task records;
 - the repository contains all durable policies and handoff information.
 
-No part of correctness depends on paid ChatGPT plans, ChatGPT Projects, Codex, Work, a multi-agent API, background execution, programmatic chat creation or shared model memory. Those may be optional tools in environments where they are actually available, but are never prerequisites.
+No part of correctness depends on paid ChatGPT plans, ChatGPT Projects, Codex, Work, a multi-agent API, background execution, programmatic chat creation or shared model memory. WebHarvest's supported transport is manual ChatGPT session start: a chat cannot autonomously spawn or resume a separate chat, message another chat, or guarantee background polling/wake-up; a user turn is required. GitHub Actions is not an agent runtime, and Copilot is not used as a Worker (any separately authorized use is orchestration-only). These are explicit transport limits, not missing steps to simulate.
 
 ## 13. Completion criteria for a healthy Coordinator process
 
