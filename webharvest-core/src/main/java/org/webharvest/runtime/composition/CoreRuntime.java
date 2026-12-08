@@ -372,16 +372,15 @@ public final class CoreRuntime implements AutoCloseable {
             ConfigFactory resolvedConfigFactory = configFactory != null
                 ? configFactory
                 : source -> new XMLConfig(source, new StreamingXmlParser());
-            ScriptEngineFactory resolvedScriptEngineFactory = scriptEngineFactory != null
-                ? scriptEngineFactory
-                : new JSRScriptEngineFactory();
+            ScriptEngineFactory runtimeDefaultScriptEngineFactory = new JSRScriptEngineFactory();
             String resolvedWorkingDirectory = workingDirectory != null
                 ? workingDirectory
                 : System.getProperty("user.dir", ".");
             RuntimeBuiltInServices resolvedBuiltInServices = new RuntimeBuiltInServices(
                 resolvedResourceManager,
                 resolvedConfigFactory,
-                resolvedScriptEngineFactory,
+                scriptEngineFactory,
+                runtimeDefaultScriptEngineFactory,
                 resolvedWorkingDirectory);
             PluginConstructionPort resolvedConstructionPort =
                 constructionPort == null

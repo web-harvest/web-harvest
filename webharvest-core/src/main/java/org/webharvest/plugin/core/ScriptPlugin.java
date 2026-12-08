@@ -349,16 +349,30 @@ public class ScriptPlugin extends AbstractPlugin {
     @Inject
     private ScriptEngineFactory scriptEngineFactory;
 
+    private ScriptEngineFactory runtimeDefaultScriptEngineFactory;
+
     /**
-     * Supplies the runtime script engine factory when the host construction
-     * adapter has not already injected one.
+     * Supplies a host-owned script engine factory when the construction adapter
+     * has not already injected one.
      *
-     * @param scriptEngineFactory borrowed host factory or runtime-scoped default
+     * @param scriptEngineFactory host-owned script engine factory
      */
     public void setScriptEngineFactoryIfAbsent(ScriptEngineFactory scriptEngineFactory) {
         if (this.scriptEngineFactory == null) {
             this.scriptEngineFactory = java.util.Objects.requireNonNull(
                 scriptEngineFactory, "Script engine factory cannot be null");
+        }
+    }
+
+    /**
+     * Supplies the runtime-created fallback without replacing a host-owned factory.
+     *
+     * @param scriptEngineFactory runtime-scoped default script engine factory
+     */
+    public void setRuntimeDefaultScriptEngineFactoryIfAbsent(ScriptEngineFactory scriptEngineFactory) {
+        if (this.runtimeDefaultScriptEngineFactory == null) {
+            this.runtimeDefaultScriptEngineFactory = java.util.Objects.requireNonNull(
+                scriptEngineFactory, "Runtime default script engine factory cannot be null");
         }
     }
 
@@ -1118,13 +1132,13 @@ public class ScriptPlugin extends AbstractPlugin {
         final ScriptSource scriptSource = new ScriptSource(sourceCode,
                 evaluateScriptingLanguage(context));
         
-        // A factory bound to the execution context is a host-level override and
-        // takes precedence over the runtime default installed on this plugin.
-        // A host construction adapter's injected field remains the fallback when
-        // the context does not provide a factory.
+        // Preserve the established container/host precedence. Builder-supplied
+        // factories use the same host-owned field; only the runtime-created
+        // fallback may be overridden by an explicit execution-context factory.
         final ScriptEngineFactory contextFactory = context.getScriptEngineFactory();
-        final ScriptEngineFactory resolvedFactory =
-            contextFactory != null ? contextFactory : scriptEngineFactory;
+        final ScriptEngineFactory resolvedFactory = scriptEngineFactory != null
+            ? scriptEngineFactory
+            : contextFactory != null ? contextFactory : runtimeDefaultScriptEngineFactory;
         if (resolvedFactory != null) {
             return CommonUtil.createVariable(resolvedFactory
                     .getEngine(scriptSource).evaluate(context, scriptSource));

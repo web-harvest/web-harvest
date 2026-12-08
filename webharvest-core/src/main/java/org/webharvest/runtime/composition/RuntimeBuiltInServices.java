@@ -68,18 +68,21 @@ public final class RuntimeBuiltInServices {
     private final RuntimeResourceManager resourceManager;
     private final ConfigFactory configFactory;
     private final ScriptEngineFactory scriptEngineFactory;
+    private final ScriptEngineFactory runtimeDefaultScriptEngineFactory;
     private final String workingDirectory;
     private HttpService httpService;
 
     RuntimeBuiltInServices(RuntimeResourceManager resourceManager,
                            ConfigFactory configFactory,
                            ScriptEngineFactory scriptEngineFactory,
+                           ScriptEngineFactory runtimeDefaultScriptEngineFactory,
                            String workingDirectory) {
         this.resourceManager = Objects.requireNonNull(
             resourceManager, "Runtime resource manager cannot be null");
         this.configFactory = Objects.requireNonNull(configFactory, "Config factory cannot be null");
-        this.scriptEngineFactory = Objects.requireNonNull(
-            scriptEngineFactory, "Script engine factory cannot be null");
+        this.scriptEngineFactory = scriptEngineFactory;
+        this.runtimeDefaultScriptEngineFactory = Objects.requireNonNull(
+            runtimeDefaultScriptEngineFactory, "Runtime default script engine factory cannot be null");
         if (workingDirectory == null || workingDirectory.trim().isEmpty()) {
             throw new IllegalArgumentException("Working directory cannot be null or blank");
         }
@@ -101,7 +104,7 @@ public final class RuntimeBuiltInServices {
      * @return runtime default or borrowed host factory
      */
     public ScriptEngineFactory getScriptEngineFactory() {
-        return scriptEngineFactory;
+        return scriptEngineFactory != null ? scriptEngineFactory : runtimeDefaultScriptEngineFactory;
     }
 
     /**
@@ -146,7 +149,11 @@ public final class RuntimeBuiltInServices {
             } else if (plugin instanceof FilePlugin) {
                 ((FilePlugin) plugin).setWorkingDirIfAbsent(workingDirectory);
             } else if (plugin instanceof ScriptPlugin) {
-                ((ScriptPlugin) plugin).setScriptEngineFactoryIfAbsent(scriptEngineFactory);
+                ScriptPlugin scriptPlugin = (ScriptPlugin) plugin;
+                if (scriptEngineFactory != null) {
+                    scriptPlugin.setScriptEngineFactoryIfAbsent(scriptEngineFactory);
+                }
+                scriptPlugin.setRuntimeDefaultScriptEngineFactoryIfAbsent(runtimeDefaultScriptEngineFactory);
             }
             return plugin;
         };

@@ -166,7 +166,11 @@ public class RuntimeBuiltInServicesTest {
                 .workingDirectory(workingDirectory.toString())
                 .build()) {
             Config parent = load(mainFile);
-            ScraperContext context = contextFor(runtime);
+            ScraperContext context = new ScraperContext(
+                source -> (scriptContext, scriptSource) -> "context-script");
+            context.setEventPort(runtime.getEventPort());
+            context.setPluginFactory(runtime.getPluginFactory());
+            context.initContext();
             context.setCharset(StandardCharsets.UTF_8.name());
             context.setConfig(parent);
             PluginConfiguration root = parent.getConfigurationTree().getConfiguration();
@@ -180,7 +184,8 @@ public class RuntimeBuiltInServicesTest {
                 StandardCharsets.UTF_8), "builder-file");
 
             assertEquals(runtime.createPlugin("script", scriptConfiguration("1 + 2"))
-                .execute(context).toString(), "builder-script");
+                .execute(context).toString(), "builder-script",
+                "Builder-supplied host factory must win over the context factory");
         } finally {
             deleteTree(directory);
         }
@@ -211,6 +216,7 @@ public class RuntimeBuiltInServicesTest {
             return new XMLConfig(source, new StreamingXmlParser());
         };
         ScriptEngineFactory hostScriptFactory = source -> (context, script) -> "host-script";
+        ScriptEngineFactory contextScriptFactory = source -> (context, script) -> "context-script";
 
         PluginConstructionPort hostPort = pluginClass -> {
             Plugin plugin = new ReflectivePluginConstructionPort().create(pluginClass);
@@ -236,7 +242,7 @@ public class RuntimeBuiltInServicesTest {
             assertEquals(runtime.getBuiltInServices().getWorkingDirectory(), builderDirectory.toString());
 
             Config parent = load(mainFile);
-            ScraperContext context = new ScraperContext();
+            ScraperContext context = new ScraperContext(contextScriptFactory);
             context.initContext();
             context.setCharset(StandardCharsets.UTF_8.name());
             context.setConfig(parent);
@@ -256,9 +262,28 @@ public class RuntimeBuiltInServicesTest {
                 "Host-injected working directory must win over the runtime default");
 
             assertEquals(runtime.createPlugin("script", scriptConfiguration("1 + 2"))
-                .execute(context).toString(), "host-script");
+                .execute(context).toString(), "host-script",
+                "Host-injected factory must win over the execution-context factory");
         } finally {
             deleteTree(directory);
+        }
+    }
+
+    @Test
+    public void contextFactoryOverridesRuntimeCreatedDefault() throws Exception {
+        ScriptEngineFactory contextScriptFactory = source -> (context, script) -> "context-script";
+
+        try (CoreRuntime runtime = CoreRuntime.builder()
+                .runtimeId("context-over-runtime-script-factory")
+                .build()) {
+            ScraperContext context = new ScraperContext(contextScriptFactory);
+            context.initContext();
+            context.setEventPort(runtime.getEventPort());
+            context.setPluginFactory(runtime.getPluginFactory());
+
+            assertEquals(runtime.createPlugin("script", scriptConfiguration("1 + 2"))
+                .execute(context).toString(), "context-script",
+                "Execution-context factory may override the runtime-created default");
         }
     }
 
