@@ -409,6 +409,22 @@ public class FilePlugin extends AbstractPlugin {
     private String workingDir;
 
     /**
+     * Supplies the runtime working directory when a host construction adapter
+     * has not already injected one.
+     *
+     * @param workingDir non-blank runtime default directory
+     * @throws IllegalArgumentException when the directory is null or blank
+     */
+    public void setWorkingDirIfAbsent(String workingDir) {
+        if (this.workingDir == null) {
+            if (workingDir == null || workingDir.trim().isEmpty()) {
+                throw new IllegalArgumentException("Working directory cannot be null or blank");
+            }
+            this.workingDir = workingDir;
+        }
+    }
+
+    /**
      * Metadata for FilePlugin.
      * 
      * <p>Standalone plugin - provides file system operations (read, write, append, list).</p>

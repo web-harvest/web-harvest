@@ -36,11 +36,16 @@ package org.webharvest.runtime.composition;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.webharvest.definition.ConfigFactory;
 import org.webharvest.definition.CorePluginsRegistrar;
+import org.webharvest.definition.StreamingXmlParser;
+import org.webharvest.definition.XMLConfig;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
+import org.webharvest.runtime.scripting.ScriptEngineFactory;
+import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
 
 /**
  * Framework-neutral Core runtime composition and lifecycle owner.
@@ -227,6 +232,9 @@ public final class CoreRuntime implements AutoCloseable {
         private RuntimeEventPort eventPort;
         private PluginConstructionPort constructionPort;
         private RuntimeResourceManager resourceManager;
+        private ConfigFactory configFactory;
+        private ScriptEngineFactory scriptEngineFactory;
+        private String workingDirectory;
 
         private Builder() {
         }
@@ -298,6 +306,53 @@ public final class CoreRuntime implements AutoCloseable {
         }
 
         /**
+         * Supplies a host-owned configuration factory for {@code IncludePlugin}.
+         *
+         * <p>The supplied factory is borrowed and is never closed by this runtime.
+         * When omitted, the runtime creates a plain-Java factory backed by
+         * {@link StreamingXmlParser}.</p>
+         *
+         * @param configFactory host-owned configuration factory
+         * @return this builder
+         */
+        public Builder configFactory(ConfigFactory configFactory) {
+            this.configFactory = Objects.requireNonNull(configFactory, "Config factory cannot be null");
+            return this;
+        }
+
+        /**
+         * Supplies a host-owned script engine factory for {@code ScriptPlugin}.
+         *
+         * <p>The supplied factory is borrowed and is never closed by this runtime.
+         * When omitted, the runtime creates one {@link JSRScriptEngineFactory}
+         * instance scoped to this runtime.</p>
+         *
+         * @param scriptEngineFactory host-owned script engine factory
+         * @return this builder
+         */
+        public Builder scriptEngineFactory(ScriptEngineFactory scriptEngineFactory) {
+            this.scriptEngineFactory = Objects.requireNonNull(
+                scriptEngineFactory, "Script engine factory cannot be null");
+            return this;
+        }
+
+        /**
+         * Sets the working directory supplied to {@code FilePlugin} instances
+         * that are not already configured by a host construction adapter.
+         *
+         * @param workingDirectory non-blank directory path
+         * @return this builder
+         * @throws IllegalArgumentException when the path is null or blank
+         */
+        public Builder workingDirectory(String workingDirectory) {
+            if (workingDirectory == null || workingDirectory.trim().isEmpty()) {
+                throw new IllegalArgumentException("Working directory cannot be null or blank");
+            }
+            this.workingDirectory = workingDirectory;
+            return this;
+        }
+
+        /**
          * Builds an open {@link CoreRuntime}.
          *
          * @return runtime composition owner
@@ -314,8 +369,19 @@ public final class CoreRuntime implements AutoCloseable {
                 ownsResourceManager ? new RuntimeResourceManager() : resourceManager;
             ImmutablePluginDispatchGeneration resolvedGeneration =
                 resolveGeneration(resolvedRuntimeId);
-            RuntimeBuiltInServices resolvedBuiltInServices =
-                new RuntimeBuiltInServices(resolvedResourceManager);
+            ConfigFactory resolvedConfigFactory = configFactory != null
+                ? configFactory
+                : source -> new XMLConfig(source, new StreamingXmlParser());
+            ScriptEngineFactory runtimeDefaultScriptEngineFactory = new JSRScriptEngineFactory();
+            String resolvedWorkingDirectory = workingDirectory != null
+                ? workingDirectory
+                : System.getProperty("user.dir", ".");
+            RuntimeBuiltInServices resolvedBuiltInServices = new RuntimeBuiltInServices(
+                resolvedResourceManager,
+                resolvedConfigFactory,
+                scriptEngineFactory,
+                runtimeDefaultScriptEngineFactory,
+                resolvedWorkingDirectory);
             PluginConstructionPort resolvedConstructionPort =
                 constructionPort == null
                     ? new ReflectivePluginConstructionPort()

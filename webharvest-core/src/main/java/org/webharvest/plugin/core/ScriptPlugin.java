@@ -349,6 +349,33 @@ public class ScriptPlugin extends AbstractPlugin {
     @Inject
     private ScriptEngineFactory scriptEngineFactory;
 
+    private ScriptEngineFactory runtimeDefaultScriptEngineFactory;
+
+    /**
+     * Supplies a host-owned script engine factory when the construction adapter
+     * has not already injected one.
+     *
+     * @param scriptEngineFactory host-owned script engine factory
+     */
+    public void setScriptEngineFactoryIfAbsent(ScriptEngineFactory scriptEngineFactory) {
+        if (this.scriptEngineFactory == null) {
+            this.scriptEngineFactory = java.util.Objects.requireNonNull(
+                scriptEngineFactory, "Script engine factory cannot be null");
+        }
+    }
+
+    /**
+     * Supplies the runtime-created fallback without replacing a host-owned factory.
+     *
+     * @param scriptEngineFactory runtime-scoped default script engine factory
+     */
+    public void setRuntimeDefaultScriptEngineFactoryIfAbsent(ScriptEngineFactory scriptEngineFactory) {
+        if (this.runtimeDefaultScriptEngineFactory == null) {
+            this.runtimeDefaultScriptEngineFactory = java.util.Objects.requireNonNull(
+                scriptEngineFactory, "Runtime default script engine factory cannot be null");
+        }
+    }
+
     /**
      * Metadata for ScriptPlugin.
      * 
@@ -1105,11 +1132,13 @@ public class ScriptPlugin extends AbstractPlugin {
         final ScriptSource scriptSource = new ScriptSource(sourceCode,
                 evaluateScriptingLanguage(context));
         
-        // Prefer the host-injected factory, then the factory supplied by a plain-Java
-        // execution context. This keeps script execution independent of field injection.
+        // Preserve the established container/host precedence. Builder-supplied
+        // factories use the same host-owned field; only the runtime-created
+        // fallback may be overridden by an explicit execution-context factory.
         final ScriptEngineFactory contextFactory = context.getScriptEngineFactory();
-        final ScriptEngineFactory resolvedFactory =
-            scriptEngineFactory != null ? scriptEngineFactory : contextFactory;
+        final ScriptEngineFactory resolvedFactory = scriptEngineFactory != null
+            ? scriptEngineFactory
+            : contextFactory != null ? contextFactory : runtimeDefaultScriptEngineFactory;
         if (resolvedFactory != null) {
             return CommonUtil.createVariable(resolvedFactory
                     .getEngine(scriptSource).evaluate(context, scriptSource));
