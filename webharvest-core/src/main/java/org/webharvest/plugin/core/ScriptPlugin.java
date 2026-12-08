@@ -350,6 +350,19 @@ public class ScriptPlugin extends AbstractPlugin {
     private ScriptEngineFactory scriptEngineFactory;
 
     /**
+     * Supplies the runtime script engine factory when the host construction
+     * adapter has not already injected one.
+     *
+     * @param scriptEngineFactory borrowed host factory or runtime-scoped default
+     */
+    public void setScriptEngineFactoryIfAbsent(ScriptEngineFactory scriptEngineFactory) {
+        if (this.scriptEngineFactory == null) {
+            this.scriptEngineFactory = java.util.Objects.requireNonNull(
+                scriptEngineFactory, "Script engine factory cannot be null");
+        }
+    }
+
+    /**
      * Metadata for ScriptPlugin.
      * 
      * <p>Standalone plugin - executes script code in various scripting languages (JavaScript, Groovy, BeanShell).</p>
@@ -1105,11 +1118,13 @@ public class ScriptPlugin extends AbstractPlugin {
         final ScriptSource scriptSource = new ScriptSource(sourceCode,
                 evaluateScriptingLanguage(context));
         
-        // Prefer the host-injected factory, then the factory supplied by a plain-Java
-        // execution context. This keeps script execution independent of field injection.
+        // A factory bound to the execution context is a host-level override and
+        // takes precedence over the runtime default installed on this plugin.
+        // A host construction adapter's injected field remains the fallback when
+        // the context does not provide a factory.
         final ScriptEngineFactory contextFactory = context.getScriptEngineFactory();
         final ScriptEngineFactory resolvedFactory =
-            scriptEngineFactory != null ? scriptEngineFactory : contextFactory;
+            contextFactory != null ? contextFactory : scriptEngineFactory;
         if (resolvedFactory != null) {
             return CommonUtil.createVariable(resolvedFactory
                     .getEngine(scriptSource).evaluate(context, scriptSource));
