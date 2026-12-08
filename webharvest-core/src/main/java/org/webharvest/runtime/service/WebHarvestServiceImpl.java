@@ -101,7 +101,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private final RuntimeEventPort eventPort;
     private final RuntimeRegistrationCoordinator registrationCoordinator;
     private final RuntimeResourceManager runtimeResourceManager;
-    private final PluginConstructionPort pluginConstructionPort;
+    private final CoreRuntime coreRuntime;
+    private final AtomicBoolean coreRuntimeCloseStarted = new AtomicBoolean();
     private final ScheduledThreadPoolExecutor timeoutScheduler;
     private final ConcurrentMap<String, SessionTask> executionTasks = new ConcurrentHashMap<>();
     private final String runtimeId = UUID.randomUUID().toString();
@@ -119,9 +120,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     /**
      * Creates a service using the EventBus and host Injector owned by this Guice runtime.
      *
-     * <p>Session execution creates a per-session {@link CoreRuntime} whose plugin
-     * construction port delegates to the host-supplied injector. The service never
-     * reads {@code InjectorHelper}.</p>
+     * <p>The service creates one {@link CoreRuntime} for its lifetime. All accepted
+     * sessions share its pinned plugin dispatch generation and plugin factory while
+     * retaining independent execution owners and contexts. The service never reads
+     * {@code InjectorHelper}.</p>
      *
      * @param eventBus shared runtime EventBus
      * @param registrationCoordinator injector-owned registration lifecycle
@@ -247,8 +249,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     /**
      * Creates a service with an optional host plugin construction port.
      *
-     * <p>When {@code pluginConstructionPort} is non-null, each session creates and
-     * closes a dedicated {@link CoreRuntime}. When null, session execution keeps the
+     * <p>When {@code pluginConstructionPort} is non-null, the service creates and
+     * owns one {@link CoreRuntime} shared by all accepted sessions. The runtime borrows
+     * the service EventPort and ResourceManager; the service retires those collaborators
+     * after execution and resource quiescence. When null, session execution keeps the
      * legacy {@link Scraper} path as an explicit compatibility adapter.</p>
      *
      * @param executorService executor used for session workers
@@ -288,7 +292,14 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this.eventPort = GuavaEventBusRuntimeEventPort.borrow(eventBus);
         this.registrationCoordinator = registrationCoordinator;
         this.runtimeResourceManager = runtimeResourceManager;
-        this.pluginConstructionPort = pluginConstructionPort;
+        this.coreRuntime = pluginConstructionPort == null
+            ? null
+            : CoreRuntime.builder()
+                .runtimeId(runtimeId)
+                .eventPort(eventPort)
+                .resourceManager(runtimeResourceManager)
+                .constructionPort(pluginConstructionPort)
+                .build();
         this.timeoutScheduler = createTimeoutScheduler();
     }
 
@@ -477,24 +488,19 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 throw new InterruptedException("Session cancellation or deadline reached before scraper entry");
             }
 
-            if (pluginConstructionPort != null) {
-                try (CoreRuntime sessionRuntime = CoreRuntime.builder()
-                        .runtimeId(runtimeId + "-session-" + session.getSessionId())
-                        .constructionPort(pluginConstructionPort)
-                        .build()) {
-                    context.setPluginFactory(sessionRuntime.getPluginFactory());
-                    try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
-                            owner,
-                            deadline,
-                            task.resourceCoordinator.getAccess(),
-                            task.childExecutionAdmission,
-                            session.getConfig(),
-                            eventPort,
-                            session,
-                            sessionRuntime.getPluginFactory())) {
-                        Scraper scraper = new Scraper(sessionRuntime);
-                        scraper.execute(context);
-                    }
+            if (coreRuntime != null) {
+                context.setPluginFactory(coreRuntime.getPluginFactory());
+                try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
+                        owner,
+                        deadline,
+                        task.resourceCoordinator.getAccess(),
+                        task.childExecutionAdmission,
+                        session.getConfig(),
+                        eventPort,
+                        session,
+                        coreRuntime.getPluginFactory())) {
+                    Scraper scraper = new Scraper(coreRuntime);
+                    scraper.execute(context);
                 }
             } else {
                 try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
@@ -913,6 +919,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             }
         } catch (RuntimeException | Error resourceFailure) {
             failure = appendRetirementFailure(failure, resourceFailure);
+        }
+        if (coreRuntime != null && coreRuntimeCloseStarted.compareAndSet(false, true)) {
+            try {
+                // All accepted sessions and their execution-resource leases have
+                // retired before this method is reached. CoreRuntime borrows the
+                // service EventPort and ResourceManager, so closing it cannot
+                // double-close either service-owned collaborator.
+                coreRuntime.close();
+            } catch (RuntimeException | Error coreRuntimeFailure) {
+                failure = appendRetirementFailure(failure, coreRuntimeFailure);
+            }
         }
         try {
             finalizeTimeoutSchedulerIfQuiescent();

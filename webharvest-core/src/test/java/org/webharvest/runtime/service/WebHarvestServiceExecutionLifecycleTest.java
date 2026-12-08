@@ -33,6 +33,7 @@
 
 package org.webharvest.runtime.service;
 
+import com.google.common.eventbus.AllowConcurrentEvents;
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -57,6 +58,9 @@ import org.webharvest.runtime.session.events.SessionFailedEvent;
 import org.webharvest.runtime.session.events.SessionStartedEvent;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
+import org.webharvest.runtime.composition.CoreRuntime;
+import org.webharvest.runtime.composition.PluginConstructionPort;
+import org.webharvest.runtime.composition.ReflectivePluginConstructionPort;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.ioc.RuntimeRegistrationCoordinator;
 import org.webharvest.ioc.ScraperModule;
@@ -97,6 +101,134 @@ public class WebHarvestServiceExecutionLifecycleTest {
     @Test(groups = {"unit", "service"}, expectedExceptions = IllegalArgumentException.class)
     public void testServiceRejectsNullEventBus() {
         new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), null);
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void concurrentSessionsShareServiceCoreRuntimeUntilBothWorkersQuiesce() throws Exception {
+        EventBus eventBus = new EventBus();
+        CountDownLatch bothStarted = new CountDownLatch(2);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        CountDownLatch releaseSecond = new CountDownLatch(1);
+        AtomicInteger startIndex = new AtomicInteger();
+        AtomicReference<ScraperSession> firstSession = new AtomicReference<>();
+        AtomicReference<ScraperSession> secondSession = new AtomicReference<>();
+        AtomicReference<ScraperContext> firstContext = new AtomicReference<>();
+        AtomicReference<ScraperContext> secondContext = new AtomicReference<>();
+        AtomicReference<Throwable> listenerFailure = new AtomicReference<>();
+        eventBus.register(new Object() {
+            @Subscribe
+            @AllowConcurrentEvents
+            public void onStarted(SessionStartedEvent event) {
+                int index = startIndex.getAndIncrement();
+                if (index == 0) {
+                    firstSession.set(event.getSession());
+                    firstContext.set((ScraperContext) event.getSession().getContext());
+                } else {
+                    secondSession.set(event.getSession());
+                    secondContext.set((ScraperContext) event.getSession().getContext());
+                }
+                bothStarted.countDown();
+                try {
+                    (index == 0 ? releaseFirst : releaseSecond).await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    listenerFailure.compareAndSet(null, interrupted);
+                }
+            }
+        });
+
+        RuntimeResourceManager resources = new RuntimeResourceManager();
+        PluginConstructionPort constructionPort =
+            pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newFixedThreadPool(2),
+            new SessionRegistryImpl(),
+            eventBus,
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()),
+            resources,
+            constructionPort);
+
+        CoreRuntime sharedRuntime = null;
+        try {
+            service.executeAsync(Mockito.mock(Config.class), null, null);
+            service.executeAsync(Mockito.mock(Config.class), null, null);
+
+            assertTrue(bothStarted.await(5, TimeUnit.SECONDS),
+                "Both accepted sessions must reach the controlled concurrent execution point");
+            assertNull(listenerFailure.get(), "Session-start listener must not fail");
+
+            Field runtimeField = WebHarvestServiceImpl.class.getDeclaredField("coreRuntime");
+            runtimeField.setAccessible(true);
+            sharedRuntime = (CoreRuntime) runtimeField.get(service);
+            assertNotNull(sharedRuntime, "Modern composition must create one service CoreRuntime");
+            assertEquals(sharedRuntime.getRuntimeId(),
+                ((ExecutionTrackedSession) firstSession.get()).getExecutionOwner().getRuntimeId());
+            assertEquals(sharedRuntime.getRuntimeId(),
+                ((ExecutionTrackedSession) secondSession.get()).getExecutionOwner().getRuntimeId());
+            assertSame(sharedRuntime.getDispatchGeneration(),
+                sharedRuntime.getPluginFactory().getGeneration(),
+                "The shared factory must retain the runtime's pinned dispatch generation");
+            assertNotSame(firstContext.get(), secondContext.get(),
+                "Concurrent sessions must retain separate confined contexts");
+            assertNotSame(firstContext.get().getResourceAccess(), secondContext.get().getResourceAccess(),
+                "Concurrent sessions must retain separate execution resource access");
+            assertNotSame(((ExecutionTrackedSession) firstSession.get()).getExecutionOwner(),
+                ((ExecutionTrackedSession) secondSession.get()).getExecutionOwner(),
+                "Concurrent sessions must retain separate execution owners");
+            assertTrue(sharedRuntime.isOpen());
+
+            releaseFirst.countDown();
+            assertTrue(firstSession.get().awaitCompletion(5000),
+                "The first session should finish while the second remains blocked");
+            assertTrue(((ExecutionTrackedSession) firstSession.get())
+                .awaitExecutionCompletion(5000));
+            assertSame(firstContext.get().getPluginFactory(), sharedRuntime.getPluginFactory(),
+                "The first session must use the service's shared RuntimePluginFactory");
+            assertFalse(secondSession.get().awaitCompletion(100),
+                "The second session must still be active");
+            assertTrue(sharedRuntime.isOpen(),
+                "One session's completion must not retire the service CoreRuntime");
+            Field closeStartedField = WebHarvestServiceImpl.class.getDeclaredField("coreRuntimeCloseStarted");
+            closeStartedField.setAccessible(true);
+            AtomicBoolean closeStarted = (AtomicBoolean) closeStartedField.get(service);
+            assertFalse(closeStarted.get(),
+                "The shared runtime must remain unclosed while an accepted session is active");
+
+            releaseSecond.countDown();
+            assertTrue(secondSession.get().awaitCompletion(5000));
+            assertTrue(((ExecutionTrackedSession) secondSession.get())
+                .awaitExecutionCompletion(5000));
+            assertSame(secondContext.get().getPluginFactory(), sharedRuntime.getPluginFactory(),
+                "The second session must use the same service RuntimePluginFactory");
+            service.shutdown();
+
+            assertFalse(sharedRuntime.isOpen(),
+                "Service shutdown must close the shared CoreRuntime after both workers quiesce");
+            assertTrue(closeStarted.get(),
+                "The service retirement path must claim exactly one CoreRuntime close");
+            assertTrue(resources.isClosed(),
+                "The service remains responsible for retiring its supplied resource manager");
+        } finally {
+            releaseFirst.countDown();
+            releaseSecond.countDown();
+            if (!service.isShutdown()) {
+                service.shutdownNow();
+            }
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void legacyServiceDoesNotCreateCoreRuntime() throws Exception {
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(), new EventBus());
+        try {
+            Field runtimeField = WebHarvestServiceImpl.class.getDeclaredField("coreRuntime");
+            runtimeField.setAccessible(true);
+            assertNull(runtimeField.get(service),
+                "Legacy Scraper composition must not create a CoreRuntime");
+        } finally {
+            service.shutdown();
+        }
     }
 
     @Test(groups = {"unit", "service"})
