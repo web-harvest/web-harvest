@@ -263,6 +263,7 @@ Protocol v3 uses exactly one authoritative pre-edit validation and one closeout 
 5. **Ownership chain:** predecessor Session ID and task-level authority match the task thread. Normally cite the effective predecessor task claim; if a Coordinator received the resources through a valid HANDOFF and has no task-scoped claim, validate that exact HANDOFF and the released historical Worker claim instead. Never substitute the Coordinator project lease for a task claim or reuse a released historical claim. The complete task thread contains no later valid competing claim, HANDOFF, withdrawal or conflicting transfer. Preserve invalid/historical events without rewriting them.
 6. **Live resources:** canonical Issue is open; PR state, merge state, branch ref, exact HEAD and live base SHA match the authorization and claim; branch ref equals PR head SHA; base ref equals the configured default branch's live SHA.
 7. **Scope and collision:** changed paths and intended writes are within the authorized allowlist; no conflicting open PR or other owner controls those paths/resources; all prohibited actions remain excluded.
+8. **Execution environment:** the Worker inspected the available local/remote editing and build capabilities and the repository's actual CI workflows before relying on an environment limitation. If an environment/tooling blocker is cited, the §9.1 mandatory evidence is present and a viable remote fallback was not overlooked.
 
 Output exactly VALID or BLOCKED, followed by the concrete checks and evidence IDs/SHAs. Any failed, unknown or unavailable check means BLOCKED; do not edit or try to repair authority by inference. Record the compact result on the canonical task Issue/PR as one PRE-EDIT VALIDATION note. This note is evidence, not a claim or authority event.
 
@@ -275,6 +276,7 @@ Output exactly VALID or BLOCKED, followed by the concrete checks and evidence ID
 5. Every applicable CI check is classified against the exact final HEAD (success/failure/queued/in-progress/cancelled/skipped/unavailable); stale-head success is not accepted.
 6. Open risks/blockers and next action are explicit; PR and Issue remain open/unmerged unless separately authorized.
 7. Handoff names the exact Coordinator successor, final SHA, CI evidence and transferred resources; merge authority and Issue-closure authority are explicitly NONE unless a separate exact authorization says otherwise.
+8. Any environment/tooling blocker satisfies §9.1, including inspected workflow capabilities and alternatives; an unverified local-only limitation is not accepted as a terminal BLOCKED outcome.
 
 Output VALID or BLOCKED with concrete failed checks. A BLOCKED closeout must not claim resources were transferred; state the blocker and preserve ownership. A VALID closeout is recorded in the single terminal WORKER HANDOFF/WORKER CLOSEOUT event.
 
