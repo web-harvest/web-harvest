@@ -143,6 +143,52 @@ public class RuntimeBuiltInServicesTest {
     }
 
     @Test
+    public void builderSuppliedServicesAreUsedByPlainJavaConstruction() throws Exception {
+        Path directory = Files.createTempDirectory("core-runtime-builder-services-");
+        Path workingDirectory = Files.createDirectory(directory.resolve("work"));
+        Path mainFile = directory.resolve("main.xml");
+        Path includedFile = directory.resolve("included.xml");
+        write(mainFile, configuration(
+            "<include path=\\"included.xml\\"/>"
+                + "<file action=\\"write\\" path=\\"builder.txt\\">builder-file</file>"
+                + "<script language=\\"groovy\\">1 + 2</script>"));
+        write(includedFile, configuration("<def var=\\"builderInclude\\" value=\\"used\\"/>"));
+
+        AtomicInteger configFactoryCalls = new AtomicInteger();
+        ConfigFactory configFactory = source -> {
+            configFactoryCalls.incrementAndGet();
+            return new XMLConfig(source, new StreamingXmlParser());
+        };
+        ScriptEngineFactory scriptFactory = source -> (context, script) -> "builder-script";
+
+        try (CoreRuntime runtime = CoreRuntime.builder()
+                .runtimeId("builder-services")
+                .configFactory(configFactory)
+                .scriptEngineFactory(scriptFactory)
+                .workingDirectory(workingDirectory.toString())
+                .build()) {
+            Config parent = load(mainFile);
+            ScraperContext context = contextFor(runtime);
+            context.setCharset(StandardCharsets.UTF_8.name());
+            context.setConfig(parent);
+            PluginConfiguration root = parent.getConfigurationTree().getConfiguration();
+
+            runtime.createPlugin("include", root.getChildren().get(0)).execute(context);
+            assertEquals(context.getVar("builderInclude").toString(), "used");
+            assertEquals(configFactoryCalls.get(), 1);
+
+            runtime.createPlugin("file", root.getChildren().get(1)).execute(context);
+            assertEquals(new String(Files.readAllBytes(workingDirectory.resolve("builder.txt")),
+                StandardCharsets.UTF_8), "builder-file");
+
+            assertEquals(runtime.createPlugin("script", root.getChildren().get(2))
+                .execute(context).toString(), "builder-script");
+        } finally {
+            deleteTree(directory);
+        }
+    }
+
+    @Test
     public void hostConstructionServicesTakePrecedenceOverRuntimeDefaults() throws Exception {
         Path directory = Files.createTempDirectory("core-runtime-host-services-");
         Path builderDirectory = Files.createDirectory(directory.resolve("builder-work"));
