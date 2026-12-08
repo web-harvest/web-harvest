@@ -342,6 +342,7 @@ public final class CoreRuntime implements AutoCloseable {
          *
          * @param workingDirectory non-blank directory path
          * @return this builder
+         * @throws IllegalArgumentException when the path is null or blank
          */
         public Builder workingDirectory(String workingDirectory) {
             if (workingDirectory == null || workingDirectory.trim().isEmpty()) {
