@@ -413,6 +413,7 @@ public class FilePlugin extends AbstractPlugin {
      * has not already injected one.
      *
      * @param workingDir non-blank runtime default directory
+     * @throws IllegalArgumentException when the directory is null or blank
      */
     public void setWorkingDirIfAbsent(String workingDir) {
         if (this.workingDir == null) {
