@@ -31,8 +31,8 @@ package org.webharvest.runtime.composition;
 
 import java.util.Objects;
 
-import org.webharvest.plugin.Plugin;
 import org.webharvest.definition.ConfigFactory;
+import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.core.FilePlugin;
 import org.webharvest.plugin.core.HttpPlugin;
 import org.webharvest.plugin.core.IncludePlugin;
