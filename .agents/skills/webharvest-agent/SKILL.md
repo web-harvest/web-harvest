@@ -50,6 +50,9 @@ Inspect local branch/worktree status when the execution environment provides a l
 
 Before editing or creating a branch, satisfy the normative claim-eligibility and ownership-read-back requirements in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3 and 5. WebHarvest uses the canonical task Issue/PR for Worker ownership and #680 for Coordinator ownership. Do not duplicate claim templates, timestamp rules or transfer logic here.
 
+
+For a Maintainer-authorized initial assignment or takeover, also verify the independent `MAINTAINER AUTHORIZATION` on the canonical task Issue before claiming. Confirm it names this exact Worker Session ID, Dispatch ID, task/scope, predecessor claim (or explicit `NONE`), live base SHA and resource state; fetch and verify its raw GitHub `created_at`. Then post a separate fresh task claim, stamp/read it back, and re-read the complete task/PR/branch ownership chain before editing. A Coordinator lease, dispatch, acknowledgement or lease expiry is not task ownership. If no PR/branch exists, preserve `PR: NONE` and `Branch: NONE`; do not invent resources. The normative contract and example are in Protocol v2 §3.7.
+
 Compare expected paths against all open PR changed-file lists. Shared CI workflows, Maven root/build files, action lockfiles, plugin SPI and runtime contracts require an explicit issue and ownership check. Never commit to another agent's branch or add commits to another PR without a verified transfer.
 
 ## Phase C — choose the right task
