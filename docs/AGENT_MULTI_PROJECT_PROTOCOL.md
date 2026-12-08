@@ -185,6 +185,60 @@ Checked by: <Session ID>
 
 A correction is a new event linked to the source events. Never edit old comments, timestamps or claims to change their historical meaning.
 
+### 3.7 Maintainer-authorized task ownership transfer
+
+A `MAINTAINER AUTHORIZATION` is an independent, task-scoped authority event. It is not a claim, heartbeat, dispatch receipt, Coordinator checkpoint, or transfer of the project-wide Coordinator lease. It grants only the exact task/resource scope stated in the event, and only to the exact named successor Session ID.
+
+A Maintainer authorization MUST be posted by the Maintainer on the canonical task Issue (or its canonical PR when the task is tracked there) **before** the successor's claim is created. It MUST identify:
+
+- Repository and canonical task/Issue, with a precise objective and allowed path/resource scope.
+- Exact Dispatch ID and Task Card reference/version when applicable.
+- Predecessor task owner Session ID and exact effective predecessor claim comment ID; use `NONE` only when no predecessor task claim ever existed. Do not substitute the Coordinator session/claim for a task owner.
+- Exact successor Worker Session ID. A selector, role, username, or “next Worker” is insufficient.
+- Current live base/default-branch SHA and, for existing work, exact PR number, branch name and HEAD SHA. State `PR: NONE` and `Branch: NONE` explicitly when no such resources exist.
+- Explicit authorization scope, prohibited actions, merge authority, and whether task ownership alone or specific existing PR/branch/path resources are transferred.
+- `Authorization timestamp: PENDING_SERVER_TIMESTAMP`, author/authority, and status.
+
+The authorization itself MUST use the two-phase server timestamp procedure in §3.5: publish the pending event, read its raw GitHub `created_at` by exact comment ID, update that same comment with the immutable timestamp, then read it back and verify the same ID, author, timestamp, successor identity and scope. The authorization is eligible only after this verification. The successor claim MUST be a separate later comment whose raw `created_at` is later than the authorization's raw `created_at`.
+
+The authorization must state one of these predecessor conditions explicitly:
+
+- `Predecessor task owner: NONE` and `Predecessor claim: NONE` for a first assignment where no task claim exists; or
+- the exact predecessor Session ID and effective claim ID being superseded/transferred.
+
+A project-wide Coordinator claim or lease is never a predecessor task claim and never grants task, PR, branch or path ownership. A Coordinator may coordinate or authorize according to its role, but only a separate Maintainer authorization or valid owner HANDOFF can establish the task transfer described here. Lease expiry alone is not a transfer.
+
+After verifying the authorization, the named successor MUST create a fresh eligible task claim on the canonical task Issue/PR. The claim cites the authorization, predecessor claim (or `NONE`), exact successor Session ID, Dispatch ID, live base SHA, and explicit resource state. The successor MUST complete the claim's own two-phase timestamp stamping and full task-thread/PR/branch read-back before editing. The authorization does not itself create a claim, branch, PR, or path write permission beyond its stated scope; a claim cannot authorize itself or be backdated to precede the authorization.
+
+Preserve all earlier events unchanged. An authorization cannot retroactively validate an earlier claim, repair an invalid claim, or silently reinterpret an expired lease. Corrections require a new authorization event followed by a new eligible claim.
+
+#### Illustrative example — first assignment with no PR or branch
+
+The following is an example only; identifiers and timestamps are placeholders, not real ownership records:
+
+```text
+MAINTAINER AUTHORIZATION
+
+Repository: example-org/example-repo
+Task: Issue #123 — bounded audit-only inventory
+Dispatch ID: 456789
+Task Card: Issue #99 comment #456789
+Predecessor task owner: NONE
+Predecessor claim: NONE
+Coordinator session: example:session:gh-comment:111 (coordination only)
+Successor Worker Session ID: example:session:gh-comment:222
+Current base SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Authorized scope: audit-only evidence inventory; no source edits
+PR: NONE
+Branch: NONE
+Paths currently owned: NONE; no path write authority
+Merge authority: NONE
+Authorization timestamp: PENDING_SERVER_TIMESTAMP
+Status: AUTHORIZED_PENDING_TIMESTAMP_VERIFICATION
+```
+
+After the raw GitHub comment is read and the same comment is updated/read back, the authorization timestamp is replaced with its exact raw `created_at`. Only then may the named Worker post a separate claim with its own pending timestamp and lease, verify that claim, and begin the authorized audit. An audit-only task may complete with `PR: NONE` and `Branch: NONE`; no resource should be invented to make the transfer appear complete.
+
 ## 4. Coordinator election and recovery
 
 ### 4.1 Mode routing
@@ -338,6 +392,9 @@ Required session event prefixes are configured by the project profile. The gener
 Every fully registered event carries the same Project ID and Session ID. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
 
 A Worker routed while Dispatch is PAUSED records IDLE. Explicit Coordinator recovery blocked by an active predecessor lease records non-terminal WAITING, never Worker/IDLE/CLOSED. The Coordinator inventories latest state per Session ID and reconciles every ACTIVE/WAITING resource claim against live Issues, PRs, branches and exact-head checks. Session heartbeat is never evidence of task progress.
+
+
+A task-level `MAINTAINER AUTHORIZATION` is recorded on the canonical task Issue/PR, not as a Coordinator lease event on #680. The project profile registers its prefix so adapters can recognize it. It is an independent authority record, not a session event or claim; its scope, predecessor/successor identity, timestamp ordering and required follow-on claim are governed by §3.7.
 
 ## 8. Project profile and provider adapter
 
