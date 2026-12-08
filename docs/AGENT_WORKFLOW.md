@@ -190,7 +190,7 @@ Do not select solely by age, convenience, title prefix, issue count pressure, ad
 - An agent must not overwrite or delete branches belonging to another active session.
 - Before editing, record the ownership claim in the canonical issue and compare expected paths with every open PR's changed-file set.
 - Same-file overlap is prohibited unless both owners agree on exact non-overlapping hunks and record the agreement in GitHub.
-- Batch all related changes into one logical commit; do not push one commit per file or use repeated pushes as a substitute for local verification.
+- Batch all related changes into one logical commit. Prefer useful local verification when available, but do not make a local checkout, local build tool or local network a prerequisite when a supported remote editing/commit path and configured GitHub Actions can validate the exact PR HEAD. Follow the mandatory environment discovery and fallback policy in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §9.1.
 - Task/branch/PR ownership and transfer are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5. Other sessions must not push to an owned branch without a valid transfer and read-back.
 - Never create a PR for work already represented by an open PR or canonical issue; update the existing thread instead.
 - PR body states issue link, problem/evidence, scope/non-goals, implementation, compatibility/security risks, tests/commands actually run, skipped/pending/environment-limited checks and exact head SHA.
@@ -219,7 +219,7 @@ Escalate unresolved product/architecture choices, high-risk security judgment, r
 
 ## 10. Fire-and-forget CI cadence
 
-1. Batch related changes and run available local/source checks before pushing; avoid avoidable push-triggered CI fan-out.
+1. Batch related changes and run useful available local/source checks when practical; local checks are not a prerequisite when configured GitHub Actions provide the authoritative exact-HEAD verification. Follow [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §9.1.
 2. After a commit/PR, record exact SHA and run links when available.
 3. Continue independent work rather than polling/waiting on unrelated Actions.
 4. Revisit runs at merge, Gate-completion and closeout decision points.
