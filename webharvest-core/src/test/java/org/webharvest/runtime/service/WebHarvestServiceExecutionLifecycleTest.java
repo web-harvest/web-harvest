@@ -343,6 +343,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
             listener.releaseFirst.countDown();
             assertTrue(firstTracked.awaitExecutionCompletion(5_000),
                 "The cancelled session must quiesce after its callback and lease are released");
+            assertTrue(listener.firstClosed.await(5, TimeUnit.SECONDS),
+                "The cancelled session resource must finish closing after its lease is released");
             assertEquals(listener.closeCount.get(), 1,
                 "The cancelled session's resource must retire after its lease is released");
             assertFalse(secondTracked.awaitExecutionCompletion(0),
@@ -365,6 +367,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertTrue(runtimeResources.isClosed());
             assertEquals(runtimeResourceCloseCount.get(), 1,
                 "The shared runtime resource must close exactly once after final session retirement");
+            assertTrue(listener.secondClosed.await(5, TimeUnit.SECONDS),
+                "The surviving session resource must finish closing after its lease is released");
             assertEquals(listener.closeCount.get(), 2,
                 "Both session resources must close exactly once after their respective leases are released");
         } finally {
@@ -2906,6 +2910,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
         private final CountDownLatch firstInterrupted = new CountDownLatch(1);
         private final AtomicInteger startIndex = new AtomicInteger();
         private final AtomicInteger closeCount = new AtomicInteger();
+        private final CountDownLatch firstClosed = new CountDownLatch(1);
+        private final CountDownLatch secondClosed = new CountDownLatch(1);
 
         private HeldSessionResourceListener(int expectedSessions) {
             started = new CountDownLatch(expectedSessions);
@@ -2920,7 +2926,10 @@ public class WebHarvestServiceExecutionLifecycleTest {
             }
             ExecutionResourceAccess.ResourceHandle resource =
                 event.getSession().getContext().getResourceAccess().registerSessionResource(
-                    "test/held-core-runtime-session-" + index, null, closeCount::incrementAndGet);
+                    "test/held-core-runtime-session-" + index, null, () -> {
+                        closeCount.incrementAndGet();
+                        (index == 0 ? firstClosed : secondClosed).countDown();
+                    });
             ExecutionResourceAccess.Lease lease = resource.acquire();
             started.countDown();
             CountDownLatch release = index == 0 ? releaseFirst : releaseSecond;
