@@ -149,10 +149,10 @@ public class RuntimeBuiltInServicesTest {
         Path mainFile = directory.resolve("main.xml");
         Path includedFile = directory.resolve("included.xml");
         write(mainFile, configuration(
-            "<include path=\\"included.xml\\"/>"
-                + "<file action=\\"write\\" path=\\"builder.txt\\">builder-file</file>"
-                + "<script language=\\"groovy\\">1 + 2</script>"));
-        write(includedFile, configuration("<def var=\\"builderInclude\\" value=\\"used\\"/>"));
+            "<include path=\"included.xml\"/>"
+                + "<file action=\"write\" path=\"builder.txt\">builder-file</file>"
+                + "<script language=\"groovy\">1 + 2</script>"));
+        write(includedFile, configuration("<def var=\"builderInclude\" value=\"used\"/>"));
 
         AtomicInteger configFactoryCalls = new AtomicInteger();
         ConfigFactory configFactory = source -> {
