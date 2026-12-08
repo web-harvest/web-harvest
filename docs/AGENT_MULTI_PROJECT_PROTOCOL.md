@@ -8,7 +8,7 @@ This document is the sole normative state machine and authority contract. Projec
 
 ## v2 → v3 migration
 
-Protocol v3 consolidates the successful manual Worker path into four authority-bearing records: one SESSION STARTED (including the exact Dispatch acknowledgement), one independent MAINTAINER AUTHORIZATION, one fresh TASK CLAIM, and one terminal WORKER HANDOFF/WORKER CLOSEOUT. A single pre-edit validator and a single closeout validator replace repeated checklist/read-back loops. No separate Worker ACK, ROUTED, ACTIVE or routine STATUS event is required.
+Protocol v3 defines two bounded Worker paths. A write-capable task uses SESSION STARTED, independently authenticated MAINTAINER AUTHORIZATION, a fresh TASK CLAIM, and terminal WORKER HANDOFF/WORKER CLOSEOUT. A strictly read-only audit uses SESSION STARTED, a valid Coordinator-issued READ-ONLY DISPATCH, a fresh TASK CLAIM, and terminal WORKER HANDOFF/WORKER CLOSEOUT; it does not require a separate Maintainer authorization. Both paths use one consolidated entry validator and one closeout validator. No separate Worker ACK, ROUTED, ACTIVE or routine STATUS event is required.
 
 This is a forward-only migration. Existing v2 events, separate ACKs, claims, authorizations, timestamps, leases and handoffs remain historical evidence and are not rewritten, invalidated or reinterpreted. Existing verified Session IDs remain valid. New sessions and assignments follow v3; a v2 history is read using its original event meanings, then continued with v3 events. The ownership, raw-author authentication, fail-closed and append-only guarantees are unchanged.
 
@@ -42,7 +42,7 @@ For every genuinely new chat (Coordinator or Worker), establish its Session ID b
 2. Fetch that exact comment through the raw GitHub REST API. Read its immutable numeric comment ID and raw `created_at`; do not rely on a typed connector projection if it omits either field.
 3. Derive the canonical Session ID from the server-issued dispatch when the chat accepts a Task Card: `<project.id>:session:dispatch:<Dispatch ID>` (WebHarvest: `web-harvest:session:dispatch:<Dispatch ID>`). For a new session without a Dispatch ID, use `<project.id>:session:gh-comment:<comment-id>`. The Dispatch ID or GitHub comment ID is the server-issued identity seed; never invent a timestamp/random identifier. Existing verified Session IDs remain valid.
 4. Edit the same `SESSION STARTED` comment, replacing the placeholders with the derived Session ID and the exact raw `created_at` UTC timestamp. Fetch the comment again and verify its ID, project/repository, author, unchanged raw `created_at`, Session ID and declared start time.
-5. Only after this read-back may the session validate authorization and attempt a claim. A successful manual Worker does not need separate SESSION ROUTED, SESSION STATUS: ACTIVE or ACK events; the Coordinator derives ACTIVE from the verified start/dispatch receipt, Maintainer authorization, claim and pre-edit validation. Use the same Session ID for every later event in this chat.
+5. Only after this read-back may the session validate the applicable authority path and attempt a claim. For write-capable work this includes the independent Maintainer authorization; for a qualifying read-only audit it includes the valid Coordinator-issued Dispatch under §6.1 and §3.8.1. A successful manual Worker does not need separate SESSION ROUTED, SESSION STATUS: ACTIVE or ACK events; the Coordinator derives ACTIVE from the verified start/dispatch receipt, applicable authority, claim and matching validator. Use the same Session ID for every later event in this chat.
 6. A continuation in the same chat reuses the already verified Session ID and MUST NOT create another `SESSION STARTED` event. A replacement/new chat creates its own event and therefore a different Session ID; it never reuses or impersonates the predecessor.
 
 If the ledger cannot be written, the comment ID or raw timestamp cannot be read, or the same comment cannot be updated and verified, remain read-only for identity- or ownership-dependent operations and report the exact missing capability. Do not fall back to a timestamp-shaped or model-invented Session ID.
@@ -217,7 +217,7 @@ The authorization must state the predecessor condition explicitly:
 - the exact predecessor Session ID and effective task claim ID being superseded/transferred; or
 - when the predecessor Coordinator received resources by HANDOFF and has no task-scoped claim, the exact Coordinator Session ID, HANDOFF comment ID and released historical Worker claim ID. The Coordinator's separate project lease is identified only as coordination context, never as the task claim.
 
-A project-wide Coordinator claim or lease is never a predecessor task claim and never grants task, PR, branch or path ownership. Only an independently authenticated Maintainer authorization or valid owner HANDOFF can establish the task transfer described here. A Coordinator's role does not itself permit it to issue a Maintainer authorization; the Coordinator must independently pass the author-authenticity check above. Lease expiry alone is not a transfer.
+A project-wide Coordinator claim or lease is never a predecessor task claim and never grants task, PR, branch or path ownership. Only an independently authenticated Maintainer authorization or valid owner HANDOFF can establish the task transfer described here. A read-only audit claim under §3.8.1 is a separate, non-exclusive audit scope; it is not a task transfer and cannot replace the effective task owner. A Coordinator's role does not itself permit it to issue a Maintainer authorization; the Coordinator must independently pass the author-authenticity check above. Lease expiry alone is not a transfer.
 
 After verifying the authorization, the named successor MUST create a fresh eligible task claim on the canonical task Issue/PR. The claim cites the authorization, predecessor claim (or `NONE`), exact successor Session ID, Dispatch ID, live base SHA, and explicit resource state. The successor MUST complete the claim's own two-phase timestamp stamping and full task-thread/PR/branch read-back before editing. The authorization does not itself create a claim, branch, PR, or path write permission beyond its stated scope; a claim cannot authorize itself or be backdated to precede the authorization.
 
@@ -252,7 +252,7 @@ After the raw GitHub comment is read and the same comment is updated/read back, 
 
 ### 3.8 Consolidated validation — mandatory
 
-Protocol v3 uses exactly one authoritative pre-edit validation and one closeout validation per Worker assignment. Do not repeat the same full checklist after each event. Fetch the raw timestamp/author/permission evidence needed for each record, then perform one complete ownership-thread + live-resource read-back at each gate.
+Protocol v3 uses exactly one authoritative entry validation and one closeout validation per Worker assignment. Write-capable assignments use the pre-edit validator below; strictly read-only audits use the audit-entry validator in §3.8.1. Do not require a Maintainer authorization or run the write-capable pre-edit checklist for a read-only audit. Do not repeat the same full checklist after each event. Fetch the raw timestamp/author/permission evidence needed for the applicable authority path, then perform one complete ownership-thread + live-resource read-back at each gate.
 
 **Pre-edit validator** — run after the fresh claim has been timestamp-stamped and read back, before any file edit. Check all of the following in one pass:
 
@@ -279,6 +279,25 @@ Output exactly VALID or BLOCKED, followed by the concrete checks and evidence ID
 8. Any environment/tooling blocker satisfies §9.1, including inspected workflow capabilities and alternatives; an unverified local-only limitation is not accepted as a terminal BLOCKED outcome.
 
 Output VALID or BLOCKED with concrete failed checks. A BLOCKED closeout must not claim resources were transferred; state the blocker and preserve ownership. A VALID closeout is recorded in the single terminal WORKER HANDOFF/WORKER CLOSEOUT event.
+
+### 3.8.1 Read-only audit entry validator — no separate Maintainer authorization
+
+A Coordinator may issue a bounded read-only audit Dispatch under its valid, unexpired Coordinator claim. The Dispatch itself is the task authority for this limited path; it is not a MAINTAINER AUTHORIZATION and MUST NOT be reused to authorize implementation or repository mutation.
+
+This rule applies to read-only Dispatches issued under this protocol revision. Existing Dispatches, claims and Maintainer authorizations created under the earlier v3 gate remain valid historical authority and are not revoked or reinterpreted; complete those assignments under their recorded Task Card/authorization contract. Do not silently downgrade an existing write-capable or authorization-gated assignment to this path.
+
+A read-only Worker may claim and begin the audit after all checks below pass in one consolidated validation:
+
+1. **Coordinator authority:** the Dispatch was issued by the currently effective Coordinator Session under a valid, unexpired Coordinator claim; the claim and checkpoint chain are valid at Dispatch creation.
+2. **Session and Dispatch identity:** the exact Dispatch ID, Task Card, canonical task and Worker Session ID match the verified SESSION STARTED event, which contains Dispatch acknowledgement: ACCEPTED. The Session ID and raw start timestamp were read back under §1.1.
+3. **Read-only boundary:** the Task Card explicitly says READ ONLY; implementation, source/test/docs/workflow edits, branch creation, commits, PR creation or modification, labels, issue-body changes, settings, releases and closures are prohibited. The allowed output is an evidence report and recommendation only. Required resource declarations are `PR: NONE`, `Branch: NONE`, `Paths: NONE`.
+4. **Task and live-base check:** the canonical task is open and still matches the Dispatch objective. The Worker re-reads live default-branch SHA, task history, relevant source and tests; any supplied base SHA is refreshed before audit. A changed base does not invalidate a read-only audit if the Worker records and audits the new live SHA; it must not report findings against an obsolete base as current.
+5. **Audit-scope ownership and collision:** use the dedicated scope `READ_ONLY_AUDIT:<Dispatch ID>`; it is independent of implementation/task ownership and MUST NOT supersede, transfer, renew or block the owner of the canonical Issue, PR, branch or paths. No later valid claim, handoff, withdrawal or competing audit may own the same audit scope. The Worker posts one fresh claim for this exact audit scope, stamps it under §3.5 and confirms the complete audit-scope thread. It may coexist with implementation ownership because it grants no branch, path, PR or write authority; do not inspect or alter another owner's private workspace or unmerged branch.
+6. **Sensitivity and escalation:** the task is not marked sensitive/high-impact and does not request secrets, personal data extraction, production access, security-sensitive operational changes or other excluded actions. Any ambiguity, scope expansion, collision or need to write means STOP and request a separately authorized task; do not self-upgrade the Dispatch.
+
+Record `AUDIT ENTRY VALIDATION: VALID` or `BLOCKED`, with exact Session ID, Dispatch ID, Coordinator claim/checkpoint, task claim, live main SHA, task-thread evidence and collision/sensitivity result. The note is evidence, not an authority event. Only after VALID may the Worker inspect and report within the stated read-only boundary.
+
+A read-only audit may recommend a follow-up implementation Task Card, but MUST NOT create or dispatch it, modify the issue, or begin implementation. A follow-up write task requires its own scope, collision check, authorization under §3.7 and the write-capable §3.8 pre-edit validator. A later Maintainer authorization cannot retroactively convert the audit claim into a write claim.
 
 ## 4. Coordinator election and recovery
 
@@ -377,20 +396,27 @@ The supported WebHarvest transport is **manual ChatGPT session start**:
 - GitHub Actions is not an agent runtime or session dispatcher. Copilot is not used as a Worker; any separately authorized Copilot use is orchestration-only.
 - Do not claim delivery, execution or retry merely because a GitHub comment or workflow run exists.
 
-The Worker lifecycle is one compact sequence:
+The Worker follows one of two compact sequences:
 
+**Write-capable task:**
 1. **SESSION STARTED:** the new chat registers once on the configured ledger, includes the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED in that same event, and completes the §1.1 server-ID/timestamp read-back. This is registration/receipt only, not ownership.
 2. **MAINTAINER AUTHORIZATION:** an independently authenticated Maintainer posts a separate task-scoped authorization naming the exact Session ID, Dispatch, predecessor owner/claim, task and live PR/branch/HEAD/base. Verify it under §3.7. It is the authority grant, not the claim.
-3. **TASK CLAIM:** the named Worker posts one fresh task claim after authorization, stamps it in place, and completes §3.8 pre-edit validation. The verified claim activates task/resource ownership only within the authorization.
+3. **TASK CLAIM + PRE-EDIT VALIDATION:** the named Worker posts one fresh task claim after authorization, stamps it in place, and completes the write-capable §3.8 pre-edit validator. The verified claim activates only the authorized ownership.
 4. **WORK + HANDOFF/CLOSEOUT:** the Worker implements only the authorized scope, runs the single §3.8 closeout validator, then posts one terminal task event returning the exact task/resources to the Coordinator (or naming another explicitly authorized successor).
 
-Do not add a separate Worker ACK, SESSION ROUTED, routine SESSION STATUS: ACTIVE, or duplicate ownership checkpoint to this sequence. The Coordinator verifies the four records and derives the Worker state; session telemetry is optional and never changes ownership. Use SESSION STATUS only for a material BLOCKED/WAITING condition that needs a durable update.
+**Strictly read-only audit:**
+1. **SESSION STARTED:** same registration and exact Dispatch receipt as above.
+2. **DISPATCH AUTHORITY:** no separate Maintainer authorization is required. The Coordinator-issued READ-ONLY Task Card is sufficient only when the Coordinator claim is valid and the Worker passes §3.8.1. This grants no write authority.
+3. **TASK CLAIM + AUDIT ENTRY VALIDATION:** the Worker posts one fresh task claim, stamps it in place, and completes §3.8.1. The claim reserves only the audit task/session slot.
+4. **AUDIT + HANDOFF/CLOSEOUT:** inspect and report only. Run the closeout validator's applicable ownership/evidence checks, then post one terminal HANDOFF/CLOSEOUT with `PR: NONE`, `Branch: NONE`, `Paths: NONE`. Any proposed implementation is a recommendation for a new separately authorized task.
 
-The initial Coordinator dispatch record may use PREPARED followed by READY_FOR_MAINTAINER_START. A manual dispatch must never be labelled SENT or ACKNOWLEDGED; its Worker receipt is the exact Dispatch acknowledgement embedded in SESSION STARTED. Once the Worker claim and pre-edit validator pass, the Coordinator may record the dispatch as ACTIVE in its next normal checkpoint; no extra Worker event is needed.
+Do not add a separate Worker ACK, SESSION ROUTED, routine SESSION STATUS: ACTIVE, or duplicate ownership checkpoint to this sequence. The Coordinator verifies the applicable path records and derives the Worker state; session telemetry is optional and never changes ownership. Use SESSION STATUS only for a material BLOCKED/WAITING condition that needs a durable update.
+
+The initial Coordinator dispatch record may use PREPARED followed by READY_FOR_MAINTAINER_START. A manual dispatch must never be labelled SENT or ACKNOWLEDGED; its Worker receipt is the exact Dispatch acknowledgement embedded in SESSION STARTED. Once the Worker claim and applicable entry validator (§3.8 or §3.8.1) pass, the Coordinator may record the dispatch as ACTIVE in its next normal checkpoint; no extra Worker event is needed.
 
 A machine transport, automated cross-chat spawning/resumption, background polling, GitHub Actions agent runtime or Copilot Worker is outside this protocol's supported WebHarvest operation. Do not implement or imply one without a separately approved protocol revision and actual verifiable runtime capability.
 
-A Worker without a direct Task Card may self-select only under the newest valid OPEN checkpoint and all existing readiness/ownership gates. A direct Maintainer assignment bypasses auto-selection only; it does not bypass the independent authorization, fresh claim or §3.8 validator.
+A Worker without a direct Task Card may self-select only under the newest valid OPEN checkpoint and all existing readiness/ownership gates. A direct Maintainer assignment bypasses auto-selection only. For write-capable work it does not bypass independent authorization, fresh claim or §3.8 validation. For a strictly read-only audit, the Coordinator-issued Dispatch and §3.8.1 audit-entry validation apply; no separate Maintainer authorization is required.
 
 After any ownership-changing operation, complete the single required read-back before editing or group-level changes. Never dispatch a Worker merely because a Coordinator lease is active or a slot is free.
 
@@ -421,7 +447,7 @@ Required session event prefixes are configured by the project profile. The gener
 - `SESSION HANDOFF`: terminal session transfer with exact successor/resource accounting.
 - `SESSION CLOSED`: terminal session closure with explicit ownership accounting.
 
-Every fully registered event carries the same Project ID and Session ID. For a v3 manual Worker dispatch, the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED are fields of the one SESSION STARTED event; do not create a separate Worker ACK event. The session event is a receipt only; the independently verified Maintainer authorization grants scope and the fresh claim activates ownership. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
+Every fully registered event carries the same Project ID and Session ID. For a v3 manual Worker dispatch, the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED are fields of the one SESSION STARTED event; do not create a separate Worker ACK event. The session event is a receipt only. For write-capable work, the independently verified Maintainer authorization grants scope and the fresh claim activates the authorized ownership. For a strictly read-only audit, the Coordinator-issued Dispatch grants only the dedicated audit scope under §3.8.1; the fresh audit claim reserves that scope without changing canonical task or implementation ownership. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
 
 A Worker routed while Dispatch is PAUSED records IDLE. Explicit Coordinator recovery blocked by an active predecessor lease records non-terminal WAITING, never Worker/IDLE/CLOSED. The Coordinator inventories latest state per Session ID and reconciles every ACTIVE/WAITING resource claim against live Issues, PRs, branches and exact-head checks. Session heartbeat is never evidence of task progress.
 
