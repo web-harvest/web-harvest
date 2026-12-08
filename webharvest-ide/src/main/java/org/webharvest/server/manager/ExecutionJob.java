@@ -323,12 +323,36 @@ public class ExecutionJob implements ExecutionControl {
      * @return {@code true} when the pending pause was cleared
      */
     public boolean requestResume() {
+        return requestResume(() -> { });
+    }
+
+    /**
+     * Resumes paused execution only after the supplied callback has published the
+     * running transition to the host.
+     *
+     * <p>The callback runs while the pause lock is held and before the worker is
+     * notified. This keeps the worker at its checkpoint until the RUNNING event
+     * has been published. If publication fails, the previous state is restored
+     * and the worker remains paused.</p>
+     *
+     * @param beforeWorkerRelease callback that publishes the accepted resume
+     * @return {@code true} when the pending pause was cleared
+     */
+    boolean requestResume(Runnable beforeWorkerRelease) {
+        java.util.Objects.requireNonNull(beforeWorkerRelease, "beforeWorkerRelease");
         synchronized (pauseLock) {
             if (!paused || stopped) {
                 return false;
             }
-            paused = false;
+            String previousStatus = status;
             status = "RUNNING";
+            try {
+                beforeWorkerRelease.run();
+            } catch (RuntimeException | Error failure) {
+                status = previousStatus;
+                throw failure;
+            }
+            paused = false;
             pauseLock.notifyAll();
             return true;
         }
