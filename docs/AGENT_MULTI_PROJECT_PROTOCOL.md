@@ -203,7 +203,7 @@ A Maintainer authorization MUST be posted by the Maintainer on the canonical tas
 
 - Repository and canonical task/Issue, with a precise objective and allowed path/resource scope.
 - Exact Dispatch ID and Task Card reference/version when applicable.
-- Predecessor task owner Session ID and exact effective predecessor claim comment ID; use `NONE` only when no predecessor task claim ever existed. Do not substitute the Coordinator session/claim for a task owner.
+- Predecessor task owner Session ID and exact effective predecessor task claim comment ID. If the predecessor is a Coordinator that received the task/resources through a valid prior Worker HANDOFF and created no task-scoped claim, name that exact HANDOFF plus the historical Worker claim it released, and state that no Coordinator task claim exists. A project-wide Coordinator claim is never a task claim and must not be substituted. Use `NONE` only for a first assignment with no predecessor owner/claim.
 - Exact successor Worker Session ID. A selector, role, username, or “next Worker” is insufficient.
 - Current live base/default-branch SHA and, for existing work, exact PR number, branch name and HEAD SHA. State `PR: NONE` and `Branch: NONE` explicitly when no such resources exist.
 - Explicit authorization scope, prohibited actions, merge authority, and whether task ownership alone or specific existing PR/branch/path resources are transferred.
@@ -211,10 +211,11 @@ A Maintainer authorization MUST be posted by the Maintainer on the canonical tas
 
 The authorization itself MUST use the two-phase server timestamp procedure in §3.5: publish the pending event, read its raw GitHub `created_at` by exact comment ID, update that same comment with the immutable timestamp, then read it back and verify the same ID, author, timestamp, successor identity and scope. The authorization is eligible only after this verification. The successor claim MUST be a separate later comment whose raw `created_at` is later than the authorization's raw `created_at`.
 
-The authorization must state one of these predecessor conditions explicitly:
+The authorization must state the predecessor condition explicitly:
 
-- `Predecessor task owner: NONE` and `Predecessor claim: NONE` for a first assignment where no task claim exists; or
-- the exact predecessor Session ID and effective claim ID being superseded/transferred.
+- `Predecessor task owner: NONE` and `Predecessor claim: NONE` for a first assignment where no task owner/claim exists; or
+- the exact predecessor Session ID and effective task claim ID being superseded/transferred; or
+- when the predecessor Coordinator received resources by HANDOFF and has no task-scoped claim, the exact Coordinator Session ID, HANDOFF comment ID and released historical Worker claim ID. The Coordinator's separate project lease is identified only as coordination context, never as the task claim.
 
 A project-wide Coordinator claim or lease is never a predecessor task claim and never grants task, PR, branch or path ownership. Only an independently authenticated Maintainer authorization or valid owner HANDOFF can establish the task transfer described here. A Coordinator's role does not itself permit it to issue a Maintainer authorization; the Coordinator must independently pass the author-authenticity check above. Lease expiry alone is not a transfer.
 
@@ -259,7 +260,7 @@ Protocol v3 uses exactly one authoritative pre-edit validation and one closeout 
 2. **Raw event evidence:** raw GitHub created_at, numeric comment ID and raw user.login are fetched for the start, authorization, claim and relevant predecessor/handoff/Coordinator claim. No unresolved pending timestamp or model/local timestamp is accepted.
 3. **Authorization authenticity:** authorization raw author has independently verified repository permission admin or maintain; use the exact configured allowlist only if collaborator permission is unavailable, never to override a returned lower permission. Authorization names this exact successor, Dispatch, task, predecessor and resources.
 4. **Ordering and lease arithmetic:** SESSION STARTED precedes authorization; authorization precedes the fresh claim; claim raw time is later than authorization; lease expiry equals claim raw created_at plus configured Worker lease. The predecessor HANDOFF and Coordinator lease are separately validated; a Coordinator claim is never treated as a Worker task claim.
-5. **Ownership chain:** predecessor Session ID/claim and transfer evidence match the task thread; historical claims are not reused; the complete task thread contains no later valid competing claim, HANDOFF, withdrawal or conflicting transfer. Preserve invalid/historical events without rewriting them.
+5. **Ownership chain:** predecessor Session ID and task-level authority match the task thread. Normally cite the effective predecessor task claim; if a Coordinator received the resources through a valid HANDOFF and has no task-scoped claim, validate that exact HANDOFF and the released historical Worker claim instead. Never substitute the Coordinator project lease for a task claim or reuse a released historical claim. The complete task thread contains no later valid competing claim, HANDOFF, withdrawal or conflicting transfer. Preserve invalid/historical events without rewriting them.
 6. **Live resources:** canonical Issue is open; PR state, merge state, branch ref, exact HEAD and live base SHA match the authorization and claim; branch ref equals PR head SHA; base ref equals the configured default branch's live SHA.
 7. **Scope and collision:** changed paths and intended writes are within the authorized allowlist; no conflicting open PR or other owner controls those paths/resources; all prohibited actions remain excluded.
 
