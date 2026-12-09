@@ -373,10 +373,7 @@ public final class CoreRuntime implements AutoCloseable {
         if (failure instanceof Error) {
             throw (Error) failure;
         }
-        if (failure instanceof RuntimeException) {
-            throw (RuntimeException) failure;
-        }
-        throw new IllegalStateException("Core runtime shutdown failed", failure);
+        throw (RuntimeException) failure;
     }
 
     private void ensureOpen() {

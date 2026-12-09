@@ -134,7 +134,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
             if (closed || closing) {
                 throw new IllegalStateException("Plugin instance lease is closing or closed");
             }
-            if (!initializationComplete || !initialized || delegate == null) {
+            if (!initializationComplete || !initialized) {
                 throw new IllegalStateException("Plugin instance lease is not initialized");
             }
             if (executing) {
@@ -192,7 +192,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
     @Override
     public boolean isInitialized() {
         synchronized (monitor) {
-            return !closed && initialized && delegate != null && delegate.isInitialized();
+            return !closed && initialized;
         }
     }
 
@@ -271,9 +271,6 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
                     return;
                 }
             }
-            if (closed) {
-                return;
-            }
             disposalStarted = true;
             target = delegate;
         }
@@ -323,7 +320,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
 
     private Plugin requireUsable() {
         synchronized (monitor) {
-            if (closed || closing || !initializationComplete || !initialized || delegate == null) {
+            if (closed || closing || !initializationComplete || !initialized) {
                 throw new IllegalStateException("Plugin instance lease is closing or closed");
             }
             return delegate;
