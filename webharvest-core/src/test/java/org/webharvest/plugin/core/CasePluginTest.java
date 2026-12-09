@@ -378,7 +378,7 @@ public class CasePluginTest {
 
         registry.registerMapping(null, CleanupTrackingIfPlugin.class, "if");
         try {
-            CleanupTrackingIfPlugin.CLEANUP_CALLS.set(0);
+            CleanupTrackingIfPlugin.DISPOSAL_CALLS.set(0);
             ScraperContext directContext = new ScraperContext();
             directContext.setLocalVar("count", new NodeVariable("11"));
 
@@ -401,19 +401,19 @@ public class CasePluginTest {
                     "The original condition error must remain the cause");
             }
 
-            assertEquals(CleanupTrackingIfPlugin.CLEANUP_CALLS.get(), 1,
-                "A branch initialized for condition matching must be cleaned up exactly once on failure");
+            assertEquals(CleanupTrackingIfPlugin.DISPOSAL_CALLS.get(), 1,
+                "A branch rejected after condition evaluation must be finally disposed exactly once");
         } finally {
             registry.registerMapping(null, originalIfPlugin, "if");
         }
     }
 
     public static class CleanupTrackingIfPlugin extends IfPlugin {
-        private static final AtomicInteger CLEANUP_CALLS = new AtomicInteger();
+        private static final AtomicInteger DISPOSAL_CALLS = new AtomicInteger();
 
         @Override
-        protected void doCleanup() {
-            CLEANUP_CALLS.incrementAndGet();
+        protected void doDispose() {
+            DISPOSAL_CALLS.incrementAndGet();
         }
     }
 
