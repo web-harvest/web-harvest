@@ -388,7 +388,11 @@ public class PluginInstanceLeaseCoverageTest {
             initializationRuntime.createPlugin("test", configuration());
             fail("Initialization must fail");
         } catch (IllegalStateException expected) {
-            assertSame(expected.getCause().getCause(), sharedInitializationFailure);
+            Throwable rootFailure = expected;
+            while (rootFailure.getCause() != null && rootFailure.getCause() != rootFailure) {
+                rootFailure = rootFailure.getCause();
+            }
+            assertSame(rootFailure, sharedInitializationFailure);
             assertEquals(sharedInitializationFailure.getSuppressed().length, 0);
         }
         initializationRuntime.close();
