@@ -847,7 +847,7 @@ public class IfPlugin extends AbstractPlugin {
      * @throws IllegalArgumentException when Else ownership rules are violated
      * @throws RuntimeException when condition evaluation fails
      */
-    boolean matchesCondition(DynamicScopeContext context) {
+    public boolean matchesCondition(DynamicScopeContext context) {
         validateElseOwnership();
         PluginConfiguration config = getConfiguration();
         preEvaluatedCondition = evaluateCondition(config.getProperty("condition", ""), context);
