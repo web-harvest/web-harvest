@@ -84,12 +84,22 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
             }
             delegate = plugin;
         }
+        if (plugin.isInitialized()) {
+            throw new IllegalStateException(
+                "Plugin construction port must return an uninitialized instance: "
+                    + plugin.getClass().getName());
+        }
     }
 
     void markInitializationComplete() {
         synchronized (monitor) {
             if (delegate == null) {
                 throw new IllegalStateException("Plugin instance lease has no constructed plugin");
+            }
+            if (!delegate.isInitialized()) {
+                throw new IllegalStateException(
+                    "Plugin did not report initialized after factory initialization: "
+                        + delegate.getClass().getName());
             }
             initializationComplete = true;
             initialized = true;

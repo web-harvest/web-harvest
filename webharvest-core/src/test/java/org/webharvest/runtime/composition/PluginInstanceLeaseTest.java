@@ -184,6 +184,26 @@ public class PluginInstanceLeaseTest {
     }
 
     @Test
+    public void constructionPortMustReturnAnUninitializedPlugin() throws Exception {
+        Tracker tracker = new Tracker();
+        LifecyclePlugin preinitialized = new LifecyclePlugin(tracker, 1);
+        preinitialized.initialize(configuration("lifecycle"));
+        CoreRuntime runtime = runtime("lease-preinitialized", tracker, pluginClass -> preinitialized);
+
+        try {
+            runtime.createPlugin("lifecycle", configuration("lifecycle"));
+            fail("A construction port must not return an initialized plugin");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("uninitialized"));
+        }
+
+        assertEquals(tracker.disposals.get(), 1,
+            "A rejected preinitialized instance must be disposed during rollback");
+        runtime.close();
+        assertEquals(tracker.disposals.get(), 1);
+    }
+
+    @Test
     public void executionAndDisposalFailuresRemainSuppressedOnThePrimaryFailure() throws Exception {
         Tracker tracker = new Tracker();
         CoreRuntime runtime = runtime("lease-failure-precedence", tracker);
