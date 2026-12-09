@@ -170,6 +170,11 @@ public final class RuntimePluginFactory {
         }
 
         @Override
+        public synchronized PluginInstanceLease findLeaseForPlugin(Plugin plugin) {
+            return instances.get(plugin);
+        }
+
+        @Override
         public synchronized void releaseLease(PluginInstanceLease lease) {
             leases.remove(lease);
         }

@@ -54,6 +54,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
     interface Owner {
         PluginInstanceLease registerProvisionalLease();
         void registerPluginInstance(PluginInstanceLease lease, Plugin plugin);
+        PluginInstanceLease findLeaseForPlugin(Plugin plugin);
         void releaseLease(PluginInstanceLease lease);
     }
 
@@ -189,13 +190,25 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
     /** {@inheritDoc} */
     @Override
     public Plugin getParentPlugin() {
-        return requireUsable().getParentPlugin();
+        Plugin parent = requireUsable().getParentPlugin();
+        if (parent == null || parent instanceof PluginInstanceLease) {
+            return parent;
+        }
+        PluginInstanceLease parentLease = owner.findLeaseForPlugin(parent);
+        return parentLease == null ? parent : parentLease;
     }
 
     /** {@inheritDoc} */
     @Override
     public void setParentPlugin(Plugin parentPlugin) {
-        requireUsable().setParentPlugin(parentPlugin);
+        Plugin parentHandle = parentPlugin;
+        if (parentPlugin != null && !(parentPlugin instanceof PluginInstanceLease)) {
+            PluginInstanceLease parentLease = owner.findLeaseForPlugin(parentPlugin);
+            if (parentLease != null) {
+                parentHandle = parentLease;
+            }
+        }
+        requireUsable().setParentPlugin(parentHandle);
     }
 
     /** {@inheritDoc} */

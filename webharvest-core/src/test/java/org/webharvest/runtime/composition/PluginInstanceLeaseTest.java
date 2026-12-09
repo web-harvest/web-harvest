@@ -118,6 +118,19 @@ public class PluginInstanceLeaseTest {
     }
 
     @Test
+    public void parentReferencesResolveToGuardedLeaseHandles() {
+        Tracker tracker = new Tracker();
+        CoreRuntime runtime = runtime("lease-parent-handle", tracker);
+        PluginInstanceLease parent = runtime.createPlugin("lifecycle", configuration("lifecycle"));
+        PluginInstanceLease child = runtime.createPlugin("lifecycle", configuration("lifecycle"));
+
+        child.setParentPlugin(tracker.plugins.get(0));
+
+        assertSame(child.getParentPlugin(), parent);
+        runtime.close();
+    }
+
+    @Test
     public void failedInitializationRollsBackAndSuppressesDisposalFailure() {
         Tracker tracker = new Tracker();
         CoreRuntime runtime = runtime("lease-rollback", tracker);
@@ -375,6 +388,7 @@ public class PluginInstanceLeaseTest {
         private final AtomicInteger executionCleanups = new AtomicInteger();
         private final AtomicInteger disposals = new AtomicInteger();
         private final AtomicReference<LifecyclePlugin> lastPlugin = new AtomicReference<>();
+        private final List<LifecyclePlugin> plugins = Collections.synchronizedList(new ArrayList<>());
         private final CountDownLatch executionEntered = new CountDownLatch(1);
         private final CountDownLatch releaseExecution = new CountDownLatch(1);
         private final List<String> events = Collections.synchronizedList(new ArrayList<>());
@@ -400,6 +414,7 @@ public class PluginInstanceLeaseTest {
             this.tracker = tracker;
             this.id = id;
             tracker.lastPlugin.set(this);
+            tracker.plugins.add(this);
         }
 
         @Override

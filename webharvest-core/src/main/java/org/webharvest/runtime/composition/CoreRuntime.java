@@ -334,6 +334,19 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
      *
      * @param lease terminal lease
      */
+    /**
+     * Resolves an underlying plugin object to its guarded lease handle.
+     *
+     * @param plugin plugin object
+     * @return owning lease, or {@code null} when the object is not owned by this runtime
+     */
+    @Override
+    public PluginInstanceLease findLeaseForPlugin(Plugin plugin) {
+        synchronized (lifecycleLock) {
+            return leasedInstances.get(plugin);
+        }
+    }
+
     @Override
     public void releaseLease(PluginInstanceLease lease) {
         synchronized (lifecycleLock) {
