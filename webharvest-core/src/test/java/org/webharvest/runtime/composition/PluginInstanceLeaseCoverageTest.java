@@ -71,13 +71,13 @@ public class PluginInstanceLeaseCoverageTest {
 
         assertFalse(lease.isInitialized());
         expectIllegalState(lease::markInitializationComplete);
-        expectIllegalState(() -> lease.execute(new ScraperContext()));
+        expectIllegalState(() -> execute(lease));
 
         TestPlugin delegate = new TestPlugin(scenario);
         lease.attach(delegate);
         assertFalse(lease.isInitialized());
         expectIllegalState(lease::markInitializationComplete);
-        expectIllegalState(() -> lease.execute(new ScraperContext()));
+        expectIllegalState(() -> execute(lease));
 
         delegate.initialize(configuration());
         lease.markInitializationComplete();
@@ -223,7 +223,7 @@ public class PluginInstanceLeaseCoverageTest {
     }
 
     @Test
-    public void runtimeRejectsReentrantCloseFromItsOwnPluginExecution() {
+    public void runtimeRejectsReentrantCloseFromItsOwnPluginExecution() throws Exception {
         Scenario scenario = new Scenario();
         scenario.closeRuntimeDuringExecution = true;
         CoreRuntime runtime = runtime("lease-reentrant-runtime-close", scenario);
@@ -361,7 +361,7 @@ public class PluginInstanceLeaseCoverageTest {
         TestPlugin reused = new TestPlugin(scenario);
         RuntimePluginFactory factory = new RuntimePluginFactory(
             generation("lease-standalone-factory"), pluginClass -> reused);
-        expectIllegalArgument(() -> factory.create(null, configuration()));
+        expectIllegalArgument(() -> factory.create((String) null, configuration()));
         expectIllegalArgument(() -> factory.create(" ", configuration()));
 
         PluginInstanceLease first = factory.create("test", configuration());
@@ -376,7 +376,7 @@ public class PluginInstanceLeaseCoverageTest {
     }
 
     @Test
-    public void rollbackAndExecutionFailureAvoidSelfSuppression() {
+    public void rollbackAndExecutionFailureAvoidSelfSuppression() throws Exception {
         RuntimeException sharedInitializationFailure = new IllegalStateException("shared initialization failure");
         Scenario initializationScenario = new Scenario();
         initializationScenario.initializationFailure = sharedInitializationFailure;
@@ -448,6 +448,15 @@ public class PluginInstanceLeaseCoverageTest {
         }
         assertEquals(thread.getState(), Thread.State.WAITING,
             "Thread did not reach the expected monitor wait: " + thread.getName());
+    }
+
+    private static void execute(PluginInstanceLease lease) {
+        try {
+            lease.execute(new ScraperContext());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(interrupted);
+        }
     }
 
     private static void expectIllegalState(Runnable action) {
