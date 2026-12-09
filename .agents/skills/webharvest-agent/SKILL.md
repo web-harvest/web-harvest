@@ -56,6 +56,48 @@ Before editing or creating a branch, follow the single normative Worker lifecycl
 - Run the one consolidated §3.8 pre-edit validator. Edit only when its result is VALID; otherwise report BLOCKED.
 
 The Coordinator lease, dispatch, registration receipt, assignee or lease expiry is not task ownership. Do not duplicate claim templates, timestamp rules, authorization logic or validation loops here. Compare expected paths against open PR changed-file sets and never commit to another agent's branch without the verified transfer.
+## Manual Worker wake-up, resume and replacement
+
+Follow the normative manual-chatgpt state machine and templates in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §6.1.1. This skill is an adapter, not a second authority model.
+
+**Coordinator**
+- After a Worker SESSION STARTED / ACCEPTED event, distinguish `WAITING_FOR_MAINTAINER_AUTHORIZATION` from a verified authorization. Authorization grants scope; it does not wake or deliver a message.
+- Once the exact-session authorization is raw-read-back verified, mark `WAKEUP_REQUIRED`, prepare one complete same-chat resume prompt, and tell the Maintainer to paste it into the original Worker chat. Mark `RESUME_PROMPT_READY`; never claim SENT, DELIVERED or ACTIVE.
+- Derive `WORKER_ACTIVE` only after reading back the exact Worker claim and applicable §3.8 / §3.8.1 = VALID result.
+- If the original chat is unavailable/terminal, prepare a replacement prompt for a NEW chat. Resolve predecessor claim/resources and require exact HANDOFF or independently authenticated Maintainer transfer authorization. Never transfer an open PR/branch merely because a lease expired.
+
+**Worker**
+- Same-chat resume: retain the exact Session ID and role; do not post another SESSION STARTED. Re-read GitHub state and authorization. Do not duplicate an existing valid claim, branch or PR. If a fresh claim is required and none exists, create it only after authorization; edit only after the complete entry validator returns VALID.
+- Replacement: register a new server-derived Session ID; never impersonate the predecessor. Reconstruct task, claim, PR, branch, HEAD, paths and CI from GitHub, not private chat history/local worktree. Obtain and verify exact transfer authority, publish a fresh claim, then pass §3.8 before edits.
+- If authorization existed before startup, validate it in the initial Worker turn; do not request or prepare a redundant wake-up prompt.
+- A prepared prompt is not delivery. No background polling, cross-chat send/spawn, or autonomous wake-up is available.
+
+**Concise same-chat resume prompt template** (paste into the original Worker chat):
+
+```text
+RESUME_EXISTING_SESSION — SAME CHAT ONLY; do not register a new session.
+PROJECT_REF=<repository>
+SESSION_MODE=resume
+SESSION_REF=<exact existing Worker Session ID>
+DESTINATION=RESUME_EXISTING_SESSION
+TASK_REF=<canonical Issue/PR>
+LEDGER_REF=<ledger>
+DISPATCH_ID=<existing Dispatch>
+SESSION_ID=<exact existing Worker Session ID>
+TASK_CARD=<exact Task Card comment>
+MAINTAINER_AUTHORIZATION=<exact authorization comment>
+AUTHORIZATION_ADDENDUM=<exact addendum or NONE>
+
+Retain this exact Session ID. Re-read the complete task/ledger history, raw
+authorization, claim/resources and live main. Do not duplicate a valid claim,
+branch or PR. If no valid claim exists, create one only when required by the
+protocol. Run the complete entry validator; do not edit before VALID. If the
+authorized base changed, stop for a new Maintainer addendum. Do not merge or
+close the Issue unless separately authorized.
+```
+
+For the full replacement prompt, active/expired lease sequences, named-successor HANDOFF example and decision table, use Protocol §6.1.1; do not copy its normative rules into this skill.
+
 ## Phase C — choose the right task
 
 1. Apply the Core-first dependency order in `docs/AGENT_WORKFLOW.md`; release readiness is a separate evidence gate.

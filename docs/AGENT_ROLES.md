@@ -20,6 +20,19 @@ In addition to queue ownership, the Coordinator is accountable for flow efficien
 - At each material checkpoint, report PRs opened versus merged/closed, Draft backlog/age, Issues closed, stalled work and blockers. If intake exceeds completion for two checkpoints, pause new dispatch and prioritize closeout.
 - Every assignment must have a bounded outcome, acceptance criteria, expected paths, verification gates and a timebox. Require a terminal `DONE`, `BLOCKED` or explicit `HANDOFF` outcome.
 
+### Manual Worker wake-up responsibility
+
+For manual-chatgpt dispatches, the Coordinator owns the **prompt-preparation and evidence handoff**, not delivery to another chat:
+
+- Track the evidence-backed states defined in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §6.1.1. In particular, distinguish a registered Worker waiting for authorization from a verified authorization that now requires a user turn.
+- After exact-session Maintainer authorization is raw-read-back verified, prepare one paste-ready resume prompt that names the exact existing Worker Session ID, Dispatch, Task Card and authorization. Tell the Maintainer to paste it into the **original Worker chat**.
+- Record `WAKEUP_REQUIRED` / `RESUME_PROMPT_READY` as appropriate. A prepared prompt is not sent, delivered, acknowledged, resumed or `WORKER_ACTIVE`.
+- Derive `WORKER_ACTIVE` only after the exact Worker claim and applicable entry validation are read back as valid.
+- If the original Worker chat is unavailable/terminal, prepare a replacement-chat prompt with a new Session ID and follow the exact predecessor/resource transfer gates. Never impersonate the predecessor or infer that lease expiry releases its open PR/branch.
+- Do not claim cross-chat messaging, session spawning, automatic wake-up, background polling or GitHub Actions agent-runtime capabilities.
+
+The Coordinator must not create duplicate SESSION STARTED, claims, branches, PRs or Dispatches merely to make a resume appear active. Normative transitions and templates live only in Protocol §6.1.1.
+
 ## Roles
 
 ### 1. Coordinator / Dispatcher

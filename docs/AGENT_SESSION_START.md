@@ -47,6 +47,59 @@ TASK_REF=<canonical Issue or PR URL>
 
 The normative takeover requirements apply. The lookup selector does not itself authorize transfer.
 
+## Manual Worker wake-up and replacement
+
+The normative status transitions, evidence gates and full prompt templates are in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §6.1.1. Manual transport means a prompt is prepared for the Maintainer to paste; it is never evidence that another chat was sent a message or resumed.
+
+### Resume the existing Worker chat
+
+When the original Worker chat is available, paste the Coordinator's resume prompt into that **same chat**. It must identify the exact existing Session ID, Dispatch, Task Card and verified authorization. The Worker retains its Session ID, re-reads GitHub and does not create another SESSION STARTED or duplicate a valid claim, branch or PR.
+
+Example:
+
+```text
+RESUME_EXISTING_SESSION — paste into the original Worker chat.
+PROJECT_REF=https://github.com/web-harvest/web-harvest
+SESSION_MODE=resume
+SESSION_REF=<exact existing Worker Session ID>
+DESTINATION=RESUME_EXISTING_SESSION
+TASK_REF=<canonical Issue URL>
+LEDGER_REF=https://github.com/web-harvest/web-harvest/issues/680
+DISPATCH_ID=<existing Dispatch ID>
+SESSION_ID=<exact existing Worker Session ID>
+TASK_CARD=<exact Task Card comment ID>
+MAINTAINER_AUTHORIZATION=<exact authorization comment ID>
+AUTHORIZATION_ADDENDUM=<exact addendum ID, or NONE>
+
+Keep the existing Session ID. Re-read the task, complete ledger/thread evidence,
+authorization, effective claim, resources and live main. Do not duplicate an
+existing valid claim. If a fresh claim is required, publish it only after
+authorization and pass §3.8 before editing. Stop if the authorized base SHA
+changed. Do not merge or close the Issue unless separately authorized.
+```
+
+### Replace an unavailable Worker chat
+
+If the original chat is unavailable or terminal, open a **new chat** and use `SESSION_MODE=worker` with the existing Dispatch and canonical task. The new chat must register a new server-derived Session ID; it must never reuse the predecessor ID or assume access to the predecessor's private transcript/local worktree.
+
+Example:
+
+```text
+REPLACE_UNAVAILABLE_SESSION — open a NEW chat; create a NEW Session ID.
+PROJECT_REF=https://github.com/web-harvest/web-harvest
+SESSION_MODE=worker
+TASK_REF=<canonical Issue URL>
+LEDGER_REF=https://github.com/web-harvest/web-harvest/issues/680
+DISPATCH_ID=<existing Dispatch ID>
+TASK_CARD=<exact Task Card comment ID>
+PREDECESSOR_SESSION_ID=<exact predecessor Session ID, or RESOLVE_FROM_GITHUB>
+PREDECESSOR_CLAIM=<effective predecessor claim ID, or RESOLVE_FROM_GITHUB>
+TRANSFER_AUTHORIZATION=<exact HANDOFF/Maintainer authorization ID, or NONE>
+TAKEOVER_AUTHORIZATION_INTENT=EXPLICIT_ONE_TIME_MAINTAINER_AUTHORIZATION_REQUEST
+```
+
+A live predecessor claim requires exact transfer authority naming predecessor and successor sessions and the affected resources. Expiry alone does not transfer an open Issue, PR or branch. A valid HANDOFF must name this exact successor. If the acting GitHub identity/permission or raw authorization read-back cannot be verified, remain BLOCKED. The full contract is Protocol §6.1.1 and §5.2.
+
 ## WebHarvest adapter values
 
 - Canonical project: `https://github.com/web-harvest/web-harvest`.

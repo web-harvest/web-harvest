@@ -420,6 +420,169 @@ A Worker without a direct Task Card may self-select only under the newest valid 
 
 After any ownership-changing operation, complete the single required read-back before editing or group-level changes. Never dispatch a Worker merely because a Coordinator lease is active or a slot is free.
 
+
+### 6.1.1 Manual Worker wake-up, resume and replacement handshake
+
+This subsection defines the manual-chatgpt transport handshake. It does not create a second lifecycle or ownership system: §2 remains the session/resource state machine, §§3 and 5 remain the claim/transfer authority, and §3.8 / §3.8.1 remain the only entry validators.
+
+#### Authority, session and transport are independent
+
+Track three facts separately:
+
+1. **Task authority:** the Task Card/Dispatch defines the bounded objective; a write-capable Worker additionally requires a valid exact-session Maintainer authorization under §3.7, a fresh eligible task claim, and §3.8 = VALID. A read-only audit follows §3.8.1.
+2. **Session state:** SESSION STARTED registers a chat and, for a dispatched Worker, records Dispatch acknowledgement: ACCEPTED. It does not prove that the chat is currently being attended, that a later prompt was pasted, or that task ownership exists.
+3. **Manual transport state:** a Coordinator can prepare a prompt for the Maintainer to paste. It cannot deliver that prompt to another ChatGPT chat, resume that chat, or observe a paste unless a later event in the target chat proves the Worker resumed.
+
+A GitHub comment, authorization, checkpoint, Task Card, prepared prompt, or workflow run is never proof of cross-chat delivery. No background polling, timer, chat spawning, cross-chat send, or autonomous wake-up is supported by manual-chatgpt.
+
+#### Evidence-backed dispatch and wake-up statuses
+
+Use these exact labels as Coordinator checkpoint / dispatch navigation states. They do not replace SESSION events or ownership claims.
+
+| Status | Meaning and minimum evidence |
+|---|---|
+| `READY_FOR_MAINTAINER_START` | A bounded Task Card exists and is ready to be pasted into a new Worker chat. No accepted Worker SESSION STARTED event exists for this Dispatch. |
+| `WAITING_FOR_MAINTAINER_AUTHORIZATION` | The exact Worker chat has a verified SESSION STARTED / ACCEPTED event, but the required write-capable Maintainer authorization is absent or not yet verified. No claim, branch or edit is permitted. |
+| `WAKEUP_REQUIRED` | The exact Worker session is registered and the required authorization is now verified, but the Worker has not yet demonstrated the post-authorization claim/entry-validation transition. A user turn in that chat is required. |
+| `RESUME_PROMPT_READY` | A single paste-ready same-chat prompt has been prepared for the Maintainer. It is a handoff artifact only: not sent, pasted, delivered, resumed, or ACTIVE evidence. This is the prepared substate of `WAKEUP_REQUIRED`. |
+| `WORKER_ACTIVE` | The exact Worker Session ID has a valid eligible claim and the applicable entry validator is recorded as VALID; the Coordinator has read back those exact events. This says nothing about a separate chat unless those events identify it. |
+| `REPLACEMENT_TAKEOVER_AUTHORIZATION_REQUIRED` | The original Worker chat is unavailable/terminal and a new chat has registered a new Session ID, but the exact predecessor-to-successor transfer authority required by §5.2 / §3.7 is not yet verified. |
+| `REPLACEMENT_TAKEOVER_BLOCKED` | Replacement identity, predecessor ownership, Maintainer identity/permission, transfer scope, resources, or required raw GitHub evidence is ambiguous/unavailable. No claim, branch, edit or PR action is permitted. |
+
+**Allowed transitions and proof:**
+
+1. `READY_FOR_MAINTAINER_START` → `WAITING_FOR_MAINTAINER_AUTHORIZATION` only after the new Worker chat publishes a raw-read-back-verified SESSION STARTED event with the exact Dispatch ID and acknowledgement ACCEPTED. The user must have pasted/launched the Task Card in that chat; a GitHub Task Card alone is not a start.
+2. If the required authorization already exists when the Worker starts, the Worker validates it in that initial turn and proceeds to its fresh claim and §3.8. Do not manufacture an intermediate wake-up or ask the Maintainer to paste a second prompt.
+3. `WAITING_FOR_MAINTAINER_AUTHORIZATION` → `WAKEUP_REQUIRED` only after the Coordinator verifies the exact-session authorization under §3.7, including raw author, raw timestamp, repository permission, exact Session ID, Dispatch, task, scope and live base/resources. Authorization grants authority only; it does not resume the chat.
+4. `WAKEUP_REQUIRED` → `RESUME_PROMPT_READY` when the Coordinator emits one complete prompt and explicitly tells the Maintainer to paste it into the original Worker chat. Do not label it SENT, DELIVERED, ACKNOWLEDGED or ACTIVE.
+5. `RESUME_PROMPT_READY` → `WORKER_ACTIVE` only after the original Worker chat resumes with the same verified Session ID, re-reads live GitHub state, confirms the exact authorization and current base, establishes one eligible claim if no valid claim already exists, passes §3.8, and the Coordinator reads back those exact records. Pasting the prompt alone is not this transition.
+6. If the original chat is unavailable or terminal, do not continue using its Session ID. Start a replacement chat with a new server-derived Session ID and follow the replacement path below. A prompt prepared for a replacement is not a same-chat resume.
+7. Any missing, conflicting, stale or unverifiable evidence transitions to the applicable WAITING/BLOCKED status; never infer delivery, authorization, ownership or session liveness.
+
+#### Existing Worker chat — RESUME_EXISTING_SESSION
+
+Use this path only when the original Worker chat is available. The destination is that exact existing chat.
+
+Coordinator:
+1. Re-read the canonical Issue, complete applicable task/ledger threads, exact SESSION STARTED event, effective claim/resource state, both authorization/transfer events when applicable, live default-branch SHA, PR/branch/HEAD and changed-path inventory.
+2. Verify the Maintainer authorization is for the exact existing Session ID and Dispatch. If it is not yet available, remain `WAITING_FOR_MAINTAINER_AUTHORIZATION`; do not prepare a write prompt.
+3. Once authorization is verified, record `WAKEUP_REQUIRED` and prepare exactly one paste-ready resume prompt. Tell the Maintainer: **paste this into the original Worker chat**, not a new chat. The Coordinator does not send it.
+4. Do not create another SESSION STARTED, Dispatch, claim, branch or PR. A claim is created only if the target chat's GitHub read-back proves that no valid eligible claim exists and the normative claim sequence requires one; an existing valid claim is retained, not duplicated.
+
+Worker:
+1. Retain the exact existing Session ID and role. Do not register another session or impersonate a different one.
+2. Re-read the full task and relevant ledger history, original Task Card and amendments, exact authorization comments, effective claim, current PR/branch/HEAD/path state, and live main. Do not rely on the prior private chat transcript or stale local state.
+3. If authorization predates startup, validate it in this initial turn. If authorization arrived later, validate the exact authorization/addendum named by the prompt. If the base changed from the authorized SHA, stop and request a new exact-session Maintainer addendum.
+4. If there is no effective claim, post one fresh eligible claim after authorization and complete §3.5 stamping/read-back. If a valid claim already exists for this same Session ID and scope, do not create a duplicate claim merely because the chat resumed.
+5. Run the complete applicable §3.8 / §3.8.1 entry validation once. Continue only on VALID. Then report evidence through the canonical Issue/ledger and proceed within the existing task scope.
+
+**Paste-ready same-chat prompt template:**
+
+```text
+RESUME THE EXISTING WORKER SESSION — SAME CHAT ONLY.
+Do NOT register a new session, create a new Dispatch, or duplicate an existing valid claim, branch or PR.
+
+PROJECT_REF=<canonical repository URL>
+SESSION_MODE=resume
+SESSION_REF=<exact existing Worker Session ID>
+DESTINATION=RESUME_EXISTING_SESSION
+TASK_REF=<canonical Issue or PR URL>
+LEDGER_REF=<configured ledger URL>
+DISPATCH_ID=<exact Dispatch ID>
+SESSION_ID=<exact existing Worker Session ID>
+TASK_CARD=<exact Task Card comment ID>
+MAINTAINER_AUTHORIZATION=<exact authorization comment ID>
+AUTHORIZATION_ADDENDUM=<exact addendum ID, or NONE>
+
+Paste this prompt into the ORIGINAL Worker chat identified by SESSION_ID.
+Retain that exact Session ID and role. Re-read the complete task/ledger evidence,
+the raw authorization event(s), effective claim, resources and live default-branch
+SHA. Do not assume the previous private chat transcript or local worktree is
+available. If the authorized base SHA changed, stop and request a new
+Maintainer addendum. Do not create a duplicate claim: create one fresh claim
+only if no valid claim already exists and the protocol requires it. Run the
+complete applicable entry validator; do not edit unless it returns VALID.
+Do not merge or close the Issue unless separately authorized.
+```
+
+#### Unavailable/terminal Worker chat — REPLACE_UNAVAILABLE_SESSION
+
+Replacement is a new session and an ownership transition, not a same-chat resume.
+
+1. Open a new chat and register a new server-derived SESSION STARTED event for the existing Dispatch. Never reuse, guess, impersonate, rewrite or claim the predecessor Session ID. The new event must identify the exact Dispatch and acknowledgement ACCEPTED.
+2. Reconstruct the work from GitHub only: Task Card and amendments, canonical Issue, complete ledger/task threads, predecessor SESSION STARTED and effective claim, valid HANDOFF or transfer authorization, PR, branch, exact HEAD, changed paths, live base and exact-head CI. Do not assume access to the predecessor's private chat transcript or local worktree.
+3. Resolve the effective predecessor Session and claim from raw GitHub events. If more than one candidate remains or the resource chain is ambiguous, set `REPLACEMENT_TAKEOVER_BLOCKED` and stop.
+4. If the predecessor lease is live/unexpired, require a separate, independently timestamped Maintainer authorization naming the exact predecessor Session ID and effective claim, the exact new successor Session ID and verified SESSION STARTED event, canonical task, Dispatch, and every transferred Issue/PR/branch/path resource with exact PR number, branch and HEAD. It must explicitly preserve merge and Issue-closure authority as NONE unless separately granted. The new chat must not claim first and seek permission later.
+5. If the predecessor lease expired, expiry releases only the session slot. An open Issue, PR, unique branch or path remains occupied under §5.2. Obtain a valid predecessor HANDOFF or separate exact Maintainer transfer authorization for those resources before claiming or editing.
+6. A valid HANDOFF naming the exact successor Session ID is the preferred transfer path. A HANDOFF naming another session cannot be reused or forwarded. Follow §5.2 and preserve the predecessor history.
+7. A user may explicitly authorize a one-time forced replacement takeover in the new-chat prompt. That intent may be recorded as the required independent GitHub Maintainer authorization only when the acting GitHub identity is independently verified as repository `admin` or `maintain`, the authorization is posted as a separate event before the successor claim, and its exact raw comment is read back and timestamp-stamped. The prompt itself is not a GitHub event, timestamp, identity proof or permission grant. If permission or write/read-back capability cannot be verified, remain BLOCKED and request an independently authenticated Maintainer event.
+8. The successor posts one fresh claim citing the exact predecessor claim and transfer authority (or the explicit NONE condition for a genuinely first assignment), then passes the complete §3.8 validator before any file edit. Re-read the complete task thread and every transferred resource. No new Issue, Dispatch or duplicate PR is created.
+
+**Paste-ready replacement prompt template:**
+
+```text
+REPLACE AN UNAVAILABLE WORKER SESSION — NEW CHAT / NEW SESSION ID.
+Do NOT impersonate or reuse the predecessor Session ID.
+Do NOT create a new Issue, Dispatch or duplicate PR.
+
+PROJECT_REF=<canonical repository URL>
+SESSION_MODE=worker
+TASK_REF=<canonical Issue or PR URL>
+LEDGER_REF=<configured ledger URL>
+DISPATCH_ID=<existing Dispatch ID>
+TASK_CARD=<exact Task Card comment ID>
+DESTINATION=REPLACE_UNAVAILABLE_SESSION
+PREDECESSOR_SESSION_ID=<exact predecessor Session ID, or RESOLVE_FROM_GITHUB>
+PREDECESSOR_CLAIM=<exact effective claim comment ID, or RESOLVE_FROM_GITHUB>
+TRANSFER_AUTHORIZATION=<exact HANDOFF/Maintainer authorization comment ID, or NONE>
+TAKEOVER_AUTHORIZATION_INTENT=EXPLICIT_ONE_TIME_MAINTAINER_AUTHORIZATION_REQUEST
+
+Open a NEW chat. Register a new server-derived Session ID and recover the task
+from GitHub records only; do not assume access to the predecessor transcript or
+local worktree. Resolve and verify the exact predecessor claim and every
+occupied resource. If the predecessor is live/unexpired, obtain a separate
+Maintainer authorization naming both exact Session IDs, predecessor claim,
+successor SESSION STARTED event, task, Dispatch and exact Issue/PR/branch/HEAD/
+path resources. The explicit one-time intent above permits recording that
+authorization only after independently verifying the acting GitHub login has
+admin or maintain permission and raw-read-back stamping the separate comment.
+If identity, permission, transfer scope or raw read-back cannot be verified,
+remain BLOCKED. If the predecessor lease expired, do not treat open resources
+as released; apply §5.2. A valid HANDOFF to this exact successor may be used.
+Post one fresh claim citing the transfer authority and predecessor claim, then
+run the complete §3.8 validator. No branch or edit before VALID. No merge or
+Issue closure unless separately authorized.
+```
+
+#### Worked event sequences
+
+**(a) Same-chat resume after authorization arrives later**
+
+`READY_FOR_MAINTAINER_START` → exact Worker SESSION STARTED / ACCEPTED → `WAITING_FOR_MAINTAINER_AUTHORIZATION` → Maintainer posts exact authorization and raw read-back succeeds → Coordinator records `WAKEUP_REQUIRED` and `RESUME_PROMPT_READY`, then tells the Maintainer to paste the prompt into the original Worker chat → original chat resumes with the same Session ID → Worker re-reads authorization and live main, posts a fresh claim only if none is already valid, and runs §3.8 → Coordinator verifies claim + VALID note → `WORKER_ACTIVE`. The prompt preparation and paste are not delivery/ACTIVE evidence.
+
+**(b) Replacement while predecessor lease is active**
+
+Original Worker claim remains effective and its lease is unexpired → predecessor chat is confirmed unavailable/terminal → replacement chat registers a different Session ID → `REPLACEMENT_TAKEOVER_AUTHORIZATION_REQUIRED` → Maintainer posts a separate authorization naming exact predecessor Session/claim and exact successor Session/SESSION STARTED, task, Dispatch and transferred resources → raw author/permission/timestamp/scope are verified → successor publishes a fresh claim citing that authorization and predecessor claim → complete §3.8 = VALID → successor may edit only the authorized resources. No overlapping claim is valid before transfer authority.
+
+**(c) Replacement after predecessor lease expiry with an open PR/branch**
+
+Predecessor Worker lease expires → only the session slot is released; the open Issue/PR/branch/paths remain occupied by the recorded former owner → replacement registers a new Session ID → resolve exact PR, branch and HEAD → obtain a valid HANDOFF to the exact successor or separate Maintainer authorization naming those resources → fresh successor claim and full §5.2 / §3.8 read-back → edit only after VALID. Expiry alone never transfers the open PR or branch.
+
+**(d) Predecessor HANDOFF to a named successor**
+
+Predecessor publishes a valid terminal HANDOFF naming successor Session ID and exact task/resources/HEAD → only that successor may accept the transfer → successor chat registers its own SESSION STARTED with a new server-derived Session ID if it is a new chat → successor verifies HANDOFF and full resource state, posts a fresh claim citing the HANDOFF and predecessor claim, and passes §3.8 → work continues on the transferred resources. A different session cannot reuse the HANDOFF.
+
+#### Destination and authority decision table
+
+| Prompt destination | Session ID behavior | Required authority | First permitted write |
+|---|---|---|---|
+| Original Worker chat — RESUME_EXISTING_SESSION | Retain exact existing Session ID; no new SESSION STARTED | Existing exact-session authorization plus existing valid claim, or one fresh eligible claim after authorization; §3.8 VALID | Only the claim required by the existing state; otherwise the first task edit after VALID |
+| New chat — REPLACE_UNAVAILABLE_SESSION, active predecessor | Register a new server-derived Session ID; never reuse predecessor ID | Exact HANDOFF or separate Maintainer authorization naming predecessor claim and successor SESSION STARTED/resources; §3.8 VALID | Successor claim after transfer authority; task edit only after VALID |
+| New chat — REPLACE_UNAVAILABLE_SESSION, expired predecessor with open resources | Register a new server-derived Session ID | Expiry frees only session slot; exact HANDOFF or Maintainer resource-transfer authorization still required; §3.8 VALID | Successor claim after resource transfer authority; task edit only after VALID |
+| New chat — named-successor HANDOFF | Register a new server-derived Session ID | Valid HANDOFF naming this exact successor; §3.8 VALID | Successor claim citing HANDOFF; task edit only after VALID |
+
+Do not add a separate Worker ACK, SESSION ROUTED, routine SESSION STATUS: ACTIVE, duplicate claim, or extra authorization when the applicable path already has verified evidence. A Coordinator's next checkpoint may record `WORKER_ACTIVE` only after the exact claim and VALID entry note have been read back. If any required fact is unknown, record WAITING/BLOCKED and preserve the existing ownership state.
+
 ### 6.2 Worker-slot capacity accounting
 
 The project's `max_parallel_workers` limits concurrent Worker task assignments, not the number of non-terminal chat/session records.
