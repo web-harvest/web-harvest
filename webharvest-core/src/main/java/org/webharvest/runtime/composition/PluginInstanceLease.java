@@ -109,8 +109,9 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
         try {
             close();
         } catch (RuntimeException | Error rollbackFailure) {
-            if (primaryFailure != rollbackFailure) {
-                primaryFailure.addSuppressed(rollbackFailure);
+            Throwable rootFailure = primaryCause(primaryFailure);
+            if (rootFailure != rollbackFailure) {
+                rootFailure.addSuppressed(rollbackFailure);
             }
         }
     }
@@ -137,7 +138,11 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
         Throwable executionFailure = null;
         try {
             return target.execute(context);
-        } catch (InterruptedException | RuntimeException | Error failure) {
+        } catch (InterruptedException interrupted) {
+            executionFailure = interrupted;
+            Thread.currentThread().interrupt();
+            throw interrupted;
+        } catch (RuntimeException | Error failure) {
             executionFailure = failure;
             throw failure;
         } finally {
@@ -286,8 +291,9 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
                 primary = lastExecutionFailure;
             }
             if (primary != null) {
-                if (primary != disposalFailure) {
-                    primary.addSuppressed(disposalFailure);
+                Throwable rootFailure = primaryCause(primary);
+                if (rootFailure != disposalFailure) {
+                    rootFailure.addSuppressed(disposalFailure);
                 }
             } else if (disposalFailure instanceof Error) {
                 throw (Error) disposalFailure;
@@ -295,6 +301,14 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
                 throw (RuntimeException) disposalFailure;
             }
         }
+    }
+
+    private static Throwable primaryCause(Throwable failure) {
+        Throwable current = failure;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     private Plugin requireUsable() {

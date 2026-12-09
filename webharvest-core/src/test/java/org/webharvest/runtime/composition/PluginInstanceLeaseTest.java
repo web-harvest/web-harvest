@@ -43,6 +43,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -143,8 +144,12 @@ public class PluginInstanceLeaseTest {
             fail("Initialization failure must not return a lease");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getCause() instanceof PluginException);
-            assertEquals(expected.getCause().getSuppressed().length, 1);
-            assertSame(expected.getCause().getSuppressed()[0], tracker.lastPlugin.get().disposalFailure);
+            Throwable rootFailure = expected.getCause();
+            while (rootFailure.getCause() != null && rootFailure.getCause() != rootFailure) {
+                rootFailure = rootFailure.getCause();
+            }
+            assertEquals(rootFailure.getSuppressed().length, 1);
+            assertSame(rootFailure.getSuppressed()[0], tracker.lastPlugin.get().disposalFailure);
         }
 
         assertEquals(tracker.disposals.get(), 1);
@@ -198,11 +203,41 @@ public class PluginInstanceLeaseTest {
         }
 
         assertSame(primary.getCause(), tracker.lastPlugin.get().executionFailure);
-        assertEquals(tracker.lastPlugin.get().executionFailure.getSuppressed().length, 1);
+        assertEquals(tracker.lastPlugin.get().executionFailure.getSuppressed().length, 2);
         assertSame(tracker.lastPlugin.get().executionFailure.getSuppressed()[0],
             tracker.lastPlugin.get().executionCleanupFailure);
-        assertEquals(primary.getSuppressed().length, 1);
-        assertSame(primary.getSuppressed()[0], tracker.lastPlugin.get().disposalFailure);
+        assertSame(tracker.lastPlugin.get().executionFailure.getSuppressed()[1],
+            tracker.lastPlugin.get().disposalFailure);
+        assertEquals(primary.getSuppressed().length, 0);
+        runtime.close();
+    }
+
+    @Test
+    public void interruptedExecutionRestoresTheInterruptFlag() throws Exception {
+        Tracker tracker = new Tracker();
+        CoreRuntime runtime = runtime("lease-interrupted-execution", tracker);
+        DefaultPluginConfiguration config = configuration("lifecycle");
+        config.setProperty("blockExecution", "true");
+        PluginInstanceLease lease = runtime.createPlugin("lifecycle", config);
+        AtomicReference<Throwable> executionFailure = new AtomicReference<>();
+        AtomicBoolean interruptRestored = new AtomicBoolean();
+        Thread execution = new Thread(() -> {
+            try {
+                lease.execute(new ScraperContext());
+            } catch (InterruptedException interrupted) {
+                executionFailure.set(interrupted);
+                interruptRestored.set(Thread.currentThread().isInterrupted());
+            }
+        }, "lease-interrupted-execution-flag");
+        execution.start();
+        assertTrue(tracker.executionEntered.await(5, TimeUnit.SECONDS));
+        execution.interrupt();
+        execution.join(5000);
+
+        assertFalse(execution.isAlive());
+        assertTrue(executionFailure.get() instanceof InterruptedException);
+        assertTrue(interruptRestored.get());
+        lease.close();
         runtime.close();
     }
 
