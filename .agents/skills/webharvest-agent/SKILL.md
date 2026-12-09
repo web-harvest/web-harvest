@@ -71,11 +71,12 @@ Follow the normative manual-chatgpt state machine and templates in [docs/AGENT_M
 - Replacement: register a new server-derived Session ID; never impersonate the predecessor. Reconstruct task, claim, PR, branch, HEAD, paths and CI from GitHub, not private chat history/local worktree. Obtain and verify exact transfer authority, publish a fresh claim, then pass §3.8 before edits.
 - If authorization existed before startup, validate it in the initial Worker turn; do not request or prepare a redundant wake-up prompt.
 
+- A prepared prompt is not delivery. No background polling, cross-chat send/spawn, or autonomous wake-up is available.
+
 **Worked first-start example — authorization already exists**
 
 For a first assignment with Task Card Dispatch `456789`, §1.1 deterministically derives `example:session:dispatch:456789`. The Maintainer may publish and raw-timestamp-verify authorization for that exact future Session ID before opening the Worker chat, but only with predecessor owner/claim `NONE` and no existing resource owner. The new Worker starts from the Task Card/Dispatch, registers that same derived ID in SESSION STARTED / ACCEPTED, then in its first turn fetches the complete Task Card, task/ledger threads, authorization by exact comment ID, raw author/timestamp, independent `admin`/`maintain` permission, live base and ownership/resource state. It verifies exact task, Dispatch, scope, successor identity, `authorization < SESSION STARTED`, no predecessor/competing owner and no occupied PR/branch/path. It then posts and stamps one fresh claim after both events, runs all eight §3.8 checks, and proceeds only on `VALID`. Missing, ambiguous, stale or conflicting evidence means BLOCKED. No second wake-up prompt or duplicate authorization is needed. This first-assignment exception does not apply to replacement/takeover; there, successor SESSION STARTED must precede transfer authorization. See Protocol §§3.7–3.8 and §6.1.1 for the normative sequence.
 
-- A prepared prompt is not delivery. No background polling, cross-chat send/spawn, or autonomous wake-up is available.
 
 **Concise same-chat resume prompt template** (paste into the original Worker chat):
 
