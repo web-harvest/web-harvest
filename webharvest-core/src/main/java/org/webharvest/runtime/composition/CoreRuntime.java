@@ -69,6 +69,7 @@ public final class CoreRuntime implements AutoCloseable {
     private enum LifecycleState { OPEN, CLOSING, CLOSED }
 
     private final Object lifecycleLock = new Object();
+    private final PluginInstanceLease.Owner leaseOwner = new CoreRuntimeLeaseOwner(this);
     private final List<PluginInstanceLease> leases = new ArrayList<>();
     private final IdentityHashMap<Plugin, PluginInstanceLease> leasedInstances = new IdentityHashMap<>();
     private LifecycleState lifecycleState = LifecycleState.OPEN;
@@ -96,7 +97,7 @@ public final class CoreRuntime implements AutoCloseable {
         this.dispatchGeneration = dispatchGeneration;
         this.eventPort = eventPort;
         this.pluginFactory = new RuntimePluginFactory(
-            dispatchGeneration, builtInServices.decorate(constructionPort), new CoreRuntimeLeaseOwner(this));
+            dispatchGeneration, builtInServices.decorate(constructionPort), leaseOwner);
         this.resourceManager = resourceManager;
         this.builtInServices = builtInServices;
         this.ownsEventPort = ownsEventPort;
@@ -297,7 +298,7 @@ public final class CoreRuntime implements AutoCloseable {
             if (lifecycleState != LifecycleState.OPEN) {
                 throw new IllegalStateException("Core runtime is closing or closed: " + runtimeId);
             }
-            PluginInstanceLease lease = new PluginInstanceLease(new CoreRuntimeLeaseOwner(this));
+            PluginInstanceLease lease = new PluginInstanceLease(leaseOwner);
             leases.add(lease);
             return lease;
         }
