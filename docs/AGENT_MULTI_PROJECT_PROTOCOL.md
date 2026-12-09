@@ -370,6 +370,17 @@ The PR owner may merge its own PR when:
 
 A separate independent review is **not required by default**. Do not invent an approval requirement that is not configured or enforced. Never claim an independent review when only self-review occurred.
 
+
+#### Simplified single-account review mode — ACTIVE
+
+WebHarvest currently operates in `SIMPLIFIED_SINGLE_ACCOUNT` mode because repository work is performed through one GitHub account. In this mode, **AUTO-APPROVE is the default internal review decision**; do not block completed work waiting for a second account or an independent GitHub review that cannot be supplied.
+
+The PR owner or Coordinator performs and records a substantive self-review against the exact current PR HEAD. When all substantive findings are resolved and all applicable required CI checks pass on that exact SHA, record `AUTO-APPROVED (SINGLE_ACCOUNT_MODE)` in the PR conversation, including the reviewed HEAD SHA, findings disposition and exact check results. This record is the workflow's approval decision; it is not represented as a GitHub `APPROVED` review or as an independent review.
+
+Do not attempt to approve a PR through GitHub when the authenticated account is its author; GitHub rejects self-approval. Do not ask the user to provide a second account or repeat authorization solely to obtain a formal review. Continue the workflow using the recorded AUTO-APPROVE decision.
+
+This mode does not bypass actual GitHub branch-protection, required-review, merge-queue, CI, or expected-HEAD requirements. If GitHub enforces a gate that the single account cannot satisfy, report that exact external merge blocker; do not misstate it as an internal review failure. Merge authority remains governed separately by this section and the explicit task/PR handoff or Maintainer instruction. The mode remains active until the project profile explicitly changes it.
+
 A Coordinator may merge a Worker-owned PR only after the Worker has recorded a formal merge-ready HANDOFF naming the Coordinator Session ID and transferring PR/branch merge responsibility at the exact HEAD. Coordinator role alone is not merge authority. A Maintainer may separately direct a specific merge; record the exact PR/HEAD and instruction.
 
 After merge, verify merged state and merge commit on the default branch, classify post-merge checks, and update the canonical Issue. Close the Issue only when every acceptance criterion is complete.
