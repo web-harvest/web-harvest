@@ -301,7 +301,7 @@ public class PluginInstanceLeaseCoverageTest {
             assertEquals(expected.getSuppressed().length, 1);
             assertTrue(expected.getSuppressed()[0] instanceof IllegalStateException);
             assertEquals(expected.getSuppressed()[0].getSuppressed().length, 1);
-            assertSame(expected.getSuppressed()[0].getSuppressed()[0], resourceRuntimeFailure);
+            assertSame(expected.getSuppressed()[0].getSuppressed()[0].getCause(), resourceRuntimeFailure);
         }
 
         AssertionError sharedError = new AssertionError("shared close error");
@@ -331,7 +331,7 @@ public class PluginInstanceLeaseCoverageTest {
             fail("A resource close failure must be rethrown");
         } catch (IllegalStateException expected) {
             assertEquals(expected.getSuppressed().length, 1);
-            assertSame(expected.getSuppressed()[0], resourceOnlyFailure);
+            assertSame(expected.getSuppressed()[0].getCause(), resourceOnlyFailure);
         }
     }
 
