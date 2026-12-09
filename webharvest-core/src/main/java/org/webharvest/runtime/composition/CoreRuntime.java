@@ -347,6 +347,11 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
         }
     }
 
+    /**
+     * Removes a terminal lease from the active shutdown-drain list.
+     *
+     * @param lease terminal lease
+     */
     @Override
     public void releaseLease(PluginInstanceLease lease) {
         synchronized (lifecycleLock) {
