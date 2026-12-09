@@ -166,7 +166,7 @@ public class PluginInstanceLeaseTest {
     }
 
     @Test
-    public void executionAndDisposalFailuresRemainSuppressedOnThePrimaryFailure() {
+    public void executionAndDisposalFailuresRemainSuppressedOnThePrimaryFailure() throws Exception {
         Tracker tracker = new Tracker();
         CoreRuntime runtime = runtime("lease-failure-precedence", tracker);
         DefaultPluginConfiguration config = configuration("lifecycle");
