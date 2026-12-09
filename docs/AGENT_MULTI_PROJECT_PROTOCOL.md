@@ -233,24 +233,26 @@ The following is an example only; identifiers and timestamps are placeholders, n
 MAINTAINER AUTHORIZATION
 
 Repository: example-org/example-repo
-Task: Issue #123 — bounded audit-only inventory
+Task: Issue #123 — bounded documentation update
 Dispatch ID: 456789
 Task Card: Issue #99 comment #456789
 Predecessor task owner: NONE
 Predecessor claim: NONE
 Coordinator session: example:session:gh-comment:111 (coordination only)
-Successor Worker Session ID: example:session:gh-comment:222
+Successor Worker Session ID: example:session:dispatch:456789
 Current base SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-Authorized scope: audit-only evidence inventory; no source edits
+Authorized scope: write-capable documentation update; no source-code or test changes
+Authorized paths: docs/agent-start.md; docs/agent-roles.md
 PR: NONE
 Branch: NONE
-Paths currently owned: NONE; no path write authority
+Path ownership: not claimed until the fresh task claim and §3.8 VALID
 Merge authority: NONE
+Issue-closure authority: NONE
 Authorization timestamp: PENDING_SERVER_TIMESTAMP
 Status: AUTHORIZED_PENDING_TIMESTAMP_VERIFICATION
 ```
 
-After the raw GitHub comment is read and the same comment is updated/read back, the authorization timestamp is replaced with its exact raw `created_at`. Only then may the named Worker post a separate claim with its own pending timestamp and lease, verify that claim, and begin the authorized audit. An audit-only task may complete with `PR: NONE` and `Branch: NONE`; no resource should be invented to make the transfer appear complete.
+After the raw GitHub comment is read and the same comment is updated/read back, the authorization timestamp is replaced with its exact raw `created_at`. Only then may the named Worker post a separate claim with its own pending timestamp and lease, verify that claim, pass the complete write-capable §3.8 validator, and begin the bounded documentation edits. This write-capable documentation task may keep `PR: NONE` and `Branch: NONE`; the exact authorized paths become owned only through the valid fresh claim. Do not reinterpret it as a read-only audit or apply §3.8.1.
 
 ### 3.8 Consolidated validation — mandatory
 
