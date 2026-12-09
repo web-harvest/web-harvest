@@ -200,6 +200,8 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
      * runtime remains CLOSING, keeps dependent resources open, restores the
      * interrupt flag and permits a later close call to resume the drain. Other
      * close failures are aggregated after all remaining shutdown steps.</p>
+     *
+     * @throws IllegalStateException if shutdown is interrupted or a close action fails
      */
     @Override
     public void close() {
@@ -245,6 +247,14 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
                             + runtimeId, interrupted);
                 } catch (RuntimeException | Error leaseFailure) {
                     failure = mergeCloseFailure(failure, leaseFailure);
+                    synchronized (lifecycleLock) {
+                        if (leases.contains(lease)) {
+                            throw new IllegalStateException(
+                                "Plugin lease failed before reaching terminal disposal; runtime remains CLOSING: "
+                                    + runtimeId,
+                                leaseFailure);
+                        }
+                    }
                 }
             }
 
@@ -282,6 +292,12 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
         }
     }
 
+    /**
+     * Reserves a provisional lease before plugin construction begins.
+     *
+     * @return registered provisional lease
+     * @throws IllegalStateException if this runtime no longer accepts new leases
+     */
     @Override
     public PluginInstanceLease registerProvisionalLease() {
         synchronized (lifecycleLock) {
@@ -294,6 +310,13 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
         }
     }
 
+    /**
+     * Records the identity of a plugin object for this runtime.
+     *
+     * @param lease owning lease
+     * @param plugin newly constructed plugin object
+     * @throws IllegalStateException if the construction port reuses an object already leased here
+     */
     @Override
     public void registerPluginInstance(PluginInstanceLease lease, Plugin plugin) {
         synchronized (lifecycleLock) {
@@ -306,6 +329,11 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
         }
     }
 
+    /**
+     * Removes a terminal lease from the active shutdown-drain list.
+     *
+     * @param lease terminal lease
+     */
     @Override
     public void releaseLease(PluginInstanceLease lease) {
         synchronized (lifecycleLock) {

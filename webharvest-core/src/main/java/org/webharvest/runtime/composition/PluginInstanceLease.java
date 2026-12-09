@@ -66,6 +66,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
     private boolean closing;
     private boolean closed;
     private boolean executing;
+    private Thread executionThread;
     private boolean disposalStarted;
     private Throwable lastExecutionFailure;
 
@@ -128,6 +129,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
                 throw new IllegalStateException("Concurrent execution on one plugin instance lease is not supported");
             }
             executing = true;
+            executionThread = Thread.currentThread();
             target = delegate;
         }
 
@@ -140,6 +142,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
         } finally {
             synchronized (monitor) {
                 executing = false;
+                executionThread = null;
                 lastExecutionFailure = executionFailure;
                 monitor.notifyAll();
             }
@@ -156,6 +159,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
      * Runtime-owned instances cannot be initialized a second time through the lease.
      *
      * @param configuration ignored; initialization belongs to the factory
+     * @throws IllegalStateException because a lease cannot be initialized directly
      */
     @Override
     public void initialize(PluginConfiguration configuration) {
@@ -204,6 +208,8 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
      * Closes this lease and performs final plugin disposal exactly once.
      * If interrupted while draining, the lease remains closing and a later
      * close can resume the wait; the interrupt flag is restored.
+     *
+     * @throws IllegalStateException if interrupted while draining or if final disposal fails
      */
     @Override
     public void close() {
@@ -226,6 +232,9 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
         synchronized (monitor) {
             if (closed) {
                 return;
+            }
+            if (executing && executionThread == Thread.currentThread()) {
+                throw new IllegalStateException("A plugin cannot close its own lease from execute()");
             }
             closing = true;
             while (!initializationComplete || executing || disposalStarted) {
