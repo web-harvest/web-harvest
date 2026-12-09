@@ -167,12 +167,13 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
     }
 
     /**
-     * Creates and initializes a plugin for {@code elementName} through the
-     * runtime-owned factory.
+     * Creates and initializes a guarded lease for {@code elementName} through
+     * the runtime-owned pinned dispatch generation. The caller owns the lease
+     * and should close it when finished; runtime shutdown drains any lease left open.
      *
      * @param elementName XML local element name or approved alias
      * @param configuration plugin configuration
-     * @return initialized plugin
+     * @return initialized plugin-instance lease
      */
     public PluginInstanceLease createPlugin(String elementName, PluginConfiguration configuration) {
         ensureOpen();
@@ -191,11 +192,14 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
     }
 
     /**
-     * Releases runtime-owned resources and closes the event port when owned.
+     * Rejects new leases, drains accepted executions, and disposes outstanding
+     * plugin instances in reverse creation order before closing owned resources.
+     * The owned event port is closed last.
      *
-     * <p>Shutdown is idempotent. Owned closeables are released even when one
-     * close action fails; the first failure is rethrown after remaining
-     * cleanup, with later failures added as suppressed exceptions.</p>
+     * <p>If interrupted while a lease is still executing or initializing, the
+     * runtime remains CLOSING, keeps dependent resources open, restores the
+     * interrupt flag and permits a later close call to resume the drain. Other
+     * close failures are aggregated after all remaining shutdown steps.</p>
      */
     @Override
     public void close() {

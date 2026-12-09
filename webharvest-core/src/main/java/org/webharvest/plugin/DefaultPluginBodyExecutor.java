@@ -499,7 +499,8 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
      * available, otherwise the legacy global registry and optional host injector provider.
      *
      * @param childConfig child plugin configuration
-     * @return initialized plugin
+     * @return initialized plugin handle; the runtime-aware path returns a guarded
+     *         {@link PluginInstanceLease}, while the legacy path remains unowned
      * @throws IllegalArgumentException if no plugin is registered for the element
      * @throws IllegalStateException if plugin construction or initialization fails
      */

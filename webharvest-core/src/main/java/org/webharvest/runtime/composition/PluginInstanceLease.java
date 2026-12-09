@@ -113,6 +113,7 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public Variable execute(DynamicScopeContext context) throws InterruptedException {
         final Plugin target;
@@ -145,21 +146,29 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public PluginMetadata getMetadata() {
         return requireUsable().getMetadata();
     }
 
+    /**
+     * Runtime-owned instances cannot be initialized a second time through the lease.
+     *
+     * @param configuration ignored; initialization belongs to the factory
+     */
     @Override
     public void initialize(PluginConfiguration configuration) {
         throw new IllegalStateException("Plugin instances are initialized by RuntimePluginFactory");
     }
 
+    /** {@inheritDoc} */
     @Override
     public void validateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
         requireUsable().validateConfiguration(configuration);
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean isInitialized() {
         synchronized (monitor) {
@@ -167,21 +176,25 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
         }
     }
 
+    /** {@inheritDoc} Closing the lease performs final disposal. */
     @Override
     public void cleanup() {
         close();
     }
 
+    /** {@inheritDoc} */
     @Override
     public Plugin getParentPlugin() {
         return requireUsable().getParentPlugin();
     }
 
+    /** {@inheritDoc} */
     @Override
     public void setParentPlugin(Plugin parentPlugin) {
         requireUsable().setParentPlugin(parentPlugin);
     }
 
+    /** {@inheritDoc} */
     @Override
     public int getRunningLevel() {
         return requireUsable().getRunningLevel();
