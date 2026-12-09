@@ -37,14 +37,16 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.Plugin;
-import org.webharvest.plugin.core.BodyProcessorPlugin;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
@@ -53,6 +55,24 @@ import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
  * Contracts for generation-bound runtime plugin construction.
  */
 public class RuntimePluginFactoryTest {
+
+    private final List<PluginInstanceLease> leases = new ArrayList<>();
+
+    @AfterMethod
+    public void closeLeases() {
+        for (int i = leases.size() - 1; i >= 0; i--) {
+            leases.get(i).close();
+        }
+        leases.clear();
+    }
+
+    private PluginInstanceLease track(RuntimePluginFactory factory,
+                                      String elementName,
+                                      org.webharvest.plugin.PluginConfiguration configuration) {
+        PluginInstanceLease lease = factory.create(elementName, configuration);
+        leases.add(lease);
+        return lease;
+    }
 
     @Test
     public void createsAliasMappedPluginsThroughPinnedGeneration() {
@@ -70,8 +90,8 @@ public class RuntimePluginFactoryTest {
         config.setProperty("var", "x");
         config.setProperty("value", "1");
 
-        Plugin plugin = factory.create("set-var", config);
-        assertTrue(plugin instanceof SetVarPlugin);
+        Plugin plugin = track(factory, "set-var", config);
+        assertEquals(plugin.getMetadata().getElementName(), "set-var");
         assertEquals(constructions.get(), 1);
         assertEquals(factory.getGeneration().getGenerationId().getRuntimeId(), "factory-test");
     }
@@ -93,10 +113,10 @@ public class RuntimePluginFactoryTest {
         ScraperContext context = new ScraperContext();
         context.setPluginFactory(factory);
 
-        Plugin body = factory.create("body", bodyConfig);
-        Plugin then = factory.create("then", thenConfig);
-        assertTrue(body instanceof BodyProcessorPlugin);
-        assertTrue(then instanceof BodyProcessorPlugin);
+        Plugin body = track(factory, "body", bodyConfig);
+        Plugin then = track(factory, "then", thenConfig);
+        assertEquals(body.getMetadata().getElementName(), "body");
+        assertEquals(then.getMetadata().getElementName(), "then");
 
         try {
             assertEquals(body.execute(context).toString(), "body-result");
@@ -114,8 +134,8 @@ public class RuntimePluginFactoryTest {
         tryConfig.setChildren(Collections.singletonList(bodyConfig));
 
         try {
-            assertEquals(factory.create("if", ifConfig).execute(context).toString(), "then-result");
-            assertEquals(factory.create("try", tryConfig).execute(context).toString(), "body-result");
+            assertEquals(track(factory, "if", ifConfig).execute(context).toString(), "then-result");
+            assertEquals(track(factory, "try", tryConfig).execute(context).toString(), "body-result");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new AssertionError("Historical parent branch execution was interrupted", interrupted);
@@ -157,15 +177,15 @@ public class RuntimePluginFactoryTest {
         assignment.setProperty("value", "updated-value");
 
         try {
-            Plugin definePlugin = factory.create("var-def", definition);
-            Plugin referencePlugin = factory.create("var", reference);
-            Plugin legacyReferencePlugin = factory.create("var", legacyReference);
-            Plugin setPlugin = factory.create("set", assignment);
+            Plugin definePlugin = track(factory, "var-def", definition);
+            Plugin referencePlugin = track(factory, "var", reference);
+            Plugin legacyReferencePlugin = track(factory, "var", legacyReference);
+            Plugin setPlugin = track(factory, "set", assignment);
 
-            assertTrue(definePlugin instanceof org.webharvest.plugin.core.DefPlugin);
-            assertTrue(referencePlugin instanceof org.webharvest.plugin.core.GetVarPlugin);
-            assertTrue(legacyReferencePlugin instanceof org.webharvest.plugin.core.GetVarPlugin);
-            assertTrue(setPlugin instanceof SetVarPlugin);
+            assertEquals(definePlugin.getMetadata().getElementName(), "var-def");
+            assertEquals(referencePlugin.getMetadata().getElementName(), "var");
+            assertEquals(legacyReferencePlugin.getMetadata().getElementName(), "var");
+            assertEquals(setPlugin.getMetadata().getElementName(), "set");
 
             assertEquals(definePlugin.execute(context).toString(), "defined-value");
             assertEquals(referencePlugin.execute(context).toString(), "defined-value");
@@ -174,7 +194,7 @@ public class RuntimePluginFactoryTest {
                 "var", "http://org.webharvest/schema/2.1/core", "var");
             missingRead.setProperty("var", "notDefined");
             try {
-                factory.create("var", missingRead).execute(context);
+                track(factory, "var", missingRead).execute(context);
                 fail("A historical var element must fail when its variable is undefined");
             } catch (RuntimeException expected) {
                 assertTrue(expected.getMessage() != null);
@@ -233,16 +253,16 @@ public class RuntimePluginFactoryTest {
         bodyAssignment.setChildren(Collections.singletonList(textConfiguration("body-value")));
 
         try {
-            assertEquals(factory.create("var-def", definition).execute(context).toString(), "original");
+            assertEquals(track(factory, "var-def", definition).execute(context).toString(), "original");
             assertEquals(context.getVar("kept").toString(), "original");
-            assertEquals(factory.create("def", defaultSugar).execute(context).toString(), "original");
-            assertEquals(factory.create("def", emptyReferenceDefault).execute(context).toString(), "fallback");
+            assertEquals(track(factory, "def", defaultSugar).execute(context).toString(), "original");
+            assertEquals(track(factory, "def", emptyReferenceDefault).execute(context).toString(), "fallback");
             assertEquals(context.getVar("emptyReference").toString(), "fallback");
-            assertEquals(factory.create("def", defaultedDefinition).execute(context).toString(), "fallback");
+            assertEquals(track(factory, "def", defaultedDefinition).execute(context).toString(), "fallback");
             assertEquals(context.getVar("definedWithDefault").toString(), "fallback");
-            assertEquals(factory.create("set", defaultedAssignment).execute(context).toString(), "fallback");
+            assertEquals(track(factory, "set", defaultedAssignment).execute(context).toString(), "fallback");
             assertEquals(context.getVar("kept").toString(), "fallback");
-            assertEquals(factory.create("set", bodyAssignment).execute(context).toString(), "body-value");
+            assertEquals(track(factory, "set", bodyAssignment).execute(context).toString(), "body-value");
             assertEquals(context.getVar("bodyTarget").toString(), "body-value");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -287,26 +307,26 @@ public class RuntimePluginFactoryTest {
         literalValue.setProperty("var", "literalValue");
         literalValue.setProperty("value", "literal");
 
-        assertEquals(factory.create("def", overwriteTrue).execute(context).toString(), "after");
+        assertEquals(track(factory, "def", overwriteTrue).execute(context).toString(), "after");
         assertEquals(context.getVar("overwriteTarget").toString(), "after");
-        assertEquals(factory.create("var-def", overwriteFalseWithoutExisting).execute(context).toString(), "created");
+        assertEquals(track(factory, "var-def", overwriteFalseWithoutExisting).execute(context).toString(), "created");
         assertEquals(context.getVar("createdWithoutExisting").toString(), "created");
 
         try {
-            factory.create("var-def", conflictingNames).execute(context);
+            track(factory, "var-def", conflictingNames).execute(context);
             fail("Conflicting historical and current variable attributes must be rejected");
         } catch (RuntimeException expected) {
             assertTrue(expected.getMessage() != null);
         }
 
         try {
-            factory.create("def", missingReference).execute(context);
+            track(factory, "def", missingReference).execute(context);
             fail("A missing direct variable reference without a default must fail");
         } catch (RuntimeException expected) {
             assertTrue(expected.getMessage() != null);
         }
 
-        assertEquals(factory.create("def", literalValue).execute(context).toString(), "literal");
+        assertEquals(track(factory, "def", literalValue).execute(context).toString(), "literal");
     }
 
     @Test

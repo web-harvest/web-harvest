@@ -70,6 +70,7 @@ public abstract class AbstractPlugin implements Plugin {
     protected static final Logger LOGGER = LoggerFactory.getLogger(AbstractPlugin.class);
 
     private boolean initialized = false;
+    private boolean disposed;
     private PluginConfiguration configuration;
     private Plugin parentPlugin;
     private int runningLevel = 1;
@@ -93,6 +94,9 @@ public abstract class AbstractPlugin implements Plugin {
      */
     @Override
     public final void initialize(PluginConfiguration configuration) throws PluginException {
+        if (disposed) {
+            throw new PluginException("Plugin has already been disposed");
+        }
         if (initialized) {
             throw new PluginException("Plugin is already initialized");
         }
@@ -186,7 +190,7 @@ public abstract class AbstractPlugin implements Plugin {
                 // as suppressed evidence. Cleanup failure after successful
                 // execution is itself a failed plugin execution.
                 try {
-                    doCleanup();
+                    doExecutionCleanup();
                 } catch (RuntimeException | Error cleanupEx) {
                     if (executionError == null) {
                         executionError = cleanupEx;
@@ -272,11 +276,17 @@ public abstract class AbstractPlugin implements Plugin {
      * {@inheritDoc}
      */
     @Override
-    public void cleanup() {
-        if (initialized) {
-            doCleanup();
-            this.initialized = false;
-            this.configuration = null;
+    public synchronized void cleanup() {
+        if (disposed) {
+            return;
+        }
+        // Disposal is terminal even when the hook fails; a failed close is not retried.
+        disposed = true;
+        try {
+            doDispose();
+        } finally {
+            initialized = false;
+            configuration = null;
         }
     }
 
@@ -350,11 +360,28 @@ public abstract class AbstractPlugin implements Plugin {
     protected abstract void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException;
 
     /**
-     * Template method for plugin-specific cleanup.
-     * Subclasses should override this method to implement their cleanup logic.
+     * Per-execution cleanup hook. It runs once after every execute attempt,
+     * including failed and interrupted attempts. Existing subclasses may keep
+     * overriding this transition hook.
      */
     protected void doCleanup() {
         // Default implementation does nothing
+    }
+
+    /**
+     * Named per-execution cleanup phase. The default delegates to the legacy
+     * {@link #doCleanup()} hook so existing plugins retain their execution semantics.
+     */
+    protected void doExecutionCleanup() {
+        doCleanup();
+    }
+
+    /**
+     * Final-disposal hook invoked once by {@link #cleanup()} after the owning
+     * plugin-instance lease closes. It is also invoked after partial initialization.
+     */
+    protected void doDispose() {
+        // Default implementation owns no final-disposal resources.
     }
 
     /**

@@ -1,0 +1,273 @@
+/*
+ Copyright (c) 2006-2026 the original author or authors.
+
+ Redistribution and use of this software in source and binary forms,
+ with or without modification, are permitted provided that the following
+ conditions are met:
+
+ * Redistributions of source code must retain the above
+   copyright notice, this list of conditions and
+   the following disclaimer.
+
+ * Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and
+   the following disclaimer.
+
+ * The name of Web-Harvest may not be used to endorse or promote
+   products derived from this software without specific prior
+   written permission.
+
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
+ */
+
+package org.webharvest.runtime.composition;
+
+import java.util.Objects;
+
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.PluginConfiguration;
+import org.webharvest.plugin.PluginMetadata;
+import org.webharvest.plugin.exceptions.PluginValidationException;
+import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.variables.Variable;
+
+/**
+ * Guarded ownership handle for one fresh runtime-created plugin instance.
+ *
+ * <p>The lease delegates the {@link Plugin} API without exposing the underlying
+ * plugin object. It permits sequential execution, rejects concurrent execution,
+ * and prevents new use once close begins. Closing waits for initialization and
+ * any accepted execution to physically finish before invoking final disposal.</p>
+ */
+public final class PluginInstanceLease implements Plugin, AutoCloseable {
+
+    interface Owner {
+        PluginInstanceLease registerProvisionalLease();
+        void registerPluginInstance(PluginInstanceLease lease, Plugin plugin);
+        void releaseLease(PluginInstanceLease lease);
+    }
+
+    private final Owner owner;
+    private final Object monitor = new Object();
+
+    private Plugin delegate;
+    private boolean initializationComplete;
+    private boolean initialized;
+    private boolean closing;
+    private boolean closed;
+    private boolean executing;
+    private boolean disposalStarted;
+    private Throwable lastExecutionFailure;
+
+    PluginInstanceLease(Owner owner) {
+        this.owner = Objects.requireNonNull(owner, "Lease owner cannot be null");
+    }
+
+    void attach(Plugin plugin) {
+        Objects.requireNonNull(plugin, "Construction port returned a null plugin");
+        owner.registerPluginInstance(this, plugin);
+        synchronized (monitor) {
+            if (closed || initializationComplete || delegate != null) {
+                throw new IllegalStateException("Plugin instance lease cannot accept another plugin");
+            }
+            delegate = plugin;
+        }
+    }
+
+    void markInitializationComplete() {
+        synchronized (monitor) {
+            if (delegate == null) {
+                throw new IllegalStateException("Plugin instance lease has no constructed plugin");
+            }
+            initializationComplete = true;
+            initialized = true;
+            monitor.notifyAll();
+        }
+    }
+
+    void markInitializationFailed() {
+        synchronized (monitor) {
+            initializationComplete = true;
+            initialized = false;
+            monitor.notifyAll();
+        }
+    }
+
+    void rollback(Throwable primaryFailure) {
+        try {
+            close();
+        } catch (RuntimeException | Error rollbackFailure) {
+            if (primaryFailure != rollbackFailure) {
+                primaryFailure.addSuppressed(rollbackFailure);
+            }
+        }
+    }
+
+    @Override
+    public Variable execute(DynamicScopeContext context) throws InterruptedException {
+        final Plugin target;
+        synchronized (monitor) {
+            if (closed || closing) {
+                throw new IllegalStateException("Plugin instance lease is closing or closed");
+            }
+            if (!initializationComplete || !initialized || delegate == null) {
+                throw new IllegalStateException("Plugin instance lease is not initialized");
+            }
+            if (executing) {
+                throw new IllegalStateException("Concurrent execution on one plugin instance lease is not supported");
+            }
+            executing = true;
+            target = delegate;
+        }
+
+        Throwable executionFailure = null;
+        try {
+            return target.execute(context);
+        } catch (InterruptedException | RuntimeException | Error failure) {
+            executionFailure = failure;
+            throw failure;
+        } finally {
+            synchronized (monitor) {
+                executing = false;
+                lastExecutionFailure = executionFailure;
+                monitor.notifyAll();
+            }
+        }
+    }
+
+    @Override
+    public PluginMetadata getMetadata() {
+        return requireUsable().getMetadata();
+    }
+
+    @Override
+    public void initialize(PluginConfiguration configuration) {
+        throw new IllegalStateException("Plugin instances are initialized by RuntimePluginFactory");
+    }
+
+    @Override
+    public void validateConfiguration(PluginConfiguration configuration) throws PluginValidationException {
+        requireUsable().validateConfiguration(configuration);
+    }
+
+    @Override
+    public boolean isInitialized() {
+        synchronized (monitor) {
+            return !closed && initialized && delegate != null && delegate.isInitialized();
+        }
+    }
+
+    @Override
+    public void cleanup() {
+        close();
+    }
+
+    @Override
+    public Plugin getParentPlugin() {
+        return requireUsable().getParentPlugin();
+    }
+
+    @Override
+    public void setParentPlugin(Plugin parentPlugin) {
+        requireUsable().setParentPlugin(parentPlugin);
+    }
+
+    @Override
+    public int getRunningLevel() {
+        return requireUsable().getRunningLevel();
+    }
+
+    /**
+     * Closes this lease and performs final plugin disposal exactly once.
+     * If interrupted while draining, the lease remains closing and a later
+     * close can resume the wait; the interrupt flag is restored.
+     */
+    @Override
+    public void close() {
+        try {
+            closeInternal();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(
+                "Interrupted while waiting for plugin instance execution to exit; lease remains closing",
+                interrupted);
+        }
+    }
+
+    void closeFromRuntime() throws InterruptedException {
+        closeInternal();
+    }
+
+    private void closeInternal() throws InterruptedException {
+        final Plugin target;
+        synchronized (monitor) {
+            if (closed) {
+                return;
+            }
+            closing = true;
+            while (!initializationComplete || executing || disposalStarted) {
+                monitor.wait();
+                if (closed) {
+                    return;
+                }
+            }
+            if (closed) {
+                return;
+            }
+            disposalStarted = true;
+            target = delegate;
+        }
+
+        Throwable disposalFailure = null;
+        try {
+            if (target != null) {
+                target.cleanup();
+            }
+        } catch (RuntimeException | Error failure) {
+            disposalFailure = failure;
+        } finally {
+            synchronized (monitor) {
+                closed = true;
+                initialized = false;
+                delegate = null;
+                monitor.notifyAll();
+            }
+            owner.releaseLease(this);
+        }
+
+        if (disposalFailure != null) {
+            Throwable primary;
+            synchronized (monitor) {
+                primary = lastExecutionFailure;
+            }
+            if (primary != null) {
+                if (primary != disposalFailure) {
+                    primary.addSuppressed(disposalFailure);
+                }
+            } else if (disposalFailure instanceof Error) {
+                throw (Error) disposalFailure;
+            } else {
+                throw (RuntimeException) disposalFailure;
+            }
+        }
+    }
+
+    private Plugin requireUsable() {
+        synchronized (monitor) {
+            if (closed || closing || !initializationComplete || !initialized || delegate == null) {
+                throw new IllegalStateException("Plugin instance lease is closing or closed");
+            }
+            return delegate;
+        }
+    }
+}

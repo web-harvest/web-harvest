@@ -38,6 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.composition.PluginInstanceLease;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
@@ -478,8 +479,17 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
         }
         LOGGER.debug("Executing child plugin: {}", childConfig.getElementName());
         Plugin childPlugin = createChildPlugin(childConfig, context);
-
-        Variable result = childPlugin.execute(context);
+        final Variable result;
+        if (childPlugin instanceof PluginInstanceLease) {
+            // Runtime-managed children are disposed before control returns to the parent.
+            try (PluginInstanceLease lease = (PluginInstanceLease) childPlugin) {
+                result = lease.execute(context);
+            }
+        } else {
+            // The legacy non-CoreRuntime construction path is deliberately not
+            // represented as a runtime-owned lease.
+            result = childPlugin.execute(context);
+        }
         LOGGER.debug("Child plugin {} executed successfully", childConfig.getElementName());
         return result;
     }

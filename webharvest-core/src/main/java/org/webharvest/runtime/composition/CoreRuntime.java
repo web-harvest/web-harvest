@@ -33,6 +33,9 @@
 
 package org.webharvest.runtime.composition;
 
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -61,7 +64,15 @@ import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
  * one factory and pinned generation. Guice remains an optional host adapter via
  * {@link PluginConstructionPort}, not a kernel requirement.</p>
  */
-public final class CoreRuntime implements AutoCloseable {
+public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Owner {
+
+    private enum LifecycleState { OPEN, CLOSING, CLOSED }
+
+    private final Object lifecycleLock = new Object();
+    private final List<PluginInstanceLease> leases = new ArrayList<>();
+    private final IdentityHashMap<Plugin, PluginInstanceLease> leasedInstances = new IdentityHashMap<>();
+    private LifecycleState lifecycleState = LifecycleState.OPEN;
+    private boolean shutdownInProgress;
 
     private final String runtimeId;
     private final ImmutablePluginDispatchGeneration dispatchGeneration;
@@ -72,12 +83,11 @@ public final class CoreRuntime implements AutoCloseable {
     private final boolean ownsEventPort;
     private final boolean ownsResourceManager;
 
-    private volatile boolean closed;
 
     private CoreRuntime(String runtimeId,
                         ImmutablePluginDispatchGeneration dispatchGeneration,
                         RuntimeEventPort eventPort,
-                        RuntimePluginFactory pluginFactory,
+                        PluginConstructionPort constructionPort,
                         RuntimeResourceManager resourceManager,
                         RuntimeBuiltInServices builtInServices,
                         boolean ownsEventPort,
@@ -85,7 +95,8 @@ public final class CoreRuntime implements AutoCloseable {
         this.runtimeId = runtimeId;
         this.dispatchGeneration = dispatchGeneration;
         this.eventPort = eventPort;
-        this.pluginFactory = pluginFactory;
+        this.pluginFactory = new RuntimePluginFactory(
+            dispatchGeneration, builtInServices.decorate(constructionPort), this);
         this.resourceManager = resourceManager;
         this.builtInServices = builtInServices;
         this.ownsEventPort = ownsEventPort;
@@ -163,7 +174,7 @@ public final class CoreRuntime implements AutoCloseable {
      * @param configuration plugin configuration
      * @return initialized plugin
      */
-    public Plugin createPlugin(String elementName, PluginConfiguration configuration) {
+    public PluginInstanceLease createPlugin(String elementName, PluginConfiguration configuration) {
         ensureOpen();
         return pluginFactory.create(elementName, configuration);
     }
@@ -174,7 +185,9 @@ public final class CoreRuntime implements AutoCloseable {
      * @return {@code true} when open
      */
     public boolean isOpen() {
-        return !closed;
+        synchronized (lifecycleLock) {
+            return lifecycleState == LifecycleState.OPEN;
+        }
     }
 
     /**
@@ -186,40 +199,145 @@ public final class CoreRuntime implements AutoCloseable {
      */
     @Override
     public void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        RuntimeException firstFailure = null;
-        if (ownsResourceManager) {
-            try {
-                resourceManager.close();
-            } catch (RuntimeException resourceFailure) {
-                firstFailure = resourceFailure;
-            } catch (Exception checkedFailure) {
-                firstFailure = new IllegalStateException(
-                    "Failed to close runtime resource manager for " + runtimeId, checkedFailure);
+        synchronized (lifecycleLock) {
+            if (lifecycleState == LifecycleState.CLOSED) {
+                return;
             }
-        }
-        if (ownsEventPort) {
-            try {
-                eventPort.close();
-            } catch (RuntimeException eventFailure) {
-                if (firstFailure == null) {
-                    firstFailure = eventFailure;
-                } else {
-                    firstFailure.addSuppressed(eventFailure);
+            while (shutdownInProgress) {
+                try {
+                    lifecycleLock.wait();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(
+                        "Interrupted while waiting for Core runtime shutdown: " + runtimeId, interrupted);
+                }
+                if (lifecycleState == LifecycleState.CLOSED) {
+                    return;
                 }
             }
+            shutdownInProgress = true;
+            lifecycleState = LifecycleState.CLOSING;
         }
-        if (firstFailure != null) {
-            throw firstFailure;
+
+        Throwable failure = null;
+        boolean completed = false;
+        try {
+            // Leases are appended on registration. Retire newest first so nested
+            // children are disposed before the parents that created them.
+            while (true) {
+                PluginInstanceLease lease;
+                synchronized (lifecycleLock) {
+                    if (leases.isEmpty()) {
+                        break;
+                    }
+                    lease = leases.get(leases.size() - 1);
+                }
+                try {
+                    lease.closeFromRuntime();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(
+                        "Interrupted while draining plugin instances; Core runtime remains CLOSING: "
+                            + runtimeId, interrupted);
+                } catch (RuntimeException | Error leaseFailure) {
+                    failure = mergeCloseFailure(failure, leaseFailure);
+                }
+            }
+
+            if (ownsResourceManager) {
+                try {
+                    resourceManager.close();
+                } catch (RuntimeException | Error resourceFailure) {
+                    failure = mergeCloseFailure(failure, resourceFailure);
+                }
+            }
+            if (ownsEventPort) {
+                try {
+                    eventPort.close();
+                } catch (RuntimeException | Error eventFailure) {
+                    failure = mergeCloseFailure(failure, eventFailure);
+                }
+            }
+
+            synchronized (lifecycleLock) {
+                lifecycleState = LifecycleState.CLOSED;
+                leasedInstances.clear();
+            }
+            completed = true;
+            if (failure != null) {
+                throwCloseFailure(failure);
+            }
+        } finally {
+            synchronized (lifecycleLock) {
+                shutdownInProgress = false;
+                if (!completed && lifecycleState != LifecycleState.CLOSED) {
+                    lifecycleState = LifecycleState.CLOSING;
+                }
+                lifecycleLock.notifyAll();
+            }
         }
     }
 
+    @Override
+    public PluginInstanceLease registerProvisionalLease() {
+        synchronized (lifecycleLock) {
+            if (lifecycleState != LifecycleState.OPEN) {
+                throw new IllegalStateException("Core runtime is closing or closed: " + runtimeId);
+            }
+            PluginInstanceLease lease = new PluginInstanceLease(this);
+            leases.add(lease);
+            return lease;
+        }
+    }
+
+    @Override
+    public void registerPluginInstance(PluginInstanceLease lease, Plugin plugin) {
+        synchronized (lifecycleLock) {
+            if (leasedInstances.containsKey(plugin)) {
+                throw new IllegalStateException(
+                    "Plugin construction port reused an instance already leased by this Core runtime: "
+                        + plugin.getClass().getName());
+            }
+            leasedInstances.put(plugin, lease);
+        }
+    }
+
+    @Override
+    public void releaseLease(PluginInstanceLease lease) {
+        synchronized (lifecycleLock) {
+            leases.remove(lease);
+        }
+    }
+
+    private static Throwable mergeCloseFailure(Throwable current, Throwable next) {
+        if (current == null) {
+            return next;
+        }
+        if (next instanceof Error && !(current instanceof Error)) {
+            next.addSuppressed(current);
+            return next;
+        }
+        if (current != next) {
+            current.addSuppressed(next);
+        }
+        return current;
+    }
+
+    private static void throwCloseFailure(Throwable failure) {
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
+        if (failure instanceof RuntimeException) {
+            throw (RuntimeException) failure;
+        }
+        throw new IllegalStateException("Core runtime shutdown failed", failure);
+    }
+
     private void ensureOpen() {
-        if (closed) {
-            throw new IllegalStateException("Core runtime is closed: " + runtimeId);
+        synchronized (lifecycleLock) {
+            if (lifecycleState != LifecycleState.OPEN) {
+                throw new IllegalStateException("Core runtime is closing or closed: " + runtimeId);
+            }
         }
     }
 
@@ -386,14 +504,11 @@ public final class CoreRuntime implements AutoCloseable {
                 constructionPort == null
                     ? new ReflectivePluginConstructionPort()
                     : constructionPort;
-            RuntimePluginFactory factory = new RuntimePluginFactory(
-                resolvedGeneration,
-                resolvedBuiltInServices.decorate(resolvedConstructionPort));
             return new CoreRuntime(
                 resolvedRuntimeId,
                 resolvedGeneration,
                 resolvedEventPort,
-                factory,
+                resolvedConstructionPort,
                 resolvedResourceManager,
                 resolvedBuiltInServices,
                 ownsEventPort,
