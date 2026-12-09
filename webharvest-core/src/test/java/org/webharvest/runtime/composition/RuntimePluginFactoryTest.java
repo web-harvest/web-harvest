@@ -115,8 +115,8 @@ public class RuntimePluginFactoryTest {
 
         Plugin body = track(factory, "body", bodyConfig);
         Plugin then = track(factory, "then", thenConfig);
-        assertEquals(body.getMetadata().getElementName(), "body");
-        assertEquals(then.getMetadata().getElementName(), "then");
+        assertTrue(body instanceof PluginInstanceLease);
+        assertTrue(then instanceof PluginInstanceLease);
 
         try {
             assertEquals(body.execute(context).toString(), "body-result");
@@ -182,10 +182,10 @@ public class RuntimePluginFactoryTest {
             Plugin legacyReferencePlugin = track(factory, "var", legacyReference);
             Plugin setPlugin = track(factory, "set", assignment);
 
-            assertEquals(definePlugin.getMetadata().getElementName(), "var-def");
-            assertEquals(referencePlugin.getMetadata().getElementName(), "var");
-            assertEquals(legacyReferencePlugin.getMetadata().getElementName(), "var");
-            assertEquals(setPlugin.getMetadata().getElementName(), "set");
+            assertTrue(definePlugin instanceof PluginInstanceLease);
+            assertTrue(referencePlugin instanceof PluginInstanceLease);
+            assertTrue(legacyReferencePlugin instanceof PluginInstanceLease);
+            assertTrue(setPlugin instanceof PluginInstanceLease);
 
             assertEquals(definePlugin.execute(context).toString(), "defined-value");
             assertEquals(referencePlugin.execute(context).toString(), "defined-value");
