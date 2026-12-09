@@ -64,7 +64,7 @@ import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
  * one factory and pinned generation. Guice remains an optional host adapter via
  * {@link PluginConstructionPort}, not a kernel requirement.</p>
  */
-public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Owner {
+public final class CoreRuntime implements AutoCloseable {
 
     private enum LifecycleState { OPEN, CLOSING, CLOSED }
 
@@ -96,7 +96,7 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
         this.dispatchGeneration = dispatchGeneration;
         this.eventPort = eventPort;
         this.pluginFactory = new RuntimePluginFactory(
-            dispatchGeneration, builtInServices.decorate(constructionPort), this);
+            dispatchGeneration, builtInServices.decorate(constructionPort), new CoreRuntimeLeaseOwner(this));
         this.resourceManager = resourceManager;
         this.builtInServices = builtInServices;
         this.ownsEventPort = ownsEventPort;
@@ -292,33 +292,18 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
         }
     }
 
-    /**
-     * Reserves a provisional lease before plugin construction begins.
-     *
-     * @return registered provisional lease
-     * @throws IllegalStateException if this runtime no longer accepts new leases
-     */
-    @Override
-    public PluginInstanceLease registerProvisionalLease() {
+    private PluginInstanceLease registerProvisionalLeaseInternal() {
         synchronized (lifecycleLock) {
             if (lifecycleState != LifecycleState.OPEN) {
                 throw new IllegalStateException("Core runtime is closing or closed: " + runtimeId);
             }
-            PluginInstanceLease lease = new PluginInstanceLease(this);
+            PluginInstanceLease lease = new PluginInstanceLease(new CoreRuntimeLeaseOwner(this));
             leases.add(lease);
             return lease;
         }
     }
 
-    /**
-     * Records the identity of a plugin object for this runtime.
-     *
-     * @param lease owning lease
-     * @param plugin newly constructed plugin object
-     * @throws IllegalStateException if the construction port reuses an object already leased here
-     */
-    @Override
-    public void registerPluginInstance(PluginInstanceLease lease, Plugin plugin) {
+    private void registerPluginInstanceInternal(PluginInstanceLease lease, Plugin plugin) {
         synchronized (lifecycleLock) {
             if (leasedInstances.containsKey(plugin)) {
                 throw new IllegalStateException(
@@ -329,33 +314,43 @@ public final class CoreRuntime implements AutoCloseable, PluginInstanceLease.Own
         }
     }
 
-    /**
-     * Removes a terminal lease from the active shutdown-drain list.
-     *
-     * @param lease terminal lease
-     */
-    /**
-     * Resolves an underlying plugin object to its guarded lease handle.
-     *
-     * @param plugin plugin object
-     * @return owning lease, or {@code null} when the object is not owned by this runtime
-     */
-    @Override
-    public PluginInstanceLease findLeaseForPlugin(Plugin plugin) {
+    private PluginInstanceLease findLeaseForPluginInternal(Plugin plugin) {
         synchronized (lifecycleLock) {
             return leasedInstances.get(plugin);
         }
     }
 
-    /**
-     * Removes a terminal lease from the active shutdown-drain list.
-     *
-     * @param lease terminal lease
-     */
-    @Override
-    public void releaseLease(PluginInstanceLease lease) {
+    private void releaseLeaseInternal(PluginInstanceLease lease) {
         synchronized (lifecycleLock) {
             leases.remove(lease);
+        }
+    }
+
+    private static final class CoreRuntimeLeaseOwner implements PluginInstanceLease.Owner {
+        private final CoreRuntime runtime;
+
+        private CoreRuntimeLeaseOwner(CoreRuntime runtime) {
+            this.runtime = runtime;
+        }
+
+        @Override
+        public PluginInstanceLease registerProvisionalLease() {
+            return runtime.registerProvisionalLeaseInternal();
+        }
+
+        @Override
+        public void registerPluginInstance(PluginInstanceLease lease, Plugin plugin) {
+            runtime.registerPluginInstanceInternal(lease, plugin);
+        }
+
+        @Override
+        public PluginInstanceLease findLeaseForPlugin(Plugin plugin) {
+            return runtime.findLeaseForPluginInternal(plugin);
+        }
+
+        @Override
+        public void releaseLease(PluginInstanceLease lease) {
+            runtime.releaseLeaseInternal(lease);
         }
     }
 
