@@ -35,6 +35,7 @@ package org.webharvest.runtime.composition;
 import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.IfPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginMetadata;
 import org.webharvest.plugin.exceptions.PluginValidationException;
@@ -169,6 +170,32 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
     @Override
     public PluginMetadata getMetadata() {
         return requireUsable().getMetadata();
+    }
+
+    /**
+     * Tests the guarded plugin's runtime type without exposing the delegate.
+     *
+     * @param pluginType expected plugin type
+     * @return {@code true} when the leased instance is an instance of the type
+     */
+    public boolean isInstanceOf(Class<? extends Plugin> pluginType) {
+        Objects.requireNonNull(pluginType, "Plugin type cannot be null");
+        return pluginType.isInstance(requireUsable());
+    }
+
+    /**
+     * Evaluates the condition of a leased {@link IfPlugin} without exposing its delegate.
+     *
+     * @param context execution context used for condition evaluation
+     * @return {@code true} when the condition matches
+     * @throws IllegalStateException when this lease does not wrap an {@link IfPlugin}
+     */
+    public boolean matchesCondition(DynamicScopeContext context) {
+        Plugin plugin = requireUsable();
+        if (!(plugin instanceof IfPlugin)) {
+            throw new IllegalStateException("Plugin instance lease does not wrap an IfPlugin");
+        }
+        return ((IfPlugin) plugin).matchesCondition(context);
     }
 
     /**
