@@ -42,8 +42,9 @@ import org.mockito.Mockito;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
-import org.webharvest.runtime.session.ExecutionState;
+import org.webharvest.runtime.session.ExecutionControl;
 import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionRegistry;
@@ -2912,6 +2913,16 @@ public class WebHarvestServiceExecutionLifecycleTest {
         }
     }
 
+    private static class CountingInlineExecutorService extends InlineExecutorService {
+        private final AtomicInteger submissions = new AtomicInteger();
+
+        @Override
+        public void execute(Runnable command) {
+            submissions.incrementAndGet();
+            super.execute(command);
+        }
+    }
+
     private static class RejectingExecutorService extends InlineExecutorService {
         @Override
         public void execute(Runnable command) {
@@ -3004,6 +3015,203 @@ public class WebHarvestServiceExecutionLifecycleTest {
         assertTrue(service.isShutdown());
         assertFalse(runtime.isOpen(), "Service shutdown must retire CoreRuntime after a failed session");
         assertTrue(resources.isClosed(), "Service shutdown must close runtime-owned resources");
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void callerSuppliedSessionIdIsUsedByTheBuiltInService() throws Exception {
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService());
+        try {
+            SessionOptions options = SessionOptions.builder()
+                .sessionId("caller-session-42")
+                .build();
+
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, options);
+
+            assertEquals(session.getSessionId(), "caller-session-42");
+            assertSame(service.getSession("caller-session-42").get(), session);
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void duplicateCallerSessionIdIsRejectedBeforeEventsOrExecutorDispatch() throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicInteger lifecycleEvents = new AtomicInteger();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onCreated(SessionCreatedEvent event) {
+                lifecycleEvents.incrementAndGet();
+            }
+
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                lifecycleEvents.incrementAndGet();
+            }
+
+            @Subscribe
+            public void onCompleted(SessionCompletedEvent event) {
+                lifecycleEvents.incrementAndGet();
+            }
+
+            @Subscribe
+            public void onFailed(SessionFailedEvent event) {
+                lifecycleEvents.incrementAndGet();
+            }
+        });
+        CountingInlineExecutorService executor = new CountingInlineExecutorService();
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            executor, new SessionRegistryImpl(),
+            org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
+
+        try {
+            SessionOptions options = SessionOptions.builder()
+                .sessionId("duplicate-session")
+                .build();
+            ScraperSession first = service.executeAsync(Mockito.mock(Config.class), null, options);
+            int eventsAfterFirst = lifecycleEvents.get();
+            int submissionsAfterFirst = executor.submissions.get();
+
+            try {
+                service.executeAsync(Mockito.mock(Config.class), null, options);
+                fail("A duplicate caller-supplied session ID must be rejected");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("duplicate-session"));
+            }
+
+            assertSame(service.getSession("duplicate-session").get(), first,
+                "The original registered session must remain the owner of the ID");
+            assertEquals(lifecycleEvents.get(), eventsAfterFirst,
+                "A duplicate submission must not publish lifecycle events");
+            assertEquals(executor.submissions.get(), submissionsAfterFirst,
+                "A duplicate submission must not reach executor dispatch");
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void executionControlIsBoundBeforeSessionCreatedPublicationAndDispatch() throws Exception {
+        EventBus eventBus = new EventBus();
+        AtomicInteger checkpoints = new AtomicInteger();
+        AtomicReference<SessionStatus> statusAtCreation = new AtomicReference<>();
+        AtomicReference<Throwable> listenerFailure = new AtomicReference<>();
+        eventBus.register(new Object() {
+            @Subscribe
+            public void onCreated(SessionCreatedEvent event) {
+                statusAtCreation.set(event.getSession().getStatus());
+                try {
+                    event.getSession().checkpointExecution();
+                } catch (Throwable failure) {
+                    listenerFailure.set(failure);
+                }
+            }
+        });
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(),
+            org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
+
+        try {
+            SessionOptions options = SessionOptions.builder()
+                .executionControl(() -> checkpoints.incrementAndGet())
+                .build();
+
+            service.executeAsync(Mockito.mock(Config.class), null, options);
+
+            assertEquals(statusAtCreation.get(), SessionStatus.PENDING,
+                "The creation event must observe a session that has not started");
+            assertEquals(checkpoints.get(), 1,
+                "The host controller must already be bound when SessionCreated is published");
+            assertNull(listenerFailure.get(), "The creation listener must invoke the bound controller");
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void serviceManagedSessionSupportsDeterministicPauseAndResume() throws Exception {
+        java.nio.file.Path workingDirectory =
+            java.nio.file.Files.createTempDirectory("webharvest-session-control");
+        java.nio.file.Path configFile = workingDirectory.resolve("pause-resume.xml");
+        java.nio.file.Path outputFile = workingDirectory.resolve("result.txt");
+        String xml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
+            + "<file path=\"result.txt\" action=\"write\"><get var=\"value\"/></file>"
+            + "</config>";
+        java.nio.file.Files.write(configFile,
+            xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        CountDownLatch checkpointEntered = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        ExecutionControl executionControl = () -> {
+            checkpointEntered.countDown();
+            resume.await();
+        };
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newSingleThreadExecutor(), workingDirectory.toString());
+        try {
+            org.webharvest.definition.XMLConfig config = new org.webharvest.definition.XMLConfig(
+                new org.webharvest.definition.FileConfigSource(configFile.toFile()),
+                new org.webharvest.definition.StreamingXmlParser());
+            config.reload();
+
+            SessionOptions options = SessionOptions.builder()
+                .sessionId("pause-resume-session")
+                .initialVariables(Collections.<String, Object>singletonMap("value", "resumed"))
+                .executionControl(executionControl)
+                .build();
+
+            ScraperSession session = service.executeAsync(config, null, options);
+
+            assertTrue(checkpointEntered.await(5, TimeUnit.SECONDS),
+                "The real service worker must reach the host-controlled plugin checkpoint");
+            assertEquals(session.getSessionId(), "pause-resume-session");
+            assertEquals(session.getStatus(), SessionStatus.RUNNING);
+            assertFalse(session.awaitCompletion(100),
+                "The service-managed execution must remain paused until the host resumes it");
+
+            resume.countDown();
+            assertTrue(session.awaitCompletion(10_000),
+                "The session must complete after the host releases the checkpoint");
+            assertTrue(session.getStatus().isSuccessful());
+            assertEquals(new String(java.nio.file.Files.readAllBytes(outputFile),
+                java.nio.charset.StandardCharsets.UTF_8), "resumed");
+        } finally {
+            resume.countDown();
+            service.shutdown();
+            java.nio.file.Files.deleteIfExists(outputFile);
+            java.nio.file.Files.deleteIfExists(configFile);
+            java.nio.file.Files.deleteIfExists(workingDirectory);
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void defaultSessionOptionsRetainGeneratedIdsAndUncontrolledExecution() throws Exception {
+        SessionOptions defaults = SessionOptions.DEFAULT;
+        assertFalse(defaults.hasSessionId());
+        assertNull(defaults.getSessionId());
+        assertNull(defaults.getExecutionControl());
+        assertNull(defaults.getTimeout());
+        assertTrue(defaults.isTrackTokens());
+        assertEquals(defaults.getMaxElements(), 0L);
+        assertTrue(defaults.getInitialVariables().isEmpty());
+
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService());
+        try {
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertTrue(session.getSessionId().matches(
+                "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
+                "No supplied ID must preserve UUID generation");
+            session.checkpointExecution();
+            assertTrue(session.getStatus().isSuccessful(),
+                "No supplied controller must preserve the existing no-op checkpoint behavior");
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test(groups = {"unit", "service"}, expectedExceptions = IllegalArgumentException.class)
+    public void sessionOptionsRejectBlankCallerSuppliedSessionId() {
+        SessionOptions.builder().sessionId("   ");
     }
 
     private static Object getField(Object target, String name) throws Exception {
