@@ -38,6 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.composition.PluginInstanceLease;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
@@ -478,8 +479,17 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
         }
         LOGGER.debug("Executing child plugin: {}", childConfig.getElementName());
         Plugin childPlugin = createChildPlugin(childConfig, context);
-
-        Variable result = childPlugin.execute(context);
+        final Variable result;
+        if (childPlugin instanceof PluginInstanceLease) {
+            // Runtime-managed children are disposed before control returns to the parent.
+            try (PluginInstanceLease lease = (PluginInstanceLease) childPlugin) {
+                result = lease.execute(context);
+            }
+        } else {
+            // The legacy non-CoreRuntime construction path is deliberately not
+            // represented as a runtime-owned lease.
+            result = childPlugin.execute(context);
+        }
         LOGGER.debug("Child plugin {} executed successfully", childConfig.getElementName());
         return result;
     }
@@ -489,7 +499,8 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
      * available, otherwise the legacy global registry and optional host injector provider.
      *
      * @param childConfig child plugin configuration
-     * @return initialized plugin
+     * @return initialized plugin handle; the runtime-aware path returns a guarded
+     *         {@link PluginInstanceLease}, while the legacy path remains unowned
      * @throws IllegalArgumentException if no plugin is registered for the element
      * @throws IllegalStateException if plugin construction or initialization fails
      */

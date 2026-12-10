@@ -736,41 +736,57 @@ public class CasePlugin extends AbstractPlugin {
             }
 
             org.webharvest.plugin.Plugin childPlugin = bodyExecutor.createChildPlugin(child, context);
-            if (!(childPlugin instanceof IfPlugin)) {
-                throw invalidBranchPlugin(childPlugin, "IfPlugin");
-            }
-
-            IfPlugin branch = (IfPlugin) childPlugin;
-            final boolean matches;
-            try {
-                matches = branch.matchesCondition(context);
-            } catch (RuntimeException | Error evaluationFailure) {
-                // Condition matching happens before execute(), so the normal
-                // plugin lifecycle cannot release resources on this path.
-                try {
-                    branch.cleanup();
-                } catch (RuntimeException | Error cleanupFailure) {
-                    evaluationFailure.addSuppressed(cleanupFailure);
+            if (childPlugin instanceof org.webharvest.runtime.composition.PluginInstanceLease) {
+                org.webharvest.runtime.composition.PluginInstanceLease lease =
+                        (org.webharvest.runtime.composition.PluginInstanceLease) childPlugin;
+                try (org.webharvest.runtime.composition.PluginInstanceLease branchLease = lease) {
+                    if (!branchLease.isInstanceOf(IfPlugin.class)) {
+                        throw invalidBranchPlugin(branchLease, "IfPlugin");
+                    }
+                    final boolean matches = branchLease.matchesCondition(context);
+                    if (matches) {
+                        LOGGER.debug("CasePlugin: executing first matching If branch");
+                        return branchLease.execute(context);
+                    }
                 }
-                throw evaluationFailure;
+            } else {
+                if (!(childPlugin instanceof IfPlugin)) {
+                    throw invalidBranchPlugin(childPlugin, "IfPlugin");
+                }
+                IfPlugin branch = (IfPlugin) childPlugin;
+                try {
+                    if (branch.matchesCondition(context)) {
+                        LOGGER.debug("CasePlugin: executing first matching If branch");
+                        return branch.execute(context);
+                    }
+                } finally {
+                    branch.cleanup();
+                }
             }
-
-            if (matches) {
-                LOGGER.debug("CasePlugin: executing first matching If branch");
-                // Execute through the plugin lifecycle (events and cleanup) while
-                // reusing the condition already evaluated for branch selection.
-                return branch.execute(context);
-            }
-            branch.cleanup();
         }
 
         if (defaultBranch != null) {
             org.webharvest.plugin.Plugin fallback = bodyExecutor.createChildPlugin(defaultBranch, context);
+            if (fallback instanceof org.webharvest.runtime.composition.PluginInstanceLease) {
+                org.webharvest.runtime.composition.PluginInstanceLease lease =
+                        (org.webharvest.runtime.composition.PluginInstanceLease) fallback;
+                try (org.webharvest.runtime.composition.PluginInstanceLease fallbackLease = lease) {
+                    if (!fallbackLease.isInstanceOf(ElsePlugin.class)) {
+                        throw invalidBranchPlugin(fallbackLease, "ElsePlugin");
+                    }
+                    LOGGER.debug("CasePlugin: executing default Else branch");
+                    return fallbackLease.execute(context);
+                }
+            }
             if (!(fallback instanceof ElsePlugin)) {
                 throw invalidBranchPlugin(fallback, "ElsePlugin");
             }
-            LOGGER.debug("CasePlugin: executing default Else branch");
-            return fallback.execute(context);
+            try {
+                LOGGER.debug("CasePlugin: executing default Else branch");
+                return fallback.execute(context);
+            } finally {
+                fallback.cleanup();
+            }
         }
 
         LOGGER.debug("CasePlugin: no matching branch and no default Else");

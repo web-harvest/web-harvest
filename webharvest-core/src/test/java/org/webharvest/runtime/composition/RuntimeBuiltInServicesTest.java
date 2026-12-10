@@ -99,21 +99,24 @@ public class RuntimeBuiltInServicesTest {
             PluginConfiguration includeConfig = root.getChildren().get(0);
             PluginConfiguration fileConfig = root.getChildren().get(1);
 
-            Plugin include = runtime.createPlugin("include", includeConfig);
-            assertTrue(include instanceof IncludePlugin);
+            PluginInstanceLease include = runtime.createPlugin("include", includeConfig);
+            assertTrue(include.isInitialized());
+            assertEquals(include.getMetadata().getClassName(), IncludePlugin.class.getName());
             include.execute(context);
             assertEquals(context.getVar("nestedValue").toString(), "included");
             assertEquals(context.getConfig(), parent,
                 "Nested Include must restore the parent Config after execution");
 
-            Plugin file = runtime.createPlugin("file", fileConfig);
-            assertTrue(file instanceof FilePlugin);
+            PluginInstanceLease file = runtime.createPlugin("file", fileConfig);
+            assertTrue(file.isInitialized());
+            assertEquals(file.getMetadata().getClassName(), FilePlugin.class.getName());
             file.execute(context);
             assertEquals(new String(Files.readAllBytes(workingDirectory.resolve("written.txt")),
                 StandardCharsets.UTF_8), "plain-java-file");
 
-            Plugin script = runtime.createPlugin("script", scriptConfiguration("1 + 2"));
-            assertTrue(script instanceof ScriptPlugin);
+            PluginInstanceLease script = runtime.createPlugin("script", scriptConfiguration("1 + 2"));
+            assertTrue(script.isInitialized());
+            assertEquals(script.getMetadata().getClassName(), ScriptPlugin.class.getName());
             assertEquals(script.execute(context).toString(), "3");
 
             AtomicReference<ScraperExecutionExitEvent> exitEvent = new AtomicReference<>();

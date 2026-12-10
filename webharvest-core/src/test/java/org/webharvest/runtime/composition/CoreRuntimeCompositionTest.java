@@ -46,8 +46,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
-import org.webharvest.plugin.Plugin;
-import org.webharvest.plugin.core.DefPlugin;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
@@ -88,7 +86,8 @@ public class CoreRuntimeCompositionTest {
                 "set-var", "http://org.webharvest/schema/2.1/core", "set-var");
             config.setProperty("var", "x");
             config.setProperty("value", "1");
-            assertTrue(runtime.createPlugin("set-var", config) instanceof SetVarPlugin);
+            PluginInstanceLease directLease = runtime.createPlugin("set-var", config);
+            assertEquals(directLease.getMetadata().getElementName(), "set-var");
             assertEquals(constructions.get(), 1);
         }
     }
@@ -117,11 +116,11 @@ public class CoreRuntimeCompositionTest {
             nestedConfig.setProperty("var", "greeting");
             nestedConfig.setProperty("value", "hello-nested");
 
-            Plugin root = factory.create("def", rootConfig);
-            Plugin nested = factory.create("set-var", nestedConfig);
+            PluginInstanceLease root = factory.create("def", rootConfig);
+            PluginInstanceLease nested = factory.create("set-var", nestedConfig);
 
-            assertTrue(root instanceof DefPlugin);
-            assertTrue(nested instanceof SetVarPlugin);
+            assertEquals(root.getMetadata().getElementName(), "def");
+            assertEquals(nested.getMetadata().getElementName(), "set-var");
             assertEquals(constructions.get(), 2);
 
             ScraperContext context = new ScraperContext();
@@ -133,8 +132,8 @@ public class CoreRuntimeCompositionTest {
             assertEquals(nestedResult.toString(), "hello-nested");
             assertEquals(context.getVar("greeting").toString(), "hello-nested");
 
-            Plugin viaRuntime = runtime.createPlugin("set-var", nestedConfig);
-            assertTrue(viaRuntime instanceof SetVarPlugin);
+            PluginInstanceLease viaRuntime = runtime.createPlugin("set-var", nestedConfig);
+            assertEquals(viaRuntime.getMetadata().getElementName(), "set-var");
             assertEquals(constructions.get(), 3);
         }
     }

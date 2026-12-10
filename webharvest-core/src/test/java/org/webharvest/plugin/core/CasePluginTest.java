@@ -22,6 +22,10 @@ import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.composition.CoreRuntime;
+import org.webharvest.runtime.composition.PluginInstanceLease;
+import org.webharvest.runtime.composition.ReflectivePluginConstructionPort;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -378,7 +382,7 @@ public class CasePluginTest {
 
         registry.registerMapping(null, CleanupTrackingIfPlugin.class, "if");
         try {
-            CleanupTrackingIfPlugin.CLEANUP_CALLS.set(0);
+            CleanupTrackingIfPlugin.DISPOSAL_CALLS.set(0);
             ScraperContext directContext = new ScraperContext();
             directContext.setLocalVar("count", new NodeVariable("11"));
 
@@ -401,19 +405,53 @@ public class CasePluginTest {
                     "The original condition error must remain the cause");
             }
 
-            assertEquals(CleanupTrackingIfPlugin.CLEANUP_CALLS.get(), 1,
-                "A branch initialized for condition matching must be cleaned up exactly once on failure");
+            assertEquals(CleanupTrackingIfPlugin.DISPOSAL_CALLS.get(), 1,
+                "A branch rejected after condition evaluation must be finally disposed exactly once");
         } finally {
             registry.registerMapping(null, originalIfPlugin, "if");
         }
     }
 
     public static class CleanupTrackingIfPlugin extends IfPlugin {
-        private static final AtomicInteger CLEANUP_CALLS = new AtomicInteger();
+        private static final AtomicInteger DISPOSAL_CALLS = new AtomicInteger();
 
         @Override
-        protected void doCleanup() {
-            CLEANUP_CALLS.incrementAndGet();
+        protected void doDispose() {
+            DISPOSAL_CALLS.incrementAndGet();
+        }
+    }
+
+    @Test
+    public void testRuntimeAwareCaseDispatchesAndDisposesGuardedIfLease() throws Exception {
+        CleanupTrackingIfPlugin.DISPOSAL_CALLS.set(0);
+        ImmutablePluginDispatchGeneration generation = ImmutablePluginDispatchGeneration.builder()
+            .put("case", CasePlugin.class)
+            .put("if", CleanupTrackingIfPlugin.class)
+            .buildForRuntime("case-lease-test");
+
+        try (CoreRuntime runtime = CoreRuntime.builder()
+                .runtimeId("case-lease-test")
+                .dispatchGeneration(generation)
+                .constructionPort(pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass))
+                .build()) {
+            ScraperContext directContext = new ScraperContext();
+            directContext.setPluginFactory(runtime.getPluginFactory());
+
+            Map<String, String> ifProperties = new HashMap<>();
+            ifProperties.put("condition", "true");
+            DefaultPluginConfiguration ifBranch = new DefaultPluginConfiguration(
+                "case-if-lease", "http://org.webharvest/schema/2.1/core", "if", ifProperties);
+            DefaultPluginConfiguration caseConfiguration = new DefaultPluginConfiguration(
+                "case-lease", "http://org.webharvest/schema/2.1/core", "case");
+            caseConfiguration.setChildren(Collections.<PluginConfiguration>singletonList(ifBranch));
+
+            try (PluginInstanceLease caseLease = runtime.createPlugin("case", caseConfiguration)) {
+                assertTrue(caseLease.isInstanceOf(CasePlugin.class));
+                caseLease.execute(directContext);
+            }
+
+            assertEquals(CleanupTrackingIfPlugin.DISPOSAL_CALLS.get(), 1,
+                "The selected runtime-managed If lease must be finally disposed exactly once");
         }
     }
 

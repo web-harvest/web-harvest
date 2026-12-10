@@ -47,6 +47,7 @@ import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.runtime.composition.CoreRuntime;
+import org.webharvest.runtime.composition.PluginInstanceLease;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 
 import com.google.inject.Inject;
@@ -157,8 +158,10 @@ public class Scraper implements WebScraper {
                         if (context.getSession() != null) {
                             context.getSession().checkpointExecution();
                         }
-                        Plugin plugin = pluginFactory.create(rootConfig.getElementName(), rootConfig);
-                        plugin.execute(context);
+                        try (PluginInstanceLease lease =
+                                pluginFactory.create(rootConfig.getElementName(), rootConfig)) {
+                            lease.execute(context);
+                        }
                     } else {
                         CorePluginRegistry registry = CorePluginRegistry.getInstance();
                         Class<? extends Plugin> pluginClass = registry.getPluginClass(rootConfig.getElementName());

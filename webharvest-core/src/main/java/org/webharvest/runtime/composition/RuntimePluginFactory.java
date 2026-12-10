@@ -6,13 +6,12 @@
  conditions are met:
 
  * Redistributions of source code must retain the above
-   copyright notice, this list of conditions and the
-   following disclaimer.
+   copyright notice, this list of conditions and
+   the following disclaimer.
 
  * Redistributions in binary form must reproduce the above
-   copyright notice, this list of conditions and the
-   following disclaimer in the documentation and/or other
-   materials provided with the distribution.
+   copyright notice, this list of conditions and
+   the following disclaimer.
 
  * The name of Web-Harvest may not be used to endorse or promote
    products derived from this software without specific prior
@@ -33,6 +32,8 @@
 
 package org.webharvest.runtime.composition;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
@@ -42,30 +43,38 @@ import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 
 /**
- * Creates initialized plugins from one pinned dispatch generation.
+ * Creates initialized plugin-instance leases from one pinned dispatch generation.
  *
- * <p>Root and nested/document-child construction share this factory so both
- * paths resolve against the same immutable generation and the same
- * {@link PluginConstructionPort}. The factory never reads
- * a process-global injector holder or the process-global {@code CorePluginRegistry}
- * singleton.</p>
+ * <p>Every successful creation returns the only supported handle to that
+ * runtime-created instance. A lease is registered before construction and
+ * initialization, so runtime shutdown can drain even a partially initialized
+ * instance. A standalone factory uses a private lease owner; a CoreRuntime
+ * supplies itself as the owner and coordinates shutdown.</p>
  */
 public final class RuntimePluginFactory {
 
     private final ImmutablePluginDispatchGeneration generation;
     private final PluginConstructionPort constructionPort;
+    private final PluginInstanceLease.Owner leaseOwner;
 
     /**
-     * Creates a factory bound to one generation and construction port.
+     * Creates a standalone factory with its own lease identity registry.
      *
      * @param generation non-null pinned dispatch generation
      * @param constructionPort non-null construction port
      */
     public RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,
                                 PluginConstructionPort constructionPort) {
+        this(generation, constructionPort, new StandaloneLeaseOwner());
+    }
+
+    RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,
+                         PluginConstructionPort constructionPort,
+                         PluginInstanceLease.Owner leaseOwner) {
         this.generation = Objects.requireNonNull(generation, "Generation cannot be null");
         this.constructionPort = Objects.requireNonNull(
             constructionPort, "Construction port cannot be null");
+        this.leaseOwner = Objects.requireNonNull(leaseOwner, "Lease owner cannot be null");
     }
 
     /**
@@ -78,15 +87,15 @@ public final class RuntimePluginFactory {
     }
 
     /**
-     * Creates and initializes a plugin for {@code elementName}.
+     * Creates and initializes a lease for {@code elementName}.
      *
-     * @param elementName XML local element name (including approved aliases such as {@code set-var})
+     * @param elementName XML local element name, including approved aliases
      * @param configuration plugin configuration; may be {@code null} when the plugin permits it
-     * @return initialized plugin instance
+     * @return guarded lease for the initialized plugin
      * @throws IllegalArgumentException when the element is unmapped or configuration is invalid
      * @throws IllegalStateException when construction or initialization fails
      */
-    public Plugin create(String elementName, PluginConfiguration configuration) {
+    public PluginInstanceLease create(String elementName, PluginConfiguration configuration) {
         if (elementName == null || elementName.trim().isEmpty()) {
             throw new IllegalArgumentException("Element name cannot be null or empty");
         }
@@ -100,29 +109,78 @@ public final class RuntimePluginFactory {
     }
 
     /**
-     * Creates and initializes a plugin of {@code pluginClass}.
+     * Creates and initializes a lease for {@code pluginClass}.
      *
      * @param pluginClass non-null implementation class
      * @param configuration plugin configuration; may be {@code null} when the plugin permits it
-     * @return initialized plugin instance
+     * @return guarded lease for the initialized plugin
      * @throws IllegalArgumentException when configuration validation fails
      * @throws IllegalStateException when construction or initialization fails
      */
-    public Plugin create(Class<? extends Plugin> pluginClass, PluginConfiguration configuration) {
+    public PluginInstanceLease create(Class<? extends Plugin> pluginClass, PluginConfiguration configuration) {
         Objects.requireNonNull(pluginClass, "Plugin class cannot be null");
-        Plugin plugin = constructionPort.create(pluginClass);
+        PluginInstanceLease lease = leaseOwner.registerProvisionalLease();
         try {
+            Plugin plugin = constructionPort.create(pluginClass);
+            lease.attach(plugin);
             plugin.initialize(configuration);
-            return plugin;
+            lease.markInitializationComplete();
+            return lease;
         } catch (PluginValidationException validationFailure) {
+            lease.markInitializationFailed();
+            lease.rollback(validationFailure);
             throw new IllegalArgumentException(
                 "Invalid configuration for plugin '" + pluginClass.getName() + "': "
                     + validationFailure.getMessage(),
                 validationFailure);
         } catch (PluginException initializationFailure) {
+            lease.markInitializationFailed();
+            lease.rollback(initializationFailure);
             throw new IllegalStateException(
                 "Failed to initialize plugin '" + pluginClass.getName() + "'",
                 initializationFailure);
+        } catch (RuntimeException | Error constructionOrInitializationFailure) {
+            lease.markInitializationFailed();
+            lease.rollback(constructionOrInitializationFailure);
+            throw constructionOrInitializationFailure;
+        }
+    }
+
+    /** Lease registry used only when a factory is constructed outside CoreRuntime. */
+    private static final class StandaloneLeaseOwner implements PluginInstanceLease.Owner {
+        private final List<PluginInstanceLease> leases = new ArrayList<>();
+        // Weak identity keys preserve duplicate-instance detection without retaining
+        // disposed plugin delegates for the lifetime of a standalone factory.
+        private final PluginInstanceLease.IdentityWeakMap<Plugin, PluginInstanceLease> instances =
+            new PluginInstanceLease.IdentityWeakMap<>();
+
+        @Override
+        public synchronized PluginInstanceLease registerProvisionalLease() {
+            PluginInstanceLease lease = new PluginInstanceLease(this);
+            leases.add(lease);
+            return lease;
+        }
+
+        @Override
+        public synchronized void registerPluginInstance(PluginInstanceLease lease, Plugin plugin) {
+            if (instances.containsKey(plugin)) {
+                throw new IllegalStateException(
+                    "Plugin construction port reused an instance already leased by this factory: "
+                        + plugin.getClass().getName());
+            }
+            instances.put(plugin, lease);
+        }
+
+        @Override
+        public synchronized PluginInstanceLease findLeaseForPlugin(Plugin plugin) {
+            return instances.get(plugin);
+        }
+
+        @Override
+        public synchronized void releaseLease(PluginInstanceLease lease) {
+            // Retain the weak identity tombstone while the delegate is externally live;
+            // it rejects reuse but cannot keep the disposed delegate alive.
+            leases.remove(lease);
         }
     }
 }
