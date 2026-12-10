@@ -192,6 +192,7 @@ public class WebHarvestCLI {
         final WebHarvestServiceImpl service = new WebHarvestServiceImpl(
                 Executors.newCachedThreadPool(), workingDir);
         int exitCode = 1;
+        boolean restoreInterrupt = false;
         try {
             final SessionOptions options = SessionOptions.builder()
                     .initialVariables(getInitialVariables(params))
@@ -207,13 +208,13 @@ public class WebHarvestCLI {
                         failure == null ? "unknown" : failure.getClass().getName());
             }
         } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
+            restoreInterrupt = true;
             LOG.error("WebHarvest execution was interrupted");
         } finally {
             try {
                 service.shutdown();
             } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
+                restoreInterrupt = true;
                 LOG.error("WebHarvest service shutdown was interrupted");
                 exitCode = 1;
             } catch (RuntimeException shutdownFailure) {
@@ -221,6 +222,9 @@ public class WebHarvestCLI {
                         shutdownFailure.getClass().getName());
                 exitCode = 1;
             }
+        }
+        if (restoreInterrupt) {
+            Thread.currentThread().interrupt();
         }
         return exitCode;
     }
