@@ -38,15 +38,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.composition.PluginInstanceLease;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
-
-import com.google.inject.Injector;
-import com.google.inject.Provider;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,7 +77,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     private final RuntimePluginFactory pluginFactory;
 
-    private final Provider<Injector> injectorProvider;
+    private final PluginConstructionPort constructionPort;
 
     /**
      * Creates a legacy compatibility executor that resolves children through the
@@ -101,15 +99,15 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
     }
 
     /**
-     * Creates an executor with optional runtime-owned plugin and injector providers.
+     * Creates an executor with an optional runtime-owned factory and host construction port.
      *
      * @param pluginFactory runtime-owned factory; when {@code null}, the legacy registry path is used
-     * @param injectorProvider provider for this runtime's Guice injector; may be {@code null}
+     * @param constructionPort optional framework-neutral host construction adapter
      */
     public DefaultPluginBodyExecutor(RuntimePluginFactory pluginFactory,
-                                     Provider<Injector> injectorProvider) {
+                                     PluginConstructionPort constructionPort) {
         this.pluginFactory = pluginFactory;
-        this.injectorProvider = injectorProvider;
+        this.constructionPort = constructionPort;
     }
 
     /**
@@ -124,16 +122,16 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
     }
 
     /**
-     * Returns an executor bound to the context factory and optional host injector provider.
+     * Returns an executor bound to the context factory and optional host construction port.
      *
      * @param context execution context that may carry a runtime plugin factory
-     * @param injectorProvider optional provider owned by the host runtime
+     * @param constructionPort optional framework-neutral host construction adapter
      * @return body executor for nested plugin construction
      */
     public static DefaultPluginBodyExecutor forContext(
-            DynamicScopeContext context, Provider<Injector> injectorProvider) {
+            DynamicScopeContext context, PluginConstructionPort constructionPort) {
         RuntimePluginFactory factory = context != null ? context.getPluginFactory() : null;
-        return new DefaultPluginBodyExecutor(factory, injectorProvider);
+        return new DefaultPluginBodyExecutor(factory, constructionPort);
     }
 
     /**
@@ -510,7 +508,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     /**
      * Creates and initializes a child plugin, preferring the executor's factory,
-     * then a context-bound factory, and only then the legacy registry/provider path.
+     * then a context-bound factory, and only then the legacy registry/construction-port or reflective path.
      *
      * @param childConfig child plugin configuration
      * @param context optional execution context that may carry a runtime factory
@@ -549,13 +547,12 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
         try {
             Plugin childPlugin;
-            Injector injector = injectorProvider != null ? injectorProvider.get() : null;
-            if (injector != null) {
-                childPlugin = injector.getInstance(pluginClass);
-                LOGGER.debug("Created plugin {} via Guice injector", childConfig.getElementName());
+            if (constructionPort != null) {
+                childPlugin = constructionPort.create(pluginClass);
+                LOGGER.debug("Created plugin {} via host construction port", childConfig.getElementName());
             } else {
                 childPlugin = pluginClass.newInstance();
-                LOGGER.warn("Created plugin {} via reflection (no Guice injector available)",
+                LOGGER.warn("Created plugin {} via reflection (no host construction port available)",
                         childConfig.getElementName());
             }
 
