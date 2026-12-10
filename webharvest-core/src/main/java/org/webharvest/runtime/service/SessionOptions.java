@@ -152,6 +152,9 @@ public final class SessionOptions {
         return new Builder();
     }
     
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String toString() {
         return "SessionOptions{" +
