@@ -634,6 +634,21 @@ Before ending a session, publish HANDOFF or CLOSED. HANDOFF names the exact succ
 
 When switching projects, stop new work in the old project, reconcile/handoff old ownership, then load the new project's profile and create a new project-scoped Session ID.
 
+
+### 10.1 Semi-automatic merge after verified green CI
+
+For WebHarvest's explicitly enabled `SIMPLIFIED_SINGLE_ACCOUNT` operating mode, the Maintainer grants standing approval for the Coordinator to merge a task PR without requesting a separate per-PR approval when **all** conditions below are satisfied:
+
+1. The Worker has completed the required implementation, substantive self-review, findings disposition and terminal handoff/closeout evidence.
+2. The PR is open, non-draft, mergeable, based on the current intended base, and its exact current HEAD has not changed since verification.
+3. Every required CI/security/validation check applicable to the changed paths has completed successfully on that exact HEAD. Pending, skipped, neutral, cancelled, missing or stale checks are not green.
+4. No unresolved blocking review comment, known acceptance failure, scope violation, ownership conflict or material risk remains.
+5. The merge operation is supported by the configured repository permissions and branch policy.
+
+When all conditions pass, the Coordinator **SHOULD merge immediately** using the repository's configured merge method (or the established project default), then verify the resulting merged PR state and merge commit/base revision. Do not wait for a second account, a self-review approval, or another user turn. This standing approval is limited to routine task PRs satisfying every condition above; it does not authorize bypassing branch protection, required reviews/checks, or repository policy, nor merging when evidence is ambiguous.
+
+If any condition is not met, keep the PR open and report the exact unmet condition. A changed HEAD invalidates prior exact-head CI evidence and requires fresh verification. The Maintainer may revoke or narrow this standing approval at any time. This rule is a semi-automatic operating default, not an irreversible repository setting.
+
 ## 11. Fail-closed scenarios
 
 | Scenario | Required outcome |
