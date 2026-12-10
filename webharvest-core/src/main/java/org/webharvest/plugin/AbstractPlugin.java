@@ -33,6 +33,7 @@
 
 package org.webharvest.plugin;
 
+import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.exception.ScraperExecutionExitException;
@@ -49,8 +50,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.inject.Inject;
-import com.google.inject.Injector;
-import com.google.inject.Provider;
 
 /**
  * Abstract base class for all WebHarvest plugins.
@@ -75,9 +74,9 @@ public abstract class AbstractPlugin implements Plugin {
     private Plugin parentPlugin;
     private int runningLevel = 1;
 
-    /** Optional Guice adapter; runtime composition remains available without Guice. */
+    /** Optional host construction adapter; plain-Java execution leaves this unset. */
     @Inject(optional = true)
-    private Provider<Injector> injectorProvider;
+    private PluginConstructionPort pluginConstructionPort;
 
     /**
      * Creates a child executor bound to this plugin's runtime-owned construction providers.
@@ -86,7 +85,7 @@ public abstract class AbstractPlugin implements Plugin {
      * @return executor that preserves this plugin's runtime composition for nested children
      */
     protected final DefaultPluginBodyExecutor createBodyExecutor(DynamicScopeContext context) {
-        return DefaultPluginBodyExecutor.forContext(context, injectorProvider);
+        return DefaultPluginBodyExecutor.forContext(context, pluginConstructionPort);
     }
 
     /**

@@ -9,6 +9,7 @@ import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.exception.ScraperExecutionExitException;
 // REMOVED in v2.2.x - old architecture classes no longer exist
 // import org.webharvest.definition.DefinitionResolver;
+import org.webharvest.ioc.GuicePluginConstructionPort;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.core.EmptyPlugin;
@@ -53,7 +54,7 @@ public class DefaultPluginBodyExecutorTest {
         String targetDir = "target";
         new java.io.File(targetDir).mkdirs();
         injector = Guice.createInjector(new ScraperModule(targetDir));
-        executor = new DefaultPluginBodyExecutor(null, () -> injector);
+        executor = new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector));
 
         // Initialize registry
         // v2.2.x: DefinitionResolver removed

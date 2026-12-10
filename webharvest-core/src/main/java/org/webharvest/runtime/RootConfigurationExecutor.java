@@ -33,8 +33,6 @@
 package org.webharvest.runtime;
 
 import com.google.inject.Inject;
-import com.google.inject.Injector;
-import com.google.inject.Provider;
 
 import java.nio.charset.Charset;
 import java.util.ArrayList;
@@ -48,6 +46,7 @@ import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.plugin.DefaultPluginBodyExecutor;
 import org.webharvest.plugin.PluginBodyExecutor;
 import org.webharvest.plugin.PluginConfiguration;
+import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.variables.EmptyVariable;
@@ -70,9 +69,9 @@ class RootConfigurationExecutor {
 
     private final PluginBodyExecutor bodyExecutor;
 
-    /** Optional host injector for legacy Guice-managed scraper composition. */
+    /** Optional host construction adapter for legacy nested-plugin composition. */
     @Inject(optional = true)
-    private Provider<Injector> injectorProvider;
+    private PluginConstructionPort pluginConstructionPort;
 
     /**
      * Creates a legacy executor that uses its injected host provider when Guice-managed,
@@ -127,7 +126,7 @@ class RootConfigurationExecutor {
         if (bodyExecutor != null) {
             executor = bodyExecutor;
         } else {
-            executor = DefaultPluginBodyExecutor.forContext(context, injectorProvider);
+            executor = DefaultPluginBodyExecutor.forContext(context, pluginConstructionPort);
         }
         final Variable result = executor.executeBody(configuration, context);
         context.setLocalVar("configResult", result != null ? result : EmptyVariable.INSTANCE);
