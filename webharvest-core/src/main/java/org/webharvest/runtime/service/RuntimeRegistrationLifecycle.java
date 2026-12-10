@@ -45,7 +45,11 @@ import java.util.concurrent.CompletionStage;
  */
 public interface RuntimeRegistrationLifecycle {
 
-    /** Stops registration admission and completes when tracked registrations retire. */
+    /**
+     * Stops registration admission and completes when tracked registrations retire.
+     *
+     * @return completion stage for registration retirement
+     */
     CompletionStage<Void> closeAsync();
 
     /** @return number of subscriber registrations still awaiting retirement */
@@ -57,7 +61,11 @@ public interface RuntimeRegistrationLifecycle {
     /** @return whether registration admission has been stopped */
     boolean isCloseRequested();
 
-    /** Creates an isolated no-op lifecycle for plain-Java service composition. */
+    /**
+     * Creates an isolated no-op lifecycle for plain-Java service composition.
+     *
+     * @return a fresh no-op lifecycle
+     */
     static RuntimeRegistrationLifecycle none() {
         return new RuntimeRegistrationLifecycle() {
             private volatile boolean closeRequested;
