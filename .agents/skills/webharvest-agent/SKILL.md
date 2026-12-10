@@ -34,11 +34,11 @@ Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative
 ## Delivery effectiveness — mandatory for every Worker and Coordinator
 
 - A task is one bounded outcome with explicit acceptance criteria, allowed paths, verification gates and a timebox. WebHarvest's default Worker execution window is four hours; split oversized work into independently verifiable milestones before claiming.
-- Publish first evidence-bearing task progress within 60 minutes. Each task update records completed acceptance items, changed paths, exact HEAD, checks/results, remaining work, blocker and next action.
-- WebHarvest's progress follow-up cadence is one missed 60-minute interval for a status request and two consecutive missed intervals for a STALLED classification.
+- Follow the normative execution-continuity, progress, closeout and stall-recovery contract in [Protocol v3 §§5.4–5.6](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md). WebHarvest values are a 60-minute evidence-bearing progress interval and a four-hour Worker lease.
+- After valid entry validation, continue through implementation/audit, exact-revision verification, substantive self-review and terminal HANDOFF/DONE CLOSEOUT without unnecessary approval pauses. A genuine blocker is recorded as non-terminal WORKER BLOCKED; STALLED is a Coordinator classification, not a transfer.
 - Coordinator scheduling is closeout-first: resolve merge-ready/close-ready work and Coordinator-owned blockers before new dispatch. Keep Dispatch PAUSED until the workflow's closeout-first conditions and the normative dispatch gate both pass.
 - Do not open placeholder Draft PRs, duplicate branches or cosmetic PRs. Keep PR descriptions and evidence synchronized to exact current HEAD/base SHAs.
-- Task terminal states, ownership release/transfer, occupied PR/branch behavior and merge authority are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 5.
+- Task terminal states, ownership release/transfer, occupied PR/branch behavior and merge authority are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 5.4–5.6.
 
 ## Phase A — reconstruct state (every start and resume)
 
@@ -110,4 +110,4 @@ Before merge:
 7. If GitHub rejects merge, record its exact response and the specific unmet rule/permission. Never invent a Maintainer approval requirement or bypass branch protection.
 8. Update the canonical Issue after merge and close it only when every acceptance criterion is evidenced as complete.
 
-Before ending, run the single Protocol §3.8 closeout validator and publish one terminal HANDOFF/CLOSEOUT using Protocol §13. Include exact final SHA, exact-head CI evidence, open risks, transferred resources and explicit merge/Issue-closure authority. Do not merge or close unless separately authorized. Inspect local status/worktrees/branch refs when available; preserve all other sessions' branches and unverified unique work.
+Before ending, run the single Protocol §3.8 closeout validator and publish exactly one terminal WORKER HANDOFF or WORKER CLOSEOUT (Outcome: DONE) using Protocol §13. Do not stop after CI success: complete substantive self-review and closeout in the same active execution when evidence is available. If blocked, publish non-terminal WORKER BLOCKED; normal claim expiry still applies and does not transfer occupied resources. Include exact final SHA, exact-head CI evidence, risks, transferred resources and explicit merge/Issue-closure authority. Do not merge or close unless separately authorized. Inspect local status/worktrees/branch refs when available; preserve all other sessions' branches and unverified unique work.

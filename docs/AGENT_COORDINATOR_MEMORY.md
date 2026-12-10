@@ -195,17 +195,18 @@ The ownership effect and validity of HANDOFF/CLAIM WITHDRAWN are defined only in
 
 Workers own one bounded task at a time and record task claims, progress, evidence and closeout on the canonical task Issue/PR. The generic task/branch/PR/merge ownership distinctions and takeover requirements are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.
 
-WebHarvest task updates must include the stable Session ID, specialist role, acceptance progress, changed paths, exact branch/HEAD, checks actually run, remaining criteria, blockers and next action. A terminal task update uses `WORKER CLOSEOUT` with `Outcome: DONE | BLOCKED | HANDOFF`; a HANDOFF identifies the exact successor Session ID and transferred resources. The Coordinator verifies the closeout against live GitHub state.
+WebHarvest task progress is recorded on the canonical Issue/PR using the progress and stall-recovery contract in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§5.4–5.6. A `WORKER BLOCKED` record is non-terminal and does not release or transfer the claim/resources; the claim remains effective only until its normal expiry, and expiry does not transfer occupied resources. `STALLED` is a Coordinator classification, not a Worker/session state or transfer. Terminal task events are either `WORKER HANDOFF` to an exact successor or an explicit `UNASSIGNED — released for election` under Protocol §3.2(4), or `WORKER CLOSEOUT` with `Outcome: DONE`; BLOCKED is never a terminal closeout. The Coordinator verifies every terminal event against live GitHub state.
 
 ### 9.1 v3 Worker assignment adapter
 
-Follow the single Worker lifecycle and the consolidated validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7–3.8 and 6.1. The Coordinator must:
+Follow the single Worker lifecycle, execution-continuity/stall-recovery contract and consolidated validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7–3.8, 5.4–5.6 and 6.1. The Coordinator must:
 
 1. Verify the Task Card/Dispatch and live task, PR, branch, HEAD and base.
 2. Independently verify the raw Maintainer authorization author and repository permission; fail closed under Protocol §3.7.
 3. Require one fresh claim by the exact named Worker Session ID, with a raw timestamp later than authorization.
 4. Verify one complete pre-edit result of VALID before treating the Worker as ACTIVE.
-5. At closeout, verify the one terminal HANDOFF/CLOSEOUT and live resources/CI against the final SHA.
+5. At closeout, verify exactly one terminal HANDOFF or DONE CLOSEOUT and live resources/CI against the final SHA; treat WORKER BLOCKED as non-terminal and preserve ownership.
+6. At each coordination/resume cycle, detect missed progress intervals, issue one status/recovery request after the first miss, classify STALLED after two consecutive misses, and apply Protocol §5.5. Never infer delivery, wake-up or takeover from a GitHub comment, missing heartbeat or expired session slot.
 
 The Worker registers and acknowledges the exact Dispatch in one SESSION STARTED event. Do not require a separate Worker ACK, routine ACTIVE status, or duplicate validation/read-back loops. A Coordinator lease, checkpoint, dispatch card, Worker registration, assignee or lease expiry never grants task/PR/branch/path ownership. The Coordinator lease and task Worker claim remain independent.
 

@@ -43,9 +43,10 @@ PROJECT_REF=https://github.com/web-harvest/web-harvest
 SESSION_MODE=resume
 SESSION_REF=task-owner
 TASK_REF=<canonical Issue or PR URL>
+TASK_CARD=<Coordinator recovery Task Card with new continuation Dispatch ID>
 ```
 
-The normative takeover requirements apply. The lookup selector does not itself authorize transfer.
+The normative takeover requirements apply. The lookup selector does not itself authorize transfer. For a replacement Worker, provide the Coordinator's recovery Task Card with a new continuation Dispatch ID and a new Session ID derived from it; the card must identify the predecessor claim, exact authorization, current resources/HEAD and remaining acceptance items. Do not reuse the predecessor Session ID or Dispatch ID.
 
 ## WebHarvest adapter values
 
