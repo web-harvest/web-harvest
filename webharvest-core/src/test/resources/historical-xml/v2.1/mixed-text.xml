@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns="http://org.webharvest/schema/2.1/core">
+  <constant>  leading <template>inner</template> trailing  </constant>
+</config>
