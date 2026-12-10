@@ -33,7 +33,6 @@
 package org.webharvest.runtime.composition;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 
@@ -150,7 +149,10 @@ public final class RuntimePluginFactory {
     /** Lease registry used only when a factory is constructed outside CoreRuntime. */
     private static final class StandaloneLeaseOwner implements PluginInstanceLease.Owner {
         private final List<PluginInstanceLease> leases = new ArrayList<>();
-        private final IdentityHashMap<Plugin, PluginInstanceLease> instances = new IdentityHashMap<>();
+        // Weak identity keys preserve duplicate-instance detection without retaining
+        // disposed plugin delegates for the lifetime of a standalone factory.
+        private final PluginInstanceLease.IdentityWeakMap<Plugin, PluginInstanceLease> instances =
+            new PluginInstanceLease.IdentityWeakMap<>();
 
         @Override
         public synchronized PluginInstanceLease registerProvisionalLease() {
@@ -176,6 +178,8 @@ public final class RuntimePluginFactory {
 
         @Override
         public synchronized void releaseLease(PluginInstanceLease lease) {
+            // Retain the weak identity tombstone while the delegate is externally live;
+            // it rejects reuse but cannot keep the disposed delegate alive.
             leases.remove(lease);
         }
     }

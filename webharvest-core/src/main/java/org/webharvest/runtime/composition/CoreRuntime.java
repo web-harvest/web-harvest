@@ -34,7 +34,6 @@
 package org.webharvest.runtime.composition;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -71,7 +70,10 @@ public final class CoreRuntime implements AutoCloseable {
     private final Object lifecycleLock = new Object();
     private final PluginInstanceLease.Owner leaseOwner = new CoreRuntimeLeaseOwner(this);
     private final List<PluginInstanceLease> leases = new ArrayList<>();
-    private final IdentityHashMap<Plugin, PluginInstanceLease> leasedInstances = new IdentityHashMap<>();
+    // Weak identity keys allow disposed delegates to be collected while preserving
+    // reuse rejection for any delegate that remains reachable elsewhere.
+    private final PluginInstanceLease.IdentityWeakMap<Plugin, PluginInstanceLease> leasedInstances =
+        new PluginInstanceLease.IdentityWeakMap<>();
     private LifecycleState lifecycleState = LifecycleState.OPEN;
     private boolean shutdownInProgress;
 
@@ -323,6 +325,9 @@ public final class CoreRuntime implements AutoCloseable {
 
     private void releaseLeaseInternal(PluginInstanceLease lease) {
         synchronized (lifecycleLock) {
+            // Keep the weak identity entry as a tombstone while the delegate remains
+            // reachable, so a construction port cannot reuse a disposed instance.
+            // The weak key is expunged after the delegate becomes unreachable.
             leases.remove(lease);
         }
     }

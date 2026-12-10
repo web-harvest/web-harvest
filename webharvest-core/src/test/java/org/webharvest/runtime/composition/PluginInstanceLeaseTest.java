@@ -38,6 +38,7 @@ import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -180,6 +181,29 @@ public class PluginInstanceLeaseTest {
             "The rejected duplicate must not dispose the instance owned by the first lease");
         first.close();
         assertEquals(tracker.disposals.get(), 1);
+
+        try {
+            runtime.createPlugin("lifecycle", configuration("lifecycle"));
+            fail("A still-reachable disposed instance must remain rejected by identity");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("reused"));
+        }
+        assertEquals(tracker.disposals.get(), 1,
+            "Rejecting a reused disposed instance must not dispose it a second time");
+        runtime.close();
+    }
+
+    @Test
+    public void closedPluginDelegateIsNotStronglyRetainedByCoreRuntime() throws InterruptedException {
+        Tracker tracker = new Tracker();
+        CoreRuntime runtime = runtime("lease-weak-retention", tracker);
+        PluginInstanceLease lease = runtime.createPlugin("lifecycle", configuration("lifecycle"));
+        WeakReference<LifecyclePlugin> delegate = new WeakReference<>(tracker.plugins.get(0));
+
+        lease.close();
+        tracker.plugins.clear();
+        tracker.lastPlugin.set(null);
+        awaitCollection(delegate);
         runtime.close();
     }
 
@@ -437,6 +461,16 @@ public class PluginInstanceLeaseTest {
             Thread.yield();
         }
         assertFalse(runtime.isOpen(), "Runtime did not enter CLOSING");
+    }
+
+    private static void awaitCollection(WeakReference<?> reference) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (reference.get() != null && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(20L);
+        }
+        assertTrue(reference.get() == null,
+            "A closed plugin delegate must not be strongly retained by CoreRuntime");
     }
 
     private static final class Tracker {

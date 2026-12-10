@@ -32,6 +32,11 @@
 
 package org.webharvest.runtime.composition;
 
+import java.lang.ref.Reference;
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
@@ -353,4 +358,78 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
             return delegate;
         }
     }
+    /**
+     * Weak-key map with identity rather than equals/hashCode semantics.
+     *
+     * <p>Values must not strongly retain their keys. A closed PluginInstanceLease
+     * clears its delegate, so a disposed plugin can be collected. The weak identity
+     * entry remains while the plugin is otherwise reachable, preserving rejection
+     * of a construction port that tries to reuse that same instance after close.</p>
+     */
+    static final class IdentityWeakMap<K, V> {
+        private final ReferenceQueue<K> staleKeys = new ReferenceQueue<>();
+        private final Map<IdentityWeakReference<K>, V> entries = new HashMap<>();
+
+        synchronized boolean containsKey(K key) {
+            expungeStaleEntries();
+            return entries.containsKey(new IdentityWeakReference<>(key));
+        }
+
+        synchronized V get(K key) {
+            expungeStaleEntries();
+            return entries.get(new IdentityWeakReference<>(key));
+        }
+
+        synchronized void put(K key, V value) {
+            expungeStaleEntries();
+            entries.put(new IdentityWeakReference<>(key, staleKeys), value);
+        }
+
+        synchronized void clear() {
+            entries.clear();
+            while (staleKeys.poll() != null) {
+                // Drain references already enqueued for the cleared entries.
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private void expungeStaleEntries() {
+            Reference<? extends K> reference;
+            while ((reference = staleKeys.poll()) != null) {
+                entries.remove((IdentityWeakReference<K>) reference);
+            }
+        }
+
+        private static final class IdentityWeakReference<T> extends WeakReference<T> {
+            private final int identityHashCode;
+
+            private IdentityWeakReference(T referent) {
+                super(Objects.requireNonNull(referent, "Identity key cannot be null"));
+                identityHashCode = System.identityHashCode(referent);
+            }
+
+            private IdentityWeakReference(T referent, ReferenceQueue<T> queue) {
+                super(Objects.requireNonNull(referent, "Identity key cannot be null"), queue);
+                identityHashCode = System.identityHashCode(referent);
+            }
+
+            @Override
+            public int hashCode() {
+                return identityHashCode;
+            }
+
+            @Override
+            public boolean equals(Object other) {
+                if (this == other) {
+                    return true;
+                }
+                if (!(other instanceof IdentityWeakReference<?>)) {
+                    return false;
+                }
+                T referent = get();
+                return referent != null && referent == ((IdentityWeakReference<?>) other).get();
+            }
+        }
+    }
+
 }

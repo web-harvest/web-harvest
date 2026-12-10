@@ -37,10 +37,13 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
@@ -72,6 +75,59 @@ public class RuntimePluginFactoryTest {
         PluginInstanceLease lease = factory.create(elementName, configuration);
         leases.add(lease);
         return lease;
+    }
+
+    @Test
+    public void standaloneOwnerDoesNotStronglyRetainClosedPluginDelegates() throws InterruptedException {
+        AtomicReference<WeakReference<Plugin>> captured = new AtomicReference<>();
+        PluginConstructionPort port = pluginClass -> {
+            Plugin plugin = new ReflectivePluginConstructionPort().create(pluginClass);
+            captured.set(new WeakReference<>(plugin));
+            return plugin;
+        };
+        ImmutablePluginDispatchGeneration generation =
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("standalone-weak-retention");
+        RuntimePluginFactory factory = new RuntimePluginFactory(generation, port);
+        DefaultPluginConfiguration config = new DefaultPluginConfiguration(
+            "set-var", "http://org.webharvest/schema/2.1/core", "set-var");
+        config.setProperty("var", "weak");
+        config.setProperty("value", "retention");
+
+        PluginInstanceLease lease = factory.create("set-var", config);
+        WeakReference<Plugin> delegate = captured.get();
+        lease.close();
+        awaitCollection(delegate);
+    }
+
+    @Test
+    public void standaloneOwnerRejectsStillReachableDisposedInstanceReuse() {
+        SetVarPlugin reused = new SetVarPlugin();
+        RuntimePluginFactory factory = new RuntimePluginFactory(
+            CorePluginsRegistrar.coreDispatchBuilder().buildForRuntime("standalone-reuse"),
+            pluginClass -> reused);
+        DefaultPluginConfiguration config = new DefaultPluginConfiguration(
+            "set-var", "http://org.webharvest/schema/2.1/core", "set-var");
+        config.setProperty("var", "reuse");
+        config.setProperty("value", "guarded");
+
+        PluginInstanceLease first = factory.create("set-var", config);
+        first.close();
+        try {
+            factory.create("set-var", config);
+            fail("A still-reachable disposed instance must remain rejected by identity");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("reused"));
+        }
+    }
+
+    private static void awaitCollection(WeakReference<?> reference) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (reference.get() != null && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(20L);
+        }
+        assertTrue(reference.get() == null,
+            "A closed plugin delegate must not be strongly retained by the standalone owner");
     }
 
     @Test
