@@ -250,6 +250,28 @@ Status: AUTHORIZED_PENDING_TIMESTAMP_VERIFICATION
 
 After the raw GitHub comment is read and the same comment is updated/read back, the authorization timestamp is replaced with its exact raw `created_at`. Only then may the named Worker post a separate claim with its own pending timestamp and lease, verify that claim, and begin the authorized audit. An audit-only task may complete with `PR: NONE` and `Branch: NONE`; no resource should be invented to make the transfer appear complete.
 
+### 3.7.1 Durable authorization and Coordinator path-only amendments
+
+A verified MAINTAINER AUTHORIZATION remains effective for the exact named Worker Session and task until that assignment is completed, explicitly revoked, superseded by a valid transfer, or invalidated by a material scope/ownership change. Do not request or publish a duplicate authorization merely because the Worker publishes its plan later, repeats an inspection, opens its first claim, or resumes the same registered session.
+
+The pre-edit plan is an implementation checkpoint, not a second approval gate. It may be published before or alongside the fresh TASK CLAIM, but it does not replace the claim or the consolidated §3.8 validator. Once the existing authorization is verified, the Worker MUST:
+1. Publish its fresh eligible TASK CLAIM and complete the one consolidated §3.8 pre-edit validation.
+2. If the proposed implementation and all changed paths fit the existing authorization, proceed directly to implementation after VALID. Do not wait for a separate plan approval, Coordinator acknowledgment, or user turn.
+3. If a necessary path is missing from the allowlist, do not edit that path. Send the exact path delta and reason to the Coordinator. The Coordinator, not the user, owns resolving the mismatch.
+
+**Coordinator path-only amendment:** Under an already valid authorization and the project's standing single-account operating policy, the Coordinator MAY publish a narrow PATH-ONLY AMENDMENT without another Maintainer authorization or user approval, but only when all of the following hold:
+- the exact Worker Session, Dispatch, canonical task, branch/PR boundary and task objective remain unchanged;
+- each added path is demonstrably necessary to complete the same bounded objective and is supported by repository-wide tree/call-site/collision inspection;
+- the amendment does not add a new repository, branch, PR, dependency/POM change, workflow/secret/settings/billing/credential/production/destructive action, release/deployment, security-sensitive scope, or any action prohibited by the original authorization;
+- no other active owner or PR controls the added path; and
+- the Coordinator records the original authorization ID, Worker plan/checkpoint ID, exact added/removed paths, rationale, base SHA, and unchanged restrictions in an append-only task comment, then reads it back.
+
+The amendment changes only the path allowlist. It does not create a new task claim, renew a lease, change the authorized objective, or grant merge/Issue-closure authority. The original authorization and amendment must both be cited by the Worker in its §3.8 validation and terminal handoff.
+
+If any proposed change exceeds these path-only conditions, the Coordinator must keep the Worker within the original allowlist and obtain a new independently authenticated Maintainer authorization before the expanded work. Never disguise a material scope expansion as a path-only amendment.
+
+**No repeated approval loop:** The Coordinator MUST NOT send a valid in-scope plan back for another approval. It either (a) records "PLAN ACCEPTED — NO AMENDMENT REQUIRED", after which the Worker proceeds, or (b) publishes the bounded path-only amendment above, after which the Worker proceeds. A genuine authority, ownership, collision, compatibility or safety failure remains a blocker and must identify the exact failed condition; vague requests to "wait for approval" are not valid blocker reports.
+
 ### 3.8 Consolidated validation — mandatory
 
 Protocol v3 uses exactly one authoritative entry validation and one closeout validation per Worker assignment. Write-capable assignments use the pre-edit validator below; strictly read-only audits use the audit-entry validator in §3.8.1. Do not require a Maintainer authorization or run the write-capable pre-edit checklist for a read-only audit. Do not repeat the same full checklist after each event. Fetch the raw timestamp/author/permission evidence needed for the applicable authority path, then perform one complete ownership-thread + live-resource read-back at each gate.
@@ -512,7 +534,7 @@ The Worker follows one of two compact sequences:
 1. **SESSION STARTED:** the new chat registers once on the configured ledger, includes the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED in that same event, and completes the §1.1 server-ID/timestamp read-back. This is registration/receipt only, not ownership.
 2. **MAINTAINER AUTHORIZATION:** an independently authenticated Maintainer posts a separate task-scoped authorization naming the exact Session ID, Dispatch, predecessor owner/claim, task and live PR/branch/HEAD/base. Verify it under §3.7. It is the authority grant, not the claim.
 3. **TASK CLAIM + PRE-EDIT VALIDATION:** the named Worker posts one fresh task claim after authorization, stamps it in place, and completes the write-capable §3.8 pre-edit validator. The verified claim activates only the authorized ownership.
-4. **CONTINUOUS EXECUTION + TERMINAL EVENT:** after entry validation is VALID, the Worker proceeds directly through implementation, exact-revision verification and substantive self-review without another approval pause. It follows §5.4 progress cadence, then runs the single §3.8 closeout validator and publishes exactly one terminal HANDOFF or DONE CLOSEOUT under §§5.5–5.6 and 13. A real blocker produces a non-terminal WORKER BLOCKED record; it does not release ownership.
+4. **CONTINUOUS EXECUTION + TERMINAL EVENT:** after entry validation is VALID, the Worker proceeds directly through implementation, exact-revision verification and substantive self-review without another approval pause. A pre-edit plan is not a second approval gate; apply §3.7.1 if a path-only amendment is needed. It follows §5.4 progress cadence, then runs the single §3.8 closeout validator and publishes exactly one terminal HANDOFF or DONE CLOSEOUT under §§5.5–5.6 and 13. A real blocker produces a non-terminal WORKER BLOCKED record; it does not release ownership.
 
 **Strictly read-only audit:**
 1. **SESSION STARTED:** same registration and exact Dispatch receipt as above.
