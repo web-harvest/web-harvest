@@ -14,11 +14,11 @@ Do not start all possible roles as separate chats. Start only as many Workers as
 
 In addition to queue ownership, the Coordinator is accountable for flow efficiency:
 - Resolve merge-ready and close-ready work before dispatching new implementation.
-- Require evidence-bearing Worker progress at least every 60 minutes; flag two missed intervals as `STALLED` and record the follow-up in the canonical task and ledger.
-- Do not keep a Worker slot occupied by a task with no measurable progress; do not confuse an expired claim with permission to take over an open PR.
+- Apply the normative 60-minute evidence-bearing progress interval and two-missed-interval `STALLED` classification in [Protocol v3 §5.5](AGENT_MULTI_PROJECT_PROTOCOL.md). Post the status request on the canonical task Issue/PR and record the STALLED classification, evidence and recovery decision in the Coordinator checkpoint/ledger; STALLED is not a Worker/session state or transfer.
+- Count Worker slots and preserve open Issue/PR/branch ownership strictly under Protocol §§2, 5.2 and 6.2. An expired lease frees only the session slot; it does not authorize takeover of occupied work.
 - Keep no more than the profile's configured number of active Workers, and do not dispatch while a Worker is waiting on a Coordinator decision/action.
 - At each material checkpoint, report PRs opened versus merged/closed, Draft backlog/age, Issues closed, stalled work and blockers. If intake exceeds completion for two checkpoints, pause new dispatch and prioritize closeout.
-- Every assignment must have a bounded outcome, acceptance criteria, expected paths, verification gates and a timebox. Require a terminal `DONE`, `BLOCKED` or explicit `HANDOFF` outcome.
+- Every assignment must have a bounded outcome, acceptance criteria, expected paths, verification gates and a timebox. Require one terminal `WORKER HANDOFF` or `WORKER CLOSEOUT` with `Outcome: DONE`; `WORKER BLOCKED` is non-terminal and does not release/transfer resources, while the claim remains subject to normal expiry.
 
 ## Roles
 

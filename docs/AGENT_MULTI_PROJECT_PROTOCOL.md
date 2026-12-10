@@ -8,7 +8,7 @@ This document is the sole normative state machine and authority contract. Projec
 
 ## v2 → v3 migration
 
-Protocol v3 defines two bounded Worker paths. A write-capable task uses SESSION STARTED, independently authenticated MAINTAINER AUTHORIZATION, a fresh TASK CLAIM, and terminal WORKER HANDOFF/WORKER CLOSEOUT. A strictly read-only audit uses SESSION STARTED, a valid Coordinator-issued READ-ONLY DISPATCH, a fresh TASK CLAIM, and terminal WORKER HANDOFF/WORKER CLOSEOUT; it does not require a separate Maintainer authorization. Both paths use one consolidated entry validator and one closeout validator. No separate Worker ACK, ROUTED, ACTIVE or routine STATUS event is required.
+Protocol v3 defines two bounded Worker paths. A write-capable task uses SESSION STARTED, independently authenticated MAINTAINER AUTHORIZATION, a fresh TASK CLAIM, and terminal WORKER HANDOFF/WORKER CLOSEOUT. A strictly read-only audit uses SESSION STARTED, a valid Coordinator-issued READ-ONLY DISPATCH, a fresh TASK CLAIM, and terminal WORKER HANDOFF/WORKER CLOSEOUT; it does not require a separate Maintainer authorization. Both paths use one consolidated entry validator and one closeout validator. `WORKER BLOCKED` is non-terminal; `STALLED` is a Coordinator supervision classification and grants no transfer authority. No separate Worker ACK, ROUTED, ACTIVE or routine STATUS event is required.
 
 This is a forward-only migration. Existing v2 events, separate ACKs, claims, authorizations, timestamps, leases and handoffs remain historical evidence and are not rewritten, invalidated or reinterpreted. Existing verified Session IDs remain valid. New sessions and assignments follow v3; a v2 history is read using its original event meanings, then continued with v3 events. The ownership, raw-author authentication, fail-closed and append-only guarantees are unchanged.
 
@@ -91,7 +91,7 @@ UNCLAIMED → CLAIMED → RENEWED → RELEASED | EXPIRED | SUPERSEDED
 - **UNCLAIMED:** no valid current claim is established.
 - **CLAIMED:** a claim passed eligibility, timestamp, ordering and read-back validation.
 - **RENEWED:** a valid HEARTBEAT/lease-renewing PROGRESS extended the exact claim before its prior expiry. It remains the same claim chain.
-- **RELEASED:** the exact effective claim was explicitly closed by a valid HANDOFF. CLAIM WITHDRAWN applies only to an invalid/losing claim; it cannot release the effective owner's claim.
+- **RELEASED:** the exact effective claim was explicitly closed by a valid terminal HANDOFF or DONE CLOSEOUT. CLAIM WITHDRAWN applies only to an invalid/losing claim; it cannot release the effective owner's claim.
 - **EXPIRED:** the effective lease reached its expiry without a valid renewal. Expiry releases only the time-bounded session slot; it does not transfer an open Issue, PR or unique branch.
 - **SUPERSEDED:** the exact claim was replaced by a valid, authorized successor claim or transfer. An invalid claim cannot supersede or block a valid owner.
 
@@ -125,7 +125,7 @@ A claim is valid only if it was permitted by the ownership state that existed wh
 
 A new claim is eligible only when one of these conditions is true:
 
-1. No previous effective claim exists for the exact scope, and no existing Issue/PR/unique branch in that scope is already occupied by an untransferred owner. If existing work is present, the takeover rules in §5.2 apply.
+1. No previous effective claim exists for the exact scope, and no existing Issue/PR/unique branch in that scope is already occupied by an untransferred owner. If existing work is present, the takeover rules in §5.2 apply. Exception: the exact recorded predecessor Session ID may reacquire its own expired claim under §5.2 after a full read-back, provided no valid transfer or successor authorization has named another session.
 2. The exact effective predecessor lease had already expired at the new claim's raw GitHub `created_at`, and no valid HANDOFF or later valid claim names another successor.
 3. A valid HANDOFF from the effective owner names this new Session ID as successor.
 4. A valid HANDOFF explicitly says `UNASSIGNED — released for election`, and a full ledger read confirms no later valid claim exists.
@@ -267,18 +267,18 @@ Protocol v3 uses exactly one authoritative entry validation and one closeout val
 
 Output exactly VALID or BLOCKED, followed by the concrete checks and evidence IDs/SHAs. Any failed, unknown or unavailable check means BLOCKED; do not edit or try to repair authority by inference. Record the compact result on the canonical task Issue/PR as one PRE-EDIT VALIDATION note. This note is evidence, not a claim or authority event.
 
-**Closeout validator** — run once after the final commit and exact-head checks, immediately before the terminal handoff. Check:
+**Closeout validator** — run once after the final commit and exact-head checks, immediately before the terminal HANDOFF or DONE CLOSEOUT. Check:
 
 1. The effective claim and ownership chain remain valid; no conflicting transfer/claim appeared.
-2. Final commit SHA is the live PR HEAD and branch ref; base SHA is current and recorded.
-3. The complete diff contains only authorized paths and PR-description metadata; no source, tests, workflows, secrets, settings, billing, runtime or branch-protection changes.
-4. PR description reflects actual scope, evidence, tests/checks actually run, exact HEAD/base, remaining acceptance and risks.
+2. For write-capable work, final commit SHA is the live PR HEAD and branch ref; base SHA is current and recorded. For a read-only audit with no PR/branch, record the live audited base SHA and confirm no repository ref was changed.
+3. For write-capable work, every changed source, test and documentation path is within the authorized allowlist; no out-of-scope paths or unauthorized workflow, secret, settings, billing, runtime or branch-protection changes are present. For a read-only audit, confirm there are no changed paths or repository writes.
+4. If a PR exists, its description reflects actual scope, evidence, tests/checks actually run, exact HEAD/base, remaining acceptance and risks. For a read-only audit without a PR, the canonical Issue contains the complete evidence report and recommendation.
 5. Every applicable CI check is classified against the exact final HEAD (success/failure/queued/in-progress/cancelled/skipped/unavailable); stale-head success is not accepted.
-6. Open risks/blockers and next action are explicit; PR and Issue remain open/unmerged unless separately authorized.
-7. Handoff names the exact Coordinator successor, final SHA, CI evidence and transferred resources; merge authority and Issue-closure authority are explicitly NONE unless a separate exact authorization says otherwise.
-8. Any environment/tooling blocker satisfies §9.1, including inspected workflow capabilities and alternatives; an unverified local-only limitation is not accepted as a terminal BLOCKED outcome.
+6. Open risks/blockers and next action are explicit; if a PR exists, it remains open/unmerged and the canonical Issue remains open unless separately authorized.
+7. A HANDOFF names the exact successor Session ID or explicitly releases the resources as `UNASSIGNED — released for election` under §3.2(4), and includes the final/audited SHA, CI or audit evidence and transferred/released resources. A DONE CLOSEOUT is permitted only when no Coordinator action or task/PR/branch ownership transfer remains and the canonical Issue is already closed or a separate exact authorization permits the Worker to close it. Merge authority and Issue-closure authority are explicitly NONE unless separately authorized.
+8. Any environment/tooling blocker satisfies §9.1, including inspected workflow capabilities and alternatives; an unverified local-only limitation is not sufficient evidence for a WORKER BLOCKED report.
 
-Output VALID or BLOCKED with concrete failed checks. A BLOCKED closeout must not claim resources were transferred; state the blocker and preserve ownership. A VALID closeout is recorded in the single terminal WORKER HANDOFF/WORKER CLOSEOUT event.
+Output VALID or BLOCKED with concrete failed checks. Use the closeout validator only for a terminal HANDOFF or DONE CLOSEOUT. If a genuine blocker prevents terminal closeout, publish a non-terminal WORKER BLOCKED record under §5.6, preserve the current ownership record/resources, state that the claim remains effective only until normal expiry, and identify the unblock owner and next action; do not pretend that ownership transferred. A VALID closeout is recorded in the single terminal WORKER HANDOFF/WORKER CLOSEOUT event.
 
 ### 3.8.1 Read-only audit entry validator — no separate Maintainer authorization
 
@@ -312,7 +312,7 @@ A read-only audit may recommend a follow-up implementation Task Card, but MUST N
 | `SESSION_MODE=coordinator` | Explicit attempt to acquire Coordinator ownership. |
 | `SESSION_MODE=resume` with Coordinator predecessor | Explicit Coordinator recovery; follow §4.2. |
 | `SESSION_MODE=resume` with Worker predecessor and one TASK_REF | Worker recovery; follow §5. |
-| `SESSION_MODE=audit` | Read-only; no ownership changes. |
+| `SESSION_MODE=audit` | Read-only; no canonical task/PR/branch ownership changes. A bounded audit may claim only its dedicated `READ_ONLY_AUDIT:<Dispatch ID>` scope under §3.8.1. |
 
 An active Coordinator lease causes ordinary new auto sessions to be evaluated as Workers; it does not authorize implementation. A Worker needs an explicit task or a valid dispatch gate. If dispatch is PAUSED, stale, missing or invalid, the Worker records IDLE without claiming a task or branch.
 
@@ -346,9 +346,11 @@ PR authorship, assignee, branch name, lack of heartbeat, elapsed time or a green
 
 Expiry of a Worker lease releases the active Worker session slot only. It does not transfer or abandon an open Issue, PR or unique unmerged branch. Such work remains occupied by the recorded former owner until valid transfer, verified merge or explicit closure/reconciliation.
 
-Takeover of existing work requires all of the following:
+A same-chat resume by the exact recorded predecessor Session ID is not a takeover. If its own lease expired, that same Session may reacquire the existing task/resources by posting one fresh claim under §3.2 and completing a full task-thread/PR/branch/HEAD read-back before editing. The assignment's previously completed §3.8 entry validation remains valid; do not repeat the full checklist solely because the same owner renewed its expired claim. Revalidate exact scope, authorization, current HEAD and collisions in the resume read-back. Rerun the applicable validator only if authorization/scope/allowlist changed, an external actor moved the branch/PR/HEAD/base, the ownership chain changed, or a new collision appeared; the predecessor's own documented commits do not by themselves invalidate the original entry validation. No new Maintainer authorization or Dispatch ID is required for this same-owner reclaim, provided no valid HANDOFF, Maintainer authorization or successor claim has named another Session ID. If another successor was validly named, the predecessor cannot reclaim.
 
-1. A valid HANDOFF from the previous owner naming the exact successor Session ID; **or** a separate, explicit Maintainer instruction naming the exact task, predecessor claim (if one exists), PR, branch and current HEAD SHA.
+Takeover by a different Session ID requires all of the following:
+
+1. A valid HANDOFF from the previous owner naming the exact successor Session ID; **or** a valid HANDOFF explicitly stating `UNASSIGNED — released for election` under §3.2(4); **or** a separate, explicit Maintainer instruction naming the exact task, predecessor claim (if one exists), PR, branch and current HEAD SHA. For any resource that does not yet exist, the HANDOFF/authorization must state `NONE` rather than omit or guess it. A write-capable successor must additionally satisfy §3.7; a qualifying read-only audit follows §3.8.1.
 2. A fresh eligible claim by the successor, identifying the previous claim and transfer authority.
 3. A complete read-back of the task thread, PR and branch proving the successor is the exclusive valid owner of each transferred resource.
 4. The transfer and exact old/new Session IDs, claim IDs, PR, branch and HEAD are recorded on the canonical task Issue/PR before editing.
@@ -369,6 +371,114 @@ A separate independent review is **not required by default**. Do not invent an a
 A Coordinator may merge a Worker-owned PR only after the Worker has recorded a formal merge-ready HANDOFF naming the Coordinator Session ID and transferring PR/branch merge responsibility at the exact HEAD. Coordinator role alone is not merge authority. A Maintainer may separately direct a specific merge; record the exact PR/HEAD and instruction.
 
 After merge, verify merged state and merge commit on the default branch, classify post-merge checks, and update the canonical Issue. Close the Issue only when every acceptance criterion is complete.
+
+### 5.4 Worker execution continuity and progress contract
+
+A valid assignment is an execution obligation, not a request for repeated status narration. After the exact Worker claim is valid and the applicable §3.8 entry validation is VALID, the Worker MUST proceed directly through the authorized task. It MUST NOT pause for another approval, repeat completed entry validation, ask the Maintainer to restate acceptance criteria already in the Task Card, or stop after posting a claim/validation/progress report. Only a genuine authority, scope, dependency, safety or execution blocker may interrupt this sequence.
+
+The task execution path is:
+
+```text
+DISPATCH RECEIVED
+  → CLAIM + ENTRY VALIDATION
+  → IMPLEMENT / AUDIT
+  → VERIFY EXACT REVISION
+  → SUBSTANTIVE SELF-REVIEW
+  → CLOSEOUT VALIDATION
+  → WORKER HANDOFF | WORKER CLOSEOUT
+  ↘ genuine blocker → WORKER BLOCKED (non-terminal; ownership retained)
+```
+
+For a write-capable task, implementation begins immediately after §3.8 returns VALID. For a read-only audit, inspection and reporting begin immediately after §3.8.1 returns VALID; the write boundary remains absolute. The Coordinator and Worker must keep the task moving through the next applicable phase in the same active execution whenever the required tools and evidence are available.
+
+**Progress cadence and evidence**
+
+- The first evidence-bearing `WORKER PROGRESS` update is due no later than the configured `worker_heartbeat_minutes` after the valid task claim (WebHarvest: 60 minutes). Further evidence-bearing progress is due at the same configured interval while the task remains active. The Coordinator measures intervals from raw GitHub `created_at` values on the claim/progress comments, never from timestamps asserted in comment bodies, chat text or local clocks.
+- Each progress update records: exact Session ID, Dispatch ID, claim ID, completed acceptance items, changed paths, branch and exact HEAD, checks/run IDs and results, remaining acceptance items, blocker or NONE, one next action, and expected next checkpoint.
+- Progress must demonstrate a verifiable advance to an acceptance criterion, a source/test change, a completed verification step, a material resolution, or a new required exact-HEAD verification run/material run-state transition. A bare heartbeat, repeated unchanged status, comment, commit, PR creation or unrelated CI run without an acceptance-linked result is not meaningful progress.
+- A newly initiated required verification run on the exact HEAD, or a material run-state transition, counts as evidence-bearing progress for cadence when its run ID, head SHA, observed state and next check action are recorded. Repeated polls with an unchanged state are not progress. An in-progress report is not evidence that the check passed and does not by itself renew a lease.
+- An ownership-renewing heartbeat/progress event MUST reference the exact effective claim and be created before its current expiry under §3.4–§3.5. It renews ownership only when it contains real progress evidence. Session telemetry never renews ownership.
+- The configured Worker lease is a maximum ownership window, not a target wait time. Do not wait until the lease expires to deliver completed work. Do not extend a lease with empty heartbeats or without measurable progress.
+
+Use this compact task-thread update shape for each evidence-bearing progress event:
+
+```text
+WORKER PROGRESS
+
+Project / Task: <project and canonical Issue>
+Session ID: <exact Worker Session ID>
+Dispatch ID: <exact Dispatch ID>
+Task claim: <exact effective claim comment ID>
+Completed acceptance: <criteria advanced and evidence>
+Changed paths: <paths or NONE>
+Branch / HEAD: <exact branch and SHA, or NONE for read-only audit>
+Checks: <run IDs, exact SHA, observed result/state>
+Remaining acceptance: <criteria not yet complete>
+Blocker: <NONE or concrete blocker and evidence>
+Next action: <one concrete action>
+Expected next checkpoint: <interval or expected completion time>
+Lease renewal: <NO | YES>
+Lease until: <only when YES; stamp under §3.5>
+```
+
+A progress comment without acceptance-linked evidence is not a valid progress update for the cadence or lease rules.
+
+**No approval pauses inside an authorized scope**
+
+Once entry validation is VALID, the Worker MUST execute every remaining acceptance item that is within the authorized scope and available capabilities. It MUST use the configured verification gates, perform substantive self-review, resolve its own findings, and run the single §3.8 closeout validator. A CI success on the exact final HEAD is a trigger to proceed to self-review and closeout—not a reason to stop and send another progress-only response. When all required evidence is available, publish the terminal task event in that same active execution.
+
+A Worker must not wait for additional Maintainer approval for ordinary implementation choices already covered by the Task Card and repository policy. It must stop and report BLOCKED only for a real boundary or prerequisite: authority/scope mismatch, unsafe or destructive action, required decision/credential/permission, unresolved dependency, reproducible verification failure, or unavailable required capability after §9.1 preflight. Continue independent safe acceptance items while a separable item is blocked.
+
+### 5.5 Stalled-task detection and recovery
+
+`STALLED` is a Coordinator task-supervision classification, not a Session lifecycle state, ownership state, terminal outcome or automatic transfer. A Worker session may be ACTIVE, BLOCKED, IDLE or unavailable independently of the task's STALLED classification. This supervision contract does not create an agent runtime: WebHarvest's transport remains manual, and a user turn is required to resume a waiting chat or to start a replacement chat.
+
+The Coordinator evaluates meaningful task progress at every normal coordination/resume cycle using the canonical task Issue/PR and raw event timestamps:
+
+1. One missed configured Worker progress interval triggers one concise status/recovery request on the canonical task Issue/PR. The request names the last meaningful progress timestamp, last verified HEAD, missing acceptance items and one concrete requested next action.
+2. Two consecutive missed progress intervals classify the task as `STALLED` in the Coordinator checkpoint/ledger. Record the evidence, current effective claim and expiry, last verified SHA, PR/branch/path occupancy, missing acceptance items, and recovery decision. Do not create a duplicate product Issue or a duplicate PR.
+3. A status request or STALLED classification does not renew, release, transfer or invalidate a claim. A missing heartbeat, silent chat, expired Worker lease or elapsed time alone is never transfer authority.
+4. First prefer resuming the exact existing Worker chat with the same verified Session ID and task context. If that Session's own lease expired, it may reclaim under §5.2 with a fresh claim and complete read-back; this is not a takeover. A new user turn is required; the Coordinator cannot message, wake or resume a separate ChatGPT chat.
+5. If the original chat is unavailable or the Worker does not resume, the Coordinator MUST decide explicitly whether to preserve the assignment or recover it through a valid HANDOFF or Maintainer-authorized takeover. For existing Issue/PR/branch work, transfer authority must be a valid HANDOFF naming the exact successor (or `UNASSIGNED — released for election` under §3.2(4)), or an independent Maintainer authorization naming the replacement Session ID and exact predecessor claim, canonical task, PR, branch and current HEAD (use explicit `NONE` for resources not yet created). A write-capable successor must also have the exact §3.7 authorization before claiming; a qualifying read-only audit uses §3.8.1 and does not require that authorization. Then post a fresh claim and complete the applicable validation/read-back under §§3.2, 3.7–3.8 and 5.2. Do not assume that lease expiry frees these resources.
+6. If no open canonical Issue, PR, branch or other unique work resource remains occupied by the former owner, a successor may claim only under §3.2 after a complete task-thread read-back proves no valid successor, transfer or later competing claim. If the canonical Issue or any unique work resource remains open/occupied, use the explicit transfer path in §5.2 even when the Worker lease has expired. Preserve the predecessor history.
+7. A replacement Worker resumes from the last verified remote commit/HEAD and canonical task records. It MUST inspect the existing diff, branch, PR, CI and acceptance evidence before editing; it must not restart completed work or create duplicate branches/PRs. Uncommitted private workspace changes are not recoverable and must not be assumed.
+8. The recovery Task Card must carry forward the original acceptance criteria, authorized paths, prohibited actions, verification gates, predecessor Session/claim, current PR/branch/HEAD/base, completed work, unresolved findings, and the next concrete action. A replacement Session ID is new; it never impersonates the predecessor.
+9. If the Maintainer has not authorized takeover and the predecessor still owns an open resource, preserve it as occupied, keep Dispatch PAUSED for conflicting work, continue independent tasks, and state exactly what user action is required. Do not silently abandon, duplicate or seize the work.
+
+For a manual replacement session, the Coordinator creates a new continuation Dispatch ID for the same canonical task (not a new product Issue, PR or branch) by posting a new `DISPATCH STATUS` event on the configured ledger. For WebHarvest's GitHub ledger adapter, the Dispatch ID is the numeric GitHub comment ID of that event; never invent or locally generate it. Record `READY_FOR_MAINTAINER_START`, then derive a new Session ID from that server-issued Dispatch ID under §1.1. The Coordinator supplies one recovery Task Card containing the original Task/Dispatch IDs; new continuation Dispatch ID; predecessor Session ID and effective claim; exact HANDOFF/transfer authority; exact Maintainer authorization naming the successor or `NOT_APPLICABLE` for a qualifying read-only audit; canonical Issue; PR/branch/current HEAD/base (use explicit `NONE` where absent); allowed and prohibited paths/actions; completed acceptance items; last verified progress and SHA; unresolved findings; required CI; and the next concrete action. The successor opens a new chat, registers the new Session ID in `SESSION STARTED`, verifies the transfer under §3.7, claims under §3.2, runs §3.8 once, then resumes from the recorded remote state. Do not reuse the predecessor Session ID or Dispatch ID, create a duplicate product task/PR/branch, or ask the Maintainer to reconstruct this information from chat history.
+
+A Worker that cannot finish within its timebox MUST either (a) deliver a safe, independently verifiable milestone with a valid HANDOFF to the Coordinator, or (b) publish a non-terminal `WORKER BLOCKED` progress record with evidence, unblock owner and next action. A BLOCKED record does not release the claim or transfer resources. If reassignment is needed, use the explicit takeover path above.
+
+Use this task-thread record for a material blocker:
+
+```text
+WORKER BLOCKED
+
+Project / Task: <project and canonical Issue>
+Session ID / Dispatch ID: <exact IDs>
+Task claim: <exact claim ID, raw timestamp and expiry>
+PR / Branch / HEAD: <exact resources, or NONE>
+Completed acceptance: <verified items>
+Remaining acceptance: <unmet items>
+Blocker and evidence: <specific reason and links/results>
+Unblock owner: <exact role/person or Maintainer>
+Next action: <smallest concrete unblock action>
+Next review point: <when/what must be checked>
+Ownership: RETAINED; normal lease expiry still applies
+```
+
+Do not set `Lease renewal: YES` on a blocked record unless the same update also documents genuine, measurable progress under §5.4.
+
+### 5.6 Terminal event and blocked-state semantics
+
+Use exactly one terminal task event for a terminal transition:
+
+- `WORKER HANDOFF` transfers the named task/PR/branch/path resources to the exact Coordinator or other authorized successor, or explicitly releases them as `UNASSIGNED — released for election` under §3.2(4). Use it when the task is implemented/audited but Coordinator action remains, a PR remains open for review/merge, or ownership must otherwise transfer.
+- `WORKER CLOSEOUT` with `Outcome: DONE` is permitted only when all acceptance criteria and required verification are complete, no Coordinator action or task/PR/branch ownership transfer remains, and the canonical Issue is already closed or a separate exact authorization permits the Worker to close it. A PR does not become DONE merely because its CI is green.
+- `WORKER BLOCKED` is non-terminal. It records the blocker and next action without releasing or transferring the claim/resources; the claim remains effective only until its normal expiry. Lease expiry still applies and does not transfer an occupied Issue/PR/branch. It is not a HANDOFF/CLOSEOUT and does not by itself end the session; the session remains BLOCKED unless separately closed under §2.1 with explicit resource accounting. The canonical task record is authoritative; a separate `SESSION STATUS: BLOCKED` is optional and, if posted, should reference the task event rather than duplicate its details.
+- Do not use `DONE` for code-complete, PR-open, CI-green, ready-for-review or awaiting-Coordinator work. Do not use a terminal CLOSEOUT with `Outcome: BLOCKED`.
+
+The Worker explicitly releases its task claim only through a valid terminal HANDOFF/CLOSEOUT under §§2.2 and 13; natural lease expiry is not a release or transfer. A Coordinator receiving a HANDOFF must verify the exact resources and evidence before accepting the transfer. Coordinator acceptance does not grant merge or Issue-closure authority beyond §5.3 and any separate exact Maintainer authorization.
 
 ## 6. Dispatch and checkpoints
 
@@ -402,15 +512,15 @@ The Worker follows one of two compact sequences:
 1. **SESSION STARTED:** the new chat registers once on the configured ledger, includes the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED in that same event, and completes the §1.1 server-ID/timestamp read-back. This is registration/receipt only, not ownership.
 2. **MAINTAINER AUTHORIZATION:** an independently authenticated Maintainer posts a separate task-scoped authorization naming the exact Session ID, Dispatch, predecessor owner/claim, task and live PR/branch/HEAD/base. Verify it under §3.7. It is the authority grant, not the claim.
 3. **TASK CLAIM + PRE-EDIT VALIDATION:** the named Worker posts one fresh task claim after authorization, stamps it in place, and completes the write-capable §3.8 pre-edit validator. The verified claim activates only the authorized ownership.
-4. **WORK + HANDOFF/CLOSEOUT:** the Worker implements only the authorized scope, runs the single §3.8 closeout validator, then posts one terminal task event returning the exact task/resources to the Coordinator (or naming another explicitly authorized successor).
+4. **CONTINUOUS EXECUTION + TERMINAL EVENT:** after entry validation is VALID, the Worker proceeds directly through implementation, exact-revision verification and substantive self-review without another approval pause. It follows §5.4 progress cadence, then runs the single §3.8 closeout validator and publishes exactly one terminal HANDOFF or DONE CLOSEOUT under §§5.5–5.6 and 13. A real blocker produces a non-terminal WORKER BLOCKED record; it does not release ownership.
 
 **Strictly read-only audit:**
 1. **SESSION STARTED:** same registration and exact Dispatch receipt as above.
 2. **DISPATCH AUTHORITY:** no separate Maintainer authorization is required. The Coordinator-issued READ-ONLY Task Card is sufficient only when the Coordinator claim is valid and the Worker passes §3.8.1. This grants no write authority.
 3. **TASK CLAIM + AUDIT ENTRY VALIDATION:** the Worker posts one fresh task claim, stamps it in place, and completes §3.8.1. The claim reserves only the audit task/session slot.
-4. **AUDIT + HANDOFF/CLOSEOUT:** inspect and report only. Run the closeout validator's applicable ownership/evidence checks, then post one terminal HANDOFF/CLOSEOUT with `PR: NONE`, `Branch: NONE`, `Paths: NONE`. Any proposed implementation is a recommendation for a new separately authorized task.
+4. **AUDIT + TERMINAL EVENT:** after entry validation is VALID, complete the bounded audit and report evidence without pausing for another approval. Run the applicable closeout checks and publish one terminal HANDOFF or DONE CLOSEOUT with `PR: NONE`, `Branch: NONE`, `Paths: NONE`. A genuine blocker is a non-terminal WORKER BLOCKED record. Any proposed implementation requires a new separately authorized task.
 
-Do not add a separate Worker ACK, SESSION ROUTED, routine SESSION STATUS: ACTIVE, or duplicate ownership checkpoint to this sequence. The Coordinator verifies the applicable path records and derives the Worker state; session telemetry is optional and never changes ownership. Use SESSION STATUS only for a material BLOCKED/WAITING condition that needs a durable update.
+Do not add a separate Worker ACK, SESSION ROUTED, routine SESSION STATUS: ACTIVE, or duplicate ownership checkpoint to this sequence. The Coordinator verifies the applicable path records and derives the Worker state; session telemetry is optional and never changes ownership. Use SESSION STATUS only for a material BLOCKED/WAITING condition that needs a durable update. Task progress, STALLED classification and WORKER BLOCKED are recorded on the canonical task Issue/PR, not as Coordinator/session-ledger ownership events.
 
 The initial Coordinator dispatch record may use PREPARED followed by READY_FOR_MAINTAINER_START. A manual dispatch must never be labelled SENT or ACKNOWLEDGED; its Worker receipt is the exact Dispatch acknowledgement embedded in SESSION STARTED. Once the Worker claim and applicable entry validator (§3.8 or §3.8.1) pass, the Coordinator may record the dispatch as ACTIVE in its next normal checkpoint; no extra Worker event is needed.
 
@@ -436,7 +546,7 @@ Build capacity from the latest valid event per Session ID together with the comp
 
 ## 7. Session registry and event contract
 
-The project-configured ledger is an append-only session registry and coordination journal, not a second task tracker. Task-specific claims/progress/closeouts remain on the canonical task Issue/PR.
+The project-configured ledger is an append-only session registry and coordination journal, not a second task tracker. Task-specific claims, `WORKER PROGRESS`, `WORKER BLOCKED` and terminal closeouts remain on the canonical task Issue/PR. These task events are not session-ledger events and MUST NOT be added to `coordination.event_prefixes`.
 
 Required session event prefixes are configured by the project profile. The generic lifecycle meanings are:
 
@@ -547,7 +657,7 @@ The protocol is generic. Local workflow, memory and session-start documents must
 
 ## 13. Standard v3 terminal Worker event
 
-Use one terminal event on the canonical task Issue/PR. The event is either a successful WORKER HANDOFF or a WORKER CLOSEOUT; do not publish both for the same terminal transition.
+Use exactly one terminal event on the canonical task Issue/PR. A terminal event is either WORKER HANDOFF or WORKER CLOSEOUT with Outcome: DONE; do not publish both for the same terminal transition. WORKER BLOCKED is a non-terminal progress record under §5.6 and is not included here.
 
 ```text
 WORKER HANDOFF
@@ -556,16 +666,16 @@ Project / Task: <project and canonical Issue>
 Session ID: <exact Worker Session ID>
 Dispatch ID: <exact Dispatch ID>
 Task claim: <exact claim comment ID; raw timestamp and lease>
-Maintainer authorization: <exact authorization comment ID>
+Maintainer authorization: <exact authorization comment ID, or NOT_APPLICABLE for qualifying read-only audit>
 Outcome: HANDOFF
-Transferred to Session ID: <exact Coordinator Session ID>
-PR: #<number> — OPEN, UNMERGED
-Branch: <exact branch>
-Final HEAD: <full SHA; must equal live PR and branch head>
+Transferred to Session ID: <exact Coordinator or separately authorized successor Session ID, or UNASSIGNED — released for election>
+PR: <#number — OPEN, UNMERGED, or NONE>
+Branch: <exact branch, or NONE>
+Final / audited HEAD: <full SHA; live PR/branch HEAD or audited main SHA>
 Base: <default branch @ full SHA>
-Changed paths: <complete authorized path list>
-Pre-edit validation: VALID — <evidence comment/link>
-Closeout validation: VALID — <evidence and exact-head check links>
+Changed paths: <complete authorized path list, or NONE for read-only audit>
+Pre-edit / audit-entry validation: VALID — <evidence comment/link>
+Closeout validation: VALID — <evidence and exact-head/audit-base check links>
 CI: <each applicable check, run ID, exact SHA and result>
 Open risks / blockers: <explicit list or NONE>
 Next Coordinator action: <one concrete action>
@@ -573,4 +683,34 @@ Merge authority: NONE
 Issue closure authority: NONE
 ```
 
-A HANDOFF transfers only the named task/PR/branch/path resources to the named successor. It does not renew or transfer the project-wide Coordinator lease. If the task is complete but resources remain open for review, use Outcome: HANDOFF, not DONE. Preserve the PR and Issue open unless a separate authorized Coordinator/Maintainer action closes them.
+A HANDOFF either transfers only the named task/PR/branch/path resources to the named successor or explicitly releases them as `UNASSIGNED — released for election` under §3.2(4). It does not renew or transfer the project-wide Coordinator lease. If the task is implemented/audited but resources remain open for review or Coordinator action, use Outcome: HANDOFF, not DONE. Preserve the PR and Issue open unless a separate authorized Coordinator/Maintainer action closes them. A read-only audit normally uses HANDOFF to return its report to the Coordinator; it does not claim that the canonical audit Issue is complete or closed.
+
+A completed task with no remaining owned resources may use this terminal form:
+
+```text
+WORKER CLOSEOUT
+
+Project / Task: <project and canonical Issue>
+Session ID: <exact Worker Session ID>
+Dispatch ID: <exact Dispatch ID>
+Task claim: <exact claim comment ID; raw timestamp and lease>
+Maintainer authorization: <exact authorization comment ID, or NOT_APPLICABLE for qualifying read-only audit>
+Outcome: DONE
+PR: <NONE or exact PR and verified merged/closed state>
+Branch: <NONE or exact branch and final SHA>
+Final HEAD: <full SHA or NOT_APPLICABLE>
+Base: <default branch @ full SHA or NOT_APPLICABLE>
+Changed paths: <complete path list, or NONE for read-only audit>
+Acceptance: <each criterion and evidence>
+Pre-edit / audit-entry validation: <VALID and evidence>
+Closeout validation: VALID — <evidence>
+CI: <each applicable check, run ID, exact SHA and result, or NOT_APPLICABLE with reason>
+Open risks / blockers: NONE
+Next Coordinator action: <NONE or one concrete non-ownership action>
+Merge authority: NONE | <exact separate authorization>
+Issue closure authority: NONE | <exact separate authorization>
+```
+
+A WORKER BLOCKED record is non-terminal and must state the exact blocker, evidence, effective claim and expiry, preserved resources, unblock owner, next action and next review point. It must not claim transfer, release or DONE. The Coordinator records STALLED only under §5.5; it does not alter the Worker claim or session lifecycle.
+
+For qualifying read-only audits, the HANDOFF/CLOSEOUT task fields use `PR: NONE`, `Branch: NONE`, and `Changed paths: NONE`; the audit report and live-base SHA remain required evidence.

@@ -55,50 +55,41 @@ Before editing an existing Issue/PR/branch, satisfy the normative takeover and r
 
 ## 2.2 Delivery cadence, progress evidence and stalled work
 
-The purpose of coordination is completed, verified work—not occupied Worker slots, claims, commits, Draft PRs or green checks in isolation.
+The purpose of coordination is completed, verified work—not occupied Worker slots, claims, commits, Draft PRs or green checks in isolation. The normative execution-continuity, progress, STALLED classification, takeover and terminal-state rules live exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§5.4–5.6, with ownership governed by §§2–5.
 
 **Product backlog versus coordination journal**
-- Do not create Issues or PRs merely to start/resume chats, assign or monitor Workers, renew leases, record Coordinator checkpoints, report session status, or perform routine agent-process housekeeping. Record these events in the permanent [Coordinator ledger, Issue #680](https://github.com/web-harvest/web-harvest/issues/680) and keep the canonical process documentation synchronized in one consolidated change when necessary.
-- The normal Issue/PR backlog is for WebHarvest deliverables: product behavior, architecture, defects, technical debt, test/quality work, security/release engineering, and documentation that serves product users or contributors. Every such Issue must state a concrete outcome and acceptance criteria; every PR must implement or verify that outcome.
+- Do not create Issues or PRs merely to start/resume chats, assign or monitor Workers, renew leases, record Coordinator checkpoints, report session status, or perform routine agent-process housekeeping. Record these events in the permanent [Coordinator ledger, Issue #680](https://github.com/web-harvest/web-harvest/issues/680) and keep canonical process documentation synchronized in one consolidated change when necessary.
+- The normal Issue/PR backlog is for WebHarvest deliverables: product behavior, architecture, defects, technical debt, test/quality work, security/release engineering, and documentation that serves product users or contributors. Every product Issue states a concrete outcome and acceptance criteria; every PR implements or verifies that outcome.
 - The Coordinator ledger is an operational control-plane record, not a product task. Keep it open, exclude it from product-roadmap/backlog counts and routine Worker task selection, and do not create duplicate management Issues. A process-policy change is maintainer-directed governance work; batch it rather than opening one Issue/PR per session or checkpoint.
 
 **Bound each assignment**
-- A task card must state one observable outcome, explicit acceptance criteria, expected paths, dependencies, verification gates, owner and a timebox.
-- Default Worker execution window is one four-hour lease. Select work that can reach a merge/close decision within that window. If the true scope is larger, split it before claiming into independently verifiable milestones; do not let an umbrella issue become an indefinite assignment.
-- A Worker must publish its first evidence-bearing progress update within 60 minutes of claiming. Renew the lease at the configured cadence only with a real progress update, not an empty heartbeat.
-- Every progress update states: completed acceptance items; changed paths and exact head SHA; checks actually run and their result; remaining acceptance items; blocker (if any); one next action and expected completion/checkpoint time.
+- A Task Card states one observable outcome, explicit acceptance criteria, expected/allowed paths, dependencies, verification gates, owner and timebox.
+- Default Worker execution window is one four-hour lease. Select work that can reach a merge/close decision within that window. Split larger work into independently verifiable milestones before claiming; do not let an umbrella issue become an indefinite assignment.
+- WebHarvest's first and subsequent evidence-bearing progress interval is 60 minutes. The exact progress evidence, raw timestamp measurement, lease-renewal conditions and stalled recovery are defined only by Protocol §§5.4–5.5.
 - A commit, PR creation, comment, or CI run alone is not meaningful progress unless it advances a named acceptance criterion.
 
-**Task completion states**
+**Task outcomes**
+- `DONE`: every acceptance criterion and required verification is evidenced, no Coordinator action or task/PR/branch ownership transfer remains, and the canonical Issue is already closed or exact separate authorization permits the Worker to close it. A PR is not DONE merely because code is complete or CI is green.
+- `HANDOFF`: implementation/audit work is ready for Coordinator action, review or merge, or resources must transfer. Record the exact successor or explicitly release resources as `UNASSIGNED — released for election` under Protocol §§3.2(4) and 13.
+- `BLOCKED`: non-terminal. Record concrete evidence, current claim/expiry, preserved resources, unblock owner and next action. Do not release ownership or label the task DONE; normal lease expiry applies and does not transfer occupied resources.
+- `STALLED`: Coordinator supervision classification after two missed progress intervals; it is not a Worker/session state and grants no takeover authority.
 
-- `DONE`: every task acceptance criterion is evidenced; the PR is merged (or no PR was needed); the merge commit is verified on `main`; applicable post-merge checks are classified; the canonical Issue is closed only when its full scope is complete.
-- `BLOCKED`: progress cannot continue because of a specific external prerequisite, reproducible failure, unavailable permission/tool, or unresolved Maintainer decision. State the evidence, unblock owner and smallest next action. Continue independent work; do not relabel ordinary unfinished work as blocked.
-- `HANDOFF`: a task-level terminal outcome. Record it on the canonical task Issue/PR using the ownership transfer and event requirements in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7 and 5.2.
-- “Code complete”, “PR opened”, “CI green”, “ready for review” and “awaiting merge” are intermediate states, never `DONE`.
-
-**Draft PR and closeout discipline**
-- Do not open a Draft PR as a placeholder before there is a coherent, reviewable implementation or evidence artifact. Prefer local verification before the first push; open one PR for the bounded task, not a series of cosmetic PRs.
+**PR and closeout discipline**
+- Do not open a Draft PR as a placeholder before there is a coherent, reviewable implementation or evidence artifact. Open one PR for the bounded task, not a series of cosmetic PRs.
 - Once a PR exists, keep its body synchronized with the actual HEAD SHA, base SHA, changed paths, acceptance matrix, self-review and exact-head checks. Refresh stale evidence whenever the HEAD or base changes.
 - PR ownership and merge authority are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This adapter adds no separate merge-eligibility or transfer rule.
 
-**Stall detection and recovery**
-- One missed 60-minute progress interval triggers a Coordinator status request on the canonical Issue/PR; two consecutive missed intervals mark the task `STALLED` in the ledger/checkpoint.
-- A stalled task is not automatically abandoned. Open PR/branch occupancy and takeover remain governed by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2.
-- The Coordinator records the last verified SHA, last meaningful progress timestamp, missing acceptance items, status request and next review time. If the owner does not respond, continue other independent work and request Maintainer-directed transfer only when reassignment is genuinely necessary.
-- A Worker that cannot finish within its timebox must narrow to a safe, independently verifiable outcome or post `BLOCKED` with evidence and a concrete recovery plan. Do not extend a lease with no measurable progress.
-
-**Coordinator throughput and dispatch adapter**
-- Before dispatching any new task, act on existing merge-ready/close-ready PRs, overdue Worker closeouts, stale PR metadata and blockers the Coordinator can resolve.
-- Do not dispatch a new Worker while an existing Worker awaits a Coordinator action or while a merge-ready PR can be safely integrated. Never exceed the profile's Worker limit.
-- Treat Dispatch state OPEN only as queue eligibility. For every concrete assignment, create a DISPATCH STATUS record with a stable Dispatch ID, complete task card, exact ownership/HEAD context, transport and acknowledgement deadline.
-- WebHarvest currently has no configured agent-runtime wake-up or cross-chat dispatch adapter. The guarded PR rebase workflow performs a history-preserving rebase and starts validation workflows; it does not start or message a Worker chat. The current transport is manual-session start: record READY_FOR_MAINTAINER_START, provide the exact invocation and wait for the Worker to acknowledge the Dispatch ID on the canonical task Issue.
-- Mark SENT only when a configured agent transport returns a durable delivery receipt. Mark ACKNOWLEDGED only when the intended Worker confirms the exact Dispatch ID; mark ACTIVE only after its valid task claim and resource read-back. A comment or Actions run alone is not proof of delivery.
-- If acknowledgement times out, record TIMED_OUT and re-read ownership. Do not duplicate a Worker or take over an open PR/branch without the explicit transfer authority required by Protocol v2 §5.2.
-- Use the checkpoint format and timestamp rules in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.5 and 6. WebHarvest defaults to `Dispatch state: PAUSED`; set `OPEN` only when the normative dispatch gate and this workflow's closeout-first conditions both pass.
-- A direct Maintainer task card/reference bypasses only auto-selection, not existing ownership, readiness or changed-path checks.
-- Each coordination cycle must end with at least one of: a verified merge/Issue close; a blocker removed; a stalled task explicitly classified and followed up; or a checkpoint showing why no safe closeout action is currently possible. “Reviewed the queue” is not an outcome.
+**Coordinator throughput and manual dispatch adapter**
+- Closeout first: before new dispatch, act on existing merge-ready/close-ready PRs, overdue Worker closeouts, stale PR metadata and blockers the Coordinator can resolve.
+- Do not dispatch a new Worker while an existing Worker awaits a Coordinator decision/action or while a merge-ready PR can be safely integrated. Never exceed the profile's Worker limit.
+- Treat Dispatch state OPEN only as queue eligibility. For manual transport, record `READY_FOR_MAINTAINER_START`, the exact Task Card/Dispatch ID and the acknowledgement expected in `SESSION STARTED`. Do not label it SENT or ACKNOWLEDGED: WebHarvest has no agent-runtime delivery receipt or cross-chat wake-up adapter.
+- The Maintainer must open the Worker chat and provide the Task Card. A GitHub comment or Actions run is not proof that another chat was started, notified or resumed.
+- A direct Maintainer task card/reference bypasses auto-selection only, not ownership, readiness or changed-path checks. For replacement work, use the continuation Dispatch and takeover path in Protocol §5.5.
+- If the Worker fails to progress, follow Protocol §5.5; do not duplicate a Worker or take over an occupied Issue/PR/branch without the explicit authority required by Protocol §§3.7 and 5.2.
+- Keep Dispatch PAUSED unless the normative gate and these closeout-first conditions both pass.
+- Each coordination cycle must end with at least one of: verified merge/Issue close; blocker removed; stalled task classified and recovery action recorded; or a checkpoint explaining why no safe closeout action is currently possible. “Reviewed the queue” is not an outcome.
 - Prefer reusing a Worker chat for its next task only after the previous task reaches a terminal state and its claim is released. Never give one Worker multiple active tasks.
-- Track opened versus merged/closed PRs, open Draft count and age, Issues closed, stalled assignments and exact-head CI failures at each material checkpoint. If opened work exceeds completion for two consecutive checkpoints, stop new dispatch and focus exclusively on closeout until the trend reverses.
+- Track opened versus merged/closed PRs, open Draft count and age, Issues closed, stalled assignments and exact-head CI failures at each material checkpoint. If opened work exceeds completion for two consecutive checkpoints, stop new dispatch and focus on closeout until the trend reverses.
 - Do not optimize metrics by weakening gates, closing incomplete Issues, deleting unique branches or splitting work into cosmetic PRs.
 
 ## 2.3 Session registry adapter
