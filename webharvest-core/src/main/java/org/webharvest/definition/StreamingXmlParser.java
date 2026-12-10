@@ -132,7 +132,6 @@ public class StreamingXmlParser implements ConfigParser {
      * Creates a new streaming XML parser.
      * v2.2.x ULTRA-LEAN: No dependencies needed (ConfigurableResolver removed).
      */
-    @com.google.inject.Inject
     public StreamingXmlParser() {
         // v2.2.x ULTRA-LEAN: No dependencies needed
         // this.resolver = resolver;
