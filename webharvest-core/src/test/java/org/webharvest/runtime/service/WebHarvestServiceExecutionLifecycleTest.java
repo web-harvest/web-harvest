@@ -42,8 +42,8 @@ import org.mockito.Mockito;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.ScraperContext;
-import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ExecutionControl;
+import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.ScraperSession;
@@ -3142,6 +3142,10 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
         CountDownLatch checkpointEntered = new CountDownLatch(1);
         CountDownLatch resume = new CountDownLatch(1);
+        ExecutionControl executionControl = () -> {
+            checkpointEntered.countDown();
+            resume.await();
+        };
         WebHarvestServiceImpl service = new WebHarvestServiceImpl(
             Executors.newSingleThreadExecutor(), workingDirectory.toString());
         try {
@@ -3153,10 +3157,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             SessionOptions options = SessionOptions.builder()
                 .sessionId("pause-resume-session")
                 .initialVariables(Collections.<String, Object>singletonMap("value", "resumed"))
-                .executionControl(() -> {
-                    checkpointEntered.countDown();
-                    resume.await();
-                })
+                .executionControl(executionControl)
                 .build();
 
             ScraperSession session = service.executeAsync(config, null, options);
