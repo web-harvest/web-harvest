@@ -235,6 +235,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      * @param runtimeResourceManager manager for runtime-scoped provider resources
      * @param pluginConstructionPort optional host construction port
      * @param workingDirectory optional working directory for CoreRuntime built-ins
+     * @throws IllegalArgumentException if a required constructor collaborator is null
      */
     public WebHarvestServiceImpl(ExecutorService executorService,
                                  SessionRegistry sessionRegistry,
