@@ -43,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Executors;
 
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -55,20 +56,18 @@ import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.webharvest.definition.ConfigSource;
-import org.webharvest.definition.ConfigSourceFactory;
-import org.webharvest.HarvestLoadCallback;
+import org.webharvest.definition.FileConfigSource;
+import org.webharvest.definition.URLConfigSource;
+import org.webharvest.definition.XMLConfig;
+import org.webharvest.definition.StreamingXmlParser;
 import org.webharvest.ioc.DebugFileLogger;
-import org.webharvest.ioc.ScraperModule;
-import org.webharvest.runtime.DynamicScopeContext;
-import org.webharvest.Harvest;
-import org.webharvest.Harvester;
+import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.database.DefaultDriverManager;
 import org.webharvest.runtime.database.DriverManager;
+import org.webharvest.runtime.session.ScraperSession;
+import org.webharvest.runtime.service.SessionOptions;
+import org.webharvest.runtime.service.WebHarvestServiceImpl;
 import org.webharvest.utils.CommonUtil;
-
-import com.google.inject.Guice;
-import com.google.inject.Injector;
 
 /**
  * Command Line Interface for WebHarvest.
@@ -148,71 +147,82 @@ public class WebHarvestCLI {
      *                     the supplied file path or URL
      */
     public static void main(final String[] args) throws IOException {
+        int exitCode = run(args);
+        if (exitCode != 0) {
+            System.exit(exitCode);
+        }
+    }
+
+    /**
+     * Executes the CLI through the framework-neutral Core service composition.
+     * Package visibility keeps the real command path directly testable without
+     * terminating the test JVM.
+     */
+    static int run(final String[] args) throws IOException {
         final Map<String, String> params = getArgValue(args);
 
-        if (params.size() == 0) {
+        if (params.size() == 0 || params.containsKey("-h") || params.containsKey("/h")) {
             printHelp();
-            System.exit(0);
-        } else if (params.containsKey("-h") || params.containsKey("/h")) {
-            printHelp();
-            System.exit(0);
-        } else {
-            String configFilePath = params.get("config");
-            if (configFilePath == null || "".equals(configFilePath)) {
-                LOG.error("You must specify configuration file path using config=<path> argument!");
-                printHelp();
-                System.exit(1);
-            }
-
-            String workingDir = params.get("workdir");
-            if (workingDir == null || "".equals(workingDir)) {
-                workingDir = ".";
-            }
-
-            parseLoggingSettings(params);
-
-            // Note: HttpModule removed during HttpComponents 4.x migration
-            // HTTP functionality now integrated in ScraperModule
-            final Injector injector = Guice.createInjector(
-                    new ScraperModule(workingDir));
-
-            parseDebugModeSettings(params, workingDir);
-
-            parseDatabaseDrivers(params);
-
-            final String configLowercase = configFilePath.toLowerCase();
-
-            // MODERNIZATION v2.2.x: Use default callback (no action needed)
-            final HarvestLoadCallback callback = new HarvestLoadCallback() {
-                // Using default implementation - no custom logic needed
-            };
-
-            final ConfigSourceFactory configSourceFactory =
-                    injector.getInstance(ConfigSourceFactory.class);
-            final Harvest harvest = injector.getInstance(Harvest.class);
-            final ConfigSource configSource = (configLowercase.startsWith("http://") || configLowercase.startsWith("https://"))
-                    ? configSourceFactory.create(new URL(configFilePath))
-                    : configSourceFactory.create(new File(configFilePath));
-            // FIXME rbala although temporary solution it is duplicated (ConfigPanel)
-            final Harvester harvester = harvest.getHarvester(configSource, callback);
-
-            harvester.execute(new Harvester.ContextInitCallback() {
-                @Override
-                public void onSuccess(DynamicScopeContext context) {
-                    // adds initial variables to the scraper's content, if any
-                    final Map<String, String> vars =
-                        getArgValue(getVariables(params), true);
-                    for (Map.Entry<String, String> var : vars.entrySet()) {
-                        final String varName = var.getKey();
-                        if (varName.length() > 0) {
-                            context.setLocalVar(varName, var.getValue());
-                        }
-                    }
-                }
-
-            });
-
+            return 0;
         }
+
+        String configFilePath = params.get("config");
+        if (configFilePath == null || "".equals(configFilePath)) {
+            LOG.error("You must specify configuration file path using config=<path> argument!");
+            printHelp();
+            return 1;
+        }
+
+        String workingDir = params.get("workdir");
+        if (workingDir == null || "".equals(workingDir)) {
+            workingDir = ".";
+        }
+
+        parseLoggingSettings(params);
+        parseDebugModeSettings(params, workingDir);
+        parseDatabaseDrivers(params);
+
+        final String configLowercase = configFilePath.toLowerCase(Locale.ROOT);
+        final XMLConfig config = (configLowercase.startsWith("http://")
+                || configLowercase.startsWith("https://"))
+                ? new XMLConfig(new URLConfigSource(new URL(configFilePath)), new StreamingXmlParser())
+                : new XMLConfig(new FileConfigSource(new File(configFilePath)), new StreamingXmlParser());
+        config.reload();
+
+        final WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+                Executors.newCachedThreadPool(), workingDir);
+        int exitCode = 1;
+        try {
+            final SessionOptions options = SessionOptions.builder()
+                    .initialVariables(getInitialVariables(params))
+                    .build();
+            final ScraperSession session = service.executeAsync(
+                    config, ClientContext.builder().clientId("webharvest-cli").build(), options);
+            session.awaitCompletion();
+            if (session.getStatus().isSuccessful()) {
+                exitCode = 0;
+            } else {
+                Throwable failure = session.getError();
+                LOG.error("WebHarvest execution failed (error type: {})",
+                        failure == null ? "unknown" : failure.getClass().getName());
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            LOG.error("WebHarvest execution was interrupted");
+        } finally {
+            try {
+                service.shutdown();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                LOG.error("WebHarvest service shutdown was interrupted");
+                exitCode = 1;
+            } catch (RuntimeException shutdownFailure) {
+                LOG.error("WebHarvest service shutdown failed (error type: {})",
+                        shutdownFailure.getClass().getName());
+                exitCode = 1;
+            }
+        }
+        return exitCode;
     }
 
     private static void parseDebugModeSettings(final Map<String, String> params,
@@ -330,6 +340,12 @@ public class WebHarvestCLI {
             return vars.split(";");
         }
         return new String[]{};
+    }
+
+    private static Map<String, String> getInitialVariables(final Map<String, String> params) {
+        Map<String, String> variables = getArgValue(getVariables(params), true);
+        variables.entrySet().removeIf(entry -> entry.getKey().isEmpty());
+        return variables;
     }
 
     private static void printHelp() {
