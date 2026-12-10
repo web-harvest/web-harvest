@@ -3134,8 +3134,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
             java.nio.file.Files.createTempDirectory("webharvest-session-control");
         java.nio.file.Path configFile = workingDirectory.resolve("pause-resume.xml");
         java.nio.file.Path outputFile = workingDirectory.resolve("result.txt");
-        String xml = "<config xmlns=\\"http://org.webharvest/schema/2.1/core\\">"
-            + "<file path=\\"result.txt\\" action=\\"write\\"><get var=\\"value\\"/></file>"
+        String xml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
+            + "<file path=\"result.txt\" action=\"write\"><get var=\"value\"/></file>"
             + "</config>";
         java.nio.file.Files.write(configFile,
             xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
