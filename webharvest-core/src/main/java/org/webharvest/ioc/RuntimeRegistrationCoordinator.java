@@ -45,6 +45,7 @@ import org.webharvest.ScrapingAware;
 import org.webharvest.ioc.ScrapingInterceptor.ScrapingAwareHelper;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
 import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
+import org.webharvest.runtime.service.RuntimeRegistrationLifecycle;
 
 import com.google.common.eventbus.EventBus;
 import com.google.inject.Inject;
@@ -76,7 +77,7 @@ import com.google.inject.Singleton;
  * adapter's lifecycle explicitly.</p>
  */
 @Singleton
-public final class RuntimeRegistrationCoordinator implements AutoCloseable, RuntimeEventSubscriptionRegistry {
+public final class RuntimeRegistrationCoordinator implements AutoCloseable, RuntimeEventSubscriptionRegistry, RuntimeRegistrationLifecycle {
 
     private final EventBus eventBus;
     private final ScrapingAwareHelper scrapingAwareHelper;

@@ -90,17 +90,17 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
     @Test(groups = {"unit", "service"}, expectedExceptions = IllegalArgumentException.class)
     public void testServiceRejectsNullExecutor() {
-        new WebHarvestServiceImpl(null, new SessionRegistryImpl(), new EventBus());
+        new WebHarvestServiceImpl(null, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
     }
 
     @Test(groups = {"unit", "service"}, expectedExceptions = IllegalArgumentException.class)
     public void testServiceRejectsNullRegistry() {
-        new WebHarvestServiceImpl(new InlineExecutorService(), null, new EventBus());
+        new WebHarvestServiceImpl(new InlineExecutorService(), null, org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
     }
 
     @Test(groups = {"unit", "service"}, expectedExceptions = IllegalArgumentException.class)
-    public void testServiceRejectsNullEventBus() {
-        new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), null);
+    public void testServiceRejectsNullRegistrationLifecycle() {
+        new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), null, null);
     }
 
     @Test(groups = {"unit", "service"})
@@ -140,13 +140,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         RuntimeResourceManager resources = new RuntimeResourceManager();
         PluginConstructionPort constructionPort =
             pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            Executors.newFixedThreadPool(2),
-            new SessionRegistryImpl(),
-            eventBus,
-            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()),
-            resources,
-            constructionPort);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newFixedThreadPool(2), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), resources, constructionPort);
 
         CoreRuntime sharedRuntime = null;
         try {
@@ -235,11 +229,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
                 super.shutdown();
             }
         };
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus,
-            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()),
-            runtimeResources,
-            pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass));
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources, pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass));
         ExecutorService shutdownCaller = Executors.newSingleThreadExecutor();
 
         try {
@@ -308,11 +298,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         AtomicInteger runtimeResourceCloseCount = new AtomicInteger();
         runtimeResources.register("test/shared-runtime-resource", runtimeResourceCloseCount::incrementAndGet);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            Executors.newFixedThreadPool(2), new SessionRegistryImpl(), eventBus,
-            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()),
-            runtimeResources,
-            pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass));
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newFixedThreadPool(2), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources, pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass));
 
         try {
             ScraperSession first = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -382,8 +368,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
     @Test(groups = {"unit", "service"})
     public void legacyServiceDoesNotCreateCoreRuntime() throws Exception {
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
         try {
             Field runtimeField = WebHarvestServiceImpl.class.getDeclaredField("coreRuntime");
             runtimeField.setAccessible(true);
@@ -421,9 +406,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             closeStarted.countDown();
             releaseClose.await();
         });
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus,
-            coordinator, runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), coordinator, runtimeResources);
         ExecutorService shutdownCaller = Executors.newSingleThreadExecutor();
 
         try {
@@ -485,9 +468,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         runtimeResources.register("registration-dependent-resource",
             () -> runtimeResourceClosed.set(true));
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus,
-            coordinator, runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), coordinator, runtimeResources);
 
         try {
             long started = System.nanoTime();
@@ -550,9 +531,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         AtomicBoolean runtimeResourceClosed = new AtomicBoolean();
         runtimeResources.register("registration-dependent-resource",
             () -> runtimeResourceClosed.set(true));
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus, coordinator, runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), coordinator, runtimeResources);
 
         try {
             service.shutdown();
@@ -613,9 +592,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             resourceCloseAttempted.set(true);
             throw resourceFailure;
         });
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus, coordinator, runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), coordinator, runtimeResources);
 
         try {
             service.shutdown();
@@ -669,9 +646,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         AtomicBoolean resourceClosed = new AtomicBoolean();
         runtimeResources.register("runtime-resource", () -> resourceClosed.set(true));
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus, coordinator, runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), coordinator, runtimeResources);
 
         try {
             service.shutdown();
@@ -713,9 +688,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         AtomicBoolean runtimeResourceClosed = new AtomicBoolean();
         runtimeResources.register("worker-owned-resource", () -> runtimeResourceClosed.set(true));
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus, coordinator, runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), coordinator, runtimeResources);
         WorkerInitiatedShutdownListener listener = new WorkerInitiatedShutdownListener(service, false);
         coordinator.registerSubscriber(listener);
 
@@ -756,9 +729,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         AtomicBoolean runtimeResourceClosed = new AtomicBoolean();
         runtimeResources.register("worker-owned-resource", () -> runtimeResourceClosed.set(true));
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus, coordinator, runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), coordinator, runtimeResources);
         WorkerInitiatedShutdownListener listener = new WorkerInitiatedShutdownListener(service, true);
         coordinator.registerSubscriber(listener);
 
@@ -824,8 +795,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
                     rejectedMutations);
             }
         });
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -846,8 +816,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
                 publishedDeadline.set(event.getSession().getContext().getExecutionDeadline());
             }
         });
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession executed = service.executeAsync(Mockito.mock(Config.class), null,
@@ -875,10 +844,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
     @Test(groups = {"unit", "service"})
     public void testServiceAssignsRuntimeScopedMonotonicExecutionOwners() throws InterruptedException {
-        WebHarvestServiceImpl firstRuntime = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), new EventBus());
-        WebHarvestServiceImpl secondRuntime = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl firstRuntime = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
+        WebHarvestServiceImpl secondRuntime = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
 
         try {
             ScraperSession first = firstRuntime.executeAsync(Mockito.mock(Config.class), null, null);
@@ -924,8 +891,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
                     });
             }
         });
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -961,9 +927,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         runtimeResources.register("test/runtime-resource", runtimeCloseCompleted::countDown);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus,
-            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
 
         try {
             service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1001,9 +965,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CountDownLatch runtimeClosed = new CountDownLatch(1);
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         runtimeResources.register("test/runtime-resource", runtimeClosed::countDown);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus,
-            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1040,9 +1002,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         BlockingResourceListener listener = new BlockingResourceListener();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1100,8 +1060,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         FatalCloseResourceListener listener = new FatalCloseResourceListener();
         eventBus.register(listener);
         CapturingInlineExecutorService executor = new CapturingInlineExecutorService();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1135,8 +1094,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         RuntimeCloseFailureListener listener = new RuntimeCloseFailureListener();
         eventBus.register(listener);
         CapturingInlineExecutorService executor = new CapturingInlineExecutorService();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1162,8 +1120,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         AbortFailureResourceListener listener = new AbortFailureResourceListener();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1199,8 +1156,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         InterruptDuringDrainListener listener = new InterruptDuringDrainListener();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1246,8 +1202,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         SessionResourceRegistrationListener listener = new SessionResourceRegistrationListener();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1267,8 +1222,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
     @Test(groups = {"unit", "service"})
     public void testShutdownIsIdempotent() throws InterruptedException {
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
         service.shutdown();
         service.shutdown();
         assertTrue(service.isShutdown());
@@ -1279,8 +1233,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         BlockingCompletedListener listener = new BlockingCompletedListener();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         AtomicReference<Throwable> submitFailure = new AtomicReference<>();
         Thread submitter = new Thread(() -> {
             try {
@@ -1331,8 +1284,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         CreatedEventCounter listener = new CreatedEventCounter();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             service.shutdown();
@@ -1357,8 +1309,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         SessionRegistry registry = Mockito.mock(SessionRegistry.class);
         Mockito.doThrow(new IllegalStateException("registry unavailable"))
             .when(registry).register(Mockito.any(ScraperSession.class));
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), registry, eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), registry, org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             try {
@@ -1380,8 +1331,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         CreatedEventAdmissionProbe listener = new CreatedEventAdmissionProbe();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new InlineExecutorService(), new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         Field lockField = WebHarvestServiceImpl.class.getDeclaredField("admissionLock");
         lockField.setAccessible(true);
         listener.admissionLock = lockField.get(service);
@@ -1408,8 +1358,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         eventBus.register(new CancelOnCreatedListener());
         InlineExecutorService executor = new InlineExecutorService();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1440,8 +1389,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
                 Thread.currentThread().interrupt();
             }
         });
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             assertTrue(blockerStarted.await(5, TimeUnit.SECONDS));
@@ -1471,8 +1419,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             }
         });
         ExecutorService wrappedExecutor = new DelegatingExecutorService(delegate);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            wrappedExecutor, new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(wrappedExecutor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
 
         try {
             assertTrue(blockerStarted.await(5, TimeUnit.SECONDS));
@@ -1495,8 +1442,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CancelAndHoldStartedListener listener = new CancelAndHoldStartedListener();
         eventBus.register(listener);
         ExecutorService executor = new StartAndCancelExecutorService(listener.cancelled);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1521,8 +1467,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CapturingCreatedListener capture = new CapturingCreatedListener();
         eventBus.register(capture);
         SessionRegistryImpl registry = new SessionRegistryImpl();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            new RejectingExecutorService(), registry, eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new RejectingExecutorService(), registry, org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             try {
@@ -1569,8 +1514,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         BlockingStartedListener listener = new BlockingStartedListener();
         eventBus.register(listener);
         ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             SessionOptions options = SessionOptions.builder()
@@ -1606,8 +1550,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CountDownLatch releaseSubmit = new CountDownLatch(1);
         BlockingSubmitExecutorService executor = new BlockingSubmitExecutorService(
             java.util.concurrent.Executors.newSingleThreadExecutor(), submitEntered, releaseSubmit);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
         AtomicReference<ScraperSession> accepted = new AtomicReference<>();
         AtomicReference<Throwable> submitFailure = new AtomicReference<>();
         AtomicReference<Throwable> shutdownFailure = new AtomicReference<>();
@@ -1682,8 +1625,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CountDownLatch executorShutdownSignal = new CountDownLatch(1);
         ShutdownSignalExecutorService executor = new ShutdownSignalExecutorService(
             java.util.concurrent.Executors.newSingleThreadExecutor(), executorShutdownSignal);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
         ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
         Thread shutdownCaller = new Thread(service::shutdownNow, "blocked-provider-abort-shutdown");
@@ -1734,8 +1676,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         BlockSecondSubmitExecutorService executor = new BlockSecondSubmitExecutorService(
             java.util.concurrent.Executors.newSingleThreadExecutor(),
             secondSubmitEntered, releaseSecondSubmit);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         AtomicReference<Throwable> secondSubmitFailure = new AtomicReference<>();
         Thread secondSubmitter = null;
         ScraperSession activeSession = null;
@@ -1789,8 +1730,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         eventBus.register(listener);
         FirstWaitTimesOutExecutorService executor = new FirstWaitTimesOutExecutorService(
             java.util.concurrent.Executors.newSingleThreadExecutor());
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1835,8 +1775,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
                 Thread.currentThread().interrupt();
             }
         });
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
 
         try {
             assertTrue(blockerStarted.await(5, TimeUnit.SECONDS));
@@ -1860,9 +1799,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         BlockingStartedListener listener = new BlockingStartedListener();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -1903,8 +1840,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             }
         });
 
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus) {
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus)) {
             @Override
             void afterSuccessCommittedBeforeSessionPublish() {
                 successReserved.countDown();
@@ -1966,8 +1902,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             }
         });
 
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus) {
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus)) {
             @Override
             void afterSuccessCommittedBeforeSessionPublish() {
                 successReserved.countDown();
@@ -2031,8 +1966,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             }
         });
 
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), eventBus) {
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus)) {
             @Override
             void afterTimeoutReservedBeforeTerminalPublish() {
                 timeoutReserved.countDown();
@@ -2095,8 +2029,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CountDownLatch releaseSubmit = new CountDownLatch(1);
         BlockingSubmitExecutorService executor = new BlockingSubmitExecutorService(
             java.util.concurrent.Executors.newSingleThreadExecutor(), submitEntered, releaseSubmit);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
         AtomicReference<Throwable> submitFailure = new AtomicReference<>();
         Thread submitter = new Thread(() -> {
             try {
@@ -2129,9 +2062,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         GracefulShutdownFromStartedListener listener = new GracefulShutdownFromStartedListener();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         listener.service = service;
 
         try {
@@ -2153,9 +2084,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         EventBus eventBus = new EventBus();
         ForcedShutdownFromStartedListener listener = new ForcedShutdownFromStartedListener();
         eventBus.register(listener);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-            new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(java.util.concurrent.Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         listener.service = service;
 
         try {
@@ -2178,8 +2107,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CountDownLatch releaseSubmit = new CountDownLatch(1);
         BlockingSubmitExecutorService executor = new BlockingSubmitExecutorService(
             java.util.concurrent.Executors.newSingleThreadExecutor(), submitEntered, releaseSubmit);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
         AtomicReference<ScraperSession> accepted = new AtomicReference<>();
         AtomicReference<Throwable> submitFailure = new AtomicReference<>();
         AtomicReference<Throwable> shutdownFailure = new AtomicReference<>();
@@ -2232,8 +2160,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CountDownLatch releaseSubmit = new CountDownLatch(1);
         BlockingSubmitExecutorService executor = new BlockingSubmitExecutorService(
             java.util.concurrent.Executors.newSingleThreadExecutor(), submitEntered, releaseSubmit);
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), new EventBus());
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
         AtomicReference<Throwable> submitFailure = new AtomicReference<>();
         AtomicBoolean interruptRestored = new AtomicBoolean();
 
@@ -2279,8 +2206,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         BlockingCloseResourceListener listener = new BlockingCloseResourceListener();
         eventBus.register(listener);
         ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -2321,8 +2247,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         BlockingStartedListener listener = new BlockingStartedListener();
         eventBus.register(listener);
         ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
@@ -2353,8 +2278,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
         BlockingStartedListener listener = new BlockingStartedListener();
         eventBus.register(listener);
         ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            executor, new SessionRegistryImpl(), eventBus);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
         ExecutionTrackedSession tracked = (ExecutionTrackedSession) session;
