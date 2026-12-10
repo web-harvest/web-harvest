@@ -226,8 +226,14 @@ public final class ScraperModule extends AbstractModule {
             eventPort, registrationLifecycle, runtimeResourceManager, pluginConstructionPort);
     }
     
+    /** Adapts the host's Guice provider at the optional composition boundary. */
+    @Provides
+    @Singleton
+    ConfigFactory provideConfigFactory(final Provider<ConfigParser> configParserProvider) {
+        return new DefaultConfigFactory(configParserProvider::get);
+    }
+
     private void bindFactories() {
-        bind(ConfigFactory.class).to(DefaultConfigFactory.class).in(Singleton.class);
         bind(HarvesterFactory.class).to(DefaultHarvesterFactory.class).in(Singleton.class);
     }
     
