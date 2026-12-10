@@ -1,5 +1,8 @@
 package org.webharvest.runtime.composition;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
 import org.testng.annotations.Test;
 import org.webharvest.definition.BufferConfigSource;
 import org.webharvest.definition.Config;
@@ -37,16 +40,33 @@ public class PlainJavaHistoricalXmlExecutionTest {
 
     @Test
     public void executesHistoricalXmlWithoutAnIoCContainer() throws Exception {
-        String xml = "<config xmlns=\"http://web-harvest.sourceforge.net/schema/1.0/config\">"
-            + "<var-def name=\"answer\" value=\"forty-two\"/>"
-            + "</config>";
+        assertEquals(executeFixture("v1.0/execution.xml", Config.Version.v1), "forty-two");
+    }
+
+    @Test
+    public void executesVersionTwoPointZeroSetVarFormWithoutAnIoCContainer() throws Exception {
+        assertEquals(executeFixture("v2.0/variables-set-var.xml", Config.Version.v2), "forty-three");
+    }
+
+    @Test
+    public void executesVersionTwoPointOneDefinitionAndReferenceWithoutAnIoCContainer() throws Exception {
+        assertEquals(executeFixture("v2.1/variables.xml", Config.Version.v2), "forty-two");
+    }
+
+    private String executeFixture(String path, Config.Version expectedVersion) throws Exception {
+        String resource = "historical-xml/" + path;
+        String xml;
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            assertNotNull(input, "Missing historical XML fixture: " + resource);
+            xml = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
 
         Config config = new XMLConfig(new BufferConfigSource(xml), new StreamingXmlParser());
         config.reload();
-        assertEquals(config.getVersion(), Config.Version.v1);
+        assertEquals(config.getVersion(), expectedVersion);
 
         try (CoreRuntime runtime = CoreRuntime.builder()
-                .runtimeId("plain-java-historical-xml-test")
+                .runtimeId("plain-java-historical-xml-" + path.replace('/', '-'))
                 .build()) {
             ScraperContext context = new ScraperContext();
             context.initContext();
@@ -56,8 +76,7 @@ public class PlainJavaHistoricalXmlExecutionTest {
             new Scraper(runtime).execute(context);
 
             assertNotNull(context.getVar("answer"),
-                "Historical var-def must define the variable through the runtime dispatch generation");
-            assertEquals(context.getVar("answer").toString(), "forty-two");
+                "Historical XML must define answer through the plain-Java runtime: " + path);
+            return context.getVar("answer").toString();
         }
-    }
-}
+    }}
