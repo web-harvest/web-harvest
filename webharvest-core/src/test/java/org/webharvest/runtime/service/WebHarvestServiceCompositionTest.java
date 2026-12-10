@@ -56,9 +56,9 @@ public class WebHarvestServiceCompositionTest {
         Path configFile = Files.createTempFile("webharvest-plain-java-service-", ".xml");
         WebHarvestServiceImpl service = null;
         try {
-            String xml = "<?xml version=\\"1.0\\" encoding=\\"UTF-8\\"?>"
-                + "<config xmlns=\\"http://org.webharvest/schema/2.1/core\\">"
-                + "<def var=\\"result\\" value=\\"plain-java-service-completed\\"/>"
+            String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
+                + "<def var=\"result\" value=\"plain-java-service-completed\"/>"
                 + "</config>";
             Files.write(configFile, xml.getBytes(StandardCharsets.UTF_8));
             Config config = new XMLConfig(
