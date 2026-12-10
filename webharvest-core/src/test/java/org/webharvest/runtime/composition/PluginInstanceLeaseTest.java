@@ -159,6 +159,20 @@ public class PluginInstanceLeaseTest {
     }
 
     @Test
+    public void identityRegistryUsesReferenceIdentityRatherThanEquals() {
+        PluginInstanceLease.IdentityWeakMap<String, String> registry =
+            new PluginInstanceLease.IdentityWeakMap<>();
+        String first = new String("same-value");
+        String equalButDistinct = new String("same-value");
+
+        registry.put(first, "first");
+        assertTrue(registry.containsKey(first));
+        assertFalse(registry.containsKey(equalButDistinct));
+        assertTrue("first".equals(registry.get(first)));
+        assertTrue(registry.get(equalButDistinct) == null);
+    }
+
+    @Test
     public void constructionPortCannotReuseAnInstanceWithinOneRuntime() {
         Tracker tracker = new Tracker();
         LifecyclePlugin reused = new LifecyclePlugin(tracker, 1);
