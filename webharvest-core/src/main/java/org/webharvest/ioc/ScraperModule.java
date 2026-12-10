@@ -64,6 +64,8 @@ import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.ScrapingHarvester;
 import org.webharvest.runtime.StatusHolder;
 import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.PluginConstructionPort;
+import org.webharvest.runtime.service.RuntimeRegistrationLifecycle;
 import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.WebScraper;
@@ -157,6 +159,7 @@ public final class ScraperModule extends AbstractModule {
 
         bind(ScrapingAwareHelper.class).toInstance(new ScrapingAwareHelper());
         bind(RuntimeRegistrationCoordinator.class).in(Singleton.class);
+        bind(RuntimeRegistrationLifecycle.class).to(RuntimeRegistrationCoordinator.class);
         bind(RuntimeEventSubscriptionRegistry.class).to(RuntimeRegistrationCoordinator.class);
         bind(RuntimeResourceManager.class).in(Singleton.class);
         bindListener(Matchers.any(), new PostConstructListener());
@@ -172,7 +175,7 @@ public final class ScraperModule extends AbstractModule {
         bind(HandlerHolder.class).to(DefaultHandlerHolder.class).in(Singleton.class);
         
         // Runtime session service shares this injector's EventBus instance.
-        bind(WebHarvestService.class).to(WebHarvestServiceImpl.class).in(Singleton.class);
+        // WebHarvestService is provided below through framework-neutral runtime ports.
 
         // Plugin services
         bind(HttpService.class).to(HttpServiceImpl.class).in(Singleton.class);
@@ -203,6 +206,24 @@ public final class ScraperModule extends AbstractModule {
     @Singleton
     RuntimeEventPort provideRuntimeEventPort(EventBus eventBus) {
         return GuavaEventBusRuntimeEventPort.borrow(eventBus);
+    }
+
+    /** Keeps Guice plugin construction at the optional host boundary. */
+    @Provides
+    @Singleton
+    PluginConstructionPort providePluginConstructionPort(Injector injector) {
+        return new GuicePluginConstructionPort(injector);
+    }
+
+    /** Composes the service through neutral ports; the service retains no Injector. */
+    @Provides
+    @Singleton
+    WebHarvestService provideWebHarvestService(RuntimeEventPort eventPort,
+                                                RuntimeRegistrationLifecycle registrationLifecycle,
+                                                RuntimeResourceManager runtimeResourceManager,
+                                                PluginConstructionPort pluginConstructionPort) {
+        return new WebHarvestServiceImpl(
+            eventPort, registrationLifecycle, runtimeResourceManager, pluginConstructionPort);
     }
     
     private void bindFactories() {

@@ -36,7 +36,7 @@ public class WebHarvestServiceInterruptedDrainDiagnosticsTest {
 
         ExecutorService workers = Executors.newSingleThreadExecutor();
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus) {
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus)) {
                 @Override
                 void beforeResourceDrain() {
                     Thread.currentThread().interrupt();
