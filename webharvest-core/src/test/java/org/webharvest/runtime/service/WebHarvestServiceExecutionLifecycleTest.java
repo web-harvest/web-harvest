@@ -2987,27 +2987,19 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
     @Test(groups = {"unit", "service"})
     public void failedSessionShutdownClosesCoreRuntimeAndRuntimeResources() throws Exception {
-        java.nio.file.Path workingDirectory =
-            java.nio.file.Files.createTempDirectory("webharvest-failed-runtime");
-        java.nio.file.Path configFile = workingDirectory.resolve("failure.xml");
-        String xml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\"><missing-plugin/></config>";
-        java.nio.file.Files.write(configFile, xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            Executors.newSingleThreadExecutor(), workingDirectory.toString());
+            Executors.newSingleThreadExecutor(), ".");
         RuntimeResourceManager resources = (RuntimeResourceManager) getField(service, "runtimeResourceManager");
         CoreRuntime runtime = (CoreRuntime) getField(service, "coreRuntime");
         try {
-            org.webharvest.definition.XMLConfig config = new org.webharvest.definition.XMLConfig(
-                new org.webharvest.definition.FileConfigSource(configFile.toFile()),
-                new org.webharvest.definition.StreamingXmlParser());
-            config.reload();
-            ScraperSession failed = service.executeAsync(config, null, null);
+            Config failingConfig = Mockito.mock(Config.class);
+            Mockito.when(failingConfig.getConfigurationTree())
+                .thenThrow(new IllegalStateException("deterministic test execution failure"));
+            ScraperSession failed = service.executeAsync(failingConfig, null, null);
             assertTrue(failed.awaitCompletion(10000), "Failed session must reach a terminal state");
             assertEquals(failed.getStatus(), SessionStatus.FAILED);
         } finally {
             service.shutdown();
-            java.nio.file.Files.deleteIfExists(configFile);
-            java.nio.file.Files.deleteIfExists(workingDirectory);
         }
         assertTrue(service.isShutdown());
         assertFalse(runtime.isOpen(), "Service shutdown must retire CoreRuntime after a failed session");
