@@ -79,4 +79,6 @@ public class PlainJavaHistoricalXmlExecutionTest {
                 "Historical XML must define answer through the plain-Java runtime: " + path);
             return context.getVar("answer").toString();
         }
-    }}
+    }
+}
+
