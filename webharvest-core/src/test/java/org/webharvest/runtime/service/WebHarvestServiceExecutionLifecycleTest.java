@@ -2958,8 +2958,12 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
             assertEquals(firstOptions.getInitialVariables().get("value"), "first-session",
                 "SessionOptions must defensively copy the caller's map");
-            assertThrows(UnsupportedOperationException.class,
-                () -> firstOptions.getInitialVariables().put("other", "value"));
+            try {
+                firstOptions.getInitialVariables().put("other", "value");
+                fail("Initial variables must be exposed as an immutable map");
+            } catch (UnsupportedOperationException expected) {
+                // Expected: callers cannot mutate the built options.
+            }
 
             ScraperSession first = service.executeAsync(firstConfig, null, firstOptions);
             ScraperSession second = service.executeAsync(secondConfig, null, secondOptions);
