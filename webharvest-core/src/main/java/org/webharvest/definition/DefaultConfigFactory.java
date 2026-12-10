@@ -1,42 +1,37 @@
 package org.webharvest.definition;
 
-import com.google.inject.Inject;
-import com.google.inject.Provider;
-import com.google.inject.Singleton;
+import java.util.function.Supplier;
 
 /**
  * Default {@link ConfigFactory} that creates {@link XMLConfig} instances using
- * a provider-supplied {@link ConfigParser}.
+ * a supplier-provided {@link ConfigParser}.
  *
- * <p>It uses ordinary constructor invocation instead of Guice assisted injection,
- * avoiding the legacy assisted-inject path that produces runtime warnings on
- * newer Java versions.</p>
+ * <p>The factory uses only the Java functional API; host containers may adapt
+ * their own provider abstractions at the composition boundary.</p>
  */
-@Singleton
 public final class DefaultConfigFactory implements ConfigFactory {
 
-    private final Provider<ConfigParser> configParserProvider;
+    private final Supplier<ConfigParser> configParserSupplier;
 
     /**
-     * Creates a factory backed by the runtime's configuration-parser provider.
+     * Creates a factory backed by the runtime's configuration-parser supplier.
      *
-     * @param configParserProvider provider used to obtain a parser for each new configuration
+     * @param configParserSupplier supplier used to obtain a parser for each new configuration
      */
-    @Inject
-    public DefaultConfigFactory(final Provider<ConfigParser> configParserProvider) {
-        this.configParserProvider = configParserProvider;
+    public DefaultConfigFactory(final Supplier<ConfigParser> configParserSupplier) {
+        this.configParserSupplier = configParserSupplier;
     }
 
     /**
      * Creates a lazily loaded XML configuration for the supplied source.
      *
      * @param source configuration resource to parse on demand
-     * @return configuration backed by the supplied source and a provider-created parser
-     * @throws IllegalArgumentException if the source or provider-created parser is {@code null}
+     * @return configuration backed by the supplied source and a supplier-created parser
+     * @throws IllegalArgumentException if the source or supplied parser is {@code null}
      */
     @Override
     public Config create(final ConfigSource source) {
-        ConfigParser parser = configParserProvider.get();
+        ConfigParser parser = configParserSupplier.get();
         return new XMLConfig(source, parser);
     }
 }
