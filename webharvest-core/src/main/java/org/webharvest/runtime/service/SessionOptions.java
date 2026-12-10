@@ -34,6 +34,9 @@
 package org.webharvest.runtime.service;
 
 import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Configuration options for session execution.
@@ -66,6 +69,7 @@ public final class SessionOptions {
     private final Duration timeout;
     private final boolean trackTokens;
     private final long maxElements;
+    private final Map<String, Object> initialVariables;
     
     /**
      * Default options with sensible defaults.
@@ -76,6 +80,8 @@ public final class SessionOptions {
         this.timeout = builder.timeout;
         this.trackTokens = builder.trackTokens;
         this.maxElements = builder.maxElements;
+        this.initialVariables = Collections.unmodifiableMap(
+            new LinkedHashMap<>(builder.initialVariables));
     }
     
     /**
@@ -129,6 +135,15 @@ public final class SessionOptions {
     }
     
     /**
+     * Returns the immutable variables installed in each new session before scraper execution.
+     *
+     * @return an unmodifiable, insertion-ordered copy of the initial variables
+     */
+    public Map<String, Object> getInitialVariables() {
+        return initialVariables;
+    }
+
+    /**
      * Creates a new builder.
      * 
      * @return a new builder instance
@@ -137,6 +152,9 @@ public final class SessionOptions {
         return new Builder();
     }
     
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String toString() {
         return "SessionOptions{" +
@@ -153,6 +171,7 @@ public final class SessionOptions {
         private Duration timeout = null;  // No timeout by default
         private boolean trackTokens = true;  // Track by default
         private long maxElements = 0;  // No limit by default
+        private final Map<String, Object> initialVariables = new LinkedHashMap<>();
         
         private Builder() {}
         
@@ -202,6 +221,22 @@ public final class SessionOptions {
             return this;
         }
         
+        /**
+         * Sets the variables to define in the session context before its scraper starts.
+         * The supplied map is copied immediately; the built options expose an immutable copy.
+         * Passing {@code null} clears the configured initial variables.
+         *
+         * @param variables initial variable names and values
+         * @return this builder
+         */
+        public Builder initialVariables(Map<String, ?> variables) {
+            initialVariables.clear();
+            if (variables != null) {
+                initialVariables.putAll(variables);
+            }
+            return this;
+        }
+
         /**
          * Builds the options.
          * 

@@ -2918,4 +2918,98 @@ public class WebHarvestServiceExecutionLifecycleTest {
             throw new RejectedExecutionException("Test executor rejects all tasks");
         }
     }
+
+    @Test(groups = {"unit", "service"})
+    public void initialVariablesAreAvailableBeforePluginExecutionAndIsolatedPerSession()
+            throws Exception {
+        java.nio.file.Path workingDirectory = java.nio.file.Files.createTempDirectory("webharvest-session-vars");
+        java.nio.file.Path firstConfigFile = workingDirectory.resolve("first.xml");
+        java.nio.file.Path secondConfigFile = workingDirectory.resolve("second.xml");
+        String prefix = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">";
+        String suffix = "</config>";
+        java.nio.file.Files.write(firstConfigFile,
+            (prefix + "<file path=\"first.txt\" action=\"write\"><get var=\"value\"/></file>" + suffix)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        java.nio.file.Files.write(secondConfigFile,
+            (prefix + "<file path=\"second.txt\" action=\"write\"><get var=\"value\"/></file>" + suffix)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newFixedThreadPool(2), workingDirectory.toString());
+        try {
+            org.webharvest.definition.XMLConfig firstConfig = new org.webharvest.definition.XMLConfig(
+                new org.webharvest.definition.FileConfigSource(firstConfigFile.toFile()),
+                new org.webharvest.definition.StreamingXmlParser());
+            org.webharvest.definition.XMLConfig secondConfig = new org.webharvest.definition.XMLConfig(
+                new org.webharvest.definition.FileConfigSource(secondConfigFile.toFile()),
+                new org.webharvest.definition.StreamingXmlParser());
+            firstConfig.reload();
+            secondConfig.reload();
+
+            Map<String, Object> firstVariables = new java.util.LinkedHashMap<>();
+            firstVariables.put("value", "first-session");
+            SessionOptions firstOptions = SessionOptions.builder()
+                .initialVariables(firstVariables)
+                .build();
+            firstVariables.put("value", "mutated-after-build");
+            SessionOptions secondOptions = SessionOptions.builder()
+                .initialVariables(Collections.<String, Object>singletonMap("value", "second-session"))
+                .build();
+
+            assertEquals(firstOptions.getInitialVariables().get("value"), "first-session",
+                "SessionOptions must defensively copy the caller's map");
+            try {
+                firstOptions.getInitialVariables().put("other", "value");
+                fail("Initial variables must be exposed as an immutable map");
+            } catch (UnsupportedOperationException expected) {
+                // Expected: callers cannot mutate the built options.
+            }
+
+            ScraperSession first = service.executeAsync(firstConfig, null, firstOptions);
+            ScraperSession second = service.executeAsync(secondConfig, null, secondOptions);
+            assertTrue(first.awaitCompletion(10000), "First session must reach a terminal state");
+            assertTrue(second.awaitCompletion(10000), "Second session must reach a terminal state");
+            assertTrue(first.getStatus().isSuccessful(), "First workflow should complete successfully");
+            assertTrue(second.getStatus().isSuccessful(), "Second workflow should complete successfully");
+            assertEquals(new String(java.nio.file.Files.readAllBytes(workingDirectory.resolve("first.txt")),
+                java.nio.charset.StandardCharsets.UTF_8), "first-session");
+            assertEquals(new String(java.nio.file.Files.readAllBytes(workingDirectory.resolve("second.txt")),
+                java.nio.charset.StandardCharsets.UTF_8), "second-session");
+        } finally {
+            service.shutdown();
+            java.nio.file.Files.deleteIfExists(workingDirectory.resolve("first.txt"));
+            java.nio.file.Files.deleteIfExists(workingDirectory.resolve("second.txt"));
+            java.nio.file.Files.deleteIfExists(firstConfigFile);
+            java.nio.file.Files.deleteIfExists(secondConfigFile);
+            java.nio.file.Files.deleteIfExists(workingDirectory);
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void failedSessionShutdownClosesCoreRuntimeAndRuntimeResources() throws Exception {
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newSingleThreadExecutor(), ".");
+        RuntimeResourceManager resources = (RuntimeResourceManager) getField(service, "runtimeResourceManager");
+        CoreRuntime runtime = (CoreRuntime) getField(service, "coreRuntime");
+        try {
+            Config failingConfig = Mockito.mock(Config.class);
+            Mockito.when(failingConfig.getConfigurationTree())
+                .thenThrow(new IllegalStateException("deterministic test execution failure"));
+            ScraperSession failed = service.executeAsync(failingConfig, null, null);
+            assertTrue(failed.awaitCompletion(10000), "Failed session must reach a terminal state");
+            assertEquals(failed.getStatus(), SessionStatus.FAILED);
+        } finally {
+            service.shutdown();
+        }
+        assertTrue(service.isShutdown());
+        assertFalse(runtime.isOpen(), "Service shutdown must retire CoreRuntime after a failed session");
+        assertTrue(resources.isClosed(), "Service shutdown must close runtime-owned resources");
+    }
+
+    private static Object getField(Object target, String name) throws Exception {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
 }

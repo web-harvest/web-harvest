@@ -122,7 +122,19 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      */
     public WebHarvestServiceImpl(ExecutorService executorService) {
         this(executorService, new SessionRegistryImpl(), null,
-            RuntimeRegistrationLifecycle.none(), new RuntimeResourceManager(), null);
+            RuntimeRegistrationLifecycle.none(), new RuntimeResourceManager(), null, null);
+    }
+
+    /**
+     * Creates a plain-Java service whose CoreRuntime uses the supplied working directory
+     * for built-in relative file operations.
+     *
+     * @param executorService executor used for session workers
+     * @param workingDirectory working directory passed to CoreRuntime
+     */
+    public WebHarvestServiceImpl(ExecutorService executorService, String workingDirectory) {
+        this(executorService, new SessionRegistryImpl(), null,
+            RuntimeRegistrationLifecycle.none(), new RuntimeResourceManager(), null, workingDirectory);
     }
 
     /**
@@ -208,6 +220,30 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                                  RuntimeRegistrationLifecycle registrationLifecycle,
                                  RuntimeResourceManager runtimeResourceManager,
                                  PluginConstructionPort pluginConstructionPort) {
+        this(executorService, sessionRegistry, eventPort, registrationLifecycle,
+            runtimeResourceManager, pluginConstructionPort, null);
+    }
+
+    /**
+     * Creates a service with explicit neutral runtime collaborators and an optional
+     * CoreRuntime working directory.
+     *
+     * @param executorService executor used for session workers
+     * @param sessionRegistry registry owned by this service runtime
+     * @param eventPort optional host event port
+     * @param registrationLifecycle host registration retirement and diagnostics
+     * @param runtimeResourceManager manager for runtime-scoped provider resources
+     * @param pluginConstructionPort optional host construction port
+     * @param workingDirectory optional working directory for CoreRuntime built-ins
+     * @throws IllegalArgumentException if a required constructor collaborator is null
+     */
+    public WebHarvestServiceImpl(ExecutorService executorService,
+                                 SessionRegistry sessionRegistry,
+                                 RuntimeEventPort eventPort,
+                                 RuntimeRegistrationLifecycle registrationLifecycle,
+                                 RuntimeResourceManager runtimeResourceManager,
+                                 PluginConstructionPort pluginConstructionPort,
+                                 String workingDirectory) {
         if (executorService == null) {
             throw new IllegalArgumentException("ExecutorService cannot be null");
         }
@@ -234,6 +270,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         }
         if (pluginConstructionPort != null) {
             runtimeBuilder.constructionPort(pluginConstructionPort);
+        }
+        if (workingDirectory != null) {
+            runtimeBuilder.workingDirectory(workingDirectory);
         }
         this.coreRuntime = runtimeBuilder.build();
         this.eventPort = coreRuntime.getEventPort();
@@ -407,6 +446,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             // parallel work must capture an ExecutionContextToken and install a distinct
             // child context; the parent mutable frames never cross executor hops.
             contextConfinement = context.confineVariableAccessToCurrentThread();
+            // Initial variables must be installed by the owning worker before the
+            // session is published as RUNNING or any plugin can execute.
+            if (!task.options.getInitialVariables().isEmpty()) {
+                context.setLocalVar(task.options.getInitialVariables());
+            }
 
             if (deadline.isBounded()) {
                 timeoutFuture = timeoutScheduler.schedule(
