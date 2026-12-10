@@ -451,12 +451,13 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 context.setLocalVar(task.options.getInitialVariables());
             }
 
-            if (deadline.isBounded())
+            if (deadline.isBounded()) {
                 timeoutFuture = timeoutScheduler.schedule(
                     task::requestTimeout,
                     deadline.remainingNanos(),
                     TimeUnit.NANOSECONDS
                 );
+            }
             }
 
             session.markRunning(context);
