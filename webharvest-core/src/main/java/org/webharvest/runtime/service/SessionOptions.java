@@ -38,6 +38,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.webharvest.runtime.session.ExecutionControl;
+
 /**
  * Configuration options for session execution.
  * 
@@ -70,6 +72,8 @@ public final class SessionOptions {
     private final boolean trackTokens;
     private final long maxElements;
     private final Map<String, Object> initialVariables;
+    private final String sessionId;
+    private final ExecutionControl executionControl;
     
     /**
      * Default options with sensible defaults.
@@ -82,6 +86,8 @@ public final class SessionOptions {
         this.maxElements = builder.maxElements;
         this.initialVariables = Collections.unmodifiableMap(
             new LinkedHashMap<>(builder.initialVariables));
+        this.sessionId = builder.sessionId;
+        this.executionControl = builder.executionControl;
     }
     
     /**
@@ -144,6 +150,34 @@ public final class SessionOptions {
     }
 
     /**
+     * Returns the caller-supplied session identifier, or {@code null} when the
+     * service should generate one.
+     *
+     * @return the requested session identifier, or {@code null}
+     */
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    /**
+     * Checks whether a caller-supplied session identifier is configured.
+     *
+     * @return {@code true} when a session identifier was supplied
+     */
+    public boolean hasSessionId() {
+        return sessionId != null;
+    }
+
+    /**
+     * Returns the optional host-owned execution controller.
+     *
+     * @return execution controller, or {@code null} when execution is uncontrolled
+     */
+    public ExecutionControl getExecutionControl() {
+        return executionControl;
+    }
+
+    /**
      * Creates a new builder.
      * 
      * @return a new builder instance
@@ -172,6 +206,8 @@ public final class SessionOptions {
         private boolean trackTokens = true;  // Track by default
         private long maxElements = 0;  // No limit by default
         private final Map<String, Object> initialVariables = new LinkedHashMap<>();
+        private String sessionId;
+        private ExecutionControl executionControl;
         
         private Builder() {}
         
@@ -234,6 +270,34 @@ public final class SessionOptions {
             if (variables != null) {
                 initialVariables.putAll(variables);
             }
+            return this;
+        }
+
+        /**
+         * Sets the session identifier to use for the new service-managed session.
+         * Passing {@code null} restores service-generated identifiers.
+         *
+         * @param sessionId requested session identifier, or {@code null}
+         * @return this builder
+         * @throws IllegalArgumentException if the identifier is blank
+         */
+        public Builder sessionId(String sessionId) {
+            if (sessionId != null && sessionId.trim().isEmpty()) {
+                throw new IllegalArgumentException("Session ID cannot be null or empty");
+            }
+            this.sessionId = sessionId;
+            return this;
+        }
+
+        /**
+         * Sets the optional host-owned execution controller.
+         * Passing {@code null} leaves execution control unbound.
+         *
+         * @param executionControl host execution controller, or {@code null}
+         * @return this builder
+         */
+        public Builder executionControl(ExecutionControl executionControl) {
+            this.executionControl = executionControl;
             return this;
         }
 
