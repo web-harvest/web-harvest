@@ -147,4 +147,16 @@ public class CorePluginsRegistrarContractTest {
         mappings.put("xslt", XsltPlugin.class);
         return Collections.unmodifiableMap(mappings);
     }
+
+    @Test
+    public void preservesHistoricalVariableAndBodyWrapperMappings() {
+        CorePluginRegistry registry = CorePluginRegistry.getInstance();
+
+        assertEquals(registry.getPluginClass("var-def"), DefPlugin.class);
+        assertEquals(registry.getPluginClass("var"), GetVarPlugin.class);
+        assertEquals(registry.getPluginClass("set-var"), SetVarPlugin.class);
+        assertEquals(registry.getPluginClass("set"), SetVarPlugin.class);
+        assertEquals(registry.getPluginClass("body"), BodyProcessorPlugin.class);
+        assertEquals(registry.getPluginClass("then"), BodyProcessorPlugin.class);
+    }
 }
