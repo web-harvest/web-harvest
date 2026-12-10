@@ -6,6 +6,9 @@ import org.testng.annotations.Test;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
+import org.webharvest.runtime.session.SessionRegistryImpl;
+
+import java.util.concurrent.Executors;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -34,6 +37,18 @@ public class WebHarvestServiceCompositionTest {
                     assertFalse(parameter.getName().endsWith("RuntimeRegistrationCoordinator"));
                 }
             }
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test
+    public void nullHostEventPortSelectsCoreOwnedSynchronousDefault() throws Exception {
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            Executors.newSingleThreadExecutor(), new SessionRegistryImpl(), null);
+        try {
+            assertTrue(eventPort(service) instanceof SynchronousRuntimeEventPort,
+                "A missing host event port must select CoreRuntime's plain-Java default");
         } finally {
             service.shutdown();
         }
