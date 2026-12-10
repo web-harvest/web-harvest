@@ -37,7 +37,6 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
-
 import org.webharvest.runtime.session.ExecutionControl;
 
 /**
@@ -281,9 +280,9 @@ public final class SessionOptions {
          * @return this builder
          * @throws IllegalArgumentException if the identifier is blank
          */
-        public Builder sessionId(String sessionId) {
-            if (sessionId != null && sessionId.trim().isEmpty()) {
-                throw new IllegalArgumentException("Session ID cannot be null or empty");
+        public Builder sessionId(final String sessionId) {
+            if (sessionId != null && sessionId.isBlank()) {
+                throw new IllegalArgumentException("Session ID cannot be blank");
             }
             this.sessionId = sessionId;
             return this;
@@ -296,7 +295,7 @@ public final class SessionOptions {
          * @param executionControl host execution controller, or {@code null}
          * @return this builder
          */
-        public Builder executionControl(ExecutionControl executionControl) {
+        public Builder executionControl(final ExecutionControl executionControl) {
             this.executionControl = executionControl;
             return this;
         }
