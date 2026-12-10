@@ -367,13 +367,15 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
-    public void legacyServiceDoesNotCreateCoreRuntime() throws Exception {
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(new InlineExecutorService(), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
+    public void everyServiceCompositionCreatesOneCoreRuntime() throws Exception {
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            new InlineExecutorService(), new SessionRegistryImpl(),
+            org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
         try {
             Field runtimeField = WebHarvestServiceImpl.class.getDeclaredField("coreRuntime");
             runtimeField.setAccessible(true);
-            assertNull(runtimeField.get(service),
-                "Legacy Scraper composition must not create a CoreRuntime");
+            assertNotNull(runtimeField.get(service),
+                "Every service composition must create one service-lifetime CoreRuntime");
         } finally {
             service.shutdown();
         }
