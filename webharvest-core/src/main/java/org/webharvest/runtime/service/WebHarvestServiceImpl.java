@@ -290,7 +290,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
         SessionOptions opts = options != null ? options : SessionOptions.DEFAULT;
         String clientId = client != null ? client.getClientId() : null;
-        String sessionId = UUID.randomUUID().toString();
+        String sessionId = opts.hasSessionId() ? opts.getSessionId() : UUID.randomUUID().toString();
         ExecutionOwner owner = new ExecutionOwner(runtimeId, sessionId, executionGeneration.incrementAndGet());
 
         // Construct without publishing. A creation event is observable only after
@@ -298,6 +298,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         // the admission lock.
         ServiceManagedScraperSession session = new ServiceManagedScraperSession(
             sessionId, clientId, config, eventPort, owner);
+        if (opts.getExecutionControl() != null) {
+            // Bind while PENDING and before admission, lifecycle publication or dispatch.
+            session.setExecutionControl(opts.getExecutionControl());
+        }
         LedgerExecutionResourceCoordinator resourceCoordinator =
             new LedgerExecutionResourceCoordinator(resourceLedger, owner);
         ChildExecutionAdmission childExecutionAdmission = new ChildExecutionAdmission(owner);
@@ -308,9 +312,15 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
         RuntimeException admissionFailure = null;
         boolean registered = false;
+        boolean duplicateSessionId = false;
         synchronized (admissionLock) {
             if (shutdown) {
                 admissionFailure = new IllegalStateException("Service is shut down");
+            } else if (sessionRegistry.getSession(sessionId).isPresent()
+                    || executionTasks.containsKey(sessionId)) {
+                duplicateSessionId = true;
+                admissionFailure = new IllegalStateException(
+                    "Session ID is already registered: " + sessionId);
             } else {
                 try {
                     session.markExecutionQueued();
@@ -320,8 +330,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     pendingSubmissions++;
                 } catch (RuntimeException failure) {
                     admissionFailure = failure;
+                    // A concurrent external registry registration can race the preflight
+                    // lookup. Treat that collision exactly like a service-local duplicate:
+                    // reject before publishing any lifecycle event or dispatching work.
+                    duplicateSessionId = sessionRegistry.getSession(sessionId).isPresent()
+                        || executionTasks.containsKey(sessionId);
                 }
             }
+        }
+
+        if (duplicateSessionId) {
+            throw admissionFailure;
         }
 
         if (admissionFailure != null) {
