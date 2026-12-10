@@ -458,7 +458,6 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     TimeUnit.NANOSECONDS
                 );
             }
-            }
 
             session.markRunning(context);
             if (task.isCancellationRequested() || task.isTimedOut() || deadline.isExpired()
