@@ -115,13 +115,24 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this(Executors.newCachedThreadPool(new SessionThreadFactory()));
     }
 
-    /** Creates a service with a caller-supplied session executor. */
+    /**
+     * Creates a service with a caller-supplied session executor.
+     *
+     * @param executorService executor used for session workers
+     */
     public WebHarvestServiceImpl(ExecutorService executorService) {
         this(executorService, new SessionRegistryImpl(), null,
             RuntimeRegistrationLifecycle.none(), new RuntimeResourceManager(), null);
     }
 
-    /** Guice host entry point; all dependencies are framework-neutral ports. */
+    /**
+     * Creates the service through framework-neutral host ports.
+     *
+     * @param eventPort host event delivery port
+     * @param registrationLifecycle host registration retirement and diagnostics
+     * @param runtimeResourceManager runtime-scoped provider resource manager
+     * @param pluginConstructionPort host plugin construction port
+     */
     public WebHarvestServiceImpl(RuntimeEventPort eventPort,
                                  RuntimeRegistrationLifecycle registrationLifecycle,
                                  RuntimeResourceManager runtimeResourceManager,
@@ -130,7 +141,13 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             eventPort, registrationLifecycle, runtimeResourceManager, pluginConstructionPort);
     }
 
-    /** Creates a service with an optional host event port and default collaborators. */
+    /**
+     * Creates a service with an optional host event port and default collaborators.
+     *
+     * @param executorService executor used for session workers
+     * @param sessionRegistry registry owned by this service runtime
+     * @param eventPort optional host event port; null selects the CoreRuntime plain-Java default
+     */
     public WebHarvestServiceImpl(ExecutorService executorService,
                                  SessionRegistry sessionRegistry,
                                  RuntimeEventPort eventPort) {
@@ -138,7 +155,14 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             RuntimeRegistrationLifecycle.none(), new RuntimeResourceManager(), null);
     }
 
-    /** Creates a service with explicit neutral event and registration lifecycle ports. */
+    /**
+     * Creates a service with explicit neutral event and registration lifecycle ports.
+     *
+     * @param executorService executor used for session workers
+     * @param sessionRegistry registry owned by this service runtime
+     * @param eventPort optional host event port; null selects the CoreRuntime plain-Java default
+     * @param registrationLifecycle host registration retirement and diagnostics
+     */
     public WebHarvestServiceImpl(ExecutorService executorService,
                                  SessionRegistry sessionRegistry,
                                  RuntimeEventPort eventPort,
@@ -147,7 +171,15 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             new RuntimeResourceManager(), null);
     }
 
-    /** Creates a service with explicit neutral runtime collaborators. */
+    /**
+     * Creates a service with explicit neutral runtime collaborators.
+     *
+     * @param executorService executor used for session workers
+     * @param sessionRegistry registry owned by this service runtime
+     * @param eventPort optional host event port; null selects the CoreRuntime plain-Java default
+     * @param registrationLifecycle host registration retirement and diagnostics
+     * @param runtimeResourceManager manager for runtime-scoped provider resources
+     */
     public WebHarvestServiceImpl(ExecutorService executorService,
                                  SessionRegistry sessionRegistry,
                                  RuntimeEventPort eventPort,
@@ -161,6 +193,14 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      * Creates a service with explicit neutral runtime collaborators and optional host construction.
      * The service owns one CoreRuntime; supplied event/resource collaborators are borrowed by it.
      * When eventPort is null, CoreRuntime creates and owns its synchronous plain-Java event port.
+     *
+     * @param executorService executor used for session workers
+     * @param sessionRegistry registry owned by this service runtime
+     * @param eventPort optional host event port
+     * @param registrationLifecycle host registration retirement and diagnostics
+     * @param runtimeResourceManager manager for runtime-scoped provider resources
+     * @param pluginConstructionPort optional host plugin construction port
+     * @throws IllegalArgumentException if a required constructor collaborator is null
      */
     public WebHarvestServiceImpl(ExecutorService executorService,
                                  SessionRegistry sessionRegistry,
