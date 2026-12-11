@@ -10,6 +10,11 @@ import java.util.Objects;
  */
 public record PluginInvocation(Map<String, PluginValue> inputs) {
 
+    /**
+     * Validates and defensively copies the supplied invocation inputs.
+     *
+     * @param inputs source invocation inputs
+     */
     public PluginInvocation {
         Objects.requireNonNull(inputs, "inputs");
         inputs = Map.copyOf(inputs);

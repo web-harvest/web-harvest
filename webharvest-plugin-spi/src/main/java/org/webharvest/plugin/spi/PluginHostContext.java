@@ -19,6 +19,12 @@ public record PluginHostContext(
         DiagnosticSink diagnostics,
         CancellationToken cancellation) {
 
+    /**
+     * Validates the typed host hooks.
+     *
+     * @param diagnostics host-owned diagnostic sink
+     * @param cancellation invocation cancellation signal
+     */
     public PluginHostContext {
         Objects.requireNonNull(diagnostics, "diagnostics");
         Objects.requireNonNull(cancellation, "cancellation");

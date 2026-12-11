@@ -13,6 +13,11 @@ import java.util.Objects;
  */
 public record PluginConfiguration(Map<String, PluginValue> values) {
 
+    /**
+     * Validates and defensively copies the supplied configuration values.
+     *
+     * @param values source configuration values
+     */
     public PluginConfiguration {
         Objects.requireNonNull(values, "values");
         values = Map.copyOf(values);

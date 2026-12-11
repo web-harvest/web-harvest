@@ -10,6 +10,11 @@ import java.util.Objects;
  */
 public record PluginResult(Map<String, PluginValue> outputs) {
 
+    /**
+     * Validates and defensively copies the supplied result values.
+     *
+     * @param outputs source result values
+     */
     public PluginResult {
         Objects.requireNonNull(outputs, "outputs");
         outputs = Map.copyOf(outputs);

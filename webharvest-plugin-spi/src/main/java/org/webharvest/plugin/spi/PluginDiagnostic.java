@@ -12,6 +12,13 @@ import java.util.Objects;
  */
 public record PluginDiagnostic(Level level, String code, String message) {
 
+    /**
+     * Validates the diagnostic fields.
+     *
+     * @param level diagnostic severity
+     * @param code stable diagnostic code
+     * @param message human-readable diagnostic detail
+     */
     public PluginDiagnostic {
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(code, "code");
@@ -23,8 +30,11 @@ public record PluginDiagnostic(Level level, String code, String message) {
 
     /** Diagnostic severity. */
     public enum Level {
+        /** Informational diagnostic. */
         INFO,
+        /** Warning diagnostic. */
         WARNING,
+        /** Error diagnostic. */
         ERROR
     }
 }
