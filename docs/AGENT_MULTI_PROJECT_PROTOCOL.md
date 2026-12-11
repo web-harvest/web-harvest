@@ -412,7 +412,9 @@ A Coordinator may merge a Worker-owned PR only after the Worker has recorded a f
 After merge, verify merged state and merge commit on the default branch, classify post-merge checks, and update the canonical Issue. Close the Issue only when every acceptance criterion is complete.
 
 ### 5.4 Worker execution continuity and progress contract
-## 5.4.1 Low-noise Coordinator–Worker communication
+A valid assignment is an execution obligation, not a request for repeated status narration. After the exact Worker claim is valid and the applicable §3.8 entry validation is VALID, the Worker MUST proceed directly through the authorized task. It MUST NOT pause for another approval, repeat completed entry validation, ask the Maintainer to restate acceptance criteria already in the Task Card, or stop after posting a claim/validation/progress report. Only a genuine authority, scope, dependency, safety or execution blocker may interrupt this sequence.
+
+### 5.4.1 Low-noise Coordinator–Worker communication
 
 The goal is one authoritative evidence record per event and the fewest possible cross-chat round trips. This section changes communication mechanics only; it does not weaken identity, authorization, claim, timestamp, validation, ownership, review or closeout requirements.
 
@@ -445,8 +447,6 @@ The goal is one authoritative evidence record per event and the fewest possible 
 - Long-running assignment: add only evidence-bearing WORKER PROGRESS at the configured interval and genuine WORKER BLOCKED or decision requests when needed.
 - Coordinator closeout: independently verify the terminal handoff and live resources; publish one concise acceptance/rejection or checkpoint entry only when it changes coordination state. Never require a Worker to repost a complete handoff merely to receive an acknowledgement.
 
-
-A valid assignment is an execution obligation, not a request for repeated status narration. After the exact Worker claim is valid and the applicable §3.8 entry validation is VALID, the Worker MUST proceed directly through the authorized task. It MUST NOT pause for another approval, repeat completed entry validation, ask the Maintainer to restate acceptance criteria already in the Task Card, or stop after posting a claim/validation/progress report. Only a genuine authority, scope, dependency, safety or execution blocker may interrupt this sequence.
 
 The task execution path is:
 
