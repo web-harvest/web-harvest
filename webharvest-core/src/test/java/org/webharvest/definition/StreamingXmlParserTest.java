@@ -363,7 +363,7 @@ public class StreamingXmlParserTest {
             {"v1.0/namespace-less.xml", WHConstants.XMLNS_CORE_10, "v1"},
             {"v1.0/canonical-namespace.xml", WHConstants.XMLNS_CORE_10, "v1"},
             {"v1.0/sourceforge-alias.xml", WHConstants.XMLNS_CORE_10, "v1"},
-            {"v1.0/wh-core-xsd-alias.xml", "http://org.webharvest/wh-core.xsd", "v1"},
+            {"v1.0/wh-core-xsd-alias.xml", WHConstants.XMLNS_CORE_10, "v1"},
             {"v2.0/variables-set-var.xml", "http://web-harvest.sourceforge.net/schema/2.0/core", "v2"},
             {"v2.1/variables.xml", WHConstants.XMLNS_CORE, "v2"}
         };
