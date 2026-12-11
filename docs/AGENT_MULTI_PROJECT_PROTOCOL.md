@@ -409,9 +409,9 @@ A Worker continuation has exactly two destinations. Select one explicitly; the g
 
 **`NEW_CHAT_REPLACEMENT` — replace the Worker in a genuinely new chat.**
 - The Coordinator reconstructs the complete predecessor ownership/resource chain and creates a new continuation Dispatch ID for the same canonical task. The new chat receives a new Session ID derived under §1.1 from that Dispatch ID; never reuse or impersonate the predecessor Session ID or Dispatch ID.
-- Before the successor claim, an independently authenticated Maintainer authorization under §3.7 must name the exact new Session ID/Dispatch, predecessor Session and effective claim (or exact HANDOFF chain), current PR/branch/HEAD/base, explicit `NONE` values for absent resources, exact path allowlist and exclusions. A predecessor lease expiry alone is not transfer authority.
+- For a write-capable replacement, an independently authenticated Maintainer authorization under §3.7 must precede the successor claim and name the exact new Session ID/Dispatch, predecessor Session and effective claim (or exact HANDOFF chain), current PR/branch/HEAD/base, explicit `NONE` values for absent resources, exact path allowlist and exclusions. A predecessor lease expiry alone is not transfer authority. A qualifying read-only audit instead uses the Coordinator-issued READ-ONLY Dispatch and §3.8.1; it does not require or accept a Maintainer authorization as a substitute.
 - The replacement chat registers one `SESSION STARTED` / `ACCEPTED` event and completes §1.1. It then verifies the exact authorization, posts one fresh eligible claim, completes exactly one applicable entry validation (§3.8 for write-capable work or §3.8.1 for read-only audit), and proceeds immediately after VALID.
-- If the exact authorization is already present and verified when the new chat starts, no wake-up/resume prompt or second authorization is needed. If it is not yet present, do not claim or edit; the Coordinator completes the authorization step and prepares the packet described below.
+- If the exact required authority is already present and verified when the new chat starts, no wake-up/resume prompt or second authorization is needed. If it is not yet present, do not claim or edit; the Coordinator completes the authorization step and prepares the packet described below.
 
 **Authority, readiness and transport are separate.**
 - `READY_FOR_MAINTAINER_START`: a bounded Dispatch/Task Card is prepared, but no Worker chat is registered.
@@ -458,7 +458,7 @@ For `SAME_CHAT_RESUME`, the packet's Worker Session ID is the already verified e
 3. The Worker verifies the authorization and full ownership history, posts one fresh claim, runs one §3.8 (or §3.8.1) validation, then proceeds. The historical predecessor PR/branch remains untouched unless the authorization explicitly transfers those exact resources.
 
 **Worked example C — authorization already exists at startup.**
-The new Worker registers its one `SESSION STARTED`, reads back the already-published exact-session authorization, then claims and validates. It does not enter `WAITING_FOR_MAINTAINER_AUTHORIZATION` and the Coordinator does not prepare or send a redundant wake-up prompt. Manual transport is still not represented as automated delivery.
+The new Worker registers its one `SESSION STARTED`, reads back the already-published exact-session authorization (or qualifying read-only Dispatch), then claims and validates. It does not enter `WAITING_FOR_MAINTAINER_AUTHORIZATION` and the Coordinator does not prepare or send a redundant wake-up prompt. Manual transport is still not represented as automated delivery.
 
 ### 5.3 Merge authority
 
