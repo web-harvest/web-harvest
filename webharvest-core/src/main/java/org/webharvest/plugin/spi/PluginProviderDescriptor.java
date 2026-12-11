@@ -97,6 +97,7 @@ public record PluginProviderDescriptor(
      * @param dependencies logical plugin IDs required by this component
      * @param requiredPermissions host policy permission identifiers
      * @param invocationMode provider instance invocation policy
+     * @param configurationSchema typed initialization and value-source schema
      */
     public record Component(
             String pluginId,
@@ -106,7 +107,21 @@ public record PluginProviderDescriptor(
             List<String> capabilityIds,
             List<String> dependencies,
             Set<String> requiredPermissions,
-            InvocationMode invocationMode) {
+            InvocationMode invocationMode,
+            PluginConfigurationSchema configurationSchema) {
+        /**
+         * Creates an immutable component contribution without a declared configuration schema.
+         *
+         * <p>This overload preserves the first contribution-model constructor while new
+         * providers migrate to an explicit schema declaration.</p>
+         */
+        public Component(String pluginId, String factoryId, XmlName xmlName,
+                List<XmlName> aliases, List<String> capabilityIds, List<String> dependencies,
+                Set<String> requiredPermissions, InvocationMode invocationMode) {
+            this(pluginId, factoryId, xmlName, aliases, capabilityIds, dependencies,
+                    requiredPermissions, invocationMode, PluginConfigurationSchema.empty());
+        }
+
         /** Creates an immutable component contribution. */
         public Component {
             pluginId = required(pluginId, "pluginId");
@@ -120,6 +135,7 @@ public record PluginProviderDescriptor(
                 throw new IllegalArgumentException("requiredPermissions must not contain blank values");
             }
             invocationMode = Objects.requireNonNull(invocationMode, "invocationMode");
+            configurationSchema = Objects.requireNonNull(configurationSchema, "configurationSchema");
         }
     }
 
