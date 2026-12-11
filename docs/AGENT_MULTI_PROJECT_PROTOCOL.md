@@ -412,6 +412,39 @@ A Coordinator may merge a Worker-owned PR only after the Worker has recorded a f
 After merge, verify merged state and merge commit on the default branch, classify post-merge checks, and update the canonical Issue. Close the Issue only when every acceptance criterion is complete.
 
 ### 5.4 Worker execution continuity and progress contract
+## 5.4.1 Low-noise Coordinator–Worker communication
+
+The goal is one authoritative evidence record per event and the fewest possible cross-chat round trips. This section changes communication mechanics only; it does not weaken identity, authorization, claim, timestamp, validation, ownership, review or closeout requirements.
+
+**Canonical message placement**
+- Session registration, Coordinator claims/checkpoints and cross-session scheduling decisions belong on the configured session ledger.
+- Worker TASK CLAIM, entry validation, meaningful WORKER PROGRESS, WORKER BLOCKED and the single terminal handoff/closeout belong on the canonical task Issue/PR.
+- A Coordinator checkpoint links to task events; it does not copy their full bodies. Do not mirror the same event on #680 and the task thread.
+- Put implementation/audit evidence where the next decision-maker will consume it. A read-only audit report belongs in its terminal handoff on the canonical task.
+
+**Read-back is verification, not a second conversation**
+- The required raw fetch, timestamp stamping, identity check, ownership-thread scan and exact-resource read-back are mandatory operations. They do not automatically require a separate Coordinator comment repeating the same fields.
+- After a Worker posts a claim, the Worker performs the §3.5 stamp/read-back and includes the evidence in the one consolidated §3.8 or §3.8.1 validation. The Coordinator independently re-fetches and verifies the raw records when reviewing the gate or resuming coordination.
+- Do NOT publish a separate “Coordinator read-back”, “claim verified”, “VALID acknowledged” or equivalent echo comment when the existing Worker validation already contains the required evidence and no discrepancy or Coordinator decision exists.
+- Publish a separate Coordinator task comment only when it records a material outcome: a failed/mismatched verification, a required scope/path amendment, a concrete unblock decision, a transfer/ownership action, a requested Maintainer decision, or acceptance/rejection of a terminal handoff. Link the exact source event and state one next action.
+- This rule does not remove any explicit read-back/checkpoint required by §§1.1, 3.5, 3.7, 3.8, 4 or 6. It removes only redundant public narration after the underlying verification has been performed.
+
+**No-wait execution after a valid gate**
+- Once the applicable §3.8 or §3.8.1 result is VALID, the Worker proceeds immediately through the authorized work. It does not wait for a Coordinator “acknowledged/approved/go” comment or another user turn.
+- The Coordinator does not need to grant routine approval inside an already authorized scope. It intervenes only for a concrete failed gate, conflict, material scope delta, genuine blocker or decision reserved to the Maintainer.
+- A Coordinator review is asynchronous oversight, not a synchronization barrier. A Worker must not pause safe authorized work merely because the Coordinator has not yet commented.
+
+**Progress and prompts**
+- Keep the existing configured 60-minute evidence-bearing progress cadence. Do not emit routine “started”, “still working”, empty heartbeat, unchanged poll or duplicate status comments.
+- When progress is due, publish one compact WORKER PROGRESS record containing the acceptance delta, exact SHA/paths, relevant check IDs/results, remaining work, blocker and one next action. Consolidate multiple observations into that one update.
+- The Coordinator sends at most one concise recovery request after the first missed meaningful-progress interval. It identifies the last verified progress/HEAD, missing acceptance and one requested action. Follow the existing two-interval STALLED and recovery rules; do not spam reminders or infer delivery.
+- Every Coordinator or Worker prompt/request should contain the exact task/session/dispatch reference, current verified state, one requested action, and explicit boundary. Do not resend completed protocol instructions or ask the other role to repeat evidence already linked in the canonical thread.
+
+**Expected minimum exchange**
+- Normal fast assignment: Task Card/Dispatch → one SESSION STARTED receipt → one TASK CLAIM → one consolidated entry validation → execution → one terminal WORKER HANDOFF/CLOSEOUT. Required raw verification happens in the background of these steps; it is not another message round.
+- Long-running assignment: add only evidence-bearing WORKER PROGRESS at the configured interval and genuine WORKER BLOCKED or decision requests when needed.
+- Coordinator closeout: independently verify the terminal handoff and live resources; publish one concise acceptance/rejection or checkpoint entry only when it changes coordination state. Never require a Worker to repost a complete handoff merely to receive an acknowledgement.
+
 
 A valid assignment is an execution obligation, not a request for repeated status narration. After the exact Worker claim is valid and the applicable §3.8 entry validation is VALID, the Worker MUST proceed directly through the authorized task. It MUST NOT pause for another approval, repeat completed entry validation, ask the Maintainer to restate acceptance criteria already in the Task Card, or stop after posting a claim/validation/progress report. Only a genuine authority, scope, dependency, safety or execution blocker may interrupt this sequence.
 
