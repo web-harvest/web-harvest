@@ -35,7 +35,7 @@ import static org.testng.Assert.*;
  *   <tr><td>v1.0/namespace-less.xml</td><td>1.0, absent namespace</td><td>legacy default namespace</td><td>testVersionedHistoricalNamespaceFixtures — PASS</td></tr>
  *   <tr><td>v1.0/canonical-namespace.xml</td><td>1.0 canonical URI</td><td>legacy namespace</td><td>testVersionedHistoricalNamespaceFixtures — PASS</td></tr>
  *   <tr><td>v1.0/sourceforge-alias.xml</td><td>1.0 declared alias</td><td>normalized legacy namespace</td><td>testVersionedHistoricalNamespaceFixtures — PASS</td></tr>
- *   <tr><td>v1.0/wh-core-xsd-alias.xml</td><td>1.0 declared alias</td><td>version classification; URI retained</td><td>testVersionedHistoricalNamespaceFixtures — PASS</td></tr>
+ *   <tr><td>v1.0/wh-core-xsd-alias.xml</td><td>1.0 declared alias</td><td>normalized canonical namespace; plain-Java execution equivalence</td><td>testVersionedHistoricalNamespaceFixtures + executesWhCoreXsdAliasWithCanonicalXml10VariableSemanticsWithoutAnIoCContainer — PASS</td></tr>
  *   <tr><td>v1.0/variables-and-wrappers.xml</td><td>1.0</td><td>var-def/name, var/name, then/body, nested try/catch</td><td>testParsesLegacyVariableAliasesAndHistoricalWrappersFromFixture — PASS</td></tr>
  *   <tr><td>v1.0/execution.xml</td><td>1.0</td><td>legacy variable declaration/reference</td><td>PlainJavaHistoricalXmlExecutionTest — PASS</td></tr>
  *   <tr><td>v2.0/variables-set-var.xml</td><td>2.0</td><td>def/get and historical set-var</td><td>parser + plain-Java execution tests — PASS</td></tr>
