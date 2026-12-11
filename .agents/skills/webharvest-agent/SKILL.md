@@ -51,7 +51,7 @@ Inspect local branch/worktree status when the execution environment provides a l
 Before editing or creating a branch, follow the single normative Worker lifecycle in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3, 5 and 6.1:
 
 - One SESSION STARTED event must include the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED; do not post a separate Worker ACK.
-- Verify one independent MAINTAINER AUTHORIZATION against raw GitHub author identity and repository permission.
+- For write-capable work, verify the exact MAINTAINER AUTHORIZATION against raw GitHub author identity and repository permission; for a qualifying read-only audit, verify the Coordinator-issued READ-ONLY Dispatch under §3.8.1 instead.
 - For `SAME_CHAT_RESUME`, preserve the existing valid claim; create one fresh claim only when the normative same-owner reclaim/claim rules require it. For `NEW_CHAT_REPLACEMENT`, create one fresh eligible claim after exact authorization. Stamp and read back any new claim's raw timestamp and lease.
 - Run the one consolidated §3.8 pre-edit validator. Edit only when its result is VALID; otherwise report BLOCKED.
 
