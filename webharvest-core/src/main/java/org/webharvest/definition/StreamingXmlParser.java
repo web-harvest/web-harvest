@@ -33,9 +33,9 @@
 
 package org.webharvest.definition;
 
-import org.webharvest.WHConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.webharvest.WHConstants;
 import org.webharvest.definition.ConfigParser;
 import org.webharvest.definition.ConfigSource;
 // REMOVED in v2.2.x - IElementDef no longer exists
