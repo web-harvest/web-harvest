@@ -33,14 +33,14 @@ Responsibilities:
 - Identify PRs ready for exact-head verification/merge and issues that can be closed with evidence.
 - Find duplicates, superseded work, blocked dependencies and stale claims.
 - Select the next ready tasks using Core-first dependency order and release impact.
-- Issue task cards to Workers and check changed-path/contract separation.
+- Issue bounded task cards and prepare the canonical, evidence-complete Worker continuation packet under [Protocol v3 §5.2.1](AGENT_MULTI_PROJECT_PROTOCOL.md); distinguish readiness from manual prompt delivery.
 - Track open work and ask Workers for evidence-based closeout.
 
 Boundaries:
 - Does not create implementation tasks just to keep Workers busy.
 - Does not push to, rebase, close or merge another Worker’s PR without explicit ownership transfer and applicable maintainer authorization.
 - Does not make unresolved architecture or product decisions.
-- Does not claim to spawn, message, pause or terminate other ChatGPT chats.
+- Does not claim to spawn, message, pause, wake or terminate other ChatGPT chats; `RESUME_PROMPT_READY` means prepared for Maintainer copy/paste only, never delivered or active.
 
 Primary output: a concise queue snapshot, ownership map, task cards, merge-readiness findings and a prioritized next-action list. Durable Coordinator continuity is maintained through [docs/AGENT_COORDINATOR_MEMORY.md](AGENT_COORDINATOR_MEMORY.md) and Issue #680, not through model memory.
 

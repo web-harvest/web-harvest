@@ -40,7 +40,7 @@ For every genuinely new chat (Coordinator or Worker), establish its Session ID b
 
 1. On the configured project session ledger, post one SESSION STARTED event using Session ID: PENDING_SERVER_ID and Started at: PENDING_SERVER_TIMESTAMP. Include project ID, canonical PROJECT_REF, invocation mode, task reference (or NONE), exact Dispatch ID (or NONE), and Dispatch acknowledgement: ACCEPTED for a dispatched Worker (otherwise NOT_APPLICABLE). This single event is both session registration and dispatch receipt; do not post a separate Worker ACK. It grants no task, branch, PR or lease ownership.
 2. Fetch that exact comment through the raw GitHub REST API. Read its immutable numeric comment ID and raw `created_at`; do not rely on a typed connector projection if it omits either field.
-3. Derive the canonical Session ID from the server-issued dispatch when the chat accepts a Task Card: `<project.id>:session:dispatch:<Dispatch ID>` (WebHarvest: `web-harvest:session:dispatch:<Dispatch ID>`). For a new session without a Dispatch ID, use `<project.id>:session:gh-comment:<comment-id>`. The Dispatch ID or GitHub comment ID is the server-issued identity seed; never invent a timestamp/random identifier. Existing verified Session IDs remain valid.
+3. Derive the canonical Session ID from the server-issued dispatch when the chat accepts a Task Card: `<project.id>:session:dispatch:<Dispatch ID>` (WebHarvest: `web-harvest:session:dispatch:<Dispatch ID>`). For a new session without a Dispatch ID, use `<project.id>:session:gh-comment:<comment-id>` (WebHarvest: `web-harvest:session:gh-comment:<raw SESSION STARTED comment ID>`). The Dispatch ID or GitHub comment ID is the server-issued identity seed; never invent a timestamp/random identifier. Existing verified Session IDs remain valid.
 4. Edit the same `SESSION STARTED` comment, replacing the placeholders with the derived Session ID and the exact raw `created_at` UTC timestamp. Fetch the comment again and verify its ID, project/repository, author, unchanged raw `created_at`, Session ID and declared start time.
 5. Only after this read-back may the session validate the applicable authority path and attempt a claim. For write-capable work this includes the applicable direct or standing-derived Maintainer authorization; for a qualifying read-only audit it includes the valid Coordinator-issued Dispatch under §6.1 and §3.8.1. A successful manual Worker does not need separate SESSION ROUTED, SESSION STATUS: ACTIVE or ACK events; the Coordinator derives ACTIVE from the verified start/dispatch receipt, applicable authority, claim and matching validator. Use the same Session ID for every later event in this chat.
 6. A continuation in the same chat reuses the already verified Session ID and MUST NOT create another `SESSION STARTED` event. A replacement/new chat creates its own event and therefore a different Session ID; it never reuses or impersonates the predecessor.
@@ -395,6 +395,70 @@ Takeover by a different Session ID requires all of the following:
 4. The transfer and exact old/new Session IDs, claim IDs, PR, branch and HEAD are recorded on the canonical task Issue/PR before editing.
 
 A HANDOFF naming a different successor cannot be reused. If any identity, timestamp, claim, PR, branch or HEAD is ambiguous, preserve the work and stop editing.
+
+### 5.2.1 Manual Worker continuation handshake
+
+A Worker continuation has exactly two destinations. Select one explicitly; the generic word "resume" is not a destination.
+
+**`SAME_CHAT_RESUME` — continue the exact existing Worker chat.**
+- Preserve its already verified Session ID, Dispatch ID and role. A same-chat continuation is not a new session or a takeover.
+- Re-read the canonical Task Card and complete task-thread history, exact authorization, effective claim and lease, predecessor/transfer chain, live main, PR/branch/HEAD and applicable CI before any write.
+- Do not create another `SESSION STARTED`, Dispatch, duplicate claim, branch or PR. If the existing claim is valid, keep using it. If the same Session's claim expired, apply the same-owner reclaim rule in §5.2 and post one fresh claim; expiry alone does not transfer task/PR/branch/path ownership.
+- If the required authorization has not yet been verified, remain non-writing. Once it is verified, continue in this same chat. If no eligible claim exists yet, post one fresh claim; do not ask for another approval.
+- Reuse an already VALID §3.8/§3.8.1 entry result unless a rerun trigger in §5.2 applies. If the assignment has not yet passed its applicable entry validator, run it once after the eligible claim is verified.
+
+**`NEW_CHAT_REPLACEMENT` — replace the Worker in a genuinely new chat.**
+- The Coordinator reconstructs the complete predecessor ownership/resource chain and creates a new continuation Dispatch ID for the same canonical task. The new chat receives a new Session ID derived under §1.1 from that Dispatch ID; never reuse or impersonate the predecessor Session ID or Dispatch ID.
+- For a write-capable replacement, an independently authenticated Maintainer authorization under §3.7 must precede the successor claim and name the exact new Session ID/Dispatch, predecessor Session and effective claim (or exact HANDOFF chain), current PR/branch/HEAD/base, explicit `NONE` values for absent resources, exact path allowlist and exclusions. A predecessor lease expiry alone is not transfer authority. A qualifying read-only audit instead uses the Coordinator-issued READ-ONLY Dispatch and §3.8.1; it does not require or accept a Maintainer authorization as a substitute.
+- The replacement chat registers one `SESSION STARTED` / `ACCEPTED` event and completes §1.1. It then verifies the exact authorization, posts one fresh eligible claim, completes exactly one applicable entry validation (§3.8 for write-capable work or §3.8.1 for read-only audit), and proceeds immediately after VALID.
+- If the exact required authority is already present and verified when the new chat starts, no wake-up/resume prompt or second authorization is needed. If it is not yet present, do not claim or edit; the Coordinator completes the authorization step and prepares the packet described below.
+
+**Authority, readiness and transport are separate.**
+- `READY_FOR_MAINTAINER_START`: a bounded Dispatch/Task Card is prepared, but no Worker chat is registered.
+- `WAITING_FOR_MAINTAINER_AUTHORIZATION`: the exact Worker `SESSION STARTED` is registered, but the required exact-session authorization is not yet verified. This is a task/dispatch readiness classification, not a new Worker event or ownership state.
+- `RESUME_PROMPT_READY`: the authorization is verified and the complete canonical packet below is prepared for manual paste into the exact existing Worker chat. This means prepared only.
+- `RESUME_PROMPT_READY` is not SENT, DELIVERED, ACKNOWLEDGED or WORKER_ACTIVE. A comment, authorization, Task Card or packet does not send a message to another chat or activate a Worker.
+- Manual copy/paste is the only supported transport. ChatGPT does not cross-chat send/spawn/resume or background-poll. Do not add a Worker ACK, ROUTED event, routine ACTIVE status, duplicate checkpoint or another validator. The `SESSION STARTED` receipt, authorization, claim and applicable validator retain their existing distinct meanings.
+
+**Canonical Coordinator-generated continuation packet.** Produce one directly copyable packet; do not require the Maintainer to reconstruct state from chat history. Use explicit `NONE` for absent resources and include one next action:
+
+```text
+WEBHARVEST WORKER CONTINUATION
+
+Continuation destination: SAME_CHAT_RESUME | NEW_CHAT_REPLACEMENT
+Canonical task / Issue:
+Task identity:
+Dispatch ID:
+Worker Session ID:
+Task Card: <exact Issue/ledger comment ID and URL>
+Authorization: <exact comment ID and URL; or NOT_APPLICABLE for qualifying read-only audit>
+Predecessor Session:
+Predecessor effective claim:
+Ownership/HANDOFF chain:
+PR: <number, URL and state | NONE>
+Branch:
+Exact HEAD:
+Base: <default branch and full SHA>
+Allowed paths:
+Explicit exclusions:
+Required entry validation: §3.8 | §3.8.1
+Next action: <one imperative action, including whether to paste into this same chat or start the replacement chat>
+```
+
+For `SAME_CHAT_RESUME`, the packet's Worker Session ID is the already verified existing ID and the next action tells the Maintainer to paste it into that exact chat. For `NEW_CHAT_REPLACEMENT`, it carries the new Dispatch-derived Session ID and the next action tells the Maintainer to start a new chat with that packet. The Coordinator may mark `RESUME_PROMPT_READY` only for a complete same-chat packet ready for paste; a replacement awaiting startup remains `READY_FOR_MAINTAINER_START`. The packet is a transport aid, not authority: the Worker re-reads live GitHub evidence and follows the claim/validation rules above.
+
+**Worked example A — same-chat authorization arrives later.**
+1. The Coordinator prepares the bounded task and records `READY_FOR_MAINTAINER_START`. The Worker starts in the intended chat, registers its one `SESSION STARTED` and waits without claiming because exact authorization is not yet verified; readiness is `WAITING_FOR_MAINTAINER_AUTHORIZATION`.
+2. The Coordinator verifies and publishes the exact-session authorization naming the predecessor claim and resource boundary, then prepares the canonical same-chat packet and records `RESUME_PROMPT_READY`.
+3. The Maintainer manually pastes that packet into the same Worker chat. The Worker preserves its original Session ID/role, re-reads all live evidence, posts one fresh claim only if no valid claim exists, runs the applicable entry validator once if not already valid, and proceeds immediately after VALID. No second `SESSION STARTED`, Dispatch, duplicate claim or approval request occurs.
+
+**Worked example B — replacement into a new chat.**
+1. The Coordinator reconstructs the predecessor chain and resources, prepares a new continuation Dispatch and exact new Session ID, and obtains/verifies the explicit authorization naming that successor and predecessor claim. The packet names all PR/branch/HEAD/base/path fields and explicit `NONE` values where absent.
+2. The Maintainer starts a genuinely new Worker chat and pastes the replacement packet. That chat posts one `SESSION STARTED` / `ACCEPTED` event and derives the same Session ID from the exact Dispatch ID under §1.1. It does not reuse the predecessor ID.
+3. The Worker verifies the authorization and full ownership history, posts one fresh claim, runs one §3.8 (or §3.8.1) validation, then proceeds. The historical predecessor PR/branch remains untouched unless the authorization explicitly transfers those exact resources.
+
+**Worked example C — authorization already exists at startup.**
+The new Worker registers its one `SESSION STARTED`, reads back the already-published exact-session authorization (or qualifying read-only Dispatch), then claims and validates. It does not enter `WAITING_FOR_MAINTAINER_AUTHORIZATION` and the Coordinator does not prepare or send a redundant wake-up prompt. Manual transport is still not represented as automated delivery.
 
 ### 5.3 Merge authority
 
