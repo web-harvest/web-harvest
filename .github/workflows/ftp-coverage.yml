@@ -1,6 +1,7 @@
 name: FTP Module Coverage CI
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - "pom.xml"
@@ -109,7 +110,7 @@ jobs:
           retention-days: 14
 
   core-runtime-integration:
-    if: github.event_name == 'pull_request' && (github.base_ref == 'main' || startsWith(github.base_ref, 'maintenance/') || startsWith(github.base_ref, 'runtime/'))
+    if: github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (github.base_ref == 'main' || startsWith(github.base_ref, 'maintenance/') || startsWith(github.base_ref, 'runtime/')))
     name: Full Core verify for runtime integration PRs (Java 17)
     runs-on: ubuntu-latest
     timeout-minutes: 90

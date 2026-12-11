@@ -1,6 +1,14 @@
 name: OSV Scanner PR Scan
 
 on:
+  workflow_call:
+    inputs:
+      base_sha:
+        required: true
+        type: string
+      head_sha:
+        required: true
+        type: string
   pull_request:
     branches:
       - main

@@ -1,55 +1,116 @@
 import unittest
 
-from ci_impact import classify_paths
+from ci_impact import (
+    CHECK_ORDER, classify_paths, parse_checks, resolve_event_revisions, valid_sha_pair,
+)
 
 
 class ChangeImpactPlannerTest(unittest.TestCase):
-    def test_core_change_selects_full_core_contract(self):
+    def assertChecks(self, plan, *expected):
+        for check in expected:
+            self.assertIn(check, plan.checks, (check, plan))
+
+    def test_core_change_selects_full_core_and_reactor_contracts(self):
         plan = classify_paths(["webharvest-core/src/main/java/example/Plugin.java"])
         self.assertEqual("core-quality", plan.tier)
-        self.assertIn("jacoco", plan.checks)
-        self.assertIn("groovy-jsr223", plan.checks)
+        self.assertChecks(plan, "semantic-core", "java17", "osv", "workflow-validation", "lockfile")
 
-    def test_ftp_change_keeps_coverage_gate(self):
+    def test_shared_api_spi_change_fails_safe_to_full_reactor(self):
+        plan = classify_paths(["webharvest-core/src/main/java/org/webharvest/plugin/spi/PluginProvider.java"])
+        self.assertEqual("full-reactor", plan.tier)
+        self.assertEqual(CHECK_ORDER, plan.checks)
+
+    def test_ftp_change_keeps_80_percent_coverage_and_core_contracts(self):
         plan = classify_paths(["webharvest-ftp/src/test/java/example/FtpTest.java"])
         self.assertEqual("module-quality", plan.tier)
-        self.assertIn("ftp-jacoco-80", plan.checks)
+        self.assertChecks(plan, "ftp", "java17", "semantic-core")
 
-    def test_database_change_keeps_h2_local_db(self):
+    def test_database_change_keeps_h2_local_database_validation(self):
         plan = classify_paths(["webharvest-database/src/test/java/example/DatabaseTest.java"])
-        self.assertIn("h2-local-db", plan.checks)
+        self.assertChecks(plan, "database", "java17", "semantic-core")
 
-    def test_docs_only_does_not_select_java_reactor(self):
+    def test_ide_change_selects_frontend_and_backend_quality_family(self):
+        plan = classify_paths(["webharvest-ide/frontend/src/App.tsx"])
+        self.assertEqual("ide-quality", plan.tier)
+        self.assertChecks(plan, "ide", "java17", "semantic-core")
+
+    def test_docs_only_does_not_select_unrelated_java_reactor(self):
         plan = classify_paths(["docs/guide.md", "README.md"])
         self.assertEqual("docs-only", plan.tier)
-
-    def test_workflow_only_selects_integrity(self):
-        plan = classify_paths([".github/workflows/example.yml"])
-        self.assertEqual("workflow-integrity", plan.tier)
+        self.assertChecks(plan, "docs")
+        self.assertNotIn("java17", plan.checks)
 
     def test_root_build_change_selects_full_reactor(self):
         plan = classify_paths(["pom.xml"])
         self.assertEqual("full-reactor", plan.tier)
+        self.assertEqual(CHECK_ORDER, plan.checks)
 
-    def test_dependency_change_selects_security_and_sbom(self):
+    def test_dependency_change_selects_inventory_logging_security_and_reactor(self):
         plan = classify_paths(["webharvest-core/pom.xml"])
         self.assertEqual("full-reactor", plan.tier)
-        self.assertIn("sbom-osv", plan.checks)
+        self.assertChecks(plan, "dependency-inventory", "logging-audit", "osv", "java17")
 
-    def test_multiple_modules_select_full_reactor(self):
-        plan = classify_paths([
-            "webharvest-core/src/main/java/A.java",
-            "webharvest-ftp/src/main/java/B.java",
-        ])
+    def test_workflow_only_change_requires_integrity_and_lockfile(self):
+        plan = classify_paths([".github/workflows/example.yml"])
+        self.assertEqual("workflow-integrity", plan.tier)
+        self.assertChecks(plan, "workflow-validation", "lockfile", "osv")
+        self.assertNotIn("java17", plan.checks)
+
+    def test_actions_lock_is_dependency_and_workflow_change(self):
+        plan = classify_paths([".github/workflows/actions.lock"])
         self.assertEqual("full-reactor", plan.tier)
+        self.assertChecks(plan, "workflow-validation", "lockfile", "dependency-inventory", "logging-audit")
 
     def test_unknown_path_fails_safe(self):
         plan = classify_paths(["new-unmapped-component/source.txt"])
         self.assertEqual("full-reactor", plan.tier)
-        self.assertIn("Unclassified", plan.reason)
+        self.assertEqual(CHECK_ORDER, plan.checks)
+
+    def test_multiple_modules_select_full_matrix(self):
+        plan = classify_paths([
+            "webharvest-core/src/main/java/example/A.java",
+            "webharvest-ftp/src/main/java/example/B.java",
+        ])
+        self.assertEqual("multi-module", plan.tier)
+        self.assertChecks(plan, "java17", "semantic-core", "ftp")
+
+    def test_webbrowser_and_zip_are_covered_by_full_java17_reactor(self):
+        self.assertChecks(classify_paths(["webharvest-webbrowser/src/main/java/Browser.java"]), "java17")
+        self.assertChecks(classify_paths(["webharvest-zip/src/main/java/Zip.java"]), "java17")
 
     def test_missing_paths_fails_safe(self):
-        self.assertEqual("full-reactor", classify_paths([]).tier)
+        plan = classify_paths([])
+        self.assertEqual("full-reactor", plan.tier)
+        self.assertEqual(CHECK_ORDER, plan.checks)
+
+    def test_pull_request_uses_exact_base_and_head_three_dot_diff(self):
+        self.assertEqual(("a" * 40, "b" * 40, "three-dot"),
+                         resolve_event_revisions("pull_request", "a" * 40, "b" * 40))
+
+    def test_merge_group_uses_merge_group_base_and_head_two_dot_diff(self):
+        self.assertEqual(("c" * 40, "d" * 40, "two-dot"),
+                         resolve_event_revisions("merge_group", group_base="c" * 40, group_head="d" * 40))
+
+    def test_manual_dispatch_uses_explicit_revisions(self):
+        self.assertEqual(("e" * 40, "f" * 40, "three-dot"),
+                         resolve_event_revisions("workflow_dispatch", manual_base="e" * 40, manual_head="f" * 40))
+
+    def test_unknown_event_has_no_implicit_parent_fallback(self):
+        self.assertEqual(("", "", "invalid"), resolve_event_revisions("push"))
+
+    def test_missing_or_malformed_sha_is_rejected(self):
+        self.assertFalse(valid_sha_pair("", "a" * 40))
+        self.assertFalse(valid_sha_pair("abc", "b" * 40))
+        self.assertTrue(valid_sha_pair("a" * 40, "b" * 40))
+
+    def test_malformed_machine_output_is_rejected(self):
+        for raw in ("{", '["java17", 4]', '["not-a-real-check"]', "[]"):
+            with self.subTest(raw=raw), self.assertRaises((ValueError, TypeError)):
+                parse_checks(raw)
+
+    def test_duplicate_machine_output_is_rejected(self):
+        with self.assertRaises(ValueError):
+            parse_checks('["java17", "java17"]')
 
 
 if __name__ == "__main__":

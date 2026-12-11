@@ -1,6 +1,7 @@
 name: Documentation Module CI
 
 on:
+  workflow_call:
   pull_request:
     branches:
       - main

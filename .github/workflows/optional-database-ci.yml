@@ -1,6 +1,7 @@
 name: Optional Database Module CI
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - "webharvest-database/**"
@@ -51,7 +52,7 @@ jobs:
 
   database-module-pr:
     name: Database module verify and tests (Java 17)
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

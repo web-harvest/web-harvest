@@ -1,6 +1,7 @@
 name: Workflow Configuration Validation
 
 on:
+  workflow_call:
   pull_request:
     branches:
       - main

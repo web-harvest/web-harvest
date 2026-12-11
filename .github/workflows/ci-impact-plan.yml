@@ -1,5 +1,7 @@
 name: CI Change Impact Plan
 
+# Stable PR and merge-queue entry point. Called workflows retain independent
+# push/main and workflow_dispatch triggers during the rollout.
 on:
   pull_request:
     branches:
@@ -9,50 +11,275 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      base_sha:
+        description: "Exact base commit SHA to compare"
+        required: true
+        type: string
+      head_sha:
+        description: "Exact head commit SHA to compare"
+        required: true
+        type: string
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
-  group: ci-impact-plan-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-impact-gate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
-    name: Classify changed paths and report validation plan
+    name: Classify changes and emit machine-readable validation plan
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      checks: ${{ steps.plan.outputs.checks }}
+      modules: ${{ steps.plan.outputs.modules }}
+      changed_paths: ${{ steps.plan.outputs.changed_paths }}
+      base_sha: ${{ steps.plan.outputs.base_sha }}
+      head_sha: ${{ steps.plan.outputs.head_sha }}
+      input_valid: ${{ steps.plan.outputs.input_valid }}
+      tier: ${{ steps.plan.outputs.tier }}
     steps:
-      - name: Checkout full history
+      - name: Checkout exact event revision and full history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Resolve exact base and head commits
-        id: revisions
+      - name: Test the classifier contract
+        run: python3 -m unittest discover -s tools/ci -p 'test_ci_impact.py' -v
+
+      - name: Resolve event-specific base/head and classify changed paths
+        id: plan
         shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-          EVENT_SHA: ${{ github.sha }}
+          MANUAL_BASE_SHA: ${{ inputs.base_sha }}
+          MANUAL_HEAD_SHA: ${{ inputs.head_sha }}
         run: |
           set -euo pipefail
-          base="${PR_BASE_SHA:-${GROUP_BASE_SHA:-}}"
-          head="${PR_HEAD_SHA:-${GROUP_HEAD_SHA:-${EVENT_SHA}}}"
-          if [[ -z "$base" ]]; then
-            base="$(git rev-parse "${head}^" 2>/dev/null || true)"
+          case "${EVENT_NAME}" in
+            pull_request)
+              base="${PR_BASE_SHA:-}"
+              head="${PR_HEAD_SHA:-}"
+              mode="three-dot"
+              ;;
+            merge_group)
+              base="${GROUP_BASE_SHA:-}"
+              head="${GROUP_HEAD_SHA:-}"
+              mode="two-dot"
+              ;;
+            workflow_dispatch)
+              base="${MANUAL_BASE_SHA:-}"
+              head="${MANUAL_HEAD_SHA:-}"
+              mode="three-dot"
+              ;;
+            *)
+              base=""
+              head=""
+              mode="invalid"
+              ;;
+          esac
+
+          if [[ "${mode}" == "three-dot" || "${mode}" == "two-dot" ]]; then
+            if [[ "${base}" =~ ^[0-9a-fA-F]{40}$ && "${head}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+              echo "Resolved ${EVENT_NAME} revisions: base=${base}, head=${head}, mode=${mode}"
+            else
+              echo "::error::Missing or malformed event-specific base/head SHA; selecting full validation and failing the final gate."
+            fi
           fi
-          echo "base_sha=$base" >> "$GITHUB_OUTPUT"
-          echo "head_sha=$head" >> "$GITHUB_OUTPUT"
 
-      - name: Run planner unit tests
-        run: python3 -m unittest discover -s tools/ci -p 'test_ci_impact.py' -v
+          python3 tools/ci/ci_impact.py \
+            --event "${EVENT_NAME}" \
+            --base "${base}" \
+            --head "${head}" \
+            --diff-mode "${mode}"
 
-      - name: Generate change-impact plan
+  validate_semantic_core:
+    name: Core full tests and contracts
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'semantic-core')
+    uses: ./.github/workflows/semantic-core-ci.yml
+    permissions:
+      contents: read
+
+  validate_java17:
+    name: Java 17 reactor and static analysis
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'java17')
+    uses: ./.github/workflows/java17-reactor-compatibility.yml
+    permissions:
+      contents: read
+
+  validate_ftp:
+    name: FTP tests and JaCoCo coverage gate
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'ftp')
+    uses: ./.github/workflows/ftp-coverage.yml
+    permissions:
+      contents: read
+
+  validate_database:
+    name: Database and H2 validation
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'database')
+    uses: ./.github/workflows/optional-database-ci.yml
+    permissions:
+      contents: read
+
+  validate_ide:
+    name: IDE frontend type-check, Jest, build and Playwright
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'ide')
+    uses: ./.github/workflows/ide-frontend-validation.yml
+    permissions:
+      contents: read
+
+  validate_docs:
+    name: Documentation module validation
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'docs')
+    uses: ./.github/workflows/docs-module-ci.yml
+    permissions:
+      contents: read
+
+  validate_dependency_inventory:
+    name: Dependency inventory
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'dependency-inventory')
+    uses: ./.github/workflows/dependency-inventory.yml
+    permissions:
+      contents: read
+
+  validate_logging_audit:
+    name: Logging dependency audit
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'logging-audit')
+    uses: ./.github/workflows/logging-dependency-audit.yml
+    permissions:
+      contents: read
+
+  validate_osv:
+    name: OSV and SBOM security scan
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'osv')
+    uses: ./.github/workflows/osv-scanner-pr.yml
+    with:
+      base_sha: ${{ needs.plan.outputs.base_sha }}
+      head_sha: ${{ needs.plan.outputs.head_sha }}
+    permissions:
+      actions: read
+      contents: read
+
+  validate_workflow_configuration:
+    name: Workflow syntax and configuration
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'workflow-validation')
+    uses: ./.github/workflows/workflow-validation.yml
+    permissions:
+      contents: read
+
+  validate_actions_lockfile:
+    name: Actions lockfile verification
+    needs: plan
+    if: needs.plan.result == 'success' && contains(fromJSON(needs.plan.outputs.checks || '[]'), 'lockfile')
+    uses: ./.github/workflows/verify-lockfile.yml
+    permissions:
+      contents: read
+
+  gate:
+    name: Stable CI Validation Gate
+    if: always()
+    needs:
+      - plan
+      - validate_semantic_core
+      - validate_java17
+      - validate_ftp
+      - validate_database
+      - validate_ide
+      - validate_docs
+      - validate_dependency_inventory
+      - validate_logging_audit
+      - validate_osv
+      - validate_workflow_configuration
+      - validate_actions_lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected validation to conclude successfully
         env:
-          BASE_SHA: ${{ steps.revisions.outputs.base_sha }}
-          HEAD_SHA: ${{ steps.revisions.outputs.head_sha }}
-        run: python3 tools/ci/ci_impact.py
+          PLAN_RESULT: ${{ needs.plan.result }}
+          PLAN_CHECKS: ${{ needs.plan.outputs.checks }}
+          INPUT_VALID: ${{ needs.plan.outputs.input_valid }}
+          SEMANTIC_CORE_RESULT: ${{ needs.validate_semantic_core.result }}
+          JAVA17_RESULT: ${{ needs.validate_java17.result }}
+          FTP_RESULT: ${{ needs.validate_ftp.result }}
+          DATABASE_RESULT: ${{ needs.validate_database.result }}
+          IDE_RESULT: ${{ needs.validate_ide.result }}
+          DOCS_RESULT: ${{ needs.validate_docs.result }}
+          DEPENDENCY_INVENTORY_RESULT: ${{ needs.validate_dependency_inventory.result }}
+          LOGGING_AUDIT_RESULT: ${{ needs.validate_logging_audit.result }}
+          OSV_RESULT: ${{ needs.validate_osv.result }}
+          WORKFLOW_VALIDATION_RESULT: ${{ needs.validate_workflow_configuration.result }}
+          LOCKFILE_RESULT: ${{ needs.validate_actions_lockfile.result }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          known = {
+              "semantic-core": "SEMANTIC_CORE_RESULT",
+              "java17": "JAVA17_RESULT",
+              "ftp": "FTP_RESULT",
+              "database": "DATABASE_RESULT",
+              "ide": "IDE_RESULT",
+              "docs": "DOCS_RESULT",
+              "dependency-inventory": "DEPENDENCY_INVENTORY_RESULT",
+              "logging-audit": "LOGGING_AUDIT_RESULT",
+              "osv": "OSV_RESULT",
+              "workflow-validation": "WORKFLOW_VALIDATION_RESULT",
+              "lockfile": "LOCKFILE_RESULT",
+          }
+          failures = []
+          if os.environ.get("PLAN_RESULT") != "success":
+              failures.append("planner job did not conclude success")
+          if os.environ.get("INPUT_VALID") != "true":
+              failures.append("event revisions/diff are missing, malformed or inconclusive; broad validations were selected but gate remains closed")
+          try:
+              selected = json.loads(os.environ.get("PLAN_CHECKS", ""))
+              if not isinstance(selected, list) or not selected:
+                  raise ValueError("checks must be a non-empty array")
+              if any(not isinstance(item, str) for item in selected):
+                  raise ValueError("checks must contain strings only")
+              if len(selected) != len(set(selected)):
+                  raise ValueError("checks contain duplicates")
+              unknown = set(selected) - set(known)
+              if unknown:
+                  raise ValueError("unknown checks: " + ", ".join(sorted(unknown)))
+          except Exception as error:
+              selected = []
+              failures.append(f"malformed planner output: {error}")
+
+          for check, env_name in known.items():
+              result = os.environ.get(env_name, "")
+              if check in selected:
+                  if result != "success":
+                      failures.append(f"selected validation {check} concluded {result or 'missing'}")
+              elif result != "skipped":
+                  failures.append(f"unselected validation {check} unexpectedly concluded {result or 'missing'}")
+
+          if failures:
+              for failure in failures:
+                  print(f"::error::{failure}")
+              sys.exit(1)
+          print("Stable CI Validation Gate passed: every selected validation concluded success; all unselected jobs were intentionally skipped.")
+          PY

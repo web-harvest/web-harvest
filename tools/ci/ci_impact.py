@@ -1,18 +1,40 @@
 #!/usr/bin/env python3
-"""Conservative change-impact planner for WebHarvest pull-request validation.
-
-This tool only reports the validation scope. Existing CI workflows remain the
-source of pass/fail evidence until the repository's required checks are verified
-and the planner is promoted to an enforcing gate.
-"""
+"""Fail-closed, machine-readable CI impact classification for WebHarvest."""
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+
+CHECK_ORDER = (
+    "semantic-core", "java17", "ftp", "database", "ide", "docs",
+    "dependency-inventory", "logging-audit", "osv",
+    "workflow-validation", "lockfile",
+)
+BASE_CHECKS = ("osv", "workflow-validation", "lockfile")
+FULL_CHECKS = CHECK_ORDER
+MODULE_PATHS = {
+    "webharvest-core": "core", "webharvest-ftp": "ftp",
+    "webharvest-database": "database", "webharvest-ide": "ide",
+    "webharvest-webbrowser": "webbrowser", "webharvest-zip": "zip",
+    "webharvest-cli": "cli", "webharvest-mail": "mail",
+    "webharvest-selenium": "selenium", "webharvest-swing": "swing",
+}
+BUILD_FILES = {
+    "pom.xml", ".mvn/extensions.xml", ".mvn/maven.config", ".mvn/jvm.config",
+    "checkstyle.xml", "javadoc-checkstyle.xml", "spotbugs-include.xml",
+    "pmd-ruleset.xml", "maven.config", "mvnw", "mvnw.cmd",
+    "BUILD_AND_TEST.md", "CONTRIBUTING.md",
+}
+DEPENDENCY_NAMES = {
+    "pom.xml", "pom.xml.versionsBackup", "dependency-reduced-pom.xml",
+    "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml",
+}
+WORKFLOW_PREFIXES = (".github/workflows/", ".github/actions/")
 
 
 @dataclass(frozen=True)
@@ -23,175 +45,214 @@ class Plan:
     reason: str
 
 
-MODULE_PATHS = {
-    "webharvest-core": "core",
-    "webharvest-ftp": "ftp",
-    "webharvest-database": "database",
-    "webharvest-webbrowser": "webbrowser",
-    "webharvest-zip": "zip",
-    "webharvest-ide": "ide",
-    "webharvest-cli": "cli",
-    "webharvest-mail": "mail",
-    "webharvest-selenium": "selenium",
-    "webharvest-swing": "swing",
-}
+def _ordered_checks(checks) -> tuple[str, ...]:
+    selected = set(checks)
+    return tuple(name for name in CHECK_ORDER if name in selected)
 
-BUILD_FILES = {
-    "pom.xml",
-    ".mvn/extensions.xml",
-    ".mvn/maven.config",
-    ".mvn/jvm.config",
-    "checkstyle.xml",
-    "javadoc-checkstyle.xml",
-    "spotbugs-include.xml",
-    "pmd-ruleset.xml",
-    "maven.config",
-    "mvnw",
-    "mvnw.cmd",
-    "BUILD_AND_TEST.md",
-    "CONTRIBUTING.md",
-}
 
-DOC_PREFIXES = ("docs/",)
-WORKFLOW_PREFIXES = (".github/workflows/", ".github/actions/")
-DEPENDENCY_NAMES = {
-    "pom.xml", "pom.xml.versionsBackup", "dependency-reduced-pom.xml",
-    "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml",
-}
+def _full_plan(reason: str, modules=()) -> Plan:
+    return Plan("full-reactor", tuple(sorted(set(modules))), FULL_CHECKS, reason)
 
 
 def classify_paths(paths: list[str]) -> Plan:
     normalized = sorted({p.replace("\\", "/").removeprefix("./") for p in paths if p})
     if not normalized:
-        return Plan("full-reactor", (), ("full-reactor", "static-analysis", "security"), "No changed paths were available; fail safe.")
+        return _full_plan("No changed paths were available; fail safe to the full validation matrix.")
 
     modules: set[str] = set()
     unknown: list[str] = []
-    docs_only = True
-    workflows_only = True
-    build_change = False
-    dependency_change = False
-    shared_contract = False
+    docs_change = workflow_change = build_change = dependency_change = shared_contract = False
 
     for path in normalized:
         pure = PurePosixPath(path)
         parts = pure.parts
-        if path in BUILD_FILES or path.startswith(".mvn/") or path.startswith("tools/ci/"):
+        if path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/")):
             build_change = True
-            docs_only = False
-            workflows_only = False
-            continue
         if pure.name in DEPENDENCY_NAMES or path.endswith((".lock", ".versions")):
             dependency_change = True
-            docs_only = False
-            workflows_only = False
-            continue
         if path.startswith(WORKFLOW_PREFIXES) or path == ".github/dependabot.yml":
-            docs_only = False
-            continue
-        if path.startswith(DOC_PREFIXES) or path in {"README.md", "CHANGELOG.md", "LICENSE"}:
-            workflows_only = False
-            continue
+            workflow_change = True
+        if path.startswith("docs/") or path in {"README.md", "CHANGELOG.md", "LICENSE"}:
+            docs_change = True
 
-        docs_only = False
-        workflows_only = False
         matched = False
         for root, module in MODULE_PATHS.items():
             if parts and parts[0] == root:
                 modules.add(module)
                 matched = True
-                if module == "core" and any(token in path.lower() for token in ("/api/", "/spi/", "/runtime/", "/plugin/")):
+                lowered = path.lower()
+                if module == "core" and any(token in lowered for token in ("/api/", "/spi/", "/runtime/", "/plugin/")):
                     shared_contract = True
                 break
-        if matched:
+
+        if matched or path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/", "docs/")):
             continue
-        if path.startswith(("tools/", "scripts/")):
-            # Tooling can affect build/release behavior; do not silently narrow it.
-            build_change = True
+        if path.startswith(WORKFLOW_PREFIXES) or path == ".github/dependabot.yml":
+            continue
+        if path in {"README.md", "CHANGELOG.md", "LICENSE"}:
             continue
         unknown.append(path)
 
     if unknown:
-        return Plan("full-reactor", tuple(sorted(modules)), ("full-reactor", "static-analysis", "security"), "Unclassified paths require broad validation: " + ", ".join(unknown))
+        return _full_plan("Unclassified paths require broad validation: " + ", ".join(unknown), modules)
     if build_change or dependency_change or shared_contract:
-        checks = ["full-reactor", "static-analysis", "compatibility", "security"]
-        if dependency_change:
-            checks.append("sbom-osv")
-        return Plan("full-reactor", tuple(sorted(modules)), tuple(checks), "Shared build, dependency, or runtime contract changes can affect multiple modules.")
-    if workflows_only:
-        return Plan("workflow-integrity", (), ("actionlint", "actions-lock"), "Workflow/action configuration only; existing test workflows are unchanged.")
-    if docs_only:
-        return Plan("docs-only", (), ("docs-verify", "links"), "Documentation-only changes do not require unrelated Java suites.")
+        return _full_plan("Shared build, dependency, tooling, or runtime/API contract changes can affect multiple modules.", modules)
+
+    checks = set(BASE_CHECKS)
+    if workflow_change:
+        checks.update(("workflow-validation", "lockfile"))
+    if docs_change:
+        checks.add("docs")
+
     if len(modules) > 1:
-        return Plan("full-reactor", tuple(sorted(modules)), ("full-reactor", "static-analysis", "compatibility", "security"), "Multiple production modules changed; validate cross-module integration.")
-    if not modules:
-        return Plan("full-reactor", (), ("full-reactor", "static-analysis", "security"), "No safe module classification was possible.")
-    module = next(iter(modules))
-    if module == "core":
-        return Plan("core-quality", (module,), ("core-verify", "checkstyle", "jacoco", "contracts", "groovy-jsr223"), "Core changes require the complete Core quality contract.")
-    if module == "ftp":
-        return Plan("module-quality", (module,), ("ftp-verify", "ftp-jacoco-80", "core-contracts"), "FTP changes require module verification and the existing 80% instruction/branch coverage gate.")
-    if module == "database":
-        return Plan("module-quality", (module,), ("database-verify", "h2-local-db", "core-contracts"), "Database changes require module verification, including H2/local database integration.")
-    return Plan("module-quality", (module,), (module + "-verify", "core-contracts"), "Single optional-module change; retain required shared Core/API contracts.")
+        checks.update(("java17", "semantic-core"))
+        if "ftp" in modules:
+            checks.add("ftp")
+        if "database" in modules:
+            checks.add("database")
+        if "ide" in modules:
+            checks.add("ide")
+        if docs_change:
+            checks.add("docs")
+        return Plan("multi-module", tuple(sorted(modules)), _ordered_checks(checks),
+                    "Multiple modules changed; run the full reactor and each module-specific quality gate.")
+
+    if modules:
+        module = next(iter(modules))
+        if module == "core":
+            checks.update(("semantic-core", "java17"))
+            tier = "core-quality"
+        elif module == "ftp":
+            checks.update(("ftp", "java17", "semantic-core"))
+            tier = "module-quality"
+        elif module == "database":
+            checks.update(("database", "java17", "semantic-core"))
+            tier = "module-quality"
+        elif module == "ide":
+            checks.update(("ide", "java17", "semantic-core"))
+            tier = "ide-quality"
+        else:
+            # Java 17 full reactor includes WebBrowser, ZIP, CLI, Mail, Selenium and Swing.
+            checks.update(("java17", "semantic-core"))
+            tier = "module-quality"
+        return Plan(tier, tuple(sorted(modules)), _ordered_checks(checks),
+                    "Run the affected module family and its shared Core contracts.")
+
+    if workflow_change:
+        return Plan("workflow-integrity", (), _ordered_checks(checks),
+                    "Workflow/action configuration changes require workflow validation, lockfile verification and OSV.")
+    if docs_change:
+        return Plan("docs-only", (), _ordered_checks(checks),
+                    "Documentation-only changes require the documentation build and baseline security/integrity gates.")
+    return _full_plan("No safe module classification was possible.")
 
 
-def changed_paths(base: str, head: str) -> list[str]:
-    if not base or not head:
-        raise ValueError("Both base and head commit SHAs are required.")
-    result = subprocess.run(
-        ["git", "diff", "--name-only", "-z", f"{base}...{head}"],
-        check=True, capture_output=True,
-    )
-    return [entry.decode("utf-8", errors="replace") for entry in result.stdout.split(b"\0") if entry]
+def resolve_event_revisions(event_name: str, pr_base: str = "", pr_head: str = "",
+                            group_base: str = "", group_head: str = "",
+                            manual_base: str = "", manual_head: str = "") -> tuple[str, str, str]:
+    if event_name == "pull_request":
+        return pr_base, pr_head, "three-dot"
+    if event_name == "merge_group":
+        return group_base, group_head, "two-dot"
+    if event_name == "workflow_dispatch":
+        return manual_base, manual_head, "three-dot"
+    return "", "", "invalid"
 
 
-def write_outputs(plan: Plan, paths: list[str], base: str, head: str) -> None:
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+def valid_sha_pair(base: str, head: str) -> bool:
+    return bool(re.fullmatch(r"[0-9a-fA-F]{40}", base or "") and
+                re.fullmatch(r"[0-9a-fA-F]{40}", head or ""))
+
+
+def changed_paths(base: str, head: str, diff_mode: str) -> list[str]:
+    if not valid_sha_pair(base, head):
+        raise ValueError("Both base and head must be full 40-character commit SHAs.")
+    if diff_mode == "three-dot":
+        revision = f"{base}...{head}"
+    elif diff_mode == "two-dot":
+        revision = f"{base}..{head}"
+    else:
+        raise ValueError(f"Unsupported diff mode: {diff_mode}")
+    result = subprocess.run(["git", "diff", "--name-only", "-z", revision],
+                            check=True, capture_output=True)
+    return [entry.decode("utf-8", errors="replace")
+            for entry in result.stdout.split(b"\0") if entry]
+
+
+def parse_checks(raw: str) -> list[str]:
+    value = json.loads(raw)
+    if not isinstance(value, list) or not value:
+        raise ValueError("Planner checks must be a non-empty JSON array.")
+    if any(not isinstance(item, str) for item in value):
+        raise ValueError("Planner checks must contain only strings.")
+    if len(value) != len(set(value)):
+        raise ValueError("Planner checks contain duplicates.")
+    unknown = set(value) - set(CHECK_ORDER)
+    if unknown:
+        raise ValueError("Planner emitted unknown checks: " + ", ".join(sorted(unknown)))
+    return value
+
+
+def write_outputs(plan: Plan, paths: list[str], base: str, head: str,
+                  input_valid: bool, fail_safe: bool) -> None:
     output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as stream:
+            for key, value in (
+                ("tier", plan.tier), ("base_sha", base), ("head_sha", head),
+                ("input_valid", "true" if input_valid else "false"),
+                ("fail_safe", "true" if fail_safe else "false"),
+                ("checks", json.dumps(list(plan.checks), separators=(",", ":"))),
+                ("modules", json.dumps(list(plan.modules), separators=(",", ":"))),
+                ("changed_paths", json.dumps(paths, separators=(",", ":"))),
+            ):
+                stream.write(f"{key}={value}\n")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
     lines = [
-        "## CI change-impact plan",
-        "",
-        f"- **Base SHA:** `{base or 'unavailable'}`",
-        f"- **Head SHA:** `{head or 'unavailable'}`",
-        f"- **Changed paths:** {len(paths)}",
+        "## CI change-impact classification", "",
+        f"- **Event diff:** `{base or 'missing'}` → `{head or 'missing'}`",
         f"- **Validation tier:** `{plan.tier}`",
         f"- **Affected modules:** {', '.join(plan.modules) if plan.modules else 'none identified'}",
-        f"- **Planned checks:** {', '.join(plan.checks)}",
-        f"- **Reason:** {plan.reason}",
-        "",
-        "This is a planning report only. Existing validation workflows remain authoritative; no checks are skipped or replaced by this planner.",
-        "",
-        "### Changed paths",
-        *([f"- `{path}`" for path in paths] if paths else ["- unavailable"]),
+        f"- **Selected reusable validations:** {', '.join(plan.checks)}",
+        f"- **Input/revision validity:** {'valid' if input_valid else 'INVALID — full matrix selected and gate will fail closed'}",
+        f"- **Fail-safe fallback:** {'yes' if fail_safe else 'no'}",
+        f"- **Reason:** {plan.reason}", "", "### Changed paths",
+        *([f"- `{path}`" for path in paths] if paths else ["- unavailable; full validation selected"]),
     ]
     rendered = "\n".join(lines) + "\n"
     if summary:
         with open(summary, "a", encoding="utf-8") as stream:
             stream.write(rendered)
-    if output:
-        with open(output, "a", encoding="utf-8") as stream:
-            stream.write(f"tier={plan.tier}\n")
-            stream.write(f"modules={','.join(plan.modules)}\n")
-            stream.write(f"checks={','.join(plan.checks)}\n")
-            stream.write(f"changed_count={len(paths)}\n")
-            stream.write(f"full_reactor={'true' if plan.tier == 'full-reactor' else 'false'}\n")
     print(rendered, end="")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", default=os.environ.get("BASE_SHA", ""))
-    parser.add_argument("--head", default=os.environ.get("HEAD_SHA", ""))
+    parser.add_argument("--event", required=True)
+    parser.add_argument("--base", default="")
+    parser.add_argument("--head", default="")
+    parser.add_argument("--diff-mode", default="invalid")
     args = parser.parse_args()
-    try:
-        paths = changed_paths(args.base, args.head)
-        plan = classify_paths(paths)
-    except (ValueError, subprocess.CalledProcessError) as error:
-        print(f"::warning::Could not calculate the diff ({error}); selecting full reactor.", file=sys.stderr)
-        paths = []
-        plan = Plan("full-reactor", (), ("full-reactor", "static-analysis", "security"), "Diff calculation failed; fail safe.")
-    write_outputs(plan, paths, args.base, args.head)
+    input_valid = (args.event in {"pull_request", "merge_group", "workflow_dispatch"}
+                   and valid_sha_pair(args.base, args.head)
+                   and args.diff_mode in {"three-dot", "two-dot"})
+    fail_safe = False
+    paths: list[str] = []
+    if not input_valid:
+        plan = _full_plan("Missing/malformed event revisions or unknown event state; full validation selected.")
+        fail_safe = True
+    else:
+        try:
+            paths = changed_paths(args.base, args.head, args.diff_mode)
+            plan = classify_paths(paths)
+            if plan.tier == "full-reactor" and not paths:
+                fail_safe = True
+        except (ValueError, subprocess.CalledProcessError, OSError) as error:
+            plan = _full_plan(f"Diff calculation failed ({error}); full validation selected.")
+            fail_safe = True
+            input_valid = False
+    parse_checks(json.dumps(list(plan.checks)))
+    write_outputs(plan, paths, args.base, args.head, input_valid, fail_safe)
     return 0
 
 
