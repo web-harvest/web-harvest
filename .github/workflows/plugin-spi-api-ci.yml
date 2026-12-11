@@ -1,0 +1,39 @@
+name: Plugin SPI API CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "webharvest-plugin-spi/**"
+      - ".github/workflows/plugin-spi-api-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "webharvest-plugin-spi/**"
+      - ".github/workflows/plugin-spi-api-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-spi-api-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  plugin-spi-verify:
+    name: Plugin SPI standalone verify (Java 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Verify standalone SPI module
+        run: mvn --batch-mode --no-transfer-progress -f webharvest-plugin-spi/pom.xml verify
