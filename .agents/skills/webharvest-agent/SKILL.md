@@ -29,7 +29,7 @@ Cursor sessions also follow `.cursor/commands/start-or-resume.md`. GitHub is the
 
 ## Phase 0 — resolve project and route the session
 
-Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative lifecycle, routing, claim/lease, Coordinator recovery, WAITING, Worker takeover and ownership rules in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. This skill does not define a parallel state machine. Before extended inspection, every new chat MUST register `SESSION STARTED` and derive its Session ID from the server-issued GitHub comment ID under Protocol §1.1; do not require or fabricate a ChatGPT/Codex conversation ID. A same-chat continuation retains its verified Session ID; a replacement chat creates a new one. Missing/malformed profile, unsupported adapter or unreadable ledger means fail closed for ownership-changing operations.
+Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative lifecycle, routing, claim/lease, Coordinator recovery, WAITING, Worker takeover and ownership rules in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. This skill does not define a parallel state machine. Before extended inspection, every genuinely new chat MUST register `SESSION STARTED` and derive its Session ID under Protocol §1.1: a dispatched Worker uses `web-harvest:session:dispatch:<exact Dispatch ID>`; a new chat without a Dispatch ID uses `web-harvest:session:gh-comment:<raw SESSION STARTED comment ID>`. Never require or fabricate a ChatGPT/Codex conversation ID. A same-chat continuation retains its verified Session ID. Worker continuation uses exactly `SAME_CHAT_RESUME` or `NEW_CHAT_REPLACEMENT`; follow the canonical packet, readiness and manual-transport rules in [Protocol v3 §5.2.1](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md). Missing/malformed profile, unsupported adapter or unreadable ledger means fail closed for ownership-changing operations.
 
 ## Delivery effectiveness — mandatory for every Worker and Coordinator
 
@@ -52,7 +52,7 @@ Before editing or creating a branch, follow the single normative Worker lifecycl
 
 - One SESSION STARTED event must include the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED; do not post a separate Worker ACK.
 - Verify one independent MAINTAINER AUTHORIZATION against raw GitHub author identity and repository permission.
-- Create one fresh task claim only after authorization; stamp and read back its raw timestamp and lease.
+- For `SAME_CHAT_RESUME`, preserve the existing valid claim; create one fresh claim only when the normative same-owner reclaim/claim rules require it. For `NEW_CHAT_REPLACEMENT`, create one fresh eligible claim after exact authorization. Stamp and read back any new claim's raw timestamp and lease.
 - Run the one consolidated §3.8 pre-edit validator. Edit only when its result is VALID; otherwise report BLOCKED.
 
 The Coordinator lease, dispatch, registration receipt, assignee or lease expiry is not task ownership. Do not duplicate claim templates, timestamp rules, authorization logic or validation loops here. Compare expected paths against open PR changed-file sets and never commit to another agent's branch without the verified transfer.
