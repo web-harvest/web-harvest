@@ -20,7 +20,15 @@ Optional inputs:
 
 ## Session continuity: reuse or replace
 
-Continue the existing chat by default. A same-chat continuation retains its verified Session ID; a replacement chat creates a new Session ID and uses the appropriate lookup selector. A new chat bootstraps that ID from its `SESSION STARTED` ledger comment as defined in Protocol §1.1 (`web-harvest:session:gh-comment:<comment-id>`); no runtime-provided chat ID is required or to be invented. All routing, WAITING, claim eligibility, lease, takeover and closeout behavior is defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7.
+There are exactly two Worker continuation destinations; their authority, claim and validation semantics are defined only in [Protocol v3 §5.2.1](AGENT_MULTI_PROJECT_PROTOCOL.md).
+
+- `SAME_CHAT_RESUME`: continue in the exact existing Worker chat. Preserve its verified Session ID and role; do not create another `SESSION STARTED`, Dispatch, duplicate claim, branch or PR. Re-read live state and follow the same-owner claim rules.
+- `NEW_CHAT_REPLACEMENT`: a genuinely new chat uses a new continuation Dispatch ID and a new Session ID, with exact predecessor ownership reconstruction, explicit transfer authorization, one fresh claim and one applicable entry validation.
+
+Session ID derivation is identical to Protocol §1.1:
+- Dispatched Worker: `web-harvest:session:dispatch:<exact Dispatch ID>`.
+- New chat without a Dispatch ID: `web-harvest:session:gh-comment:<raw SESSION STARTED comment ID>`.
+- Same-chat continuation: retain the already verified Session ID; do not register a second `SESSION STARTED`.
 
 ### Coordinator recovery invocation
 
@@ -36,17 +44,19 @@ Then follow the normative Coordinator recovery state machine. Do not interpret t
 
 ### Worker recovery invocation
 
-For a genuinely new chat replacing a Worker, use:
+For a genuinely new chat replacing a Worker, the Coordinator must supply a replacement Task Card with a new continuation Dispatch ID, the new Dispatch-derived Session ID, exact predecessor claim/ownership chain, exact authorization, current PR/branch/HEAD/base, allowed paths and one next action. Use:
 
 ```text
 PROJECT_REF=https://github.com/web-harvest/web-harvest
 SESSION_MODE=resume
 SESSION_REF=task-owner
 TASK_REF=<canonical Issue or PR URL>
-TASK_CARD=<Coordinator recovery Task Card with new continuation Dispatch ID>
+TASK_CARD=<complete Coordinator replacement packet>
 ```
 
-The normative takeover requirements apply. The lookup selector does not itself authorize transfer. For a replacement Worker, provide the Coordinator's recovery Task Card with a new continuation Dispatch ID and a new Session ID derived from it; the card must identify the predecessor claim, exact authorization, current resources/HEAD and remaining acceptance items. Do not reuse the predecessor Session ID or Dispatch ID.
+The lookup selector does not authorize transfer. Register the new chat once, verify the exact authorization, claim once and run the applicable entry validator once; proceed immediately after VALID. If the exact authorization is already present and verified at startup, do not request or prepare a redundant wake-up prompt.
+
+For a same-chat continuation, paste a complete `RESUME_PROMPT_READY` packet into the exact existing Worker chat. That status means prepared for manual copy/paste only; it is not SENT, DELIVERED, ACKNOWLEDGED or WORKER_ACTIVE. Manual copy/paste is the only supported transport. ChatGPT does not send to, spawn or wake another chat, and does not background-poll. Do not add a separate Worker ACK, ROUTED event or routine ACTIVE status.
 
 ## WebHarvest adapter values
 
