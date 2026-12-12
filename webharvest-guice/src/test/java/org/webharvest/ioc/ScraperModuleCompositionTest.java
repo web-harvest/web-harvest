@@ -1,5 +1,6 @@
 package org.webharvest.ioc;
 
+import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 
@@ -11,7 +12,6 @@ import org.webharvest.runtime.WebScraper;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 
-import static org.mockito.Mockito.mock;
 
 /** Verifies the Guice adapter composes framework-neutral Core contracts explicitly. */
 public class ScraperModuleCompositionTest {
