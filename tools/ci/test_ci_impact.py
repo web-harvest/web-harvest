@@ -56,10 +56,21 @@ class ChangeImpactPlannerTest(unittest.TestCase):
         self.assertChecks(plan, "workflow-validation", "lockfile", "osv")
         self.assertNotIn("java17", plan.checks)
 
-    def test_actions_lock_is_dependency_and_workflow_change(self):
+    def test_actions_lock_is_workflow_integrity_not_maven_dependency_change(self):
         plan = classify_paths([".github/workflows/actions.lock"])
+        self.assertEqual("workflow-integrity", plan.tier)
+        self.assertChecks(plan, "workflow-validation", "lockfile", "osv")
+        self.assertNotIn("dependency-inventory", plan.checks)
+        self.assertNotIn("logging-audit", plan.checks)
+
+    def test_pull_request_template_is_classified_as_workflow_integrity(self):
+        plan = classify_paths([".github/pull_request_template.md"])
+        self.assertEqual("workflow-integrity", plan.tier)
+        self.assertChecks(plan, "workflow-validation", "lockfile", "osv")
+
+    def test_unclassified_github_path_fails_safe(self):
+        plan = classify_paths([".github/custom-policy.txt"])
         self.assertEqual("full-reactor", plan.tier)
-        self.assertChecks(plan, "workflow-validation", "lockfile", "dependency-inventory", "logging-audit")
 
     def test_unknown_path_fails_safe(self):
         plan = classify_paths(["new-unmapped-component/source.txt"])

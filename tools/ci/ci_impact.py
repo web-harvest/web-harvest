@@ -68,9 +68,9 @@ def classify_paths(paths: list[str]) -> Plan:
         parts = pure.parts
         if path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/")):
             build_change = True
-        if pure.name in DEPENDENCY_NAMES or path.endswith((".lock", ".versions")):
+        if pure.name in DEPENDENCY_NAMES or (pure.name.endswith(".lock") and path != ".github/workflows/actions.lock") or path.endswith(".versions"):
             dependency_change = True
-        if path.startswith(WORKFLOW_PREFIXES) or path == ".github/dependabot.yml":
+        if path.startswith(WORKFLOW_PREFIXES) or path in {".github/dependabot.yml", ".github/pull_request_template.md"}:
             workflow_change = True
         if path.startswith("docs/") or path in {"README.md", "CHANGELOG.md", "LICENSE"}:
             docs_change = True
@@ -87,7 +87,7 @@ def classify_paths(paths: list[str]) -> Plan:
 
         if matched or path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/", "docs/")):
             continue
-        if path.startswith(WORKFLOW_PREFIXES) or path == ".github/dependabot.yml":
+        if path.startswith(WORKFLOW_PREFIXES) or path in {".github/dependabot.yml", ".github/pull_request_template.md"}:
             continue
         if path in {"README.md", "CHANGELOG.md", "LICENSE"}:
             continue
