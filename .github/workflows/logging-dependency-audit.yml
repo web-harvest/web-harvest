@@ -1,6 +1,12 @@
 name: Logging Dependency Audit
 
 on:
+  workflow_call:
+    inputs:
+      gate_invocation:
+        required: false
+        type: boolean
+        default: false
   pull_request:
     branches:
       - main
@@ -20,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: logging-dependency-audit-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: logging-dependency-audit-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
   cancel-in-progress: true
 
 jobs:
