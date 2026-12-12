@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.webharvest.server.manager.ExecutionJob;
 import org.webharvest.server.manager.ExecutionManager;
 import org.webharvest.server.manager.ExecutionRequest;
 
@@ -24,8 +25,8 @@ import java.util.UUID;
  * POST /api/execute/{id}/stop - Stop execution
  * GET /api/execute/{id}/status - Get execution status
  *
- * <p>Status tracking is not implemented yet; the status endpoint currently returns
- * {@code UNKNOWN}.</p>
+ * <p>These legacy aliases read and report the same authoritative job state as the
+ * newer {@code /api/execution/{id}/...} endpoints.</p>
  */
 public class ExecutionServlet extends HttpServlet {
     
@@ -152,81 +153,87 @@ public class ExecutionServlet extends HttpServlet {
         }
     }
     
-    private void pauseExecution(String executionId, HttpServletResponse resp) 
+    private void pauseExecution(String executionId, HttpServletResponse resp)
             throws IOException {
-        
         try {
-            executionManager.pause(executionId);
-            
-            JsonObject response = new JsonObject();
-            response.addProperty("executionId", executionId);
-            response.addProperty("status", "PAUSED");
-            
-            sendJsonResponse(resp, HttpServletResponse.SC_OK, response);
-            
+            boolean accepted = executionManager.pause(executionId);
+            sendControlResponse(executionId, "pause", accepted, resp);
         } catch (Exception e) {
-            LOG.error("Failed to pause execution: {}", executionId, e);
-            
-            JsonObject response = new JsonObject();
-            response.addProperty("error", e.getMessage());
-            
-            sendJsonResponse(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response);
+            LOG.error("Failed to request pause for execution: {}", executionId, e);
+            sendActionError(executionId, e.getMessage(), HttpServletResponse.SC_INTERNAL_SERVER_ERROR, resp);
         }
     }
     
-    private void resumeExecution(String executionId, HttpServletResponse resp) 
+    private void resumeExecution(String executionId, HttpServletResponse resp)
             throws IOException {
-        
         try {
-            executionManager.resume(executionId);
-            
-            JsonObject response = new JsonObject();
-            response.addProperty("executionId", executionId);
-            response.addProperty("status", "RUNNING");
-            
-            sendJsonResponse(resp, HttpServletResponse.SC_OK, response);
-            
+            boolean accepted = executionManager.resume(executionId);
+            sendControlResponse(executionId, "resume", accepted, resp);
         } catch (Exception e) {
             LOG.error("Failed to resume execution: {}", executionId, e);
-            
-            JsonObject response = new JsonObject();
-            response.addProperty("error", e.getMessage());
-            
-            sendJsonResponse(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response);
+            sendActionError(executionId, e.getMessage(), HttpServletResponse.SC_INTERNAL_SERVER_ERROR, resp);
         }
     }
     
-    private void stopExecution(String executionId, HttpServletResponse resp) 
+    private void stopExecution(String executionId, HttpServletResponse resp)
             throws IOException {
-        
         try {
-            executionManager.stop(executionId);
-            
-            JsonObject response = new JsonObject();
-            response.addProperty("executionId", executionId);
-            response.addProperty("status", "STOPPED");
-            
-            sendJsonResponse(resp, HttpServletResponse.SC_OK, response);
-            
+            boolean accepted = executionManager.stop(executionId);
+            sendControlResponse(executionId, "stop", accepted, resp);
         } catch (Exception e) {
             LOG.error("Failed to stop execution: {}", executionId, e);
-            
-            JsonObject response = new JsonObject();
-            response.addProperty("error", e.getMessage());
-            
-            sendJsonResponse(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response);
+            sendActionError(executionId, e.getMessage(), HttpServletResponse.SC_INTERNAL_SERVER_ERROR, resp);
         }
     }
     
-    private void getExecutionStatus(String executionId, HttpServletResponse resp) 
+    private void getExecutionStatus(String executionId, HttpServletResponse resp)
             throws IOException {
-        
+        ExecutionJob job = executionManager.getExecutionJob(executionId);
+        if (job == null) {
+            JsonObject error = new JsonObject();
+            error.addProperty("executionId", executionId);
+            error.addProperty("error", "Execution not found");
+            sendJsonResponse(resp, HttpServletResponse.SC_NOT_FOUND, error);
+            return;
+        }
+
+        JsonObject response = new JsonObject();
+        response.addProperty("executionId", job.getId());
+        response.addProperty("status", job.getStatus());
+        response.addProperty("progress", job.getProgress());
+        response.addProperty("message", job.getLastMessage());
+        sendJsonResponse(resp, HttpServletResponse.SC_OK, response);
+    }
+
+    private void sendControlResponse(String executionId, String action, boolean accepted,
+                                     HttpServletResponse resp) throws IOException {
+        ExecutionJob job = executionManager.getExecutionJob(executionId);
+        if (!accepted || job == null) {
+            boolean notFound = job == null;
+            String message = notFound
+                ? "Execution not found"
+                : "Cannot " + action + " execution in status " + job.getStatus();
+            sendActionError(executionId, message,
+                notFound ? HttpServletResponse.SC_NOT_FOUND : HttpServletResponse.SC_CONFLICT, resp);
+            return;
+        }
+
         JsonObject response = new JsonObject();
         response.addProperty("executionId", executionId);
-        response.addProperty("status", "UNKNOWN");
-        response.addProperty("message", "Status tracking not implemented yet");
-        
+        response.addProperty("status", job.getStatus());
         sendJsonResponse(resp, HttpServletResponse.SC_OK, response);
+    }
+
+    private void sendActionError(String executionId, String message, int status,
+                                 HttpServletResponse resp) throws IOException {
+        JsonObject error = new JsonObject();
+        error.addProperty("executionId", executionId);
+        error.addProperty("error", message == null ? "Execution action failed" : message);
+        ExecutionJob job = executionManager.getExecutionJob(executionId);
+        if (job != null) {
+            error.addProperty("status", job.getStatus());
+        }
+        sendJsonResponse(resp, status, error);
     }
     
     private void sendJsonResponse(HttpServletResponse resp, int status, JsonObject data) 
