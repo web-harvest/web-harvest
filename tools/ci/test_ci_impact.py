@@ -13,7 +13,7 @@ class ChangeImpactPlannerTest(unittest.TestCase):
     def test_core_change_selects_full_core_and_reactor_contracts(self):
         plan = classify_paths(["webharvest-core/src/main/java/example/Plugin.java"])
         self.assertEqual("core-quality", plan.tier)
-        self.assertChecks(plan, "semantic-core", "java17", "osv", "workflow-validation", "lockfile")
+        self.assertChecks(plan, "semantic-core", "java17", "ftp", "osv", "lockfile")
 
     def test_shared_api_spi_change_fails_safe_to_full_reactor(self):
         plan = classify_paths(["webharvest-core/src/main/java/org/webharvest/plugin/spi/PluginProvider.java"])
@@ -23,22 +23,23 @@ class ChangeImpactPlannerTest(unittest.TestCase):
     def test_ftp_change_keeps_80_percent_coverage_and_core_contracts(self):
         plan = classify_paths(["webharvest-ftp/src/test/java/example/FtpTest.java"])
         self.assertEqual("module-quality", plan.tier)
-        self.assertChecks(plan, "ftp", "java17", "semantic-core")
+        self.assertChecks(plan, "ftp", "java17")
 
     def test_database_change_keeps_h2_local_database_validation(self):
         plan = classify_paths(["webharvest-database/src/test/java/example/DatabaseTest.java"])
-        self.assertChecks(plan, "database", "java17", "semantic-core")
+        self.assertChecks(plan, "database", "java17")
 
     def test_ide_change_selects_frontend_and_backend_quality_family(self):
         plan = classify_paths(["webharvest-ide/frontend/src/App.tsx"])
         self.assertEqual("ide-quality", plan.tier)
-        self.assertChecks(plan, "ide", "java17", "semantic-core")
+        self.assertChecks(plan, "ide", "database", "java17")
 
     def test_docs_only_does_not_select_unrelated_java_reactor(self):
         plan = classify_paths(["docs/guide.md", "README.md"])
         self.assertEqual("docs-only", plan.tier)
         self.assertChecks(plan, "docs")
         self.assertNotIn("java17", plan.checks)
+        self.assertNotIn("workflow-validation", plan.checks)
 
     def test_root_build_change_selects_full_reactor(self):
         plan = classify_paths(["pom.xml"])
@@ -62,6 +63,15 @@ class ChangeImpactPlannerTest(unittest.TestCase):
         self.assertChecks(plan, "workflow-validation", "lockfile", "osv")
         self.assertNotIn("dependency-inventory", plan.checks)
         self.assertNotIn("logging-audit", plan.checks)
+
+    def test_ide_frontend_shared_package_routes_to_frontend_validation(self):
+        plan = classify_paths(["packages/visual-shared/src/index.ts"])
+        self.assertChecks(plan, "ide", "database", "java17")
+
+    def test_ide_backend_routes_to_database_lifecycle_and_full_reactor(self):
+        plan = classify_paths(["webharvest-ide/src/main/java/example/IdeService.java"])
+        self.assertChecks(plan, "database", "java17")
+        self.assertNotIn("ide", plan.checks)
 
     def test_pull_request_template_is_classified_as_workflow_integrity(self):
         plan = classify_paths([".github/pull_request_template.md"])

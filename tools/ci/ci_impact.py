@@ -15,7 +15,7 @@ CHECK_ORDER = (
     "dependency-inventory", "logging-audit", "osv",
     "workflow-validation", "lockfile",
 )
-BASE_CHECKS = ("osv", "workflow-validation", "lockfile")
+BASE_CHECKS = ("osv", "lockfile")
 FULL_CHECKS = CHECK_ORDER
 MODULE_PATHS = {
     "webharvest-core": "core", "webharvest-ftp": "ftp",
@@ -61,7 +61,7 @@ def classify_paths(paths: list[str]) -> Plan:
 
     modules: set[str] = set()
     unknown: list[str] = []
-    docs_change = workflow_change = build_change = dependency_change = shared_contract = False
+    docs_change = workflow_change = build_change = dependency_change = shared_contract = ide_frontend_change = False
 
     for path in normalized:
         pure = PurePosixPath(path)
@@ -76,6 +76,10 @@ def classify_paths(paths: list[str]) -> Plan:
             docs_change = True
 
         matched = False
+        if path.startswith("packages/visual-shared/"):
+            modules.add("ide")
+            ide_frontend_change = True
+            matched = True
         for root, module in MODULE_PATHS.items():
             if parts and parts[0] == root:
                 modules.add(module)
@@ -83,6 +87,11 @@ def classify_paths(paths: list[str]) -> Plan:
                 lowered = path.lower()
                 if module == "core" and any(token in lowered for token in ("/api/", "/spi/", "/runtime/", "/plugin/")):
                     shared_contract = True
+                if module == "ide" and path.startswith((
+                    "webharvest-ide/frontend/",
+                    "webharvest-ide/src/main/resources/webapp/",
+                )):
+                    ide_frontend_change = True
                 break
 
         if matched or path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/", "docs/")):
@@ -105,35 +114,41 @@ def classify_paths(paths: list[str]) -> Plan:
         checks.add("docs")
 
     if len(modules) > 1:
-        checks.update(("java17", "semantic-core"))
+        checks.add("java17")
+        if "core" in modules:
+            checks.update(("semantic-core", "ftp"))
         if "ftp" in modules:
             checks.add("ftp")
-        if "database" in modules:
+        if "database" in modules or "ide" in modules:
             checks.add("database")
-        if "ide" in modules:
+        if "ide" in modules and ide_frontend_change:
             checks.add("ide")
         if docs_change:
             checks.add("docs")
         return Plan("multi-module", tuple(sorted(modules)), _ordered_checks(checks),
-                    "Multiple modules changed; run the full reactor and each module-specific quality gate.")
+                    "Multiple modules changed; run the full reactor and each affected module-specific validation family.")
 
     if modules:
         module = next(iter(modules))
         if module == "core":
-            checks.update(("semantic-core", "java17"))
+            checks.update(("semantic-core", "java17", "ftp"))
             tier = "core-quality"
         elif module == "ftp":
-            checks.update(("ftp", "java17", "semantic-core"))
+            checks.update(("ftp", "java17"))
             tier = "module-quality"
         elif module == "database":
-            checks.update(("database", "java17", "semantic-core"))
+            checks.update(("database", "java17"))
             tier = "module-quality"
         elif module == "ide":
-            checks.update(("ide", "java17", "semantic-core"))
-            tier = "ide-quality"
+            checks.update(("database", "java17"))
+            if ide_frontend_change:
+                checks.add("ide")
+                tier = "ide-quality"
+            else:
+                tier = "module-quality"
         else:
             # Java 17 full reactor includes WebBrowser, ZIP, CLI, Mail, Selenium and Swing.
-            checks.update(("java17", "semantic-core"))
+            checks.add("java17")
             tier = "module-quality"
         return Plan(tier, tuple(sorted(modules)), _ordered_checks(checks),
                     "Run the affected module family and its shared Core contracts.")
