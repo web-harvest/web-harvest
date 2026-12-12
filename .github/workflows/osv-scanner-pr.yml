@@ -9,6 +9,10 @@ on:
       head_sha:
         required: true
         type: string
+      gate_invocation:
+        required: false
+        type: boolean
+        default: false
   pull_request:
     branches:
       - main
@@ -27,7 +31,7 @@ on:
         type: string
 
 concurrency:
-  group: osv-pr-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}-${{ github.sha }}
+  group: osv-pr-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}-${{ github.sha }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
   cancel-in-progress: true
 
 permissions:
@@ -63,15 +67,19 @@ jobs:
         id: revisions
         shell: bash
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.head_sha }}
+          INPUT_BASE_SHA: ${{ inputs.base_sha }}
+          INPUT_HEAD_SHA: ${{ inputs.head_sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          base_sha="${PR_BASE_SHA:-${GROUP_BASE_SHA:-}}"
-          head_sha="${PR_HEAD_SHA:-${GROUP_HEAD_SHA:-${EVENT_SHA}}}"
+          base_sha="${INPUT_BASE_SHA:-${GROUP_BASE_SHA:-}}"
+          if [[ -z "${base_sha}" && -n "${PR_HEAD_SHA}" ]]; then
+            base_sha="$(git rev-parse "${EVENT_SHA}^1" 2>/dev/null || true)"
+          fi
+          head_sha="${INPUT_HEAD_SHA:-${PR_HEAD_SHA:-${GROUP_HEAD_SHA:-${EVENT_SHA}}}}"
           [[ "${base_sha}" =~ ^[0-9a-f]{40}$ ]] || {
             echo "::error::Could not resolve a full base commit SHA for this event."
             exit 1

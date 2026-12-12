@@ -2,6 +2,11 @@ name: Optional Database Module CI
 
 on:
   workflow_call:
+    inputs:
+      gate_invocation:
+        required: false
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "webharvest-database/**"
@@ -20,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: optional-database-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: optional-database-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
   cancel-in-progress: true
 
 jobs:

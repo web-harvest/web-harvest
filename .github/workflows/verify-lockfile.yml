@@ -3,6 +3,11 @@ name: Verify GitHub Actions dependency lockfile
 
 on:
   workflow_call:
+    inputs:
+      gate_invocation:
+        required: false
+        type: boolean
+        default: false
   pull_request:
   workflow_dispatch:
   push:

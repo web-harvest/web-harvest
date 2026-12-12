@@ -7,6 +7,13 @@ on:
         required: false
         type: boolean
         default: false
+      base_sha:
+        required: false
+        type: string
+      gate_invocation:
+        required: false
+        type: boolean
+        default: false
   pull_request:
     branches:
       - main
@@ -48,7 +55,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: java17-reactor-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: java17-reactor-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
   cancel-in-progress: true
 
 jobs:
@@ -72,8 +79,22 @@ jobs:
       - name: Enforce Javadoc on changed public and protected production API
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-        run: bash tools/ci/check_javadoc_changes.sh "$BASE_SHA"
+          INPUT_BASE_SHA: ${{ inputs.base_sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          EVENT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${INPUT_BASE_SHA:-${GROUP_BASE_SHA:-}}"
+          if [[ -z "${base}" && -n "${PR_HEAD_SHA}" ]]; then
+            base="$(git rev-parse "${EVENT_SHA}^1" 2>/dev/null || true)"
+          fi
+          if [[ ! "${base}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::error::Cannot resolve exact PR/merge-group base SHA for Javadoc validation."
+            exit 1
+          fi
+          bash tools/ci/check_javadoc_changes.sh "${base}"
       - name: Record toolchain
         run: |
           java -version
