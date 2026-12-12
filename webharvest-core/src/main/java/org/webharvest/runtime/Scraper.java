@@ -112,6 +112,7 @@ public class Scraper implements WebScraper {
      *
      * @param pluginConstructionPort host-owned plugin construction adapter
      * @return scraper bound to the supplied construction port
+     * @throws IllegalArgumentException when the construction port is {@code null}
      */
     public static Scraper withPluginConstructionPort(PluginConstructionPort pluginConstructionPort) {
         if (pluginConstructionPort == null) {
