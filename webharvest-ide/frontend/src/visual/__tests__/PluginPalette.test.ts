@@ -192,19 +192,28 @@ describe('PluginPalette (TDD)', () => {
             expect(document.activeElement).toBe(secondItem);
         });
 
-        it('should activate plugin with Enter key', () => {
+        it('should add the focused plugin when Enter is pressed', () => {
+            const onAddNode = jest.fn();
+            palette.onAddNode(onAddNode);
             palette.render();
 
-            const httpItem = Array.from(document.querySelectorAll('.plugin-item'))
-                .find(item => item.textContent?.includes('HTTP')) as HTMLElement;
+            const httpItem = document.querySelector<HTMLElement>('[data-plugin-type="http"]');
+            expect(httpItem).not.toBeNull();
 
-            httpItem?.focus();
+            httpItem!.focus();
+            expect(document.activeElement).toBe(httpItem);
 
-            const enterEvent = new KeyboardEvent('keydown', { key: 'Enter' });
-            httpItem?.dispatchEvent(enterEvent);
+            httpItem!.dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true
+            }));
 
-            // Should trigger add node callback
-            expect(palette).toBeDefined(); // Placeholder assertion
+            expect(onAddNode).toHaveBeenCalledTimes(1);
+            expect(onAddNode).toHaveBeenCalledWith(expect.objectContaining({
+                type: 'http',
+                attributes: expect.any(Object),
+                id: expect.stringMatching(/^node-/)
+            }));
         });
     });
 
