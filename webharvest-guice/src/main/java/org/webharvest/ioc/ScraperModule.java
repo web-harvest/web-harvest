@@ -226,6 +226,13 @@ public final class ScraperModule extends AbstractModule {
             eventPort, registrationLifecycle, runtimeResourceManager, pluginConstructionPort);
     }
     
+    /** Creates a scraper using the optional host construction adapter. */
+    @Provides
+    @ScrapingScope
+    WebScraper provideWebScraper(PluginConstructionPort pluginConstructionPort) {
+        return Scraper.withPluginConstructionPort(pluginConstructionPort);
+    }
+
     /** Adapts the host's Guice provider at the optional composition boundary. */
     @Provides
     @Singleton
@@ -249,7 +256,7 @@ public final class ScraperModule extends AbstractModule {
         bindStatusHolder();
         bindConfigParser();
         
-        bind(WebScraper.class).to(Scraper.class).in(ScrapingScope.class);
+        // WebScraper construction receives the host plugin-construction port explicitly.
         
         // Scripting
         bind(ScriptEngineFactory.class).to(JSRScriptEngineFactory.class).in(Singleton.class);
@@ -270,11 +277,12 @@ public final class ScraperModule extends AbstractModule {
     protected void bindScraperContext() {
         bind(ContextFactory.class).toInstance(new ContextFactory() {
 
-            @Inject private Provider<ScraperContext> newProvider;
+            @Inject private Provider<ScriptEngineFactory> scriptEngineFactoryProvider;
 
             @Override
             public DynamicScopeContext create(final Config config) {
-                final DynamicScopeContext context = newProvider.get();
+                final ScraperContext context = new ScraperContext(scriptEngineFactoryProvider.get());
+                context.initContext();
                 // TODO rbala So far this should be enough. Find better option to pass configuration when instantiating context
                 context.setConfig(config);
 

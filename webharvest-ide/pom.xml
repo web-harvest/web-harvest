@@ -234,6 +234,11 @@
             <artifactId>webharvest-core</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>org.webharvest</groupId>
+            <artifactId>webharvest-guice</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Embedded Jetty Server -->
         <dependency>
             <groupId>org.eclipse.jetty</groupId>
