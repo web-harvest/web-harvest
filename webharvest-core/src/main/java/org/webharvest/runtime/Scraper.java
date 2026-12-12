@@ -103,7 +103,6 @@ public class Scraper implements WebScraper {
      *
      * @param rootExecutor root {@code config} executor; may be {@code null}
      */
-    @Inject
     public Scraper(RootConfigurationExecutor rootExecutor) {
         this(rootExecutor, null);
     }
