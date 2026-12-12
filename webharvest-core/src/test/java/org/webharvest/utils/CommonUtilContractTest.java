@@ -53,6 +53,17 @@ public class CommonUtilContractTest {
     }
 
     @Test
+    public void pathNormalizationAndExtractionHandleRootAndTrailingSeparators() {
+        assertNull(CommonUtil.adaptFilename(null));
+        assertEquals(CommonUtil.adaptFilename("C:\\temp/mixed\\file.xml"), "C:/temp/mixed/file.xml");
+
+        assertEquals(CommonUtil.getDirectoryFromPath("/file.xml"), "");
+        assertEquals(CommonUtil.getDirectoryFromPath("/tmp/"), "/tmp");
+        assertEquals(CommonUtil.getFileFromPath("file.xml"), "file.xml");
+        assertEquals(CommonUtil.getFileFromPath("/tmp/"), "");
+    }
+
+    @Test
     public void booleanAndDoubleParsingPreserveDefaults() {
         assertTrue(CommonUtil.isBooleanTrue("true"));
         assertTrue(CommonUtil.isBooleanTrue("YES"));
@@ -77,7 +88,10 @@ public class CommonUtilContractTest {
             assertEquals(CommonUtil.readStringFromFile(file.toFile(), StandardCharsets.UTF_8.name()), expected);
             assertEquals(new String(CommonUtil.readBytesFromFile(file.toFile()), StandardCharsets.UTF_8), expected);
 
-            Files.write(file, new byte[0]);
+            CommonUtil.saveStringToFile(file.toFile(), "replacement", StandardCharsets.UTF_8.name());
+            assertEquals(CommonUtil.readStringFromFile(file.toFile(), StandardCharsets.UTF_8.name()), "replacement");
+
+            CommonUtil.saveStringToFile(file.toFile(), "", StandardCharsets.UTF_8.name());
             assertEquals(CommonUtil.readStringFromFile(file.toFile(), StandardCharsets.UTF_8.name()), "");
             assertEquals(CommonUtil.readBytesFromFile(file.toFile()).length, 0);
         } finally {
@@ -93,6 +107,14 @@ public class CommonUtilContractTest {
             missingFileRejected = true;
         }
         assertTrue(missingFileRejected, "Reading a missing file must throw IOException");
+
+        boolean missingBytesRejected = false;
+        try {
+            CommonUtil.readBytesFromFile(missing.toFile());
+        } catch (IOException expected) {
+            missingBytesRejected = true;
+        }
+        assertTrue(missingBytesRejected, "Reading bytes from a missing file must throw IOException");
     }
 
     @Test
