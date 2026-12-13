@@ -44,8 +44,7 @@ import java.lang.annotation.Target;
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT
  * @version %I%, %G%
- * @see ScrapingInterceptor
- * @see ScraperModule
+ * The optional Guice adapter interprets this marker when composing its host runtime.
  */
 @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.METHOD)
 public @interface Scraping {
