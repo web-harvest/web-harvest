@@ -30,8 +30,10 @@
                     <testExcludes>
                         <testExclude>**/org/webharvest/examples/**</testExclude>
                         <testExclude>**/org/webharvest/examples/ScraperTestBase.java</testExclude>
+                        <testExclude>**/ScraperTestBase.java</testExclude>
                         <testExclude>**/org/webharvest/plugin/integration/**</testExclude>
                         <testExclude>**/org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
+                        <testExclude>**/XmlBasedIntegrationTestBase.java</testExclude>
                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationTest.java</testExclude>
                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testExclude>
                         <testExclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testExclude>
@@ -72,8 +74,10 @@
                                     <testExcludes>
                                         <testExclude>**/org/webharvest/examples/**</testExclude>
                         <testExclude>**/org/webharvest/examples/ScraperTestBase.java</testExclude>
+                        <testExclude>**/ScraperTestBase.java</testExclude>
                                         <testExclude>**/org/webharvest/plugin/integration/**</testExclude>
                         <testExclude>**/org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
+                        <testExclude>**/XmlBasedIntegrationTestBase.java</testExclude>
                                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationTest.java</testExclude>
                                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testExclude>
                                         <testExclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testExclude>
