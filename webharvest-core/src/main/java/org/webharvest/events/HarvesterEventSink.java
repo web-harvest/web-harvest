@@ -39,7 +39,7 @@ import org.webharvest.Harvester;
 import org.webharvest.Registry;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 
-import com.google.inject.Inject;
+import javax.inject.Inject;
 
 /**
  * Implementation of {@link EventSink} for Harvester-scoped events on the

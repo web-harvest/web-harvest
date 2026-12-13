@@ -33,6 +33,7 @@
 
 package org.webharvest.events;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -53,9 +54,8 @@ import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimeEventSubscription;
 import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 
-import com.google.common.eventbus.Subscribe;
-import com.google.inject.Inject;
-import com.google.inject.Provider;
+import javax.inject.Inject;
+import javax.inject.Provider;
 
 /**
  * Runtime-wide handler catalogue and HarvesterEvent router.
@@ -268,11 +268,20 @@ public final class DefaultHandlerHolder implements HandlerHolder, ScrapingAware 
         }
     }
 
+    private boolean hasGuavaSubscribeAnnotation(final Method method) {
+        for (Annotation annotation : method.getDeclaredAnnotations()) {
+            if ("com.google.common.eventbus.Subscribe".equals(annotation.annotationType().getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private List<Method> findSubscriberMethods(final EventHandler<?> handler) {
         final List<Method> methods = new ArrayList<Method>();
         for (Method method : handler.getClass().getMethods()) {
             if (method.isBridge() || method.isSynthetic()
-                || !method.isAnnotationPresent(Subscribe.class)) {
+                || !hasGuavaSubscribeAnnotation(method)) {
                 continue;
             }
             if (method.getParameterTypes().length != 1) {

@@ -79,13 +79,19 @@ public class TypeMatchers {
      * Matcher matches all classes that extends, implements or is the same as
      * baseClass
      *
-     * @param baseClass
-     * @return Matcher
+     * @param baseClass class whose assignable types should match
+     * @return matcher for subclasses and implementations of the supplied class
      */
     public static Matcher<TypeLiteral<?>> subclassesOf(Class<?> baseClass) {
         return new SubClassesOf(baseClass);
     }
 
+    /**
+     * Creates a matcher for types carrying the supplied annotation.
+     *
+     * @param aClass annotation type to match
+     * @return matcher for types annotated with the supplied annotation
+     */
     public static Matcher<TypeLiteral<?>> annotatedWith(
             Class<? extends Annotation> aClass) {
         return new AnnotatedWith(aClass);

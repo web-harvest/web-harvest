@@ -82,6 +82,12 @@ public final class EventBusTypeListener implements TypeListener {
         });
     }
 
+    /**
+     * Checks the class hierarchy and implemented interfaces for Guava subscribers.
+     *
+     * @param type type to inspect
+     * @return {@code true} when a subscriber method is declared
+     */
     private static boolean hasSubscriberMethod(Class<?> type) {
         if (type == null) {
             return false;

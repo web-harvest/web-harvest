@@ -60,7 +60,7 @@ import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.plugin.services.HttpResponse;
 import org.webharvest.plugin.services.HttpResponseMetadata;
 import org.webharvest.plugin.services.ExecutionAwareHttpService;
-import com.google.inject.Inject;
+import javax.inject.Inject;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceException;
 import org.webharvest.runtime.DynamicScopeContext;

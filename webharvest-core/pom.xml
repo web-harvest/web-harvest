@@ -249,6 +249,12 @@
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
         </dependency>
+        <!-- Portable JSR-330 injection contracts; Guice remains an optional adapter. -->
+        <dependency>
+            <groupId>javax.inject</groupId>
+            <artifactId>javax.inject</artifactId>
+            <version>1</version>
+        </dependency>
         <!-- JSR-250 annotations for Java 9+ -->
         <dependency>
             <groupId>javax.annotation</groupId>

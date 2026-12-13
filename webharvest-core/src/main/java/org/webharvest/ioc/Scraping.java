@@ -39,8 +39,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Guice helper annotation used to indicate methods expected to be
- * invoked in exclusive scraping scope.
+ * Runtime marker for methods expected to be invoked in exclusive scraping scope.
  *
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT

@@ -33,7 +33,7 @@
 
 package org.webharvest.plugin.core;
 
-import com.google.inject.Inject;
+import javax.inject.Inject;
 import org.webharvest.exception.FileException;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.ioc.WorkingDir;
