@@ -41,7 +41,7 @@ package org.webharvest.runtime;
  * perform the configured scraping work using that context. Execution failures
  * may be propagated to the caller as unchecked exceptions.</p>
  *
- * @see ScrapingHarvester
+ * The optional Guice adapter supplies a concrete harvester implementation.
  * @see DynamicScopeContext
  */
 public interface WebScraper {
