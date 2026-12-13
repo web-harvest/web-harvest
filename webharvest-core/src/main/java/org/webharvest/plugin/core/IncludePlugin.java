@@ -66,7 +66,7 @@ import org.webharvest.runtime.templaters.BaseTemplater;
  * <p>
  * The {@code &lt;include&gt;} processor evaluates the {@code path} attribute with
  * {@link BaseTemplater}, resolves the path through the active {@link Config#getConfigSource()},
- * builds a nested {@link Config} using an injected {@link ConfigFactory}, temporarily replaces
+ * builds a nested {@link Config} using a host-provided {@link ConfigFactory}, temporarily replaces
  * {@link DynamicScopeContext#setConfig(Config)} while the included children run, and restores
  * the parent {@link Config} in a {@code finally} block. Variable bindings are shared across the
  * include boundary.
