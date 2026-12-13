@@ -60,6 +60,7 @@ public final class EventBusTypeListener implements TypeListener {
     /**
      * Registers newly injected subscribers with the runtime-owned event coordinator.
      *
+     * @param <I> subscriber type being encountered
      * @param typeLiteral injected type being encountered
      * @param typeEncounter Guice encounter used to obtain runtime-scoped providers
      */
