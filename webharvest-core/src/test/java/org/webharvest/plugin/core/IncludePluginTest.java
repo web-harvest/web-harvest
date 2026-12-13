@@ -23,6 +23,8 @@ import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.ConfigFactory;
 import org.webharvest.definition.ConfigSourceFactory;
 import org.webharvest.ioc.ScraperModule;
+import org.webharvest.ioc.ScraperScope;
+import org.webharvest.ioc.ScopeAttributeHolder;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.runtime.WebScraper;
 import org.webharvest.plugin.PluginConfiguration;
@@ -277,6 +279,8 @@ public class IncludePluginTest {
     }
 
     private Variable execute(Config config) throws InterruptedException {
+        ScraperScope scraperScope = injector.getInstance(ScraperScope.class);
+        scraperScope.enter(new ScopeAttributeHolder());
         try {
             injector.getInstance(WebScraper.class).execute(context);
         } catch (RuntimeException failure) {
@@ -284,6 +288,8 @@ public class IncludePluginTest {
                 throw (InterruptedException) failure.getCause();
             }
             throw failure;
+        } finally {
+            scraperScope.exit();
         }
         return context.getVar("configResult");
     }
