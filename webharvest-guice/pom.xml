@@ -70,6 +70,64 @@
         </testResources>
         <plugins>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- Compile only the explicitly migrated Core tests plus this adapter's own tests. -->
+                    <testIncludes>
+                        <testInclude>org/webharvest/ioc/**/*.java</testInclude>
+                        <testInclude>org/webharvest/runtime/ContextRuntimeEventPortContractTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/DefaultHarvesterFactoryExecutionScopeTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/DefaultHarvesterFactoryTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/EventBasedStatusHolderTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/RunningStatusGuardTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/ScrapingHarvesterExecutionScopeTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/ScrapingHarvesterTest.java</testInclude>
+                        <testInclude>org/webharvest/examples/ScraperTestBase.java</testInclude>
+                        <testInclude>org/webharvest/ThreadLocalCacheMTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/WebRequestResidualBranchContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testInclude>
+                        <testInclude>org/webharvest/plugin/integration/GroovyScriptRuntimeIntegrationTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/IncludePluginTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/CorePluginWrapperInterruptionTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/AbstractPluginExceptionBug5Test.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/ExitPluginTest.java</testInclude>
+                        <testInclude>org/webharvest/events/DefaultHandlerHolderTest.java</testInclude>
+                        <testInclude>org/webharvest/definition/StreamingXmlParserTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/services/HttpClient5MigrationTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/integration/ExitPluginRuntimeContractIntegrationTest.java</testInclude>
+                        <testInclude>org/webharvest/definition/StreamingXmlParserTextContentTest.java</testInclude>
+                        <testInclude>org/webharvest/events/HandlerHolderIntegrationTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/CallPluginResolutionBranchContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/GateCStabilizationResidualBatch2ContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/CallPluginParamFailureBranchContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/CallPluginNormalizeBranchContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/StabilizationCallWhileResidualBranchContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/StabilizationResidualBranchContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/CallPluginExecuteResidualBranchContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/CallPluginMoreNormalizeBranchContractTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/XQueryParameterTypesTest.java</testInclude>
+                        <testInclude>org/webharvest/plugin/core/ScriptVsGetVariableTest.java</testInclude>
+                    </testIncludes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>build-helper-maven-plugin</artifactId>
                 <executions>
