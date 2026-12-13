@@ -116,6 +116,11 @@ public abstract class SessionEvent {
         return timestamp;
     }
     
+    /**
+     * Returns a concise description of this event, including its session and timestamp.
+     *
+     * @return the event description
+     */
     @Override
     public String toString() {
         return getClass().getSimpleName() + "{" +
