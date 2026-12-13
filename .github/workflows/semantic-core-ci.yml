@@ -273,10 +273,10 @@ jobs:
             echo "::error::Legacy Groovy 2.x remains in the Groovy runtime compatibility graph."
             exit 1
           fi
-      - name: Compile Core tests and build the isolated test classpath
+      - name: Compile adapter integration tests and build the isolated test classpath
         run: |
           mvn --batch-mode --no-transfer-progress \
-            -pl webharvest-core \
+            -pl webharvest-guice -am \
             -Dgroovy.compatibility=true \
             -Dgroovy.compatibility.version="$GROOVY_COMPATIBILITY_VERSION" \
             test-compile dependency:build-classpath \
@@ -286,8 +286,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test_classpath="webharvest-core/target/test-classes:webharvest-core/target/classes:$(cat webharvest-core/target/groovy-compatibility-test-classpath.txt)"
-          output_dir="webharvest-core/target/groovy-compatibility-testng-output"
+          test_classpath="webharvest-guice/target/test-classes:webharvest-guice/target/classes:webharvest-core/target/classes:$(cat webharvest-guice/target/groovy-compatibility-test-classpath.txt)"
+          output_dir="webharvest-guice/target/groovy-compatibility-testng-output"
           mkdir -p "$output_dir"
           java --add-opens=java.xml/jdk.xml.internal=ALL-UNNAMED \
             --add-opens=java.base/java.lang=ALL-UNNAMED \
@@ -335,8 +335,8 @@ jobs:
         with:
           name: groovy-compatibility-diagnostics
           path: |
-            webharvest-core/target/groovy-compatibility-dependency-tree.txt
-            webharvest-core/target/groovy-compatibility-testng-output/**
+            webharvest-guice/target/groovy-compatibility-test-classpath.txt
+            webharvest-guice/target/groovy-compatibility-testng-output/**
             webharvest-core/target/jacoco-report/**
             webharvest-core/target/jacoco.exec
             webharvest-core/target/surefire-reports/**
