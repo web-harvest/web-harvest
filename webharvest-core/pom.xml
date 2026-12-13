@@ -167,7 +167,7 @@
                         </goals>
                         <configuration>
                             <sources>
-                                <source>src/test/java</source>
+                                <!-- src/test/java is Maven's default test source root; add only the legacy root here. -->
                                 <source>deprecated/test/java</source>
                             </sources>
                         </configuration>
