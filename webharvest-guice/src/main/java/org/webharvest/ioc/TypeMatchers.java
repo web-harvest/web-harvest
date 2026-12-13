@@ -77,7 +77,7 @@ public class TypeMatchers {
 
     /**
      * Matcher matches all classes that extends, implements or is the same as
-     * baseClass
+     * baseClass.
      *
      * @param baseClass class whose assignable types should match
      * @return matcher for subclasses and implementations of the supplied class

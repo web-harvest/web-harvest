@@ -57,6 +57,12 @@ public final class EventBusTypeListener implements TypeListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(EventBusTypeListener.class);
 
+    /**
+     * Registers newly injected subscribers with the runtime-owned event coordinator.
+     *
+     * @param typeLiteral injected type being encountered
+     * @param typeEncounter Guice encounter used to obtain runtime-scoped providers
+     */
     @Override
     public <I> void hear(final TypeLiteral<I> typeLiteral,
                         final TypeEncounter<I> typeEncounter) {
