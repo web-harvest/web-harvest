@@ -38,10 +38,10 @@ import java.util.function.Supplier;
 
 import org.webharvest.Harvester;
 import org.webharvest.definition.ConfigFactory;
-import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.AbstractPlugin;
-import org.webharvest.plugin.core.IncludePlugin;
+import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.core.ExitPlugin;
+import org.webharvest.plugin.core.IncludePlugin;
 import org.webharvest.runtime.composition.PluginConstructionPort;
 
 import com.google.inject.Injector;
