@@ -103,6 +103,9 @@
                     <id>default-testCompile</id>
                     <configuration>
                         <implicit>none</implicit>
+                        <fork>true</fork>
+                        <!-- Keep excluded adapter test sources off javac's implicit source path. -->
+                        <testCompilerArgument>-sourcepath ${project.basedir}/src/test/resources</testCompilerArgument>
                                     <testExcludes>
                                         <testExclude>**/org/webharvest/examples/**</testExclude>
                         <testExclude>**/org/webharvest/examples/ScraperTestBase.java</testExclude>
