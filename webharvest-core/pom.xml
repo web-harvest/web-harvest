@@ -22,6 +22,40 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- Guice/Guava host-composition tests are compiled and run from the optional adapter module. -->
+                    <testExcludes>
+                        <testExclude>**/examples/**</testExclude>
+                        <testExclude>**/plugin/integration/**</testExclude>
+                        <testExclude>**/plugin/services/HttpClient5MigrationTest.java</testExclude>
+                        <testExclude>**/plugin/services/HttpClient5MigrationWithMockTest.java</testExclude>
+                        <testExclude>**/plugin/DefaultPluginBodyExecutorValidationTest.java</testExclude>
+                        <testExclude>**/plugin/core/IncludePluginTest.java</testExclude>
+                        <testExclude>**/plugin/core/CorePluginWrapperInterruptionTest.java</testExclude>
+                        <testExclude>**/plugin/core/ExitPluginTest.java</testExclude>
+                        <testExclude>**/plugin/AbstractPluginExceptionBug5Test.java</testExclude>
+                        <testExclude>**/events/DefaultHandlerHolderTest.java</testExclude>
+                        <testExclude>**/events/HandlerHolderIntegrationTest.java</testExclude>
+                        <testExclude>**/definition/StreamingXmlParserTest.java</testExclude>
+                        <testExclude>**/definition/StreamingXmlParserTextContentTest.java</testExclude>
+                        <testExclude>**/runtime/composition/RuntimeExecutionIntegrationTest.java</testExclude>
+                        <testExclude>**/runtime/scripting/jsr/JSRScriptEngineAdapterVariableConversionTest.java</testExclude>
+                        <testExclude>**/runtime/service/WebHarvestServiceDrainDiagnosticsTest.java</testExclude>
+                        <testExclude>**/runtime/service/WebHarvestServiceInterruptedDrainDiagnosticsTest.java</testExclude>
+                        <testExclude>**/runtime/service/WebHarvestServiceResourceDrainAwaitTest.java</testExclude>
+                        <testExclude>**/runtime/session/events/SessionEventsTest.java</testExclude>
+                        <testExclude>**/runtime/session/integration/SessionManagementIntegrationTest.java</testExclude>
+                        <testExclude>**/runtime/session/ChildExecutionAdmissionCoverageTest.java</testExclude>
+                        <testExclude>**/runtime/service/WebHarvestServiceTest.java</testExclude>
+                        <testExclude>**/runtime/service/WebHarvestServiceCompositionTest.java</testExclude>
+                        <testExclude>**/runtime/service/WebHarvestServiceExecutionLifecycleTest.java</testExclude>
+                        <testExclude>**/runtime/session/ScraperSessionExecutionTrackingTest.java</testExclude>
+                    </testExcludes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>2.22.2</version>
                 <configuration>
