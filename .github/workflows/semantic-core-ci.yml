@@ -103,8 +103,8 @@ jobs:
               print("::error::False-green Core assertions are forbidden.", file=sys.stderr)
               sys.exit(1)
           PY
-      - name: Run unqualified Core verify
-        run: mvn --batch-mode --no-transfer-progress -U -Dquality=true -pl webharvest-core -am verify
+      - name: Run Core and adapter verify with aggregated Core coverage
+        run: mvn --batch-mode --no-transfer-progress -U -Dquality=true -pl webharvest-guice -am verify
       - name: Run Checkstyle independently if full verify is blocked
         if: failure()
         run: mvn --batch-mode --no-transfer-progress -U -pl webharvest-core -am checkstyle:check
@@ -120,6 +120,8 @@ jobs:
           test -s webharvest-core/target/jacoco.exec
           test -s webharvest-core/target/jacoco-report/jacoco.xml
           test -s webharvest-core/target/jacoco-report/index.html
+          echo "Aggregated Core + adapter JaCoCo report:"
+          test -s webharvest-guice/target/jacoco-aggregate/jacoco.xml
       - name: Upload full verify quality diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -128,6 +130,7 @@ jobs:
           path: |
             webharvest-core/target/jacoco-report/**
             webharvest-core/target/jacoco.exec
+            webharvest-guice/target/jacoco-aggregate/**
             **/target/jacoco-report/**
             **/target/spotbugsXml.xml
             **/target/checkstyle-result.xml
