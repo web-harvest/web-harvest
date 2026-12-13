@@ -654,4 +654,91 @@ public class RuntimeRegistrationCoordinatorTest {
             "Closing the borrowed adapter must not close the host-owned EventBus");
     }
 
+    @Test
+    public void validatesRegistrationInputsAndDeduplicatesRuntimeRegistrations() {
+        try {
+            new RuntimeRegistrationCoordinator(null, new ScrapingInterceptor.ScrapingAwareHelper());
+            fail("A null EventBus must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "Runtime registration dependencies are required");
+        }
+        try {
+            new RuntimeRegistrationCoordinator(new EventBus(), null);
+            fail("A null ScrapingAwareHelper must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "Runtime registration dependencies are required");
+        }
+
+        RuntimeRegistrationCoordinator coordinator = new RuntimeRegistrationCoordinator(
+            new EventBus(), new ScrapingInterceptor.ScrapingAwareHelper());
+
+        try {
+            coordinator.registerExecutionSubscriber(null, new ExecutionScopeContext());
+            fail("A null execution subscriber must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "Subscriber and execution scope are required");
+        }
+        try {
+            coordinator.registerExecutionSubscriber(new Subscriber(), null);
+            fail("A null execution scope must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "Subscriber and execution scope are required");
+        }
+        try {
+            coordinator.registerSubscriber(null);
+            fail("A null runtime subscriber must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "Subscriber is required");
+        }
+
+        Subscriber subscriber = new Subscriber();
+        coordinator.registerSubscriber(subscriber);
+        coordinator.registerSubscriber(subscriber);
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 1,
+            "The same subscriber identity must be registered only once");
+
+        try {
+            coordinator.registerSubscription(null);
+            fail("A null runtime-port subscription must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "Runtime event subscription is required");
+        }
+        try {
+            coordinator.registerScrapingAware(null);
+            fail("A null ScrapingAware listener must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "ScrapingAware listener is required");
+        }
+
+        Listener listener = new Listener();
+        coordinator.registerScrapingAware(listener);
+        coordinator.registerScrapingAware(listener);
+        assertEquals(coordinator.getScrapingAwareRegistrationCount(), 1,
+            "The same listener identity must be registered only once");
+        coordinator.close();
+        assertEquals(coordinator.getSubscriberRegistrationCount(), 0);
+        assertEquals(coordinator.getScrapingAwareRegistrationCount(), 0);
+    }
+
+    @Test
+    public void closeRethrowsRuntimeRetirementFailureWithoutWrappingIt() {
+        IllegalStateException retirementFailure = new IllegalStateException("runtime unregister failed");
+        EventBus eventBus = new EventBus() {
+            @Override
+            public void unregister(Object subscriber) {
+                throw retirementFailure;
+            }
+        };
+        RuntimeRegistrationCoordinator coordinator = new RuntimeRegistrationCoordinator(
+            eventBus, new ScrapingInterceptor.ScrapingAwareHelper());
+        coordinator.registerSubscriber(new Subscriber());
+
+        try {
+            coordinator.close();
+            fail("A runtime retirement failure must remain observable");
+        } catch (IllegalStateException actual) {
+            assertSame(actual, retirementFailure);
+        }
+    }
+
 }
