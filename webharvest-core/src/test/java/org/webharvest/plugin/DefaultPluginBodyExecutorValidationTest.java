@@ -9,20 +9,27 @@ import java.util.Map;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginsRegistrar;
+import org.webharvest.ioc.GuicePluginConstructionPort;
+import org.webharvest.ioc.ScraperModule;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
 
 import com.google.inject.Guice;
+import com.google.inject.Injector;
 
 /**
  * Regression coverage for validation failures that must abort body execution.
  */
 public class DefaultPluginBodyExecutorValidationTest {
 
+    private Injector injector;
+    private DynamicScopeContext context;
+
     @BeforeMethod
     public void setUp() {
-        Guice.createInjector(new org.webharvest.ioc.ScraperModule("."));
+        injector = Guice.createInjector(new ScraperModule("."));
+        context = injector.getInstance(ScraperContext.class);
         CorePluginsRegistrar.registerCorePlugins();
     }
 
@@ -40,11 +47,9 @@ public class DefaultPluginBodyExecutorValidationTest {
                 Map.of());
         root.setChildren(List.of(conflicting));
 
-        DynamicScopeContext context = Guice.createInjector(new org.webharvest.ioc.ScraperModule("."))
-                .getInstance(ScraperContext.class);
-
         try {
-            new DefaultPluginBodyExecutor().executeBody(root, context);
+            new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector))
+                    .executeBody(root, context);
             fail("Conflicting set-var attributes must abort body execution");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getCause() instanceof PluginValidationException);
