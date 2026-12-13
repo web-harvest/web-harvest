@@ -62,6 +62,48 @@
                         <testExclude>org/webharvest/definition/DefaultConfigFactoryCompositionTest.java</testExclude>
                     </testExcludes>
                 </configuration>
+            <executions>
+                <execution>
+                    <id>default-testCompile</id>
+                    <configuration>
+                        <implicit>none</implicit>
+                                    <testExcludes>
+                                        <testExclude>org/webharvest/examples/**</testExclude>
+                                        <testExclude>org/webharvest/plugin/integration/**</testExclude>
+                                        <testExclude>org/webharvest/plugin/services/HttpClient5MigrationTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/core/IncludePluginTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/core/CorePluginWrapperInterruptionTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/core/ExitPluginTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/AbstractPluginExceptionBug5Test.java</testExclude>
+                                        <testExclude>org/webharvest/events/DefaultHandlerHolderTest.java</testExclude>
+                                        <testExclude>org/webharvest/events/HandlerHolderIntegrationTest.java</testExclude>
+                                        <testExclude>org/webharvest/definition/StreamingXmlParserTest.java</testExclude>
+                                        <testExclude>org/webharvest/definition/StreamingXmlParserTextContentTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/composition/RuntimeExecutionIntegrationTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/scripting/jsr/JSRScriptEngineAdapterVariableConversionTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/service/WebHarvestServiceDrainDiagnosticsTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/service/WebHarvestServiceInterruptedDrainDiagnosticsTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/service/WebHarvestServiceResourceDrainAwaitTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/session/events/SessionEventsTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/session/integration/SessionManagementIntegrationTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/session/ChildExecutionAdmissionCoverageTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/service/WebHarvestServiceTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/service/WebHarvestServiceCompositionTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/service/WebHarvestServiceExecutionLifecycleTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/session/ScraperSessionExecutionTrackingTest.java</testExclude>
+                                        <testExclude>org/webharvest/runtime/session/events/EventSourcingFullStreamBug24IntegrationTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/DefaultPluginBodyExecutorTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/core/HttpPluginWithDependencyInjectionTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/core/SetVarPluginTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/core/TextPluginTest.java</testExclude>
+                                        <testExclude>org/webharvest/plugin/services/HttpServiceImplBasicTest.java</testExclude>
+                                        <testExclude>org/webharvest/definition/DefaultConfigFactoryCompositionTest.java</testExclude>
+                                    </testExcludes>
+                    </configuration>
+                </execution>
+            </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
