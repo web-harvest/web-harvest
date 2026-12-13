@@ -50,6 +50,12 @@
             <artifactId>webharvest-core</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>org.webharvest</groupId>
+            <artifactId>webharvest-guice</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <!-- HtmlUnit for JavaScript/AJAX support (Bug #33 fix) -->
         <dependency>
             <groupId>org.htmlunit</groupId>
