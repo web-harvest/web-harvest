@@ -33,19 +33,67 @@
 
 package org.webharvest.ioc;
 
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+
 import org.testng.annotations.Test;
+import org.webharvest.Harvester;
+import org.webharvest.definition.ConfigFactory;
+import org.webharvest.ioc.ExecutionScopeContext;
+import org.webharvest.plugin.AbstractPlugin;
+import org.webharvest.plugin.core.ExitPlugin;
+import org.webharvest.plugin.core.IncludePlugin;
 import org.webharvest.plugin.core.DefPlugin;
 import org.webharvest.runtime.composition.PluginConstructionPort;
 
+import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
+import com.google.inject.Injector;
 
 /**
  * Contracts for the optional Guice {@link PluginConstructionPort} adapter.
  */
 public class GuicePluginConstructionPortTest {
+
+    @Test
+    public void wiresOptionalCoreContractsAtTheGuiceBoundary() throws Exception {
+        ConfigFactory configFactory = source -> null;
+        Harvester owner = (Harvester) Proxy.newProxyInstance(
+            Harvester.class.getClassLoader(),
+            new Class<?>[] {Harvester.class},
+            (proxy, method, args) -> method.getReturnType() == long.class ? 0L : null);
+
+        ExecutionScopeContext executionScope = new ExecutionScopeContext();
+        executionScope.begin(owner);
+
+        Injector injector = Guice.createInjector(new AbstractModule() {
+            @Override
+            protected void configure() {
+                bind(ConfigFactory.class).toInstance(configFactory);
+                bind(ExecutionScopeContext.class).toInstance(executionScope);
+            }
+        });
+        PluginConstructionPort port = new GuicePluginConstructionPort(injector);
+
+        DefPlugin ordinaryPlugin = (DefPlugin) port.create(DefPlugin.class);
+        assertSame(readField(AbstractPlugin.class, "pluginConstructionPort", ordinaryPlugin), port);
+
+        IncludePlugin includePlugin = (IncludePlugin) port.create(IncludePlugin.class);
+        assertSame(readField(IncludePlugin.class, "configFactory", includePlugin), configFactory);
+
+        ExitPlugin exitPlugin = (ExitPlugin) port.create(ExitPlugin.class);
+        assertSame(readField(ExitPlugin.class, "executionOwner", exitPlugin), owner);
+    }
+
+    private Object readField(Class<?> declaringClass, String fieldName, Object target) throws Exception {
+        Field field = declaringClass.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        return field.get(target);
+    }
 
     @Test
     public void rejectsNullInjectorAndNullPluginClass() {
