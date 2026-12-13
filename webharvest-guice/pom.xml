@@ -83,6 +83,12 @@
                         <testInclude>org/webharvest/runtime/RunningStatusGuardTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/ScrapingHarvesterExecutionScopeTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/ScrapingHarvesterTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/service/WebHarvestServiceDrainDiagnosticsTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/service/WebHarvestServiceInterruptedDrainDiagnosticsTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/service/WebHarvestServiceResourceDrainAwaitTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/service/WebHarvestServiceTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/service/WebHarvestServiceCompositionTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/service/WebHarvestServiceExecutionLifecycleTest.java</testInclude>
                         <testInclude>org/webharvest/examples/ScraperTestBase.java</testInclude>
                         <testInclude>org/webharvest/ThreadLocalCacheMTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/core/WebRequestResidualBranchContractTest.java</testInclude>
