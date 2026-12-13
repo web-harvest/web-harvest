@@ -2,6 +2,9 @@ package org.webharvest.plugin.core;
 
 import com.google.common.eventbus.EventBus;
 import com.google.common.util.concurrent.Monitor;
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.Injector;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.testng.annotations.BeforeMethod;
@@ -11,6 +14,7 @@ import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.ioc.GuavaEventBusRuntimeEventPort;
+import org.webharvest.ioc.GuicePluginConstructionPort;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
 import org.webharvest.plugin.PluginMetadata;
@@ -164,9 +168,13 @@ public class ExitPluginTest {
         runtimeBus.register(otherStatus);
 
         when(context.getEventPort()).thenReturn(GuavaEventBusRuntimeEventPort.borrow(runtimeBus));
-        java.lang.reflect.Field scopeField = ExitPlugin.class.getDeclaredField("executionScope");
-        scopeField.setAccessible(true);
-        scopeField.set(plugin, executionScope);
+        Injector injector = Guice.createInjector(new AbstractModule() {
+            @Override
+            protected void configure() {
+                bind(ExecutionScopeContext.class).toInstance(executionScope);
+            }
+        });
+        plugin = (ExitPlugin) new GuicePluginConstructionPort(injector).create(ExitPlugin.class);
 
         when(configuration.getProperty("condition")).thenReturn("true");
         when(configuration.getProperty("message")).thenReturn("owned exit");
