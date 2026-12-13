@@ -50,6 +50,13 @@
             <artifactId>webharvest-core</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- ZIP integration tests compose the legacy Guice host explicitly. -->
+        <dependency>
+            <groupId>org.webharvest</groupId>
+            <artifactId>webharvest-guice</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <!-- Test dependencies -->
         <dependency>
             <groupId>org.testng</groupId>
