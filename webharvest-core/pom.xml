@@ -28,8 +28,10 @@
                     <implicit>none</implicit>
                     <!-- Guice/Guava host-composition tests are compiled and run from the optional adapter module. -->
                     <testExcludes>
-                        <testExclude>org/webharvest/examples/**</testExclude>
-                        <testExclude>org/webharvest/plugin/integration/**</testExclude>
+                        <testExclude>**/org/webharvest/examples/**</testExclude>
+                        <testExclude>**/org/webharvest/examples/ScraperTestBase.java</testExclude>
+                        <testExclude>**/org/webharvest/plugin/integration/**</testExclude>
+                        <testExclude>**/org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationTest.java</testExclude>
                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testExclude>
                         <testExclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testExclude>
@@ -68,8 +70,10 @@
                     <configuration>
                         <implicit>none</implicit>
                                     <testExcludes>
-                                        <testExclude>org/webharvest/examples/**</testExclude>
-                                        <testExclude>org/webharvest/plugin/integration/**</testExclude>
+                                        <testExclude>**/org/webharvest/examples/**</testExclude>
+                        <testExclude>**/org/webharvest/examples/ScraperTestBase.java</testExclude>
+                                        <testExclude>**/org/webharvest/plugin/integration/**</testExclude>
+                        <testExclude>**/org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
                                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationTest.java</testExclude>
                                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testExclude>
                                         <testExclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testExclude>
