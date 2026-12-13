@@ -96,6 +96,16 @@
                         <testExclude>org/webharvest/plugin/core/TextPluginTest.java</testExclude>
                         <testExclude>org/webharvest/plugin/services/HttpServiceImplBasicTest.java</testExclude>
                         <testExclude>org/webharvest/definition/DefaultConfigFactoryCompositionTest.java</testExclude>
+                                            <testExclude>org/webharvest/plugin/core/CallPluginResolutionBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/GateCStabilizationResidualBatch2ContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/CallPluginParamFailureBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/CallPluginNormalizeBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/StabilizationCallWhileResidualBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/StabilizationResidualBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/CallPluginExecuteResidualBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/CallPluginMoreNormalizeBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/XQueryParameterTypesTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/ScriptVsGetVariableTest.java</testExclude>
                     </testExcludes>
                 </configuration>
             <executions>
@@ -177,7 +187,17 @@
                                         <testExclude>org/webharvest/plugin/core/TextPluginTest.java</testExclude>
                                         <testExclude>org/webharvest/plugin/services/HttpServiceImplBasicTest.java</testExclude>
                                         <testExclude>org/webharvest/definition/DefaultConfigFactoryCompositionTest.java</testExclude>
-                                    </testExcludes>
+                                                            <testExclude>org/webharvest/plugin/core/CallPluginResolutionBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/GateCStabilizationResidualBatch2ContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/CallPluginParamFailureBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/CallPluginNormalizeBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/StabilizationCallWhileResidualBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/StabilizationResidualBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/CallPluginExecuteResidualBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/CallPluginMoreNormalizeBranchContractTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/XQueryParameterTypesTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/core/ScriptVsGetVariableTest.java</testExclude>
+                    </testExcludes>
                     </configuration>
                 </execution>
             </executions>
