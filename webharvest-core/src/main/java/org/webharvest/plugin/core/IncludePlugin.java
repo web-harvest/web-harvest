@@ -35,7 +35,6 @@ package org.webharvest.plugin.core;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.google.inject.Inject;
 import org.webharvest.definition.Config;
 import org.webharvest.definition.ConfigFactory;
 import org.webharvest.definition.ConfigSource;
@@ -108,7 +107,7 @@ import org.webharvest.runtime.templaters.BaseTemplater;
  * <ul>
  *   <li><strong>Path evaluation</strong>: {@code path} is evaluated with {@link BaseTemplater#evaluateToString(String, org.webharvest.runtime.scripting.ScriptingLanguage, DynamicScopeContext)} using the context scripting language</li>
  *   <li><strong>Active Config</strong>: Requires {@code context.getConfig()} and a non-null {@link ConfigSource}; otherwise {@link org.webharvest.plugin.exceptions.IncludeExecutionException} is thrown</li>
- *   <li><strong>ConfigFactory injection</strong>: Requires Guice-injected {@link ConfigFactory}; manually constructed plugin instances fail with an explicit message</li>
+ *   <li><strong>ConfigFactory wiring</strong>: Uses an optional host-provided {@link ConfigFactory}; instances without one fail with an explicit message</li>
  *   <li><strong>Included config loading</strong>: Resolves via {@link ConfigSource#include(ConfigSource.Location)}, then {@link ConfigFactory#create(ConfigSource)} and {@link Config#reload()}</li>
  *   <li><strong>Context replacement</strong>: Sets the included {@link Config} on the context for the duration of child execution and restores the parent in {@code finally}</li>
  *   <li><strong>Exception translation</strong>: {@link ScraperExecutionExitException}, {@link InterruptedException}, and {@link org.webharvest.plugin.exceptions.IncludeExecutionException} propagate unchanged; other failures wrap as {@link org.webharvest.plugin.exceptions.IncludeExecutionException}</li>
@@ -137,7 +136,6 @@ public class IncludePlugin extends AbstractPlugin {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("org.webharvest.plugin.core.IncludePlugin");
 
-    @Inject
     private ConfigFactory configFactory;
 
     /**
@@ -812,7 +810,7 @@ public class IncludePlugin extends AbstractPlugin {
         if (configFactory == null) {
             throw new org.webharvest.plugin.exceptions.IncludeExecutionException(
                     "Cannot execute include '" + path
-                    + "' because ConfigFactory was not injected; IncludePlugin requires the configured Guice injector");
+                    + "' because no ConfigFactory was supplied by the host runtime");
         }
 
         try {
