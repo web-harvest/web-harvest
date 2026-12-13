@@ -50,6 +50,12 @@
             <artifactId>webharvest-core</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Explicit optional host integration consumed by Database plugins. -->
+        <dependency>
+            <groupId>org.webharvest</groupId>
+            <artifactId>webharvest-guice</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Database dependencies -->
         <dependency>
             <groupId>commons-dbcp</groupId>
