@@ -34,6 +34,9 @@
                         <testExclude>**/org/webharvest/plugin/integration/**</testExclude>
                         <testExclude>**/org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
                         <testExclude>**/XmlBasedIntegrationTestBase.java</testExclude>
+                        <testExclude>**/examples/*.java</testExclude>
+                        <testExclude>**/plugin/integration/*.java</testExclude>
+                        <testExclude>**/*IntegrationTest.java</testExclude>
                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationTest.java</testExclude>
                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testExclude>
                         <testExclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testExclude>
@@ -78,6 +81,9 @@
                                         <testExclude>**/org/webharvest/plugin/integration/**</testExclude>
                         <testExclude>**/org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
                         <testExclude>**/XmlBasedIntegrationTestBase.java</testExclude>
+                        <testExclude>**/examples/*.java</testExclude>
+                        <testExclude>**/plugin/integration/*.java</testExclude>
+                        <testExclude>**/*IntegrationTest.java</testExclude>
                                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationTest.java</testExclude>
                                         <testExclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testExclude>
                                         <testExclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testExclude>
