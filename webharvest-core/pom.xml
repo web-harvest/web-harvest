@@ -31,9 +31,38 @@
                         <testExclude>**/org/webharvest/examples/**</testExclude>
                         <testExclude>**/org/webharvest/examples/ScraperTestBase.java</testExclude>
                         <testExclude>**/ScraperTestBase.java</testExclude>
+                        <testExclude>org/webharvest/examples/AllExamplesValidationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/AllIDEExamplesIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/BusinessExamplesIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/ScraperTestBase.java</testExclude>
+                        <testExclude>org/webharvest/examples/XQueryComplexTypesIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/XQueryExampleIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/XQueryNodeParameterTest.java</testExclude>
                         <testExclude>**/org/webharvest/plugin/integration/**</testExclude>
                         <testExclude>**/org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
                         <testExclude>**/XmlBasedIntegrationTestBase.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/AdvancedPluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/Bug62RegexpGroupIsolationIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/ControlFlowPluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/ControlFlowRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/CorePluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/EmptyPluginRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/ExitPluginRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/FeedHttpXmlXPathIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/FunctionCallIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/GroovyScriptRuntimeIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/HtmlToXmlPluginIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/HttpPluginRequestContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/HttpPluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/IDEExamplesIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/IfExpressionRuntimeIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/IncludePluginRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/LogPluginRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/LoopInputRuntimeIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/SetVarPluginIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/TextProcessingPluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/XmlTransformationPluginsIntegrationTest.java</testExclude>
                         <testExclude>**/examples/*.java</testExclude>
                         <testExclude>**/plugin/integration/*.java</testExclude>
                         <testExclude>**/*IntegrationTest.java</testExclude>
@@ -78,9 +107,38 @@
                                         <testExclude>**/org/webharvest/examples/**</testExclude>
                         <testExclude>**/org/webharvest/examples/ScraperTestBase.java</testExclude>
                         <testExclude>**/ScraperTestBase.java</testExclude>
+                        <testExclude>org/webharvest/examples/AllExamplesValidationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/AllIDEExamplesIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/BusinessExamplesIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/ScraperTestBase.java</testExclude>
+                        <testExclude>org/webharvest/examples/XQueryComplexTypesIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/XQueryExampleIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/examples/XQueryNodeParameterTest.java</testExclude>
                                         <testExclude>**/org/webharvest/plugin/integration/**</testExclude>
                         <testExclude>**/org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
                         <testExclude>**/XmlBasedIntegrationTestBase.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/AdvancedPluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/Bug62RegexpGroupIsolationIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/ControlFlowPluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/ControlFlowRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/CorePluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/EmptyPluginRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/ExitPluginRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/FeedHttpXmlXPathIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/FunctionCallIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/GroovyScriptRuntimeIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/HtmlToXmlPluginIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/HttpPluginRequestContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/HttpPluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/IDEExamplesIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/IfExpressionRuntimeIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/IncludePluginRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/LogPluginRuntimeContractIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/LoopInputRuntimeIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/SetVarPluginIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/TextProcessingPluginsIntegrationTest.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testExclude>
+                        <testExclude>org/webharvest/plugin/integration/XmlTransformationPluginsIntegrationTest.java</testExclude>
                         <testExclude>**/examples/*.java</testExclude>
                         <testExclude>**/plugin/integration/*.java</testExclude>
                         <testExclude>**/*IntegrationTest.java</testExclude>
