@@ -335,6 +335,7 @@ jobs:
         with:
           name: groovy-compatibility-diagnostics
           path: |
+            webharvest-core/target/groovy-compatibility-dependency-tree.txt
             webharvest-guice/target/groovy-compatibility-test-classpath.txt
             webharvest-guice/target/groovy-compatibility-testng-output/**
             webharvest-core/target/jacoco-report/**
