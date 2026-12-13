@@ -49,7 +49,6 @@ import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.google.inject.Inject;
 
 /**
  * Abstract base class for all WebHarvest plugins.
@@ -75,8 +74,20 @@ public abstract class AbstractPlugin implements Plugin {
     private int runningLevel = 1;
 
     /** Optional host construction adapter; plain-Java execution leaves this unset. */
-    @Inject(optional = true)
     private PluginConstructionPort pluginConstructionPort;
+
+    /**
+     * Supplies the optional host construction adapter without coupling Core to
+     * the host's dependency-injection framework.
+     *
+     * @param constructionPort host-owned plugin construction adapter
+     */
+    public final void setPluginConstructionPortIfAbsent(PluginConstructionPort constructionPort) {
+        if (pluginConstructionPort == null) {
+            pluginConstructionPort = java.util.Objects.requireNonNull(
+                constructionPort, "Plugin construction port cannot be null");
+        }
+    }
 
     /**
      * Creates a child executor bound to this plugin's runtime-owned construction providers.
