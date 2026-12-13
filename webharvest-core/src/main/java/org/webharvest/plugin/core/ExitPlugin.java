@@ -33,10 +33,9 @@
 
 package org.webharvest.plugin.core;
 
-import com.google.inject.Inject;
+import org.webharvest.Harvester;
 import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.exception.ScraperExecutionExitException;
-import org.webharvest.ioc.ExecutionScopeContext;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.PluginConfiguration;
@@ -66,8 +65,8 @@ import org.webharvest.utils.CommonUtil;
  * The {@code &lt;exit&gt;} processor evaluates the optional {@code condition} attribute (default
  * {@code true}), and when the result is boolean-true publishes a {@link org.webharvest.events.ScraperExecutionExitEvent}
  * through the execution context {@link RuntimeEventPort} and throws {@link ScraperExecutionExitException}. When
- * {@link ExecutionScopeContext} is present, the exit event is addressed to the owning
- * {@link org.webharvest.Harvester}; otherwise a scope-neutral event is published for legacy instances.
+ * an execution owner is supplied by the host adapter, the exit event is addressed to that
+ * {@link Harvester}; otherwise a scope-neutral event is published for legacy instances.
  * </p>
  *
  * <h2>Usage Examples</h2>
@@ -111,8 +110,8 @@ import org.webharvest.utils.CommonUtil;
  *   <li><strong>Boolean parsing</strong>: {@link org.webharvest.utils.CommonUtil#isBooleanTrue(String)} decides whether exit triggers</li>
  *   <li><strong>Message evaluation</strong>: The message attribute is templated when exit triggers; null becomes empty</li>
  *   <li><strong>Event publication</strong>: Posts {@link org.webharvest.events.ScraperExecutionExitEvent} before throwing</li>
- *   <li><strong>Execution scope ownership</strong>: When {@link ExecutionScopeContext} is injected, the event targets {@link ExecutionScopeContext#getHarvester()}; concurrent harvesters do not observe foreign exit events</li>
- *   <li><strong>Legacy instances</strong>: When {@code executionScope} is {@code null}, posts an unscoped exit event (for manually created plugin instances)</li>
+ *   <li><strong>Execution ownership</strong>: When the host supplies an owning {@link Harvester}, the event is addressed to that execution; concurrent harvesters do not observe foreign exit events</li>
+ *   <li><strong>Legacy instances</strong>: When no execution owner is supplied, posts an unscoped exit event (for manually created plugin instances)</li>
  *   <li><strong>No continuation</strong>: Successful exit prevents subsequent siblings from running in the same execution path</li>
  * </ul>
  *
@@ -127,7 +126,6 @@ import org.webharvest.utils.CommonUtil;
  * @version 2.2.0
  * @since 1.0
  * @see ScraperExecutionExitException
- * @see ExecutionScopeContext
  */
 @CorePlugin(
     elementName = "exit",
@@ -137,8 +135,19 @@ import org.webharvest.utils.CommonUtil;
 )
 public class ExitPlugin extends AbstractPlugin {
 
-    @Inject
-    private ExecutionScopeContext executionScope;
+    /** Optional owner supplied by the host adapter; Core does not depend on host scope types. */
+    private Harvester executionOwner;
+
+    /**
+     * Supplies the Harvester that owns this plugin's execution when available.
+     *
+     * @param owner execution owner supplied by the host adapter
+     */
+    public void setExecutionOwnerIfAbsent(Harvester owner) {
+        if (executionOwner == null) {
+            executionOwner = java.util.Objects.requireNonNull(owner, "Execution owner cannot be null");
+        }
+    }
 
     /**
      * Metadata for ExitPlugin.
@@ -890,13 +899,13 @@ public class ExitPlugin extends AbstractPlugin {
                 throw new IllegalStateException(
                     "RuntimeEventPort is required to publish exit events");
             }
-            // Legacy manually-created plugin instances may not have an execution scope.
-            if (executionScope == null) {
+            // Legacy manually-created plugin instances may not have an execution owner.
+            if (executionOwner == null) {
                 eventPort.publish(new ScraperExecutionExitEvent(evaluatedMessage));
             } else {
                 // Address the event to the exact Harvester that owns this scoped plugin.
                 eventPort.publish(new ScraperExecutionExitEvent(
-                    executionScope.getHarvester(), evaluatedMessage));
+                    executionOwner, evaluatedMessage));
             }
             throw new ScraperExecutionExitException(evaluatedMessage);
         }
