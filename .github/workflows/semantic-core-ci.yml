@@ -177,13 +177,13 @@ jobs:
             echo "::error::The production Groovy graph contains a legacy aggregator or test-framework adapter."
             exit 1
           fi
-      - name: Verify the production Groovy runtime version
+      - name: Compile adapter integration tests and verify the production Groovy runtime version
         run: |
-          mvn --batch-mode --no-transfer-progress -pl webharvest-core \
+          mvn --batch-mode --no-transfer-progress -pl webharvest-guice -am \
             test-compile dependency:build-classpath \
             -DincludeScope=test \
             -Dmdep.outputFile=target/groovy-production-test-classpath.txt
-          test_classpath="webharvest-core/target/test-classes:webharvest-core/target/classes:$(cat webharvest-core/target/groovy-production-test-classpath.txt)"
+          test_classpath="webharvest-guice/target/test-classes:webharvest-guice/target/classes:webharvest-core/target/classes:$(cat webharvest-guice/target/groovy-production-test-classpath.txt)"
           java -cp "$test_classpath" groovy.ui.GroovyMain -e 'assert groovy.lang.GroovySystem.getVersion() == "5.1.3"'
       - name: Run JSR-223 provider discovery and evaluation tests
         run: |
@@ -194,8 +194,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test_classpath="webharvest-core/target/test-classes:webharvest-core/target/classes:$(cat webharvest-core/target/groovy-production-test-classpath.txt)"
-          output_dir="webharvest-core/target/groovy-production-testng-output"
+          test_classpath="webharvest-guice/target/test-classes:webharvest-guice/target/classes:webharvest-core/target/classes:$(cat webharvest-guice/target/groovy-production-test-classpath.txt)"
+          output_dir="webharvest-guice/target/groovy-production-testng-output"
           mkdir -p "$output_dir"
           java --add-opens=java.xml/jdk.xml.internal=ALL-UNNAMED \
             --add-opens=java.base/java.lang=ALL-UNNAMED \
@@ -220,8 +220,8 @@ jobs:
           name: groovy-production-jsr223-diagnostics
           path: |
             webharvest-core/target/groovy-production-dependency-tree.txt
-            webharvest-core/target/groovy-production-test-classpath.txt
-            webharvest-core/target/groovy-production-testng-output/**
+            webharvest-guice/target/groovy-production-test-classpath.txt
+            webharvest-guice/target/groovy-production-testng-output/**
             webharvest-core/target/surefire-reports/**
           if-no-files-found: warn
           retention-days: 14
