@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.DynamicScopeContext;
@@ -32,6 +33,7 @@ import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.SessionStatus;
+import org.webharvest.runtime.session.TerminationDisposition;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -41,8 +43,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 /** Exercises task-state boundaries that protect cancellation, timeout and completion races. */
@@ -486,14 +488,14 @@ public class WebHarvestServiceTaskStateBoundaryTest {
             assertNotNull(callback.get());
             callback.get().run();
             assertEquals(session.getExecutionState(), ExecutionState.UNRESPONSIVE);
-            assertEquals(session.getTerminationDisposition(), org.webharvest.runtime.session.TerminationDisposition.KILL_UNRESPONSIVE);
+            assertEquals(session.getTerminationDisposition(), TerminationDisposition.KILL_UNRESPONSIVE);
 
             setField(fixture.task, "exited", true);
             session.markExecutionExited();
             callback.get().run();
             assertEquals(session.getExecutionState(), ExecutionState.EXITED);
             assertEquals(session.getTerminationDisposition(),
-                    org.webharvest.runtime.session.TerminationDisposition.WORKER_EXIT_CONFIRMED);
+                    TerminationDisposition.WORKER_EXIT_CONFIRMED);
 
             ((Future<?>) getField(fixture.task, "future")).cancel(false);
             invoke(fixture.task, "markWorkerInvocationExited");
