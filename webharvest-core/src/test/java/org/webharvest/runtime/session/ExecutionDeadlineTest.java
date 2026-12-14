@@ -46,6 +46,19 @@ public class ExecutionDeadlineTest {
     }
 
     @Test
+    public void saturatesTimeoutAndProviderMaximumWhenDurationNanosOverflow() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-overflow", 1L);
+        Duration tooLargeForNanos = Duration.ofSeconds(Long.MAX_VALUE);
+
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, tooLargeForNanos);
+        assertTrue(deadline.isBounded());
+        assertTrue(deadline.remainingNanos() > 0L);
+        Duration capped = deadline.cap(tooLargeForNanos);
+        assertTrue(!capped.isNegative());
+        assertTrue(capped.compareTo(tooLargeForNanos) <= 0);
+    }
+
+    @Test
     public void rejectsForeignExecutionOwner() {
         ExecutionDeadline deadline = ExecutionDeadline.unbounded(
             new ExecutionOwner("runtime-a", "session-a", 1L));
