@@ -1,6 +1,12 @@
 name: Semantic Core Contract CI
 
 on:
+  workflow_call:
+    inputs:
+      gate_invocation:
+        required: false
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -43,7 +49,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: semantic-core-${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: semantic-core-${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
   cancel-in-progress: true
 
 permissions:
@@ -131,7 +137,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   groovy-production-jsr223:
-    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     name: Groovy 5.1.3 production Core + JSR-223
     runs-on: ubuntu-latest
     timeout-minutes: 30
