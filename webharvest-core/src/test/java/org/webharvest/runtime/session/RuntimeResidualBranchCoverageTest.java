@@ -11,6 +11,10 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.testng.annotations.Test;
+import org.mockito.Mockito;
+import org.webharvest.definition.Config;
+import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.service.SessionOptions;
 
@@ -252,6 +256,53 @@ public class RuntimeResidualBranchCoverageTest {
         AtomicReference<Boolean> ran = new AtomicReference<>(Boolean.FALSE);
         token.wrap((Runnable) () -> ran.set(Boolean.TRUE)).run();
         assertTrue(ran.get());
+    }
+
+    @Test
+    public void executionContextTokenInstallsEveryOptionalHostBindingCombination() {
+        ExecutionOwner owner = owner("token-bindings", 1);
+        ExecutionDeadline deadline = ExecutionDeadline.unbounded(owner);
+        ChildExecutionAdmission admission = new ChildExecutionAdmission(owner);
+        Config config = (Config) Proxy.newProxyInstance(
+                Config.class.getClassLoader(), new Class<?>[] { Config.class },
+                (proxy, method, args) -> null);
+        RuntimeEventPort eventPort = (RuntimeEventPort) Proxy.newProxyInstance(
+                RuntimeEventPort.class.getClassLoader(), new Class<?>[] { RuntimeEventPort.class },
+                (proxy, method, args) -> null);
+        ScraperSession session = sessionProxy(owner.getSessionId());
+        ExecutionResourceAccess resourceAccess = foreignResourceAccess(owner);
+        RuntimePluginFactory pluginFactory = Mockito.mock(RuntimePluginFactory.class);
+
+        assertChildBindings(owner, deadline, admission, null, null, null, null, pluginFactory);
+        assertChildBindings(owner, deadline, admission, config, null, null, null, pluginFactory);
+        assertChildBindings(owner, deadline, admission, config, eventPort, null, null, pluginFactory);
+        assertChildBindings(owner, deadline, admission, config, eventPort, session, null, pluginFactory);
+        assertChildBindings(owner, deadline, admission, config, eventPort, session,
+                resourceAccess, pluginFactory);
+    }
+
+    private static void assertChildBindings(
+            ExecutionOwner owner,
+            ExecutionDeadline deadline,
+            ChildExecutionAdmission admission,
+            Config config,
+            RuntimeEventPort eventPort,
+            ScraperSession session,
+            ExecutionResourceAccess resourceAccess,
+            RuntimePluginFactory pluginFactory) {
+        try (ActiveExecutionCapture ignored = ActiveExecutionCapture.install(
+                    owner, deadline, resourceAccess, admission,
+                    config, eventPort, session, pluginFactory);
+             ChildExecutionScope scope = ExecutionContextToken.capture().install()) {
+            assertSame(scope.getContext().getConfig(), config);
+            assertSame(scope.getContext().getEventPort(), eventPort);
+            assertSame(scope.getContext().getSession(), session);
+            assertSame(scope.getContext().getResourceAccess(), resourceAccess);
+            assertSame(scope.getContext().getPluginFactory(), pluginFactory);
+            if (config != null && eventPort != null && session != null && resourceAccess != null) {
+                expectThrows(IllegalStateException.class, () -> scope.getContext().setConfig(config));
+            }
+        }
     }
 
     @Test
