@@ -30,6 +30,7 @@ public class ExecutionDeadlineTest {
         assertTrue(initial > 0L);
         assertTrue(initial <= Duration.ofSeconds(5).toNanos());
         assertTrue(deadline.remainingNanos() <= initial);
+        assertTrue(deadline.remainingDuration().isPresent());
         assertTrue(deadline.cap(Duration.ofSeconds(30)).toNanos() <= initial);
         assertEquals(deadline.cap(Duration.ofMillis(10)), Duration.ofMillis(10));
     }
