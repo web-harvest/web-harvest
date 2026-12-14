@@ -20,7 +20,6 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 /**
  * Behavioral residual coverage for runtime value contracts and lifecycle edges.
@@ -266,6 +265,26 @@ public class RuntimeResidualBranchCoverageTest {
         assertFalse(registry(Optional.of(different), true).unregisterIfOwner(expected));
         assertTrue(registry(Optional.of(expected), true).unregisterIfOwner(expected));
         assertFalse(registry(Optional.of(expected), false).unregisterIfOwner(expected));
+    }
+
+    @FunctionalInterface
+    private interface ThrowingAction {
+        void run() throws Throwable;
+    }
+
+    private static <T extends Throwable> T expectThrows(
+            Class<T> expectedType, ThrowingAction action) {
+        try {
+            action.run();
+        } catch (Throwable actual) {
+            if (expectedType.isInstance(actual)) {
+                return expectedType.cast(actual);
+            }
+            throw new AssertionError(
+                    "Expected " + expectedType.getName() + " but caught " + actual.getClass().getName(),
+                    actual);
+        }
+        throw new AssertionError("Expected " + expectedType.getName() + " to be thrown");
     }
 
     private static ExecutionOwner owner(String sessionId, long generation) {
