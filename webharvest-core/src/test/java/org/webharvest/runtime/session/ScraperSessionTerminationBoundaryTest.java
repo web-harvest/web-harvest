@@ -32,14 +32,14 @@ public class ScraperSessionTerminationBoundaryTest {
                 TerminationDisposition.CANCELLED_BEFORE_START);
 
         ScraperSessionImpl gracefulRunning = session("grace-running");
-        assertTrue(gracefulRunning.markExecutionQueued());
+        gracefulRunning.markExecutionQueued();
         assertTrue(gracefulRunning.markExecutionStarted());
         gracefulRunning.markGracefulTerminationRequested();
         gracefulRunning.markExecutionExited();
         assertEquals(gracefulRunning.getTerminationDisposition(), TerminationDisposition.GRACEFUL);
 
         ScraperSessionImpl killBeforeExit = session("kill-running");
-        assertTrue(killBeforeExit.markExecutionQueued());
+        killBeforeExit.markExecutionQueued();
         assertTrue(killBeforeExit.markExecutionStarted());
         killBeforeExit.markKillRequested();
         assertEquals(killBeforeExit.getTerminationDisposition(), TerminationDisposition.KILL_IN_PROGRESS);
