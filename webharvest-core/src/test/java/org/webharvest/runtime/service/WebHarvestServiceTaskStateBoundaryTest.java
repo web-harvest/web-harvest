@@ -51,6 +51,81 @@ import static org.testng.Assert.assertTrue;
 public class WebHarvestServiceTaskStateBoundaryTest {
 
     @Test
+    public void publicTaskFutureReportsTimeoutWorkerFailureAndDrainFailure() throws Exception {
+        Fixture fixture = new Fixture();
+        try {
+            java.util.concurrent.FutureTask<Void> pending =
+                    new java.util.concurrent.FutureTask<>(() -> null);
+            Object pendingView = sessionTaskFuture(fixture, pending);
+            try {
+                ((java.util.concurrent.Future<Void>) pendingView).get(0L, TimeUnit.MILLISECONDS);
+                throw new AssertionError("An incomplete resource drain must time out");
+            } catch (java.util.concurrent.TimeoutException expected) {
+                // The public Future is bounded by the full worker-plus-drain lifecycle.
+            }
+
+            java.util.concurrent.FutureTask<Void> successful =
+                    new java.util.concurrent.FutureTask<>(() -> null);
+            successful.run();
+            Object successfulView = sessionTaskFuture(fixture, successful);
+            ((CountDownLatch) getField(fixture.task, "taskCompletion")).countDown();
+            assertNull(((java.util.concurrent.Future<Void>) successfulView).get(1L, TimeUnit.SECONDS));
+
+            java.util.concurrent.FutureTask<Void> failed =
+                    new java.util.concurrent.FutureTask<>(() -> {
+                        throw new IllegalStateException("worker failure");
+                    });
+            failed.run();
+            Object failedView = sessionTaskFuture(fixture, failed);
+            try {
+                ((java.util.concurrent.Future<Void>) failedView).get();
+                throw new AssertionError("Worker failure must be propagated");
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertTrue(expected.getCause() instanceof IllegalStateException);
+            }
+
+            java.util.concurrent.FutureTask<Void> workerAndDrainFailed =
+                    new java.util.concurrent.FutureTask<>(() -> {
+                        throw new IllegalStateException("worker failure with drain failure");
+                    });
+            workerAndDrainFailed.run();
+            Object combinedView = sessionTaskFuture(fixture, workerAndDrainFailed);
+            IllegalStateException drainFailure = new IllegalStateException("drain failure");
+            setField(fixture.task, "drainFailure", drainFailure);
+            try {
+                ((java.util.concurrent.Future<Void>) combinedView).get();
+                throw new AssertionError("Worker and drain failures must be propagated");
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertEquals(expected.getCause().getSuppressed().length, 1);
+                assertSame(expected.getCause().getSuppressed()[0], drainFailure);
+            }
+
+            java.util.concurrent.FutureTask<Void> drainOnly =
+                    new java.util.concurrent.FutureTask<>(() -> null);
+            drainOnly.run();
+            Object drainOnlyView = sessionTaskFuture(fixture, drainOnly);
+            setField(fixture.task, "drainFailure", drainFailure);
+            try {
+                ((java.util.concurrent.Future<Void>) drainOnlyView).get();
+                throw new AssertionError("A drain-only failure must be propagated");
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertSame(expected.getCause(), drainFailure);
+            }
+        } finally {
+            fixture.close();
+        }
+    }
+
+    private static Object sessionTaskFuture(Fixture fixture,
+            java.util.concurrent.FutureTask<Void> workerFuture) throws Exception {
+        Class<?> type = Class.forName(
+                "org.webharvest.runtime.service.WebHarvestServiceImpl$SessionTaskFuture");
+        java.lang.reflect.Constructor<?> constructor = type.getDeclaredConstructors()[0];
+        constructor.setAccessible(true);
+        return constructor.newInstance(fixture.service, workerFuture, fixture.task);
+    }
+
+    @Test
     public void queuedTaskCanBeRejectedBeforeEntryAndStillCompletesItsDrain() throws Exception {
         Fixture fixture = new Fixture();
         try {
