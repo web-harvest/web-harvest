@@ -46,6 +46,9 @@ workflows:
     '.github/workflows/optional-zip-ci.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880'
+    '.github/workflows/plugin-spi-api-ci.yml':
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880'
     '.github/workflows/osv-scanner-pr.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880'
