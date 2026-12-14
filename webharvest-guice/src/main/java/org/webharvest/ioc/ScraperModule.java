@@ -81,6 +81,8 @@ import com.google.common.eventbus.EventBus;
 import com.google.common.util.concurrent.Monitor;
 import com.google.inject.AbstractModule;
 import com.google.inject.Inject;
+import com.google.inject.Key;
+import com.google.inject.OutOfScopeException;
 import com.google.inject.Injector;
 import com.google.inject.Provider;
 import com.google.inject.Provides;
@@ -227,16 +229,30 @@ public final class ScraperModule extends AbstractModule {
     }
     
     /**
-     * Creates a fresh, stateless scraper facade through the optional host adapter.
+     * Creates the stateless scraper facade through the optional host adapter.
      *
-     * <p>The facade is intentionally unscoped: modern session-based hosts may
-     * request it directly without entering the legacy {@link ScrapingScope}.
-     * Execution-owned collaborators such as status and registration state remain
-     * scoped independently; the scraper itself retains no per-execution state.</p>
+     * <p>When a legacy scraping scope is active, the facade is cached in that
+     * scope so {@link Scraper} and {@link WebScraper} resolve to the same instance.
+     * Modern session-based hosts that request the concrete facade outside the
+     * legacy interceptor receive a fresh instance instead.</p>
      */
     @Provides
-    Scraper provideScraper(PluginConstructionPort pluginConstructionPort) {
-        return Scraper.withPluginConstructionPort(pluginConstructionPort);
+    Scraper provideScraper(final PluginConstructionPort pluginConstructionPort,
+                           final ScraperScope scope) {
+        try {
+            scope.get();
+        } catch (OutOfScopeException noLegacyScope) {
+            return Scraper.withPluginConstructionPort(pluginConstructionPort);
+        }
+        Provider<Scraper> scopedProvider = scope.scope(
+                Key.get(Scraper.class),
+                new Provider<Scraper>() {
+                    @Override
+                    public Scraper get() {
+                        return Scraper.withPluginConstructionPort(pluginConstructionPort);
+                    }
+                });
+        return scopedProvider.get();
     }
 
     /** Exposes the same composed scraper through the framework-neutral contract. */
