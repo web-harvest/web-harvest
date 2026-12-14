@@ -226,11 +226,18 @@ public final class ScraperModule extends AbstractModule {
             eventPort, registrationLifecycle, runtimeResourceManager, pluginConstructionPort);
     }
     
-    /** Creates a scraper using the optional host construction adapter. */
+    /** Creates the concrete scraper through the optional host construction adapter. */
     @Provides
     @ScrapingScope
-    WebScraper provideWebScraper(PluginConstructionPort pluginConstructionPort) {
+    Scraper provideScraper(PluginConstructionPort pluginConstructionPort) {
         return Scraper.withPluginConstructionPort(pluginConstructionPort);
+    }
+
+    /** Exposes the same composed scraper through the framework-neutral contract. */
+    @Provides
+    @ScrapingScope
+    WebScraper provideWebScraper(Scraper scraper) {
+        return scraper;
     }
 
     /** Adapts the host's Guice provider at the optional composition boundary. */
