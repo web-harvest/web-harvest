@@ -8,6 +8,7 @@ import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.Scraper;
+import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.WebScraper;
 
 import com.google.inject.Guice;
@@ -25,6 +26,11 @@ public class ScraperModuleCompositionTest {
         DynamicScopeContext context = injector.getInstance(ContextFactory.class).create(config);
         assertNotNull(context.getScriptEngineFactory());
         assertSame(config, context.getConfig());
+
+        // IDE execution obtains this type directly from the injector.
+        // It must receive the same scripting capability as ContextFactory-created contexts.
+        ScraperContext directContext = injector.getInstance(ScraperContext.class);
+        assertNotNull(directContext.getScriptEngineFactory());
 
         ScraperScope scope = injector.getInstance(ScraperScope.class);
         scope.enter(new ScopeAttributeHolder());

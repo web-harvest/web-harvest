@@ -301,6 +301,17 @@ public final class ScraperModule extends AbstractModule {
     // bindDBConnectionFactory() method removed - moved to DatabaseModule in webharvest-database
 
     /**
+     * Provides the factory-aware context for legacy host code that requests
+     * ScraperContext directly from the injector instead of using ContextFactory.
+     *
+     * <p>PostConstructListener invokes initContext() after injection.</p>
+     */
+    @Provides
+    ScraperContext provideScraperContext(ScriptEngineFactory scriptEngineFactory) {
+        return new ScraperContext(scriptEngineFactory);
+    }
+
+    /**
      * Binds the Guice-backed {@link ContextFactory} that creates scraper contexts.
      */
     protected void bindScraperContext() {
