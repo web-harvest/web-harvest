@@ -67,6 +67,31 @@ public class ScrapingInterceptorTest {
     }
 
     @Test
+    public void rejectsMissingInjectorProviderAndUnavailableOwningInjector() throws Throwable {
+        try {
+            new ScrapingInterceptor(null);
+            fail("A missing injector provider must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "Injector provider is required");
+        }
+
+        when(methodInvocation.getThis()).thenReturn(harvester);
+        when(harvester.beginExecutionGeneration()).thenReturn(7L);
+        ScrapingInterceptor unavailableInjector = new ScrapingInterceptor(() -> null);
+
+        try {
+            unavailableInjector.invoke(methodInvocation);
+            fail("An unavailable owning injector must be rejected");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Owning Guice injector is not available");
+        }
+
+        verify(harvester).beginExecutionGeneration();
+        verify(harvester).endExecutionGeneration(7L);
+        verify(methodInvocation, never()).proceed();
+    }
+
+    @Test
     public void invokeUsesTheInjectorOwnedByItsRuntimeBinding() throws Throwable {
         Injector owningInjector = mock(Injector.class);
         Injector unrelatedInjector = mock(Injector.class);
