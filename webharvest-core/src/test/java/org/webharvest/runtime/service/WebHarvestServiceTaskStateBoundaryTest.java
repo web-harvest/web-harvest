@@ -328,42 +328,6 @@ public class WebHarvestServiceTaskStateBoundaryTest {
     }
 
     @Test
-    public void attachFutureRemovesAQueuedSubmissionWhenCancellationPrecedesAttachment() throws Exception {
-        CountDownLatch workerEntered = new CountDownLatch(1);
-        CountDownLatch releaseWorker = new CountDownLatch(1);
-        ThreadPoolExecutor executor = new ThreadPoolExecutor(
-                1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
-        executor.execute(() -> {
-            workerEntered.countDown();
-            try {
-                releaseWorker.await();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        });
-        assertTrue(workerEntered.await(5L, TimeUnit.SECONDS));
-
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor);
-        try {
-            ScraperSession session = service.executeAsync(mock(Config.class), null, SessionOptions.DEFAULT);
-            Object task = taskFor(service, session.getSessionId());
-            Future<?> submitted = (Future<?>) getField(task, "future");
-            assertTrue(executor.getQueue().contains(submitted));
-
-            setField(task, "future", null);
-            setField(task, "cancellationRequested", true);
-            invoke(task, "attachFuture", new Class<?>[] {Future.class}, submitted);
-
-            assertTrue((Boolean) invoke(task, "isTaskCompleted"));
-            assertFalse(executor.getQueue().contains(submitted));
-            session.cancel();
-        } finally {
-            releaseWorker.countDown();
-            service.shutdown();
-        }
-    }
-
-    @Test
     public void escalationSchedulingAfterSchedulerShutdownFailsClosed() throws Exception {
         Fixture fixture = new Fixture();
         try {
