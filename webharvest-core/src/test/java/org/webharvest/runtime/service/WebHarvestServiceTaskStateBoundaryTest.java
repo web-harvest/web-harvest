@@ -3,22 +3,30 @@ package org.webharvest.runtime.service;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.composition.RuntimeEventListener;
+import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.composition.RuntimeEventSubscription;
+import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.SessionStatus;
+import org.webharvest.runtime.session.SessionRegistryImpl;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -163,6 +171,132 @@ public class WebHarvestServiceTaskStateBoundaryTest {
         }
     }
 
+    @Test
+    public void completeSuccessfullyRejectsExpiredCancelledExitedAndTerminalOutcomes() throws Exception {
+        Fixture expiredFixture = new Fixture();
+        try {
+            ScraperSessionImpl session = startSession(expiredFixture);
+            ExecutionDeadline expired = ExecutionDeadline.after(session.getExecutionOwner(), Duration.ZERO);
+            assertFalse((Boolean) invoke(expiredFixture.task, "completeSuccessfully",
+                    new Class<?>[] {ExecutionDeadline.class}, expired));
+            assertTrue((Boolean) invoke(expiredFixture.task, "isTimedOut"));
+            finishStartedTask(expiredFixture, session);
+        } finally {
+            expiredFixture.close();
+        }
+
+        Fixture terminalFixture = new Fixture();
+        try {
+            ScraperSessionImpl session = startSession(terminalFixture);
+            ExecutionDeadline deadline = ExecutionDeadline.unbounded(session.getExecutionOwner());
+
+            setField(terminalFixture.task, "cancellationRequested", true);
+            assertFalse((Boolean) invoke(terminalFixture.task, "completeSuccessfully",
+                    new Class<?>[] {ExecutionDeadline.class}, deadline));
+            setField(terminalFixture.task, "cancellationRequested", false);
+
+            setField(terminalFixture.task, "exited", true);
+            assertFalse((Boolean) invoke(terminalFixture.task, "completeSuccessfully",
+                    new Class<?>[] {ExecutionDeadline.class}, deadline));
+            setField(terminalFixture.task, "exited", false);
+
+            session.markCompleted();
+            assertFalse((Boolean) invoke(terminalFixture.task, "completeSuccessfully",
+                    new Class<?>[] {ExecutionDeadline.class}, deadline));
+
+            terminalFixture.executor.runNext();
+            assertTrue((Boolean) invoke(terminalFixture.task, "awaitTaskCompletion",
+                    new Class<?>[] {long.class, TimeUnit.class}, 5L, TimeUnit.SECONDS));
+        } finally {
+            terminalFixture.close();
+        }
+    }
+
+    @Test
+    public void completionPublicationFailureIsRecognizedAsConcurrentTerminalTransition() throws Exception {
+        Fixture fixture = new Fixture(new ThrowingCompletionEventPort());
+        try {
+            ScraperSessionImpl session = startSession(fixture);
+            ExecutionDeadline deadline = ExecutionDeadline.unbounded(session.getExecutionOwner());
+
+            assertFalse((Boolean) invoke(fixture.task, "completeSuccessfully",
+                    new Class<?>[] {ExecutionDeadline.class}, deadline));
+            assertEquals(session.getStatus(), SessionStatus.COMPLETED);
+
+            fixture.executor.runNext();
+            assertTrue((Boolean) invoke(fixture.task, "awaitTaskCompletion",
+                    new Class<?>[] {long.class, TimeUnit.class}, 5L, TimeUnit.SECONDS));
+        } finally {
+            fixture.close();
+        }
+    }
+
+    @Test
+    public void timeoutReservationRechecksTerminalStateAfterTheReservationHook() throws Exception {
+        HoldingExecutor executor = new HoldingExecutor();
+        TimeoutHookService service = new TimeoutHookService(executor);
+        Fixture fixture = new Fixture(executor, service);
+        try {
+            ScraperSessionImpl session = startSession(fixture);
+            service.timeoutHook = session::cancel;
+
+            invoke(fixture.task, "requestTimeout");
+            assertTrue((Boolean) invoke(fixture.task, "isTimedOut"));
+            assertEquals(session.getStatus(), SessionStatus.CANCELLED);
+            finishStartedTask(fixture, session);
+        } finally {
+            fixture.close();
+        }
+    }
+
+    @Test
+    public void threadPoolQueueRemovalFinishesCancellationAndKillBeforeWorkerEntry() throws Exception {
+        exerciseThreadPoolQueueRemoval("requestCancellation");
+        exerciseThreadPoolQueueRemoval("requestKill");
+    }
+
+    @Test
+    public void rejectBeforeStartInterruptsAnAlreadyRetainedWorker() throws Exception {
+        Fixture fixture = new Fixture();
+        try {
+            ScraperSessionImpl session = (ScraperSessionImpl) fixture.session;
+            Thread worker = new Thread("test-retained-worker");
+            setField(fixture.task, "started", true);
+            setField(fixture.task, "worker", worker);
+
+            assertFalse((Boolean) invoke(fixture.task, "rejectBeforeStart"));
+            assertTrue(worker.isInterrupted());
+
+            ((Future<?>) getField(fixture.task, "future")).cancel(false);
+            setField(fixture.task, "exited", true);
+            session.markExecutionExited();
+            invoke(fixture.task, "markWorkerInvocationExited");
+            invoke(fixture.task, "scheduleResourceDrainAfterWorkerInvocation");
+            assertTrue((Boolean) invoke(fixture.task, "awaitTaskCompletion",
+                    new Class<?>[] {long.class, TimeUnit.class}, 5L, TimeUnit.SECONDS));
+        } finally {
+            fixture.close();
+        }
+    }
+
+    @Test
+    public void escalationSchedulingAfterSchedulerShutdownFailsClosed() throws Exception {
+        Fixture fixture = new Fixture();
+        try {
+            assertTrue((Boolean) invoke(fixture.task, "rejectBeforeStart"));
+            invoke(fixture.task, "finishBeforeStart");
+            fixture.session.cancel();
+            fixture.close();
+
+            setField(fixture.task, "exited", false);
+            setField(fixture.task, "escalationFuture", null);
+            invoke(fixture.task, "scheduleUnresponsiveEscalation");
+            assertNull(getField(fixture.task, "escalationFuture"));
+        } finally {
+            fixture.close();
+        }
+    }
+
     private static Object invoke(Object target, String name) throws Exception {
         return invoke(target, name, new Class<?>[0]);
     }
@@ -197,17 +331,91 @@ public class WebHarvestServiceTaskStateBoundaryTest {
         field.set(target, value);
     }
 
+    private static ScraperSessionImpl startSession(Fixture fixture) {
+        ScraperSessionImpl session = (ScraperSessionImpl) fixture.session;
+        setStartedSession(fixture.task, session);
+        return session;
+    }
+
+    private static void setStartedSession(Object task, ScraperSessionImpl session) {
+        try {
+            setField(task, "started", true);
+            session.markExecutionStarted();
+            session.markRunning(mock(DynamicScopeContext.class));
+        } catch (Exception failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private static void finishStartedTask(Fixture fixture, ScraperSessionImpl session) throws Exception {
+        ((Future<?>) getField(fixture.task, "future")).cancel(false);
+        setField(fixture.task, "exited", true);
+        session.markExecutionExited();
+        invoke(fixture.task, "markWorkerInvocationExited");
+        invoke(fixture.task, "scheduleResourceDrainAfterWorkerInvocation");
+        assertTrue((Boolean) invoke(fixture.task, "awaitTaskCompletion",
+                new Class<?>[] {long.class, TimeUnit.class}, 5L, TimeUnit.SECONDS));
+    }
+
+    private static void exerciseThreadPoolQueueRemoval(String methodName) throws Exception {
+        CountDownLatch workerEntered = new CountDownLatch(1);
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(
+                1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
+        executor.execute(() -> {
+            workerEntered.countDown();
+            try {
+                releaseWorker.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        assertTrue(workerEntered.await(5L, TimeUnit.SECONDS));
+
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor);
+        try {
+            ScraperSession session = service.executeAsync(mock(Config.class), null, SessionOptions.DEFAULT);
+            Object task = taskFor(service, session.getSessionId());
+            invoke(task, methodName);
+            assertTrue((Boolean) invoke(task, "isTaskCompleted"));
+            session.cancel();
+        } finally {
+            releaseWorker.countDown();
+            service.shutdown();
+        }
+    }
+
+    private static Object taskFor(WebHarvestServiceImpl service, String sessionId) throws Exception {
+        Field field = WebHarvestServiceImpl.class.getDeclaredField("executionTasks");
+        field.setAccessible(true);
+        return ((Map<?, ?>) field.get(service)).get(sessionId);
+    }
+
     private static final class Fixture {
-        private final HoldingExecutor executor = new HoldingExecutor();
-        private final WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor);
-        private final ScraperSession session =
-                service.executeAsync(mock(Config.class), null, SessionOptions.DEFAULT);
+        private final HoldingExecutor executor;
+        private final WebHarvestServiceImpl service;
+        private final ScraperSession session;
         private final Object task;
 
         private Fixture() throws Exception {
-            Field field = WebHarvestServiceImpl.class.getDeclaredField("executionTasks");
-            field.setAccessible(true);
-            task = ((Map<?, ?>) field.get(service)).get(session.getSessionId());
+            this(new HoldingExecutor(), (RuntimeEventPort) null);
+        }
+
+        private Fixture(RuntimeEventPort eventPort) throws Exception {
+            this(new HoldingExecutor(), eventPort);
+        }
+
+        private Fixture(HoldingExecutor executor, RuntimeEventPort eventPort) throws Exception {
+            this(executor, eventPort == null
+                    ? new WebHarvestServiceImpl(executor)
+                    : new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), eventPort));
+        }
+
+        private Fixture(HoldingExecutor executor, WebHarvestServiceImpl service) throws Exception {
+            this.executor = executor;
+            this.service = service;
+            session = service.executeAsync(mock(Config.class), null, SessionOptions.DEFAULT);
+            task = taskFor(service, session.getSessionId());
         }
 
         private void close() throws Exception {
@@ -215,6 +423,41 @@ public class WebHarvestServiceTaskStateBoundaryTest {
                 service.shutdown();
             }
         }
+    }
+
+    private static final class TimeoutHookService extends WebHarvestServiceImpl {
+        private Runnable timeoutHook;
+
+        private TimeoutHookService(HoldingExecutor executor) {
+            super(executor);
+        }
+
+        @Override
+        void afterTimeoutReservedBeforeTerminalPublish() {
+            if (timeoutHook != null) {
+                timeoutHook.run();
+            }
+        }
+    }
+
+    private static final class ThrowingCompletionEventPort implements RuntimeEventPort {
+        private final SynchronousRuntimeEventPort delegate = new SynchronousRuntimeEventPort();
+
+        @Override
+        public void publish(Object event) {
+            if ("SessionCompletedEvent".equals(event.getClass().getSimpleName())) {
+                throw new IllegalStateException("simulated completion publication race");
+            }
+            delegate.publish(event);
+        }
+
+        @Override
+        public RuntimeEventSubscription subscribe(Class<?> eventType, RuntimeEventListener listener) {
+            return delegate.subscribe(eventType, listener);
+        }
+
+        @Override public boolean isOpen() { return delegate.isOpen(); }
+        @Override public void close() { delegate.close(); }
     }
 
     private static final class HoldingExecutor extends AbstractExecutorService {
