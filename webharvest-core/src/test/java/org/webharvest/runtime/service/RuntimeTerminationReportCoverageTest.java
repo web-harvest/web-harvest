@@ -27,7 +27,7 @@ import static org.testng.Assert.assertTrue;
 public class RuntimeTerminationReportCoverageTest {
 
     @Test
-    public void reportDistinguishesPlainTrackedAndResourceDrainTrackedSessions() {
+    public void reportDistinguishesPlainTrackedAndResourceDrainTrackedSessions() throws Exception {
         List<ScraperSession> sessions = Arrays.asList(
                 session("plain", SessionStatus.PENDING, null, null, null),
                 session("tracked-exited", SessionStatus.COMPLETED, ExecutionTrackedSession.class,
