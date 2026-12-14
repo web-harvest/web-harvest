@@ -294,7 +294,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
     public void cancellingOneSessionDoesNotRetireSharedCoreRuntimeWhileAnotherSessionRemainsActive()
             throws Exception {
         EventBus eventBus = new EventBus();
-        HeldSessionResourceListener listener = new HeldSessionResourceListener(2);
+        HeldSessionResourceListener listener = new HeldSessionResourceListener(
+                2, "lifecycle-first-session", "lifecycle-second-session");
         eventBus.register(listener);
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         AtomicInteger runtimeResourceCloseCount = new AtomicInteger();
@@ -302,8 +303,10 @@ public class WebHarvestServiceExecutionLifecycleTest {
         WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newFixedThreadPool(2), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources, pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass));
 
         try {
-            ScraperSession first = service.executeAsync(Mockito.mock(Config.class), null, null);
-            ScraperSession second = service.executeAsync(Mockito.mock(Config.class), null, null);
+            ScraperSession first = service.executeAsync(Mockito.mock(Config.class), null,
+                    SessionOptions.builder().sessionId("lifecycle-first-session").build());
+            ScraperSession second = service.executeAsync(Mockito.mock(Config.class), null,
+                    SessionOptions.builder().sessionId("lifecycle-second-session").build());
             ExecutionTrackedSession firstTracked = (ExecutionTrackedSession) first;
             ExecutionTrackedSession secondTracked = (ExecutionTrackedSession) second;
             assertTrue(listener.started.await(5, TimeUnit.SECONDS),
@@ -2839,15 +2842,36 @@ public class WebHarvestServiceExecutionLifecycleTest {
         private final AtomicInteger closeCount = new AtomicInteger();
         private final CountDownLatch firstClosed = new CountDownLatch(1);
         private final CountDownLatch secondClosed = new CountDownLatch(1);
+        private final String firstSessionId;
+        private final String secondSessionId;
 
         private HeldSessionResourceListener(int expectedSessions) {
+            this(expectedSessions, null, null);
+        }
+
+        private HeldSessionResourceListener(
+                int expectedSessions, String firstSessionId, String secondSessionId) {
             started = new CountDownLatch(expectedSessions);
+            this.firstSessionId = firstSessionId;
+            this.secondSessionId = secondSessionId;
         }
 
         @Subscribe
         @AllowConcurrentEvents
         public void onStarted(SessionStartedEvent event) {
-            int index = startIndex.getAndIncrement();
+            int index;
+            if (firstSessionId != null || secondSessionId != null) {
+                String sessionId = event.getSession().getSessionId();
+                if (firstSessionId != null && firstSessionId.equals(sessionId)) {
+                    index = 0;
+                } else if (secondSessionId != null && secondSessionId.equals(sessionId)) {
+                    index = 1;
+                } else {
+                    throw new AssertionError("Unexpected session in controlled lifecycle test: " + sessionId);
+                }
+            } else {
+                index = startIndex.getAndIncrement();
+            }
             if (index > 1) {
                 throw new AssertionError("Unexpected additional session in controlled lifecycle test");
             }
