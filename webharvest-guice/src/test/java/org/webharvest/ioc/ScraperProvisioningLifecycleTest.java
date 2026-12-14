@@ -3,6 +3,7 @@ package org.webharvest.ioc;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.OutOfScopeException;
+import com.google.inject.ProvisionException;
 import org.testng.annotations.Test;
 import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.WebScraper;
@@ -34,7 +35,8 @@ public class ScraperProvisioningLifecycleTest {
     public void webScraperBindingRemainsOwnedByLegacyScrapingScope() {
         Injector injector = Guice.createInjector(new ScraperModule("."));
 
-        expectThrows(OutOfScopeException.class,
+        ProvisionException failure = expectThrows(ProvisionException.class,
                 () -> injector.getInstance(WebScraper.class));
+        assertTrue(failure.getCause() instanceof OutOfScopeException);
     }
 }
