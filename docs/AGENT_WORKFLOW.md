@@ -325,6 +325,20 @@ All claim eligibility, raw timestamp ordering, predecessor authorization, heartb
 - Keep one active implementation task per Worker. Do not create a new PR just because another chat is available.
 - Existing PR/branch ownership and merge authority follow [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5; this workflow defines only the WebHarvest delivery gates and task priority.
 
+## 14. Simplified bounded-task approval and execution
+
+WebHarvest uses a single-maintainer operating model for ordinary, bounded engineering tasks. A Task Card may declare BOUNDED — CHAT APPROVAL when its Task Scope and initial Write Scope are explicit, acceptance criteria are testable, and it excludes all reserved actions below. The Maintainer's explicit approval of that exact Task Card in the active ChatGPT conversation authorizes the Coordinator to record a MAINTAINER CHAT APPROVAL attestation on the canonical task Issue/PR. The attestation is a Coordinator-recorded account of the approval, not a GitHub-authenticated Maintainer comment. Do not request a second approval for ordinary implementation choices or same-task CI fixes.
+
+**Worker authority after approval:** implement, add/adjust relevant tests, update directly relevant docs, fix regressions caused by the task, rerun affected checks and remediate CI on the same branch/PR. Use the bounded path-adjustment procedure in Protocol §3.7.4. The Worker must record a necessary path delta before editing it; the Coordinator reviews asynchronously and does not create an approval barrier.
+
+**Coordinator responsibility:** own queue readiness, task definition, collision checks, dispatch, progress supervision, blocker routing, independent handoff review and merge readiness. Do not micromanage implementation or require repeated plan/claim/validation/approval comments. The Coordinator must prioritize closeout of existing work before dispatching more tasks.
+
+**Reserved Maintainer decisions:** material Task Scope/architecture/public API/SPI changes; new repositories; credentials, secrets, permissions or billing; release publication; production deployment/DNS; destructive repository/branch operations; branch-protection/ruleset changes; and any proposal to weaken or bypass required CI/review/merge rules. Chat approval for a bounded task does not authorize these actions or grant merge/Issue-closure authority.
+
+**Exact-session continuity:** same-session resume reuses the existing Session ID, Dispatch and authorization. If the Worker lease expired, use one fresh same-owner claim and one current-resource read-back; do not repeat entry validation unless a trigger in Protocol §5.2 or §3.8 says the scope, authority, ownership chain, HEAD/base or collision state materially changed.
+
+**Completion loop:** Worker owns implementation → exact-head CI → bounded remediation → substantive self-review → one closeout validator → one terminal handoff. Coordinator independently verifies and accepts/rejects the handoff, records only material state changes, and proceeds to merge only under Protocol §5.3/§10.1. A Worker must not stop at “CI failed” if an in-scope repair is available.
+
 ## 15. Project-aware ChatGPT session adapter
 
 The universal routing and recovery state machine is defined exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. WebHarvest's canonical project reference is `https://github.com/web-harvest/web-harvest`; the profile selects the Coordinator ledger (#680), four-hour ownership leases, 60-minute heartbeat interval, role catalog and maximum of two active Worker sessions.

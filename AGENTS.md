@@ -15,6 +15,12 @@ The reusable startup and coordination contract is [docs/AGENT_MULTI_PROJECT_PROT
 7. Use GitHub as the sole source of truth. Never use SourceForge as upstream, reference, fetch, sync, or fallback source.
 8. Before creating a branch, complete the ownership handshake in `docs/AGENT_WORKFLOW.md` §2.1 and inspect existing branches/open PRs. Reuse an active matching branch only when ownership explicitly matches; never create a parallel branch for the same task.
 
+## Bounded task approval and execution ownership
+
+WebHarvest ordinary tasks may use the project-specific BOUNDED — CHAT APPROVAL path defined in docs/AGENT_WORKFLOW.md and Protocol §3.7.4. This is a task-scoped approval attested by the Coordinator; it is not a raw GitHub Maintainer-authored authorization comment. It does not cover reserved Maintainer decisions or grant merge/Issue-closure authority.
+
+The Coordinator owns orchestration and independent acceptance; the Worker owns implementation, relevant tests/docs, exact-head CI and in-scope remediation through terminal handoff. Do not introduce redundant approval, acknowledgement, validation or prompt loops after a valid entry gate.
+
 ## Session coordination
 
 Follow the single normative lifecycle, routing, claim/lease, recovery, WAITING, dispatch, ownership-transfer and closeout contract in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md). WebHarvest-specific values and operational procedures are in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md), [docs/AGENT_SESSION_START.md](docs/AGENT_SESSION_START.md), [docs/AGENT_COORDINATOR_MEMORY.md](docs/AGENT_COORDINATOR_MEMORY.md) and `.agent/project.yml`.

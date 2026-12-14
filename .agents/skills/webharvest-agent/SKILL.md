@@ -51,11 +51,20 @@ Inspect local branch/worktree status when the execution environment provides a l
 Before editing or creating a branch, follow the single normative Worker lifecycle in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3, 5 and 6.1:
 
 - One SESSION STARTED event must include the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED; do not post a separate Worker ACK.
-- Verify one independent MAINTAINER AUTHORIZATION against raw GitHub author identity and repository permission.
-- Create one fresh task claim only after authorization; stamp and read back its raw timestamp and lease.
+- Verify exactly one applicable task-authorization path: direct Maintainer authorization, Coordinator-derived authorization backed by a standing grant, or the WebHarvest MAINTAINER CHAT APPROVAL attestation when the Task Card says BOUNDED — CHAT APPROVAL. Never require duplicate direct + derived approvals.
+- Create one fresh task claim after the applicable authorization; stamp and read back its raw timestamp and lease.
 - Run the one consolidated §3.8 pre-edit validator. Edit only when its result is VALID; otherwise report BLOCKED.
+- After VALID, own the complete implementation/test/CI-remediation loop on the same task branch/PR. Do not pause for routine Coordinator acknowledgement or another Maintainer approval. Apply §3.7.4 for bounded path adjustments and stop only the affected delta when a reserved decision is required.
 
 The Coordinator lease, dispatch, registration receipt, assignee or lease expiry is not task ownership. Do not duplicate claim templates, timestamp rules, authorization logic or validation loops here. Compare expected paths against open PR changed-file sets and never commit to another agent's branch without the verified transfer.
+## Coordinator/Worker responsibility split
+
+- Coordinator: task readiness, Task Scope/Write Scope, ownership/collision checks, dispatch, progress supervision, blocker routing, independent handoff review and merge readiness.
+- Worker: implementation, relevant tests/docs, exact-head verification, in-scope CI diagnosis/remediation, substantive self-review and terminal handoff.
+- The Worker must complete the bounded delivery loop; a failed workflow is a remediation task, not a stopping point, when a safe in-scope fix exists.
+- Same-session continuation preserves Session ID, Dispatch and authorization. Reclaim only the expired lease with one fresh claim/read-back; do not repeat completed entry validation unless a material trigger requires it.
+- Do not require separate Coordinator echo comments or repeated user approval for routine in-scope work. Record only material progress, path deltas, blockers, transfers and terminal evidence.
+
 ## Phase C — choose the right task
 
 1. Apply the Core-first dependency order in `docs/AGENT_WORKFLOW.md`; release readiness is a separate evidence gate.

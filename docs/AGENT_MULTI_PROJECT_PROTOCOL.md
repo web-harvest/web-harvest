@@ -303,6 +303,30 @@ The Coordinator lease is a renewable coordination lease, not a Worker execution 
 
 A previously issued authorization is suspended only by an explicit Maintainer revocation/narrowing that applies to it, a valid superseding transfer, or a material change that makes its exact task/resource boundary no longer safe or true. Mere Coordinator lease expiry, silence, a missed checkpoint, or the Worker starting after the Coordinator's lease has expired is not revocation.
 
+### 3.7.4 Task Scope, Write Scope and bounded Maintainer approval
+
+Every Task Card MUST define two distinct boundaries:
+
+- **Task Scope:** the outcome, acceptance criteria, affected capability/contract, explicit non-goals and permitted engineering decisions. It answers what must be achieved.
+- **Write Scope:** the initial expected file/path set and any protected areas. It answers where the Worker expects to write. It is a planning and collision-control boundary, not a second product objective.
+
+The Task Card MUST identify whether the task is routine and bounded or requires a reserved Maintainer decision. A Worker may choose implementation details, add or adjust tests, update directly relevant documentation, and fix failures introduced by its own changes when those actions remain inside Task Scope and do not cross a protected boundary.
+
+**Bounded path adjustment:** A Worker may add, remove or replace paths in Write Scope without waiting for a new approval when every condition below is true:
+1. Task Scope, acceptance criteria, repository, task owner, branch and PR remain unchanged.
+2. The path is demonstrably necessary for the same acceptance criteria, with a concise call-site/dependency/test explanation.
+3. The path is not protected/shared ownership and has no conflicting open PR or active owner.
+4. The change does not touch public API/SPI or architecture decisions not already accepted by the Task Card, shared build/dependency policy, CI/security policy, secrets, credentials, permissions, billing, production/deployment, release, branch protection, or destructive repository operations.
+5. The Worker records one WORKER SCOPE UPDATE on the canonical task Issue/PR before editing the added path, including the old/new path set, reason, exact base/HEAD and collision evidence. This update is evidence, not a request for approval.
+
+The Coordinator reviews a scope update asynchronously at its next normal review. It does not block the Worker from continuing safe work. If a condition above is not met, the Worker pauses only the affected delta, continues independent in-scope acceptance items, and asks for the specific Maintainer decision. The Coordinator may not relabel a material Task Scope change as a path adjustment.
+
+**WebHarvest single-maintainer chat approval mode:** When the WebHarvest workflow explicitly identifies an ordinary task as BOUNDED — CHAT APPROVAL, the Maintainer's explicit approval in the active ChatGPT conversation for that exact Task Card/Dispatch is sufficient task authorization. The Coordinator records a MAINTAINER CHAT APPROVAL attestation on the canonical task Issue/PR, naming the exact Task Card, Dispatch ID, Worker Session ID, Task Scope, initial Write Scope, exclusions and approval source as the Maintainer's explicit chat instruction. The attestation is an auditable Coordinator record of the approval; it MUST NOT be misrepresented as a raw GitHub-authored Maintainer comment or repository permission check. The Worker verifies the attestation, identity/Dispatch linkage, claim and scope in the consolidated §3.8 validator. Do not request another approval for implementation choices, path adjustments permitted above, test additions, or CI remediation within that same Task Scope.
+
+This chat-approval path is available only when the project adapter explicitly enables it and the current user instruction clearly approves the exact bounded task. Silence, a generic “continue”, an unrelated approval, prior-chat memory or an approval for another Dispatch is not authorization. If the task card does not explicitly identify the approval mode, use the direct/standing authorization rules in §§3.7–3.7.3.
+
+Chat approval does NOT authorize a material Task Scope change, new public contract/architecture decision, new repository, credentials/secrets/permissions/billing, production deployment, release publication, destructive repository/branch action, branch-protection change, or bypass of required CI/review/merge rules. Those require a separate explicit Maintainer decision and any repository-level permission required by the provider. It does not itself grant merge or Issue-closure authority; those remain governed by §§5.3 and 10.1.
+
 ### 3.8 Consolidated validation — mandatory
 
 Protocol v3 uses exactly one authoritative entry validation and one closeout validation per Worker assignment. Write-capable assignments use the pre-edit validator below; strictly read-only audits use the audit-entry validator in §3.8.1. Do not require a Maintainer authorization or run the write-capable pre-edit checklist for a read-only audit. Do not repeat the same full checklist after each event. Fetch the raw timestamp/author/permission evidence needed for the applicable authority path, then perform one complete ownership-thread + live-resource read-back at each gate.
@@ -311,11 +335,11 @@ Protocol v3 uses exactly one authoritative entry validation and one closeout val
 
 1. **Identity and dispatch:** exact Project, Task, Task Card, Dispatch ID and Session ID agree across the task card, SESSION STARTED, authorization and claim; the start event contains Dispatch acknowledgement: ACCEPTED.
 2. **Raw event evidence:** raw GitHub created_at, numeric comment ID and raw user.login are fetched for the start, authorization, claim and relevant predecessor/handoff/Coordinator claim. No unresolved pending timestamp or model/local timestamp is accepted.
-3. **Authorization authenticity:** for a direct grant, its raw author has independently verified repository permission admin or maintain. For a derived grant, independently verify the cited standing authorization's raw author and permission, then verify the derived comment's raw author is the currently valid Coordinator Session and its claim was valid/unexpired at issuance. Use the exact configured Maintainer allowlist only if collaborator permission is unavailable, never to override a returned lower permission. The direct/derived authorization chain names this exact successor, Dispatch, task, predecessor and resources.
+3. **Authorization authenticity:** accept exactly one applicable path: (a) direct Maintainer authorization, with raw author independently verified as repository admin/maintain; (b) Coordinator-derived authorization backed by a verified standing grant; or (c) MAINTAINER CHAT APPROVAL attestation only when the project adapter enables §3.7.4 and the Task Card explicitly says BOUNDED — CHAT APPROVAL. For (c), verify the Coordinator attestation, exact Task Card/Dispatch/Session linkage, recorded Task Scope/Write Scope/exclusions and that the active task was explicitly approved; do not claim raw GitHub author authentication or repository permission verification for the chat instruction. Use the exact configured Maintainer allowlist only as the documented fallback when collaborator permission is unavailable, never to override a returned lower permission. The authorization chain must name this exact successor, Dispatch, task, predecessor and resources.
 4. **Ordering and lease arithmetic:** the derived authorization (when required) and SESSION STARTED both precede the fresh claim. Their relative order MUST follow the governing standing grant/direct authorization. The claim raw time is later than both; lease expiry equals claim raw created_at plus configured Worker lease. Validate the Coordinator claim as effective and unexpired when the Dispatch/derived authorization was issued, not as a lease that must remain active during Worker execution. The predecessor HANDOFF and Coordinator lease are separately validated; a Coordinator claim is never treated as a Worker task claim.
 5. **Ownership chain:** predecessor Session ID and task-level authority match the task thread. Normally cite the effective predecessor task claim; if a Coordinator received the resources through a valid HANDOFF and has no task-scoped claim, validate that exact HANDOFF and the released historical Worker claim instead. Never substitute the Coordinator project lease for a task claim or reuse a released historical claim. The complete task thread contains no later valid competing claim, HANDOFF, withdrawal or conflicting transfer. Preserve invalid/historical events without rewriting them.
 6. **Live resources:** canonical Issue is open; PR state, merge state, branch ref, exact HEAD and live base SHA match the authorization and claim; branch ref equals PR head SHA; base ref equals the configured default branch's live SHA.
-7. **Scope and collision:** changed paths and intended writes are within the authorized allowlist; no conflicting open PR or other owner controls those paths/resources; all prohibited actions remain excluded.
+7. **Scope and collision:** all writes remain inside Task Scope and either the original Write Scope or a valid pre-edit WORKER SCOPE UPDATE under §3.7.4; no conflicting open PR or other owner controls those paths/resources; all protected actions remain excluded.
 8. **Execution environment:** the Worker inspected the available local/remote editing and build capabilities and the repository's actual CI workflows before relying on an environment limitation. If an environment/tooling blocker is cited, the §9.1 mandatory evidence is present and a viable remote fallback was not overlooked.
 
 Output exactly VALID or BLOCKED, followed by the concrete checks and evidence IDs/SHAs. Any failed, unknown or unavailable check means BLOCKED; do not edit or try to repair authority by inference. Record the compact result on the canonical task Issue/PR as one PRE-EDIT VALIDATION note. This note is evidence, not a claim or authority event.
@@ -427,6 +451,20 @@ After merge, verify merged state and merge commit on the default branch, classif
 
 ### 5.4 Worker execution continuity and progress contract
 A valid assignment is an execution obligation, not a request for repeated status narration. After the exact Worker claim is valid and the applicable §3.8 entry validation is VALID, the Worker MUST proceed directly through the authorized task. It MUST NOT pause for another approval, repeat completed entry validation, ask the Maintainer to restate acceptance criteria already in the Task Card, or stop after posting a claim/validation/progress report. Only a genuine authority, scope, dependency, safety or execution blocker may interrupt this sequence.
+
+### 5.4.2 Worker-owned CI remediation and completion loop
+
+The Worker owns the complete delivery loop for its active assignment, not merely the first implementation attempt. After the entry validator returns VALID, it MUST:
+1. Implement all remaining acceptance items within Task Scope.
+2. Run the applicable checks and inspect every required exact-HEAD workflow result.
+3. Diagnose failures introduced by its changes, distinguish deterministic defects from infrastructure/transient failures, and make bounded fixes on the same owned branch/PR.
+4. Re-run affected checks and every required gate invalidated by a new commit. A new HEAD invalidates all prior exact-HEAD evidence.
+5. Repeat this fix/verify cycle until all required gates pass or a concrete blocker outside Worker authority is established.
+6. Perform substantive self-review, update PR/Issue evidence, run one closeout validation and publish one terminal handoff/closeout.
+
+No new Dispatch, claim, Maintainer approval or Coordinator “go” is required for a remediation iteration that remains within the same Task Scope and valid Write Scope (including a permitted §3.7.4 path update). The Worker MUST NOT stop after reporting a failed check when it can diagnose and fix the issue safely. The Coordinator owns oversight and unblock decisions, not line-by-line implementation approval.
+
+The Worker pauses only a specific change that requires a reserved Maintainer decision, exceeds Task Scope, touches a protected boundary, or cannot be verified after the §9.1 capability preflight. It continues independent safe acceptance items and reports the exact blocker and next action.
 
 ### 5.4.1 Low-noise Coordinator–Worker communication
 
@@ -596,8 +634,8 @@ The Worker follows one of two compact sequences:
 
 **Write-capable task:**
 1. **SESSION STARTED:** the new chat registers once on the configured ledger, includes the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED in that same event, and completes the §1.1 server-ID/timestamp read-back. This is registration/receipt only, not ownership.
-2. **MAINTAINER AUTHORIZATION:** an independently authenticated Maintainer posts a separate task-scoped authorization naming the exact Session ID, Dispatch, predecessor owner/claim, task and live PR/branch/HEAD/base. Verify it under §3.7. It is the authority grant, not the claim.
-3. **TASK CLAIM + PRE-EDIT VALIDATION:** after the Coordinator has read back SESSION STARTED, it issues the exact-session derived authorization immediately under the standing grant; the Worker then posts one fresh task claim, stamps it in place, and completes the write-capable §3.8 pre-edit validator. The verified claim activates only the authorized ownership. Do not pause for a second Maintainer approval or routine user confirmation. A future standing grant may explicitly permit pre-registration authorization, but the current grant's required order remains authoritative.
+2. **TASK AUTHORIZATION:** use exactly one path: direct Maintainer authorization, Coordinator-derived authorization under a verified standing grant, or MAINTAINER CHAT APPROVAL when the Task Card explicitly says BOUNDED — CHAT APPROVAL and the WebHarvest adapter enables §3.7.4. Do not create duplicate direct and derived grants for the same assignment. The applicable authorization must identify the exact Task Card/Dispatch and remain effective for that Worker Session.
+3. **TASK CLAIM + PRE-EDIT VALIDATION:** after SESSION STARTED is read back and the applicable authorization is established, the Worker posts one fresh task claim, stamps it in place, and completes the single write-capable §3.8 validator. The claim activates only the authorized task/resource ownership. Once VALID, proceed without another approval or Coordinator acknowledgement.
 4. **CONTINUOUS EXECUTION + TERMINAL EVENT:** after entry validation is VALID, the Worker proceeds directly through implementation, exact-revision verification and substantive self-review without another approval pause. A pre-edit plan is not a second approval gate; apply §3.7.1 if a path-only amendment is needed. It follows §5.4 progress cadence, then runs the single §3.8 closeout validator and publishes exactly one terminal HANDOFF or DONE CLOSEOUT under §§5.5–5.6 and 13. A real blocker produces a non-terminal WORKER BLOCKED record; it does not release ownership.
 
 **Strictly read-only audit:**
@@ -643,7 +681,7 @@ Required session event prefixes are configured by the project profile. The gener
 - `SESSION HANDOFF`: terminal session transfer with exact successor/resource accounting.
 - `SESSION CLOSED`: terminal session closure with explicit ownership accounting.
 
-Every fully registered event carries the same Project ID and Session ID. For a v3 manual Worker dispatch, the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED are fields of the one SESSION STARTED event; do not create a separate Worker ACK event. The session event is a receipt only. For write-capable work, the independently verified Maintainer authorization grants scope and the fresh claim activates the authorized ownership. For a strictly read-only audit, the Coordinator-issued Dispatch grants only the dedicated audit scope under §3.8.1; the fresh audit claim reserves that scope without changing canonical task or implementation ownership. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
+Every fully registered event carries the same Project ID and Session ID. For a v3 manual Worker dispatch, the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED are fields of the one SESSION STARTED event; do not create a separate Worker ACK event. The session event is a receipt only. For write-capable work, exactly one authorization path under §3.7 grants the bounded Task Scope; the fresh claim activates authorized ownership. A WebHarvest chat-approval attestation is not a raw GitHub Maintainer comment and must be identified as such. For a strictly read-only audit, the Coordinator-issued Dispatch grants only the dedicated audit scope under §3.8.1; the fresh audit claim reserves that scope without changing canonical task or implementation ownership. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
 
 A Worker routed while Dispatch is PAUSED records IDLE. Explicit Coordinator recovery blocked by an active predecessor lease records non-terminal WAITING, never Worker/IDLE/CLOSED. The Coordinator inventories latest state per Session ID and reconciles every ACTIVE/WAITING resource claim against live Issues, PRs, branches and exact-head checks. Session heartbeat is never evidence of task progress.
 
@@ -767,7 +805,7 @@ Project / Task: <project and canonical Issue>
 Session ID: <exact Worker Session ID>
 Dispatch ID: <exact Dispatch ID>
 Task claim: <exact claim comment ID; raw timestamp and lease>
-Maintainer authorization: <exact authorization comment ID, or NOT_APPLICABLE for qualifying read-only audit>
+Maintainer authorization: <direct/derived authorization ID | MAINTAINER CHAT APPROVAL #ID | NOT_APPLICABLE for qualifying read-only audit>
 Outcome: HANDOFF
 Transferred to Session ID: <exact Coordinator or separately authorized successor Session ID, or UNASSIGNED — released for election>
 PR: <#number — OPEN, UNMERGED, or NONE>

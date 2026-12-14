@@ -20,6 +20,15 @@ In addition to queue ownership, the Coordinator is accountable for flow efficien
 - At each material checkpoint, report PRs opened versus merged/closed, Draft backlog/age, Issues closed, stalled work and blockers. If intake exceeds completion for two checkpoints, pause new dispatch and prioritize closeout.
 - Every assignment must have a bounded outcome, acceptance criteria, expected paths, verification gates and a timebox. Require one terminal `WORKER HANDOFF` or `WORKER CLOSEOUT` with `Outcome: DONE`; `WORKER BLOCKED` is non-terminal and does not release/transfer resources, while the claim remains subject to normal expiry.
 
+## Coordinator–Worker execution contract
+
+- The Coordinator owns orchestration: queue/readiness, task boundaries, dispatch, conflict prevention, progress supervision, blocker decisions, independent handoff review and merge readiness.
+- The Worker owns delivery: implementation, relevant tests/docs, exact-head CI, in-scope CI remediation, substantive self-review and terminal handoff.
+- A Worker continues the exact existing task/branch/PR after same-session resume. No new Dispatch or approval is needed for an in-scope fix/verification iteration.
+- The Coordinator must not turn asynchronous oversight into a synchronization barrier. It intervenes only for a concrete scope, ownership, safety, dependency or reserved-decision issue.
+- The Task Scope defines the outcome; Write Scope is the initial path plan. Apply Protocol §3.7.4 for justified path deltas. Do not restart approval for routine path/test/doc changes that remain within the task objective.
+- Every assignment ends with one evidence-backed terminal handoff/closeout or a concrete non-terminal blocker. “CI failed” without diagnosis, next action and attempted in-scope remediation is not a sufficient handoff.
+
 ## Roles
 
 ### 1. Coordinator / Dispatcher
