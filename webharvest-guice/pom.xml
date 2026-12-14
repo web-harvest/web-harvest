@@ -77,6 +77,13 @@
                     <testIncludes>
                         <testInclude>org/webharvest/ioc/**/*.java</testInclude>
                         <testInclude>org/webharvest/runtime/ContextRuntimeEventPortContractTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/composition/RuntimeExecutionIntegrationTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/scripting/jsr/JSRScriptEngineAdapterVariableConversionTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/session/ChildExecutionAdmissionCoverageTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/session/ScraperSessionExecutionTrackingTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/session/events/EventSourcingFullStreamBug24IntegrationTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/session/events/SessionEventsTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/session/integration/SessionManagementIntegrationTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/DefaultHarvesterFactoryExecutionScopeTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/DefaultHarvesterFactoryTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/EventBasedStatusHolderTest.java</testInclude>
