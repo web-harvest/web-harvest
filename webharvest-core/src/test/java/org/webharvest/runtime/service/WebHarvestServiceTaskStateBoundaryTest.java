@@ -97,7 +97,22 @@ public class WebHarvestServiceTaskStateBoundaryTest {
                 throw new AssertionError("Worker and drain failures must be propagated");
             } catch (java.util.concurrent.ExecutionException expected) {
                 assertEquals(expected.getCause().getSuppressed().length, 1);
-                assertSame(expected.getCause().getSuppressed()[0], drainFailure);
+                assertTrue(expected.getCause().getSuppressed()[0] == drainFailure);
+            }
+
+            IllegalStateException sharedFailure = new IllegalStateException("shared worker and drain failure");
+            java.util.concurrent.FutureTask<Void> sharedFailureTask =
+                    new java.util.concurrent.FutureTask<>(() -> { throw sharedFailure; });
+            sharedFailureTask.run();
+            Object sharedFailureView = sessionTaskFuture(fixture, sharedFailureTask);
+            setField(fixture.task, "drainFailure", sharedFailure);
+            try {
+                ((java.util.concurrent.Future<Void>) sharedFailureView).get();
+                throw new AssertionError("The original worker failure must be propagated");
+            } catch (java.util.concurrent.ExecutionException expected) {
+                assertTrue(expected.getCause() == sharedFailure);
+                assertEquals(expected.getCause().getSuppressed().length, 0,
+                        "The same drain failure must not be added as its own suppressed exception");
             }
 
             java.util.concurrent.FutureTask<Void> drainOnly =
@@ -109,7 +124,7 @@ public class WebHarvestServiceTaskStateBoundaryTest {
                 ((java.util.concurrent.Future<Void>) drainOnlyView).get();
                 throw new AssertionError("A drain-only failure must be propagated");
             } catch (java.util.concurrent.ExecutionException expected) {
-                assertSame(expected.getCause(), drainFailure);
+                assertTrue(expected.getCause() == drainFailure);
             }
         } finally {
             fixture.close();
