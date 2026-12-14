@@ -17,6 +17,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
@@ -279,6 +280,9 @@ public class WebHarvestServiceTaskStateBoundaryTest {
             };
             setField(fixture.task, "started", true);
             setField(fixture.task, "worker", worker);
+            Runnable pending = fixture.executor.peek();
+            assertFalse((Boolean) invoke(fixture.task, "claimBeforeStartExitLocked"));
+            invoke(fixture.task, "markRemovedBeforeStart", new Class<?>[] {Runnable.class}, pending);
 
             assertFalse((Boolean) invoke(fixture.task, "rejectBeforeStart"));
             assertTrue(interruptRequested.get());
@@ -292,6 +296,68 @@ public class WebHarvestServiceTaskStateBoundaryTest {
                     new Class<?>[] {long.class, TimeUnit.class}, 5L, TimeUnit.SECONDS));
         } finally {
             fixture.close();
+        }
+    }
+
+    @Test
+    public void timeoutCancellationAndKillInterruptAWorkerWhenOneIsRetained() throws Exception {
+        Fixture fixture = new Fixture();
+        try {
+            ScraperSessionImpl session = startSession(fixture);
+            AtomicInteger interruptCalls = new AtomicInteger();
+
+            setField(fixture.task, "worker", interruptTrackingThread(interruptCalls));
+            invoke(fixture.task, "requestTimeout");
+            assertEquals(interruptCalls.get(), 1);
+
+            setField(fixture.task, "worker", interruptTrackingThread(interruptCalls));
+            invoke(fixture.task, "requestCancellation");
+            assertEquals(interruptCalls.get(), 2);
+
+            setField(fixture.task, "worker", interruptTrackingThread(interruptCalls));
+            invoke(fixture.task, "requestKill");
+            assertEquals(interruptCalls.get(), 3);
+
+            invoke(fixture.task, "cancelEscalation");
+            finishStartedTask(fixture, session);
+        } finally {
+            fixture.close();
+        }
+    }
+
+    @Test
+    public void attachFutureRemovesAQueuedSubmissionWhenCancellationPrecedesAttachment() throws Exception {
+        CountDownLatch workerEntered = new CountDownLatch(1);
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(
+                1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
+        executor.execute(() -> {
+            workerEntered.countDown();
+            try {
+                releaseWorker.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        assertTrue(workerEntered.await(5L, TimeUnit.SECONDS));
+
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(executor);
+        try {
+            ScraperSession session = service.executeAsync(mock(Config.class), null, SessionOptions.DEFAULT);
+            Object task = taskFor(service, session.getSessionId());
+            Future<?> submitted = (Future<?>) getField(task, "future");
+            assertTrue(executor.getQueue().contains(submitted));
+
+            setField(task, "future", null);
+            setField(task, "cancellationRequested", true);
+            invoke(task, "attachFuture", new Class<?>[] {Future.class}, submitted);
+
+            assertTrue((Boolean) invoke(task, "isTaskCompleted"));
+            assertFalse(executor.getQueue().contains(submitted));
+            session.cancel();
+        } finally {
+            releaseWorker.countDown();
+            service.shutdown();
         }
     }
 
@@ -526,6 +592,16 @@ public class WebHarvestServiceTaskStateBoundaryTest {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
         field.set(target, value);
+    }
+
+    private static Thread interruptTrackingThread(AtomicInteger interruptCalls) {
+        return new Thread("test-retained-worker") {
+            @Override
+            public void interrupt() {
+                interruptCalls.incrementAndGet();
+                super.interrupt();
+            }
+        };
     }
 
     private static ScraperSessionImpl startSession(Fixture fixture) {
