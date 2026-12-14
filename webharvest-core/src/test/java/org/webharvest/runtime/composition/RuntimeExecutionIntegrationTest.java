@@ -53,6 +53,7 @@ import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.definition.ConfigSource;
 import org.webharvest.definition.CorePluginRegistry;
+import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.ioc.GuicePluginConstructionPort;
 import org.webharvest.plugin.AbstractPlugin;
@@ -95,7 +96,8 @@ public class RuntimeExecutionIntegrationTest {
 
     @AfterMethod
     public void tearDown() {
-        CorePluginRegistry.getInstance().clear();
+        CorePluginsRegistrar.reset();
+        CorePluginsRegistrar.registerCorePlugins();
         TrackingChildPlugin.ROOT_FACTORY.set(null);
         TrackingChildPlugin.NESTED_FACTORY.set(null);
         TrackingChildPlugin.EXECUTIONS.set(0);
