@@ -63,17 +63,16 @@ import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.ScrapingHarvester;
 import org.webharvest.runtime.StatusHolder;
-import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.WebScraper;
 import org.webharvest.runtime.composition.PluginConstructionPort;
-import org.webharvest.runtime.service.RuntimeRegistrationLifecycle;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
-import org.webharvest.runtime.WebScraper;
-import org.webharvest.runtime.service.WebHarvestService;
-import org.webharvest.runtime.service.WebHarvestServiceImpl;
-// Database imports moved to DatabaseModule in webharvest-database
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
+import org.webharvest.runtime.service.RuntimeRegistrationLifecycle;
+import org.webharvest.runtime.service.WebHarvestService;
+import org.webharvest.runtime.service.WebHarvestServiceImpl;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceImpl;
 
