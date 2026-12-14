@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.AbstractExecutorService;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -19,7 +18,6 @@ import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
-import org.webharvest.runtime.session.SessionOptions;
 import org.webharvest.runtime.session.SessionStatus;
 
 import static org.mockito.Mockito.mock;
