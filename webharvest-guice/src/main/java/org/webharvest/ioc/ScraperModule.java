@@ -226,9 +226,15 @@ public final class ScraperModule extends AbstractModule {
             eventPort, registrationLifecycle, runtimeResourceManager, pluginConstructionPort);
     }
     
-    /** Creates the concrete scraper through the optional host construction adapter. */
+    /**
+     * Creates a fresh, stateless scraper facade through the optional host adapter.
+     *
+     * <p>The facade is intentionally unscoped: modern session-based hosts may
+     * request it directly without entering the legacy {@link ScrapingScope}.
+     * Execution-owned collaborators such as status and registration state remain
+     * scoped independently; the scraper itself retains no per-execution state.</p>
+     */
     @Provides
-    @ScrapingScope
     Scraper provideScraper(PluginConstructionPort pluginConstructionPort) {
         return Scraper.withPluginConstructionPort(pluginConstructionPort);
     }
