@@ -10,11 +10,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.mockito.Mockito;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.service.SessionOptions;
 
@@ -271,7 +271,9 @@ public class RuntimeResidualBranchCoverageTest {
                 (proxy, method, args) -> null);
         ScraperSession session = sessionProxy(owner.getSessionId());
         ExecutionResourceAccess resourceAccess = foreignResourceAccess(owner);
-        RuntimePluginFactory pluginFactory = Mockito.mock(RuntimePluginFactory.class);
+        RuntimePluginFactory pluginFactory = new RuntimePluginFactory(
+                ImmutablePluginDispatchGeneration.empty(),
+                pluginClass -> { throw new AssertionError("Child binding test must not construct plugins"); });
 
         assertChildBindings(owner, deadline, admission, null, null, null, null, pluginFactory);
         assertChildBindings(owner, deadline, admission, config, null, null, null, pluginFactory);
