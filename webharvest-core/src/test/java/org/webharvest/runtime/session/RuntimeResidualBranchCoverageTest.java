@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.testng.annotations.Test;
 import org.mockito.Mockito;
+import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
