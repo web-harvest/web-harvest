@@ -80,6 +80,7 @@
                         <testInclude>org/webharvest/runtime/composition/RuntimeExecutionIntegrationTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/scripting/jsr/JSRScriptEngineAdapterVariableConversionTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/session/ChildExecutionAdmissionCoverageTest.java</testInclude>
+                        <testInclude>org/webharvest/runtime/session/RuntimeResidualBranchCoverageTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/session/ScraperSessionExecutionTrackingTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/session/events/EventSourcingFullStreamBug24IntegrationTest.java</testInclude>
                         <testInclude>org/webharvest/runtime/session/events/SessionEventsTest.java</testInclude>
