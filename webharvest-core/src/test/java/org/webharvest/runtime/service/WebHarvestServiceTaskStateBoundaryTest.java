@@ -14,6 +14,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.DynamicScopeContext;
@@ -261,12 +262,19 @@ public class WebHarvestServiceTaskStateBoundaryTest {
         Fixture fixture = new Fixture();
         try {
             ScraperSessionImpl session = (ScraperSessionImpl) fixture.session;
-            Thread worker = new Thread("test-retained-worker");
+            AtomicBoolean interruptRequested = new AtomicBoolean();
+            Thread worker = new Thread("test-retained-worker") {
+                @Override
+                public void interrupt() {
+                    interruptRequested.set(true);
+                    super.interrupt();
+                }
+            };
             setField(fixture.task, "started", true);
             setField(fixture.task, "worker", worker);
 
             assertFalse((Boolean) invoke(fixture.task, "rejectBeforeStart"));
-            assertTrue(worker.isInterrupted());
+            assertTrue(interruptRequested.get());
 
             ((Future<?>) getField(fixture.task, "future")).cancel(false);
             setField(fixture.task, "exited", true);
