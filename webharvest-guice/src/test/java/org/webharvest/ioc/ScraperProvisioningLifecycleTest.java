@@ -10,6 +10,7 @@ import org.webharvest.runtime.WebScraper;
 
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNotSame;
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
 /**
