@@ -721,7 +721,7 @@ public class RuntimeRegistrationCoordinatorTest {
     }
 
     @Test
-    public void closeRethrowsRuntimeRetirementFailureWithoutWrappingIt() {
+    public void closePreservesRuntimeRetirementFailureAsCause() {
         IllegalStateException retirementFailure = new IllegalStateException("runtime unregister failed");
         EventBus eventBus = new EventBus() {
             @Override
@@ -737,7 +737,8 @@ public class RuntimeRegistrationCoordinatorTest {
             coordinator.close();
             fail("A runtime retirement failure must remain observable");
         } catch (IllegalStateException actual) {
-            assertSame(actual, retirementFailure);
+            assertEquals(actual.getMessage(), "One or more runtime registrations could not be retired");
+            assertSame(actual.getCause(), retirementFailure);
         }
     }
 
