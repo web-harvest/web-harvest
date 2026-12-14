@@ -25,14 +25,15 @@ import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.session.ExecutionState;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.ScraperSessionImpl;
-import org.webharvest.runtime.session.SessionStatus;
 import org.webharvest.runtime.session.SessionRegistryImpl;
+import org.webharvest.runtime.session.SessionStatus;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 /** Exercises task-state boundaries that protect cancellation, timeout and completion races. */
