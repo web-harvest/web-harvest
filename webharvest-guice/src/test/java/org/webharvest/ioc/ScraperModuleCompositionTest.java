@@ -7,6 +7,7 @@ import static org.testng.Assert.assertSame;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.WebScraper;
 
 import com.google.inject.Guice;
@@ -28,7 +29,10 @@ public class ScraperModuleCompositionTest {
         ScraperScope scope = injector.getInstance(ScraperScope.class);
         scope.enter(new ScopeAttributeHolder());
         try {
-            assertNotNull(injector.getInstance(WebScraper.class));
+            Scraper scraper = injector.getInstance(Scraper.class);
+            assertNotNull(scraper);
+            assertSame(scraper, injector.getInstance(WebScraper.class),
+                "Both host-facing types must resolve to the same adapter-composed scraper");
         } finally {
             scope.exit();
         }
