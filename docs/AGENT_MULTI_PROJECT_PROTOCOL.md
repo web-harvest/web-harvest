@@ -166,6 +166,8 @@ Never derive a GitHub event timestamp from a browser clock, model estimate, Sess
 4. Fetch the exact comment again. Verify immutable `created_at`, declared event time and expiry. Confirm the full chain still permits the event.
 5. Re-read the complete ledger/task thread and verify the resulting effective owner before any ownership-dependent action.
 
+**Downstream-event barrier:** a claim is not verified merely because its comment was posted or because its body contains plausible timestamps. Until all five steps pass and the claim is confirmed as the effective eligible owner, it is `PENDING/INVALID` for operational purposes. Do not create a Task Card/Dispatch, issue a derived Coordinator authorization, publish an `OPEN` checkpoint, start a Worker, or perform any action that relies on that claim. A Task Card or authorization must reference the verified claim comment ID; it must never copy or restate the claim's `Claimed at` or `Lease until` values as independent evidence. If verification fails, preserve the original event, publish the applicable invalid-claim report, and follow the normal fresh-claim/expiry/handoff rules. Never repair it by editing its historical timestamp or by creating dependent records first.
+
 If a typed connector omits `created_at`, continue with the raw REST fallback above. Fail closed only if the raw GitHub representation itself omits/nulls `created_at`, cannot be fetched/read, or the exact comment cannot be updated and verified. Never repair an invalid old event by changing its historical meaning; append a fresh event.
 
 ### 3.6 Invalid-claim report
@@ -381,6 +383,14 @@ When `SESSION_MODE=resume` resolves a Coordinator predecessor (including `SESSIO
 - If a valid HANDOFF names this replacement Session ID, only that session may claim. If it names another session, follow that successor's chain and do not claim on its behalf.
 - `UNASSIGNED — released for election` means the previous owner explicitly released the Coordinator claim for a new election; confirm no later valid claim exists before claiming.
 - Same-chat Coordinator continuation keeps its Session ID. If its lease expired, it must create a fresh claim, not a late heartbeat, then re-read the full ledger before group-level writes.
+
+**Mandatory claim-first sequence for every Coordinator election or reacquisition:**
+
+1. Reconstruct the complete ledger and determine the exact effective predecessor claim, its raw `created_at`, lease expiry, and any HANDOFF, withdrawal, authorization or competing claim.
+2. Post the Coordinator claim with `Claimed at: PENDING_SERVER_TIMESTAMP` and `Lease until: PENDING_SERVER_TIMESTAMP`. Do not pre-fill either field from a local clock, an estimated timestamp, a previous event, or a value calculated before the comment exists.
+3. Complete every step of §3.5 on that exact comment. The `Claimed at` value must equal that comment's raw GitHub `created_at`; `Lease until` must equal that raw timestamp plus the configured Coordinator lease. Re-read the complete ledger and confirm this claim is the effective eligible Coordinator claim.
+4. Only after that verification may the Coordinator publish a checkpoint with `Dispatch state: OPEN`, prepare/post a Task Card or Dispatch, issue a derived task authorization, or present a Worker start/continuation prompt. Each such record must cite the exact verified Coordinator claim ID. Do not copy its timestamps into downstream records.
+5. If any step fails or remains unknown, do not create or advance dependent records. Preserve the failed event and report the exact failed check. A new claim is permitted only when §3.2 eligibility is independently satisfied; a malformed timestamp does not itself release or supersede an otherwise active predecessor.
 
 The lifecycle state is WAITING, while ownership remains UNCLAIMED until a fresh valid claim is established.
 
@@ -697,6 +707,8 @@ Dispatch defaults to PAUSED. OPEN is permitted only after a fresh review establi
 ### 6.1 v3 manual dispatch and Worker lifecycle
 
 A concrete dispatch is a bounded Task Card with one exact Dispatch ID, canonical task, acceptance criteria, allowed paths, expected PR/branch/HEAD/base, verification gates and manual transport. The Coordinator records the card on the ledger and canonical task Issue. For manual transport its status is READY_FOR_MAINTAINER_START; this is not SENT, ACTIVE or proof that a chat exists.
+
+**Precondition — verified Coordinator ownership:** before creating the Dispatch ID, Task Card, derived authorization or Worker prompt, the Coordinator MUST complete the claim-first sequence in §4.2 and cite the exact effective Coordinator claim. A pending, malformed, timestamp-mismatched, expired, superseded or otherwise unverified claim makes the dispatch ineligible. The Task Card records the Coordinator claim comment ID as provenance only; it does not duplicate claim timestamps, create a lease, or repair claim validity. The Task Card/Dispatch must be created after the Coordinator claim has passed §3.5 and the full-ledger ownership read-back. If the Coordinator claim later expires, an already-issued, valid, bounded Dispatch/authorization retains only the lifetime and scope explicitly defined in §3.7.3; expiry does not retroactively invalidate it or authorize a new dispatch.
 
 The supported WebHarvest transport is **manual ChatGPT session start**:
 
