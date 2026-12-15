@@ -93,7 +93,7 @@ class DependencyInventoryTests(unittest.TestCase):
             discover_modules(self.root)
 
     def test_missing_module_pom_is_rejected(self) -> None:
-        self.write("pom.xml", "<project><modules><module>missing</module></modules></project>")
+        self.write("pom.xml", "<project><artifactId>root-aggregator</artifactId><modules><module>missing</module></modules></project>")
         with self.assertRaisesRegex(InventoryError, "does not exist|Missing module POM"):
             discover_modules(self.root)
 
@@ -109,7 +109,7 @@ class DependencyInventoryTests(unittest.TestCase):
             discover_modules(self.root)
 
     def test_unsafe_module_paths_are_rejected(self) -> None:
-        self.write("pom.xml", "<project><modules><module>../outside</module></modules></project>")
+        self.write("pom.xml", "<project><artifactId>root-aggregator</artifactId><modules><module>../outside</module></modules></project>")
         with self.assertRaisesRegex(InventoryError, "Unsafe Maven module path"):
             discover_modules(self.root)
 
