@@ -189,10 +189,36 @@ jobs:
           test_classpath="webharvest-guice/target/test-classes:webharvest-guice/target/classes:webharvest-core/target/classes:$(cat webharvest-guice/target/groovy-production-test-classpath.txt)"
           java -cp "$test_classpath" groovy.ui.GroovyMain -e 'assert groovy.lang.GroovySystem.getVersion() == "5.1.3"'
       - name: Run JSR-223 provider discovery and evaluation tests
+        shell: bash
         run: |
+          set -euo pipefail
+          # The reactor prerequisites (including Plugin SPI) have no matching
+          # JSRScriptEngineFactoryTest. Allow those modules to be skipped, then
+          # explicitly require a non-empty, passing Core Surefire report.
           mvn --batch-mode --no-transfer-progress -pl webharvest-core -am \
             -Dtest=JSRScriptEngineFactoryTest \
-            -Dsurefire.failIfNoSpecifiedTests=true test
+            -Dsurefire.failIfNoSpecifiedTests=false test
+          report="webharvest-core/target/surefire-reports/TEST-org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactoryTest.xml"
+          test -s "$report"
+          python - "$report" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1]).getroot()
+          tests = int(root.attrib.get("tests", "0"))
+          failures = int(root.attrib.get("failures", "0"))
+          errors = int(root.attrib.get("errors", "0"))
+          skipped = int(root.attrib.get("skipped", "0"))
+          if tests <= 0 or failures or errors:
+              raise SystemExit(
+                  f"JSR-223 Core tests did not pass: tests={tests}, "
+                  f"failures={failures}, errors={errors}, skipped={skipped}"
+              )
+          print(
+              f"JSR-223 Core tests passed: tests={tests}, failures={failures}, "
+              f"errors={errors}, skipped={skipped}"
+          )
+          PY
       - name: Execute the real ScriptPlugin JSR-223 Groovy integration test
         shell: bash
         run: |
