@@ -92,6 +92,7 @@ def discover_modules(root: Path) -> list[Module]:
     project = _parse_xml(root_pom)
     if _local_name(project.tag) != "project":
         raise InventoryError(f"{root_pom}: expected <project> root element")
+    root_artifact_id = _direct_text(project, "artifactId", root_pom)
 
     module_sections = [child for child in project if _local_name(child.tag) == "modules"]
     if len(module_sections) != 1:
@@ -123,6 +124,10 @@ def discover_modules(root: Path) -> list[Module]:
         if _local_name(module_project.tag) != "project":
             raise InventoryError(f"{pom}: expected <project> root element")
         artifact_id = _direct_text(module_project, "artifactId", pom)
+        if artifact_id == root_artifact_id:
+            raise InventoryError(
+                f"Duplicate Maven artifactId {artifact_id!r}: root aggregator and {module_path}"
+            )
         previous = seen_artifacts.get(artifact_id)
         if previous is not None:
             raise InventoryError(
@@ -155,10 +160,20 @@ def split_effective_poms(root: Path, source: Path) -> None:
         raise InventoryError(f"Missing or empty aggregate effective-POM report: {source}")
     modules = discover_modules(root)
     by_artifact = {module.artifact_id: module for module in modules}
+    root_project = _parse_xml(root / "pom.xml")
+    root_artifact_id = _direct_text(root_project, "artifactId", root / "pom.xml")
+    root_reports = 0
     seen: set[str] = set()
 
     for project in _effective_projects(source):
         artifact_id = _direct_text(project, "artifactId", source)
+        if artifact_id == root_artifact_id:
+            root_reports += 1
+            if root_reports > 1:
+                raise InventoryError(
+                    f"Duplicate effective-POM report for root aggregator artifactId: {root_artifact_id}"
+                )
+            continue
         module = by_artifact.get(artifact_id)
         if module is None:
             raise InventoryError(
