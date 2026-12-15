@@ -695,6 +695,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
         CountDownLatch executorShutdownEntered = new CountDownLatch(1);
         CountDownLatch releaseExecutorShutdown = new CountDownLatch(1);
         CountDownLatch shutdownReturned = new CountDownLatch(1);
+        CountDownLatch workerStarted = new CountDownLatch(1);
+        CountDownLatch allowWorkerShutdown = new CountDownLatch(1);
         CountDownLatch runtimeResourceClosed = new CountDownLatch(1);
         AtomicInteger runtimeResourceCloseCount = new AtomicInteger();
         AtomicReference<Throwable> shutdownFailure = new AtomicReference<>();
@@ -726,7 +728,11 @@ public class WebHarvestServiceExecutionLifecycleTest {
         Object listener = new Object() {
             @Subscribe
             public void onStarted(SessionStartedEvent event) {
+                workerStarted.countDown();
                 try {
+                    if (!allowWorkerShutdown.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Test did not release the session worker for shutdown");
+                    }
                     service.shutdown();
                 } catch (Throwable failure) {
                     shutdownFailure.set(failure);
@@ -739,6 +745,11 @@ public class WebHarvestServiceExecutionLifecycleTest {
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertTrue(workerStarted.await(5, TimeUnit.SECONDS),
+                "The session worker must reach the controlled start callback");
+            // executeAsync has returned, so its submission reservation is resolved before
+            // the worker initiates shutdown and the executor-shutdown latch is released.
+            allowWorkerShutdown.countDown();
             assertTrue(executorShutdownEntered.await(5, TimeUnit.SECONDS),
                 "The worker-initiated shutdown must reach the controlled executor signal");
             assertFalse(runtimeResources.isClosed(),
@@ -768,6 +779,7 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertFalse(runtime.isOpen(),
                 "The service CoreRuntime must be retired by the deferred finalizer");
         } finally {
+            allowWorkerShutdown.countDown();
             releaseExecutorShutdown.countDown();
             if (!service.isShutdown()) {
                 service.shutdownNow();
