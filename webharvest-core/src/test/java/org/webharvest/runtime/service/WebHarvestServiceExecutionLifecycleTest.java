@@ -686,6 +686,96 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
+    public void workerInitiatedShutdownWaitsForExecutorSignalBeforeDeferredFinalization()
+            throws Exception {
+        EventBus eventBus = new EventBus();
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        CountDownLatch executorShutdownEntered = new CountDownLatch(1);
+        CountDownLatch releaseExecutorShutdown = new CountDownLatch(1);
+        CountDownLatch shutdownReturned = new CountDownLatch(1);
+        CountDownLatch runtimeResourceClosed = new CountDownLatch(1);
+        AtomicInteger runtimeResourceCloseCount = new AtomicInteger();
+        AtomicReference<Throwable> shutdownFailure = new AtomicReference<>();
+        runtimeResources.register("worker-initiated-finalization", () -> {
+            runtimeResourceCloseCount.incrementAndGet();
+            runtimeResourceClosed.countDown();
+        });
+
+        ExecutorService executor = new DelegatingExecutorService(
+                Executors.newSingleThreadExecutor()) {
+            @Override
+            public void shutdown() {
+                executorShutdownEntered.countDown();
+                try {
+                    if (!releaseExecutorShutdown.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Controlled executor shutdown was not released");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Controlled executor shutdown was interrupted", interrupted);
+                }
+                super.shutdown();
+            }
+        };
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            executor, new SessionRegistryImpl(),
+            org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus),
+            coordinator, runtimeResources);
+        Object listener = new Object() {
+            @Subscribe
+            public void onStarted(SessionStartedEvent event) {
+                try {
+                    service.shutdown();
+                } catch (Throwable failure) {
+                    shutdownFailure.set(failure);
+                } finally {
+                    shutdownReturned.countDown();
+                }
+            }
+        };
+        coordinator.registerSubscriber(listener);
+
+        try {
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertTrue(executorShutdownEntered.await(5, TimeUnit.SECONDS),
+                "The worker-initiated shutdown must reach the controlled executor signal");
+            assertFalse(runtimeResources.isClosed(),
+                "Runtime retirement must not begin before the executor shutdown signal completes");
+
+            releaseExecutorShutdown.countDown();
+            assertTrue(shutdownReturned.await(5, TimeUnit.SECONDS),
+                "The worker must return from its own shutdown request");
+            assertTrue(session.awaitCompletion(5_000),
+                "The accepted session must complete after its shutdown callback returns");
+            assertTrue(((ExecutionTrackedSession) session).awaitExecutionCompletion(5_000),
+                "The worker cleanup must finish before deferred runtime retirement");
+
+            assertTrue(runtimeResourceClosed.await(5, TimeUnit.SECONDS),
+                "The deferred finalizer must retire runtime resources after executor shutdown and task exit");
+            assertNull(shutdownFailure.get(),
+                "Worker-initiated graceful shutdown must complete without failure");
+            assertTrue(coordinator.isCloseRequested(),
+                "Deferred finalization must retire the runtime registration owner");
+            assertEquals(coordinator.getSubscriberRegistrationCount(), 0,
+                "Deferred finalization must unregister the worker's subscriber");
+            assertTrue(runtimeResources.isClosed(),
+                "Deferred finalization must close runtime-owned resources");
+            assertEquals(runtimeResourceCloseCount.get(), 1,
+                "The runtime-owned resource must close exactly once");
+            CoreRuntime runtime = (CoreRuntime) getField(service, "coreRuntime");
+            assertFalse(runtime.isOpen(),
+                "The service CoreRuntime must be retired by the deferred finalizer");
+        } finally {
+            releaseExecutorShutdown.countDown();
+            if (!service.isShutdown()) {
+                service.shutdownNow();
+            }
+        }
+    }
+
+    @Test(groups = {"unit", "service"})
     public void workerInitiatedShutdownRetiresRuntimeRegistrationsAfterTaskExit() throws Exception {
         EventBus eventBus = new EventBus();
         ScrapingAwareHelper helper = new ScrapingAwareHelper();
