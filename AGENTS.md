@@ -17,7 +17,7 @@ The reusable startup and coordination contract is [docs/AGENT_MULTI_PROJECT_PROT
 
 ## Session coordination
 
-Follow the single normative lifecycle, routing, claim/lease, recovery, WAITING, dispatch, ownership-transfer and closeout contract in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md). WebHarvest-specific values and operational procedures are in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md), [docs/AGENT_SESSION_START.md](docs/AGENT_SESSION_START.md), [docs/AGENT_COORDINATOR_MEMORY.md](docs/AGENT_COORDINATOR_MEMORY.md) and `.agent/project.yml`.
+Follow the single normative lifecycle, routing, claim/lease, recovery, WAITING, dispatch, ownership-transfer and closeout contract in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md). Before each next action, apply Protocol §4.3: Controller executes supported GitHub work directly; delegate only when a Worker capability is genuinely required; name the exact existing/new/replacement Worker session and never imply that a prepared prompt was delivered. WebHarvest-specific values and operational procedures are in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md), [docs/AGENT_SESSION_START.md](docs/AGENT_SESSION_START.md), [docs/AGENT_COORDINATOR_MEMORY.md](docs/AGENT_COORDINATOR_MEMORY.md) and `.agent/project.yml`.
 
 At every start/resume, reconstruct the live GitHub state and ownership map. Never infer ownership from authorship, assignees, branch names, missing heartbeat or elapsed time. Before changing an existing task/PR/branch, satisfy the normative takeover and exact-HEAD read-back requirements. The Coordinator uses #680; Workers use their canonical task Issue/PR.
 

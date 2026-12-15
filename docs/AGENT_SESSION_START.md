@@ -18,6 +18,15 @@ Optional inputs:
 - `SESSION_REF`: the exact predecessor Session ID, or reserved `latest-coordinator` / `task-owner` lookup selector for a replacement chat. `latest-coordinator` resolves from ledger #680; `task-owner` resolves from the one TASK_REF.
 - `SESSION_MODE`: `coordinator`, `worker`, `resume` or `audit` for an explicit override; normally leave it as `auto`.
 
+## Controller decision: act directly or prepare a Worker prompt
+
+Follow the normative decision algorithm in [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md).
+
+- If the Controller has the supported GitHub capability and authority, it inspects, decides and executes directly. Do not ask the Maintainer to perform routine Controller operations and do not prepare a Worker prompt for read/review/coordination-only work.
+- If implementation or repository-environment execution is genuinely required, inspect current task ownership and choose exactly one destination: the existing Worker chat, a new independent Worker session, or an authorized replacement session.
+- Every Worker handoff states the specialist role, canonical task, exact Session ID and destination type. Supply a complete prompt; never say it was sent.
+- PROMPT_READY is manual copy/paste only. The Controller cannot send to or wake another ChatGPT chat.
+
 ## Session continuity: reuse or replace
 
 There are exactly two Worker continuation destinations; their authority, claim and validation semantics are defined only in [Protocol v3 §5.2.1](AGENT_MULTI_PROJECT_PROTOCOL.md).
