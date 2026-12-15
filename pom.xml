@@ -81,6 +81,7 @@
         <spotbugs.includeFilterFile>spotbugs-include.xml</spotbugs.includeFilterFile>
     </properties>
     <modules>
+        <module>webharvest-plugin-spi</module>
         <module>webharvest-core</module>
         <module>webharvest-guice</module>
         <module>webharvest-cli</module>
