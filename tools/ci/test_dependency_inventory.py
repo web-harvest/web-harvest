@@ -37,7 +37,7 @@ class DependencyInventoryTests(unittest.TestCase):
 
     def set_modules(self, paths: list[str]) -> None:
         entries = "".join(f"<module>{path}</module>" for path in paths)
-        self.write("pom.xml", f"<project><modules>{entries}</modules></project>")
+        self.write("pom.xml", f"<project><artifactId>root-aggregator</artifactId><modules>{entries}</modules></project>")
 
     def fixture(self, count: int = 9) -> list[str]:
         paths = [f"module-{index:02d}" for index in range(1, count + 1)]
@@ -86,6 +86,12 @@ class DependencyInventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(InventoryError, "Duplicate Maven artifactId"):
             discover_modules(self.root)
 
+    def test_module_cannot_reuse_root_aggregator_artifact_id(self) -> None:
+        self.add_module("module-a", "root-aggregator")
+        self.set_modules(["module-a"])
+        with self.assertRaisesRegex(InventoryError, "root aggregator"):
+            discover_modules(self.root)
+
     def test_missing_module_pom_is_rejected(self) -> None:
         self.write("pom.xml", "<project><modules><module>missing</module></modules></project>")
         with self.assertRaisesRegex(InventoryError, "does not exist|Missing module POM"):
@@ -122,7 +128,8 @@ class DependencyInventoryTests(unittest.TestCase):
         self.set_modules(["docs"])
         self.write(
             "target/effective-poms.xml",
-            "<projects><project><artifactId>webharvest-docs</artifactId></project></projects>",
+            "<projects><project><artifactId>root-aggregator</artifactId></project>"
+            "<project><artifactId>webharvest-docs</artifactId></project></projects>",
         )
         split_effective_poms(self.root, Path("target/effective-poms.xml"))
         self.assertTrue((self.root / "docs/target/effective-pom.xml").is_file())
