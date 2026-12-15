@@ -686,21 +686,20 @@ public class WebHarvestServiceExecutionLifecycleTest {
     }
 
     @Test(groups = {"unit", "service"})
-    public void workerInitiatedShutdownWaitsForExecutorSignalBeforeDeferredFinalization()
+    public void externalShutdownDefersRetirementWhileExecutorShutdownSignalIsPending()
             throws Exception {
         EventBus eventBus = new EventBus();
         RuntimeRegistrationCoordinator coordinator =
             new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        CountDownLatch cleanupEntered = new CountDownLatch(1);
+        CountDownLatch releaseCleanup = new CountDownLatch(1);
         CountDownLatch executorShutdownEntered = new CountDownLatch(1);
         CountDownLatch releaseExecutorShutdown = new CountDownLatch(1);
-        CountDownLatch shutdownReturned = new CountDownLatch(1);
-        CountDownLatch workerStarted = new CountDownLatch(1);
-        CountDownLatch allowWorkerShutdown = new CountDownLatch(1);
         CountDownLatch runtimeResourceClosed = new CountDownLatch(1);
         AtomicInteger runtimeResourceCloseCount = new AtomicInteger();
-        AtomicReference<Throwable> shutdownFailure = new AtomicReference<>();
-        runtimeResources.register("worker-initiated-finalization", () -> {
+        AtomicReference<Thread> cleanupThread = new AtomicReference<>();
+        runtimeResources.register("external-shutdown-finalization", () -> {
             runtimeResourceCloseCount.incrementAndGet();
             runtimeResourceClosed.countDown();
         });
@@ -724,66 +723,77 @@ public class WebHarvestServiceExecutionLifecycleTest {
         WebHarvestServiceImpl service = new WebHarvestServiceImpl(
             executor, new SessionRegistryImpl(),
             org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus),
-            coordinator, runtimeResources);
-        Object listener = new Object() {
-            @Subscribe
-            public void onStarted(SessionStartedEvent event) {
-                workerStarted.countDown();
+            coordinator, runtimeResources) {
+            @Override
+            void beforeResourceDrain() {
+                cleanupThread.set(Thread.currentThread());
+                cleanupEntered.countDown();
                 try {
-                    if (!allowWorkerShutdown.await(5, TimeUnit.SECONDS)) {
-                        throw new IllegalStateException("Test did not release the session worker for shutdown");
+                    if (!releaseCleanup.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Test did not release detached resource cleanup");
                     }
-                    service.shutdown();
-                } catch (Throwable failure) {
-                    shutdownFailure.set(failure);
-                } finally {
-                    shutdownReturned.countDown();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Detached resource cleanup was interrupted", interrupted);
                 }
             }
         };
-        coordinator.registerSubscriber(listener);
+        ExecutorService shutdownCaller = Executors.newSingleThreadExecutor();
 
         try {
             ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
-            assertTrue(workerStarted.await(5, TimeUnit.SECONDS),
-                "The session worker must reach the controlled start callback");
-            // executeAsync has returned, so its submission reservation is resolved before
-            // the worker initiates shutdown and the executor-shutdown latch is released.
-            allowWorkerShutdown.countDown();
+            assertTrue(cleanupEntered.await(5, TimeUnit.SECONDS),
+                "The worker must exit and reach detached cleanup before external shutdown starts");
+
+            Future<?> shutdown = shutdownCaller.submit(() -> {
+                try {
+                    service.shutdown();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError("External graceful shutdown was interrupted", interrupted);
+                }
+            });
             assertTrue(executorShutdownEntered.await(5, TimeUnit.SECONDS),
-                "The worker-initiated shutdown must reach the controlled executor signal");
+                "The external shutdown caller must block inside the controlled executor signal");
             assertFalse(runtimeResources.isClosed(),
-                "Runtime retirement must not begin before the executor shutdown signal completes");
+                "Runtime retirement must not begin while executor shutdown is still in progress");
+
+            releaseCleanup.countDown();
+            assertTrue(session.awaitCompletion(5_000),
+                "The accepted session must publish its terminal result");
+            assertTrue(((ExecutionTrackedSession) session).awaitExecutionCompletion(5_000),
+                "The accepted task must leave termination accounting");
+            Thread completedCleanup = cleanupThread.get();
+            assertNotNull(completedCleanup,
+                "The detached cleanup thread must be captured at the controlled seam");
+            completedCleanup.join(TimeUnit.SECONDS.toMillis(5));
+            assertFalse(completedCleanup.isAlive(),
+                "The detached cleanup must finish its deferred-finalization check before assertions");
+
+            assertFalse(runtimeResources.isClosed(),
+                "The quiescent worker must not retire runtime resources while executorShutdownCompleted is nonzero");
+            assertEquals(runtimeResourceCloseCount.get(), 0,
+                "No runtime resource close may occur before the executor shutdown signal completes");
+            assertFalse(coordinator.isCloseRequested(),
+                "Runtime registrations must remain active while the executor shutdown signal is pending");
 
             releaseExecutorShutdown.countDown();
-            assertTrue(shutdownReturned.await(5, TimeUnit.SECONDS),
-                "The worker must return from its own shutdown request");
-            assertTrue(session.awaitCompletion(5_000),
-                "The accepted session must complete after its shutdown callback returns");
-            assertTrue(((ExecutionTrackedSession) session).awaitExecutionCompletion(5_000),
-                "The worker cleanup must finish before deferred runtime retirement");
+            shutdown.get(10, TimeUnit.SECONDS);
 
             assertTrue(runtimeResourceClosed.await(5, TimeUnit.SECONDS),
-                "The deferred finalizer must begin retiring runtime resources after executor shutdown and task exit");
-            long retirementDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while ((!coordinator.isCloseRequested() || !runtimeResources.isClosed()
-                    || runtimeResourceCloseCount.get() != 1) && System.nanoTime() < retirementDeadline) {
-                Thread.yield();
-            }
-
-            assertNull(shutdownFailure.get(),
-                "Worker-initiated graceful shutdown must complete without failure");
+                "External graceful shutdown must retire runtime resources after the executor signal completes");
             assertTrue(coordinator.isCloseRequested(),
-                "Deferred finalization must retire the runtime registration owner");
+                "External shutdown must retire the runtime registration owner");
             assertEquals(coordinator.getSubscriberRegistrationCount(), 0,
-                "Deferred finalization must unregister the worker's subscriber");
+                "Runtime retirement must leave no registered subscribers");
             assertTrue(runtimeResources.isClosed(),
-                "Deferred finalization must close runtime-owned resources");
+                "External shutdown must close runtime-owned resources");
             assertEquals(runtimeResourceCloseCount.get(), 1,
                 "The runtime-owned resource must close exactly once");
         } finally {
-            allowWorkerShutdown.countDown();
+            releaseCleanup.countDown();
             releaseExecutorShutdown.countDown();
+            shutdownCaller.shutdownNow();
             if (!service.isShutdown()) {
                 service.shutdownNow();
             }
