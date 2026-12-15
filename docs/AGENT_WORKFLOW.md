@@ -294,6 +294,10 @@ The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator
 - Do not silently take over a Worker branch or PR. Takeover requires the valid owner HANDOFF or the exact Maintainer authorization path in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2, followed by a fresh claim and complete read-back. Otherwise, claim a separate bounded issue as a Worker.
 - The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts chats and pastes the same project-aware wake-up prompt plus a task card when desired.
 
+### Controller execution versus Worker delegation
+
+The normative routing decision is [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). The Coordinator/Controller executes supported GitHub reads, state reconstruction, comparisons, technical review, CI inspection, coordination records and authorized closeout itself. Delegate only work requiring implementation or execution capability unavailable in the Controller session. Before any delegation, identify whether the exact existing Worker chat must continue, a replacement requires an authorized transfer, or a genuinely new independent session is appropriate. The Maintainer receives a complete prompt with the exact destination; prompt delivery remains manual copy/paste.
+
 **Worker responsibilities**
 - Start from the assigned task card when supplied; revalidate it against live GitHub state.
 - Own one bounded task/branch/PR. Do not broaden scope or self-assign a second task before closeout.
