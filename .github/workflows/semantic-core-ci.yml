@@ -167,7 +167,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mvn --batch-mode --no-transfer-progress -pl webharvest-core \
+          mvn --batch-mode --no-transfer-progress -pl webharvest-core -am \
             dependency:tree \
             -Dincludes=org.apache.groovy:*,org.codehaus.groovy:* \
             -DoutputFile=target/groovy-production-dependency-tree.txt
@@ -190,7 +190,7 @@ jobs:
           java -cp "$test_classpath" groovy.ui.GroovyMain -e 'assert groovy.lang.GroovySystem.getVersion() == "5.1.3"'
       - name: Run JSR-223 provider discovery and evaluation tests
         run: |
-          mvn --batch-mode --no-transfer-progress -pl webharvest-core \
+          mvn --batch-mode --no-transfer-progress -pl webharvest-core -am \
             -Dtest=JSRScriptEngineFactoryTest \
             -Dsurefire.failIfNoSpecifiedTests=true test
       - name: Execute the real ScriptPlugin JSR-223 Groovy integration test
