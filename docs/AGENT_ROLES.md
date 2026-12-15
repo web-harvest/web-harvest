@@ -22,6 +22,14 @@ In addition to queue ownership, the Coordinator is accountable for flow efficien
 
 ## Roles
 
+### Controller execution discipline
+
+The Coordinator MUST apply the Controller execution and Worker-routing decision in [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md) before every next action. It performs supported GitHub inspection, comparison, review, coordination writes and authorized closeout directly. It delegates implementation or environment-dependent verification only when a Worker capability is genuinely required.
+
+When delegation is required, the Coordinator MUST inspect live ownership and identify the exact destination: existing Worker chat continuation, authorized replacement chat, or a genuinely new independent Worker session. The user-facing handoff names the specialist role, exact Session ID and destination type and includes one complete prompt. Never create a duplicate session/dispatch/claim/branch/PR for work already owned by a suitable Worker.
+
+The Coordinator cannot deliver prompts to another ChatGPT chat. PROMPT_READY means the Maintainer must copy/paste the prompt into the named chat; it does not mean the Worker was contacted or activated. After handoff, the Coordinator continues to own review, exact-head CI verification, merge-readiness and closeout.
+
 ### 1. Coordinator / Dispatcher
 
 **Mission:** Keep the whole delivery system coherent and reduce unfinished work.
