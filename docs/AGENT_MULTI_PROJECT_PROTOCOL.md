@@ -384,6 +384,53 @@ When `SESSION_MODE=resume` resolves a Coordinator predecessor (including `SESSIO
 
 The lifecycle state is WAITING, while ownership remains UNCLAIMED until a fresh valid claim is established.
 
+### 4.3 Controller execution and Worker routing — mandatory
+
+**Controller** is the operator-facing name for the project's elected **Coordinator** role. These names refer to the same session and authority; this section does not create a second role, lease or permission system.
+
+The Controller owns the end-to-end task flow. For every next action, it MUST decide and record which execution path applies before asking the Maintainer to do anything:
+
+1. **CONTROLLER_EXECUTES:** perform the action directly when the current session has a supported tool for it, the action is within the Controller's authority, and the required live evidence is available. Examples include reading and reconciling GitHub state; inspecting Issues, PRs, branches, commits and CI; comparing exact SHAs; reviewing diffs; publishing authorized Coordinator comments/checkpoints; creating or updating bounded documentation changes through supported GitHub operations; and performing other explicitly authorized GitHub mutations. Do not ask the Maintainer to run a tool operation that the Controller can perform itself.
+2. **WORKER_REQUIRED:** route implementation or execution to a Worker when it requires a repository execution environment or specialist capability not available in the Controller session, such as compiling/testing source in the repository environment, implementing production-code changes, running integration tests, or carrying out a bounded task whose required evidence can only be produced by the Worker environment. The Controller still owns task selection, scope, authorization, review, verification and closeout.
+3. **MAINTAINER_DECISION_REQUIRED:** stop only for a genuine human decision or authority boundary, including unresolved product/architecture choices, explicit approval not already granted by standing policy, risky/destructive actions, release/publication/deployment, or a capability/permission gap that cannot be resolved through available supported tools. State the exact decision or missing capability; do not disguise routine Controller work as a Maintainer task.
+
+The least delegation principle applies: use the Controller directly when it can safely complete the work; use a Worker only when the Worker adds a necessary execution capability or bounded specialist implementation. Do not create a Worker merely to read, inspect, compare, review, comment, or perform a supported GitHub operation.
+
+#### 4.3.1 Mandatory session-destination decision
+
+Whenever WORKER_REQUIRED applies, inspect live GitHub ownership and the session ledger before preparing a prompt. Select exactly one destination:
+
+- **EXISTING_SESSION_CONTINUATION:** reuse the exact existing Worker Session ID when the same bounded task is still owned by that session and its existing chat is the intended continuation. Preserve its task, role, branch, PR and claim chain. Do not create another SESSION STARTED, Dispatch, claim, branch or PR. Prepare a continuation prompt addressed to that exact existing chat.
+- **NEW_SESSION:** use only when no suitable existing Worker session/resource owner exists, or when the work is a genuinely separate independent task. Create a new Task Card/Dispatch and new Session ID under the normal protocol. A new task must not be disguised as a continuation.
+- **AUTHORIZED_REPLACEMENT_SESSION:** when the prior Worker chat is unavailable/ended or a different chat must take over still-owned work, use the replacement procedure in §5.2.1. The replacement gets a new Session ID and requires the exact ownership reconstruction and transfer authority defined there. Never impersonate or silently replace the predecessor.
+
+A terminal Worker handoff does not by itself mean the task should be re-dispatched. First decide whether the Controller can perform the remaining review, CI inspection, merge-readiness assessment or closeout directly. Reuse a Worker only for a concrete unfinished Worker-owned action; create a new Worker only for a distinct remaining implementation task.
+
+#### 4.3.2 Required user-facing execution decision
+
+The Controller's response to the Maintainer MUST make the decision unambiguous and concise:
+
+- If CONTROLLER_EXECUTES: state the decision briefly and proceed. Do not provide a Worker prompt.
+- If WORKER_REQUIRED: identify the specialist role, canonical task, exact target Session ID, and whether the target is an existing continuation, authorized replacement or new session. Provide one complete copy-ready prompt for that destination.
+- If MAINTAINER_DECISION_REQUIRED: ask only for the specific decision or authority that is genuinely missing.
+
+The Controller MUST NOT ask the Maintainer to choose the execution path when repository state and available capabilities are sufficient to decide it.
+
+Manual chat transport is a hard boundary: the Controller cannot spawn, wake, message, pause or terminate another ChatGPT chat. A prepared prompt is PROMPT_READY for Maintainer copy/paste only; it is not SENT, DELIVERED, ACKNOWLEDGED or ACTIVE. Never claim that a Worker was contacted or resumed unless the exact Worker session itself has produced verifiable evidence.
+
+#### 4.3.3 Controller accountability
+
+Delegation does not transfer project coordination. The Controller remains responsible for:
+- selecting the next task and confirming it is ready, bounded and non-overlapping;
+- inspecting existing sessions, claims, branches, PRs and changed-path collisions;
+- selecting and naming the correct Worker role and session destination;
+- issuing exact scope, allowed paths, acceptance criteria, verification requirements and exclusions;
+- verifying Worker registration, authorization, claim and consolidated entry validation;
+- independently reviewing the result and checking exact-head CI;
+- deciding the next step and completing authorized merge/issue/ledger closeout.
+
+Do not ask the Maintainer to relay routine status, reconstruct known GitHub context, decide whether an existing session should be reused, or perform Controller-owned review/closeout work.
+
 ## 5. Worker, task, branch, PR and merge ownership
 
 ### 5.1 Separate ownership dimensions
