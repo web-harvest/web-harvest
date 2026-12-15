@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -58,8 +57,9 @@ def _direct_text(element: ET.Element, name: str, source: Path) -> str:
 def _safe_module_path(value: str, root: Path) -> tuple[str, Path]:
     if not value or value != value.strip() or "\\" in value or "\x00" in value:
         raise InventoryError(f"Unsafe Maven module path: {value!r}")
+    raw_parts = value.split("/")
     pure = PurePosixPath(value)
-    if pure.is_absolute() or any(part in ("", ".", "..") for part in pure.parts):
+    if pure.is_absolute() or any(part in ("", ".", "..") for part in raw_parts):
         raise InventoryError(f"Unsafe Maven module path: {value!r}")
     if re.match(r"^[A-Za-z]:", value):
         raise InventoryError(f"Unsafe Maven module path: {value!r}")
