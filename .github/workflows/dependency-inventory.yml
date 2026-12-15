@@ -11,9 +11,7 @@ on:
     branches:
       - main
     paths:
-      - "pom.xml"
-      - "webharvest-*/pom.xml"
-      - "docs/pom.xml"
+      - "**/pom.xml"
   workflow_dispatch:
 
 permissions:
