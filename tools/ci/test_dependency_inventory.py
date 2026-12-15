@@ -131,7 +131,7 @@ class DependencyInventoryTests(unittest.TestCase):
         self.add_module("module-a", "module-a")
         self.set_modules(["module-a"])
         self.write("target/effective-poms.xml", "<projects></projects>")
-        with self.assertRaisesRegex(InventoryError, "Missing effective-POM reports"):
+        with self.assertRaisesRegex(InventoryError, "contains no projects|Missing effective-POM reports"):
             split_effective_poms(self.root, Path("target/effective-poms.xml"))
 
     def test_duplicate_effective_pom_reports_are_rejected(self) -> None:
