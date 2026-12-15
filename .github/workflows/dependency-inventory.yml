@@ -11,9 +11,7 @@ on:
     branches:
       - main
     paths:
-      - "pom.xml"
-      - "webharvest-*/pom.xml"
-      - "docs/pom.xml"
+      - "**/pom.xml"
   workflow_dispatch:
 
 permissions:
@@ -37,22 +35,13 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
-      - name: Capture all module inventories in one Maven reactor invocation
+      - name: Test dependency inventory discovery
+        run: python3 -m unittest discover -s tools/ci -p 'test_dependency_inventory.py' -v
+      - name: Discover and capture all reactor inventories
         shell: bash
         run: |
           set -euo pipefail
-          modules=(
-            webharvest-core
-            webharvest-cli
-            webharvest-ide
-            webharvest-database
-            webharvest-ftp
-            webharvest-mail
-            webharvest-webbrowser
-            webharvest-zip
-            docs
-          )
-          module_list=$(IFS=,; echo "${modules[*]}")
+          module_list="$(python3 tools/ci/dependency_inventory.py --root . discover)"
           mkdir -p target
           mvn --batch-mode --no-transfer-progress \
             -pl "${module_list}" -am -DskipTests \
@@ -61,102 +50,16 @@ jobs:
             -Doutput=target/effective-poms.xml \
             org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
             org.apache.maven.plugins:maven-help-plugin:3.5.1:effective-pom
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-
-          module_by_artifact = {
-              "webharvest-core": "webharvest-core",
-              "webharvest-cli": "webharvest-cli",
-              "webharvest-ide": "webharvest-ide",
-              "webharvest-database": "webharvest-database",
-              "webharvest-ftp": "webharvest-ftp",
-              "webharvest-mail": "webharvest-mail",
-              "webharvest-webbrowser": "webharvest-webbrowser",
-              "webharvest-zip": "webharvest-zip",
-              "webharvest-docs": "docs",
-          }
-
-          source = Path("target/effective-poms.xml")
-          if not source.is_file():
-              raise SystemExit(f"Missing reactor effective-POM report: {source}")
-
-          parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
-          root = ET.parse(source, parser=parser).getroot()
-
-          def local_name(tag):
-              return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
-
-          if local_name(root.tag) == "projects":
-              projects = [node for node in root if local_name(node.tag) == "project"]
-          elif local_name(root.tag) == "project":
-              projects = [root]
-          else:
-              raise SystemExit(f"Unexpected effective-POM root element: {root.tag}")
-
-          ET.register_namespace("", "http://maven.apache.org/POM/4.0.0")
-          ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
-          seen = set()
-          for project in projects:
-              artifact_id = next(
-                  (child.text.strip() for child in project
-                   if local_name(child.tag) == "artifactId" and child.text),
-                  None,
-              )
-              if artifact_id not in module_by_artifact:
-                  continue
-              if artifact_id in seen:
-                  raise SystemExit(f"Duplicate effective POM for module: {artifact_id}")
-              output = Path(module_by_artifact[artifact_id]) / "target/effective-pom.xml"
-              output.parent.mkdir(parents=True, exist_ok=True)
-              ET.indent(project, space="  ")
-              ET.ElementTree(project).write(output, encoding="utf-8", xml_declaration=True)
-              seen.add(artifact_id)
-
-          missing = set(module_by_artifact) - seen
-          if missing:
-              raise SystemExit(f"Missing effective POMs for modules: {sorted(missing)}")
-          print(f"Split {len(seen)} reactor effective POMs into their module target directories.")
-          PY
-      - name: Verify complete module inventory
-        shell: bash
-        run: |
-          set -euo pipefail
-          modules=(
-            webharvest-core
-            webharvest-cli
-            webharvest-ide
-            webharvest-database
-            webharvest-ftp
-            webharvest-mail
-            webharvest-webbrowser
-            webharvest-zip
-            docs
-          )
-          for module in "${modules[@]}"; do
-            for report in dependency-tree.txt effective-pom.xml; do
-              path="${module}/target/${report}"
-              if [[ ! -s "${path}" ]]; then
-                echo "::error::Missing or empty inventory report: ${path}"
-                exit 1
-              fi
-            done
-          done
-          count=$(find . -mindepth 3 -maxdepth 4 -path '*/target/dependency-tree.txt' -type f | wc -l | tr -d ' ')
-          effective_count=$(find . -mindepth 3 -maxdepth 4 -path '*/target/effective-pom.xml' -type f | wc -l | tr -d ' ')
-          test "${count}" -eq 9
-          test "${effective_count}" -eq 9
-          echo "Verified 9 module dependency trees and 9 module effective POMs."
-          find . -mindepth 3 -maxdepth 4 \( -path '*/target/dependency-tree.txt' -o -path '*/target/effective-pom.xml' \) -type f -printf '%p %s bytes\\n' | sort
+          python3 tools/ci/dependency_inventory.py --root . split-effective-poms \
+            --input target/effective-poms.xml
+          python3 tools/ci/dependency_inventory.py --root . verify
       - name: Upload dependency inventory
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: maven-dependency-inventory-java17
           path: |
-            webharvest-*/target/dependency-tree.txt
-            webharvest-*/target/effective-pom.xml
-            docs/target/dependency-tree.txt
-            docs/target/effective-pom.xml
+            **/target/dependency-tree.txt
+            **/target/effective-pom.xml
             target/effective-poms.xml
           if-no-files-found: error
           retention-days: 30
