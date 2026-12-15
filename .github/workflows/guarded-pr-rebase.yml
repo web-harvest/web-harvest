@@ -120,13 +120,18 @@ jobs:
           }
 
           new_head="$(git rev-parse HEAD)"
-          git push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_HEAD" \
-            origin "HEAD:refs/heads/$BRANCH"
 
+          # Persist the computed commit SHA before the push attempt. The push may be
+          # rejected when the rebased diff includes workflow files and GITHUB_TOKEN
+          # lacks the separate workflows permission; the always() report step can
+          # then expose this exact SHA for a guarded Maintainer-side publication.
           {
             echo "base_sha=$base_sha"
             echo "new_head=$new_head"
           } >> "$GITHUB_OUTPUT"
+
+          git push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_HEAD" \
+            origin "HEAD:refs/heads/$BRANCH"
 
       - name: Dispatch all required checks against the rebased HEAD
         id: dispatch
