@@ -364,6 +364,13 @@
         </profile>
     </profiles>
     <dependencies>
+        <!-- Compile-time SPI contract; provider lifecycle remains outside Core build wiring. -->
+        <dependency>
+            <groupId>org.webharvest</groupId>
+            <artifactId>webharvest-plugin-spi</artifactId>
+            <version>1.0.0-preview</version>
+            <scope>compile</scope>
+        </dependency>
         <!--
             Required for class based mock objects (easymock with conjuction with
             unitils)
