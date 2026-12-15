@@ -16,6 +16,7 @@ import org.webharvest.events.ScraperExecutionExitEvent;
 import org.webharvest.events.ScraperExecutionPausedEvent;
 import org.webharvest.ioc.ContextFactory;
 import org.webharvest.ioc.ExecutionScopeContext;
+import org.webharvest.ioc.GuicePluginConstructionPort;
 import org.webharvest.ioc.HarvesterFactory;
 import org.webharvest.ioc.ScraperModule;
 
@@ -143,7 +144,7 @@ public class DefaultHarvesterFactoryExecutionScopeTest {
                             "The matching owner event must resume the scoped status holder");
 
                     if (captured.triggerExit) {
-                        ExitPlugin exitPlugin = injector.getInstance(ExitPlugin.class);
+                        ExitPlugin exitPlugin = (ExitPlugin) new GuicePluginConstructionPort(injector).create(ExitPlugin.class);
                         DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
                                 "exit", "http://org.webharvest/schema/2.1/core", "exit");
                         configuration.setProperty("condition", "true");

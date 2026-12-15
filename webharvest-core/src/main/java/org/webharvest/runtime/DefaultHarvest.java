@@ -47,7 +47,7 @@ import org.webharvest.events.HandlerHolder;
 import org.webharvest.events.HarvesterEvent;
 import org.webharvest.ioc.HarvesterFactory;
 
-import com.google.inject.Inject;
+import javax.inject.Inject;
 
 /**
  * Default implementation of {@link Harvest} interface.

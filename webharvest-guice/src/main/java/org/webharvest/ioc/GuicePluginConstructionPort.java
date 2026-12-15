@@ -36,10 +36,17 @@ package org.webharvest.ioc;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import org.webharvest.Harvester;
+import org.webharvest.definition.ConfigFactory;
+import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.ExitPlugin;
+import org.webharvest.plugin.core.IncludePlugin;
 import org.webharvest.runtime.composition.PluginConstructionPort;
 
 import com.google.inject.Injector;
+import com.google.inject.Key;
+import com.google.inject.OutOfScopeException;
 
 /**
  * Optional Guice adapter for {@link PluginConstructionPort}.
@@ -85,12 +92,42 @@ public final class GuicePluginConstructionPort implements PluginConstructionPort
                     + pluginClass.getName());
         }
         try {
-            return injector.getInstance(pluginClass);
+            Plugin plugin = injector.getInstance(pluginClass);
+            wireOptionalCoreAdapters(plugin, injector);
+            return plugin;
         } catch (RuntimeException constructionFailure) {
             throw new IllegalStateException(
                 "Failed to construct plugin class " + pluginClass.getName()
                     + " through the host-supplied Guice injector",
                 constructionFailure);
+        }
+    }
+
+    /**
+     * Wires optional framework-neutral Core contracts after Guice construction.
+     * Core plugin classes do not carry Guice annotations or host scope types.
+     *
+     * @param plugin newly constructed plugin
+     * @param injector host injector used for optional adapter lookups
+     */
+    private void wireOptionalCoreAdapters(Plugin plugin, Injector injector) {
+        if (plugin instanceof AbstractPlugin) {
+            ((AbstractPlugin) plugin).setPluginConstructionPortIfAbsent(this);
+        }
+
+        if (plugin instanceof IncludePlugin
+                && injector.getExistingBinding(Key.get(ConfigFactory.class)) != null) {
+            ((IncludePlugin) plugin).setConfigFactoryIfAbsent(injector.getInstance(ConfigFactory.class));
+        }
+
+        if (plugin instanceof ExitPlugin
+                && injector.getExistingBinding(Key.get(ExecutionScopeContext.class)) != null) {
+            try {
+                Harvester owner = injector.getInstance(ExecutionScopeContext.class).getHarvester();
+                ((ExitPlugin) plugin).setExecutionOwnerIfAbsent(owner);
+            } catch (OutOfScopeException | IllegalStateException unavailableScope) {
+                // Legacy construction outside an active scraper scope remains unscoped.
+            }
         }
     }
 }

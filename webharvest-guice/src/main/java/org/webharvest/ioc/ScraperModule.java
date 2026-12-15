@@ -63,17 +63,16 @@ import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.ScrapingHarvester;
 import org.webharvest.runtime.StatusHolder;
-import org.webharvest.runtime.composition.RuntimeEventPort;
+import org.webharvest.runtime.WebScraper;
 import org.webharvest.runtime.composition.PluginConstructionPort;
-import org.webharvest.runtime.service.RuntimeRegistrationLifecycle;
+import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.composition.RuntimeEventSubscriptionRegistry;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
-import org.webharvest.runtime.WebScraper;
-import org.webharvest.runtime.service.WebHarvestService;
-import org.webharvest.runtime.service.WebHarvestServiceImpl;
-// Database imports moved to DatabaseModule in webharvest-database
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
+import org.webharvest.runtime.service.RuntimeRegistrationLifecycle;
+import org.webharvest.runtime.service.WebHarvestService;
+import org.webharvest.runtime.service.WebHarvestServiceImpl;
 import org.webharvest.plugin.services.HttpService;
 import org.webharvest.plugin.services.HttpServiceImpl;
 
@@ -81,6 +80,8 @@ import com.google.common.eventbus.EventBus;
 import com.google.common.util.concurrent.Monitor;
 import com.google.inject.AbstractModule;
 import com.google.inject.Inject;
+import com.google.inject.Key;
+import com.google.inject.OutOfScopeException;
 import com.google.inject.Injector;
 import com.google.inject.Provider;
 import com.google.inject.Provides;
@@ -226,6 +227,40 @@ public final class ScraperModule extends AbstractModule {
             eventPort, registrationLifecycle, runtimeResourceManager, pluginConstructionPort);
     }
     
+    /**
+     * Creates the stateless scraper facade through the optional host adapter.
+     *
+     * <p>When a legacy scraping scope is active, the facade is cached in that
+     * scope so {@link Scraper} and {@link WebScraper} resolve to the same instance.
+     * Modern session-based hosts that request the concrete facade outside the
+     * legacy interceptor receive a fresh instance instead.</p>
+     */
+    @Provides
+    Scraper provideScraper(final PluginConstructionPort pluginConstructionPort,
+                           final ScraperScope scope) {
+        try {
+            scope.get();
+        } catch (OutOfScopeException noLegacyScope) {
+            return Scraper.withPluginConstructionPort(pluginConstructionPort);
+        }
+        Provider<Scraper> scopedProvider = scope.scope(
+                Key.get(Scraper.class),
+                new Provider<Scraper>() {
+                    @Override
+                    public Scraper get() {
+                        return Scraper.withPluginConstructionPort(pluginConstructionPort);
+                    }
+                });
+        return scopedProvider.get();
+    }
+
+    /** Exposes the same composed scraper through the framework-neutral contract. */
+    @Provides
+    @ScrapingScope
+    WebScraper provideWebScraper(Scraper scraper) {
+        return scraper;
+    }
+
     /** Adapts the host's Guice provider at the optional composition boundary. */
     @Provides
     @Singleton
@@ -249,7 +284,7 @@ public final class ScraperModule extends AbstractModule {
         bindStatusHolder();
         bindConfigParser();
         
-        bind(WebScraper.class).to(Scraper.class).in(ScrapingScope.class);
+        // WebScraper construction receives the host plugin-construction port explicitly.
         
         // Scripting
         bind(ScriptEngineFactory.class).to(JSRScriptEngineFactory.class).in(Singleton.class);
@@ -265,16 +300,28 @@ public final class ScraperModule extends AbstractModule {
     // bindDBConnectionFactory() method removed - moved to DatabaseModule in webharvest-database
 
     /**
+     * Provides the factory-aware context for legacy host code that requests
+     * ScraperContext directly from the injector instead of using ContextFactory.
+     *
+     * <p>PostConstructListener invokes initContext() after injection.</p>
+     */
+    @Provides
+    ScraperContext provideScraperContext(ScriptEngineFactory scriptEngineFactory) {
+        return new ScraperContext(scriptEngineFactory);
+    }
+
+    /**
      * Binds the Guice-backed {@link ContextFactory} that creates scraper contexts.
      */
     protected void bindScraperContext() {
         bind(ContextFactory.class).toInstance(new ContextFactory() {
 
-            @Inject private Provider<ScraperContext> newProvider;
+            @Inject private Provider<ScriptEngineFactory> scriptEngineFactoryProvider;
 
             @Override
             public DynamicScopeContext create(final Config config) {
-                final DynamicScopeContext context = newProvider.get();
+                final ScraperContext context = new ScraperContext(scriptEngineFactoryProvider.get());
+                context.initContext();
                 // TODO rbala So far this should be enough. Find better option to pass configuration when instantiating context
                 context.setConfig(config);
 

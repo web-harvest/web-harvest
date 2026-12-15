@@ -212,4 +212,81 @@ public class ExecutionScopeContextCloseTest {
             throw failure;
         }
     }
+    @Test
+    public void rejectsScopeReuseAndInactiveAccessAndRegistration() {
+        ExecutionScopeContext context = new ExecutionScopeContext();
+        try {
+            context.getHarvester();
+            fail("An unstarted execution scope must not expose an owner");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution scope is not active");
+        }
+        try {
+            context.getExecutionGeneration();
+            fail("An unstarted execution scope must not expose a generation");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution scope is not active");
+        }
+
+        try {
+            context.register(null, new Object());
+            fail("A null EventBus must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "EventBus and subscriber are required");
+        }
+        try {
+            context.register(new EventBus(), null);
+            fail("A null subscriber must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(expected.getMessage(), "EventBus and subscriber are required");
+        }
+        try {
+            context.register(new EventBus(), new Object());
+            fail("An unstarted scope must reject subscriber registration");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution scope is not accepting subscribers");
+        }
+
+        Harvester owner = mock(Harvester.class);
+        context.begin(owner);
+        assertSame(context.getHarvester(), owner);
+        try {
+            context.begin(owner);
+            fail("An active execution scope must not be reused");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution scope context cannot be reused");
+        }
+
+        EventBus eventBus = new EventBus();
+        Object subscriber = new Object();
+        context.register(eventBus, subscriber);
+        context.register(eventBus, subscriber);
+        context.close();
+
+        try {
+            context.begin(owner);
+            fail("A closed execution scope must not be reused");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution scope context cannot be reused");
+        }
+        try {
+            context.getHarvester();
+            fail("A closed execution scope must not expose its owner");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution scope is not active");
+        }
+        try {
+            context.getExecutionGeneration();
+            fail("A closed execution scope must not expose its generation");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution scope is not active");
+        }
+        try {
+            context.register(eventBus, new Object());
+            fail("A closed execution scope must reject subscriber registration");
+        } catch (IllegalStateException expected) {
+            assertEquals(expected.getMessage(), "Execution scope is not accepting subscribers");
+        }
+    }
+
 }

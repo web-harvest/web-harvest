@@ -40,18 +40,17 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
-import com.google.inject.ScopeAnnotation;
+import javax.inject.Scope;
 
 /**
- * Guice helper annotation used to indicate types to be instantiated and
- * kept in scraping scope.
+ * Runtime marker for types to be instantiated and kept in scraping scope.
  *
  * @author Robert Bala
  * @since 2.1.0-SNAPSHOT
  * @version %I%, %G%
  *
  */
-@Target({ TYPE, METHOD }) @Retention(RUNTIME) @ScopeAnnotation
+@Target({ TYPE, METHOD }) @Retention(RUNTIME) @Scope
 public @interface ScrapingScope {
 
 }

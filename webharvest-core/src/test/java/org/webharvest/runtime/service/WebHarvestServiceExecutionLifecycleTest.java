@@ -294,7 +294,8 @@ public class WebHarvestServiceExecutionLifecycleTest {
     public void cancellingOneSessionDoesNotRetireSharedCoreRuntimeWhileAnotherSessionRemainsActive()
             throws Exception {
         EventBus eventBus = new EventBus();
-        HeldSessionResourceListener listener = new HeldSessionResourceListener(2);
+        HeldSessionResourceListener listener = new HeldSessionResourceListener(
+                2, "lifecycle-first-session", "lifecycle-second-session");
         eventBus.register(listener);
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         AtomicInteger runtimeResourceCloseCount = new AtomicInteger();
@@ -302,8 +303,10 @@ public class WebHarvestServiceExecutionLifecycleTest {
         WebHarvestServiceImpl service = new WebHarvestServiceImpl(Executors.newFixedThreadPool(2), new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources, pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass));
 
         try {
-            ScraperSession first = service.executeAsync(Mockito.mock(Config.class), null, null);
-            ScraperSession second = service.executeAsync(Mockito.mock(Config.class), null, null);
+            ScraperSession first = service.executeAsync(Mockito.mock(Config.class), null,
+                    SessionOptions.builder().sessionId("lifecycle-first-session").build());
+            ScraperSession second = service.executeAsync(Mockito.mock(Config.class), null,
+                    SessionOptions.builder().sessionId("lifecycle-second-session").build());
             ExecutionTrackedSession firstTracked = (ExecutionTrackedSession) first;
             ExecutionTrackedSession secondTracked = (ExecutionTrackedSession) second;
             assertTrue(listener.started.await(5, TimeUnit.SECONDS),
@@ -680,6 +683,121 @@ public class WebHarvestServiceExecutionLifecycleTest {
         assertTrue(completedReport.isSuccessful());
         eventBus.post("after-successful-retry");
         assertEquals(deliveries.get(), 1);
+    }
+
+    @Test(groups = {"unit", "service"})
+    public void externalShutdownDefersRetirementWhileExecutorShutdownSignalIsPending()
+            throws Exception {
+        EventBus eventBus = new EventBus();
+        RuntimeRegistrationCoordinator coordinator =
+            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper());
+        RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
+        CountDownLatch cleanupEntered = new CountDownLatch(1);
+        CountDownLatch releaseCleanup = new CountDownLatch(1);
+        CountDownLatch executorShutdownEntered = new CountDownLatch(1);
+        CountDownLatch releaseExecutorShutdown = new CountDownLatch(1);
+        CountDownLatch runtimeResourceClosed = new CountDownLatch(1);
+        AtomicInteger runtimeResourceCloseCount = new AtomicInteger();
+        AtomicReference<Thread> cleanupThread = new AtomicReference<>();
+        runtimeResources.register("external-shutdown-finalization", () -> {
+            runtimeResourceCloseCount.incrementAndGet();
+            runtimeResourceClosed.countDown();
+        });
+
+        ExecutorService executor = new DelegatingExecutorService(
+                Executors.newSingleThreadExecutor()) {
+            @Override
+            public void shutdown() {
+                executorShutdownEntered.countDown();
+                try {
+                    if (!releaseExecutorShutdown.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Controlled executor shutdown was not released");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Controlled executor shutdown was interrupted", interrupted);
+                }
+                super.shutdown();
+            }
+        };
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
+            executor, new SessionRegistryImpl(),
+            org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus),
+            coordinator, runtimeResources) {
+            @Override
+            void beforeResourceDrain() {
+                cleanupThread.set(Thread.currentThread());
+                cleanupEntered.countDown();
+                try {
+                    if (!releaseCleanup.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Test did not release detached resource cleanup");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Detached resource cleanup was interrupted", interrupted);
+                }
+            }
+        };
+        ExecutorService shutdownCaller = Executors.newSingleThreadExecutor();
+
+        try {
+            ScraperSession session = service.executeAsync(Mockito.mock(Config.class), null, null);
+            assertTrue(cleanupEntered.await(5, TimeUnit.SECONDS),
+                "The worker must exit and reach detached cleanup before external shutdown starts");
+
+            Future<?> shutdown = shutdownCaller.submit(() -> {
+                try {
+                    service.shutdown();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError("External graceful shutdown was interrupted", interrupted);
+                }
+            });
+            assertTrue(executorShutdownEntered.await(5, TimeUnit.SECONDS),
+                "The external shutdown caller must block inside the controlled executor signal");
+            assertFalse(runtimeResources.isClosed(),
+                "Runtime retirement must not begin while executor shutdown is still in progress");
+
+            releaseCleanup.countDown();
+            assertTrue(session.awaitCompletion(5_000),
+                "The accepted session must publish its terminal result");
+            assertTrue(((ExecutionTrackedSession) session).awaitExecutionCompletion(5_000),
+                "The accepted task must leave termination accounting");
+            Thread completedCleanup = cleanupThread.get();
+            assertNotNull(completedCleanup,
+                "The detached cleanup thread must be captured at the controlled seam");
+            completedCleanup.join(TimeUnit.SECONDS.toMillis(5));
+            assertFalse(completedCleanup.isAlive(),
+                "The detached cleanup must finish its deferred-finalization check before assertions");
+
+            assertFalse(runtimeResources.isClosed(),
+                "The quiescent worker must not retire runtime resources while executorShutdownCompleted is nonzero");
+            assertEquals(runtimeResourceCloseCount.get(), 0,
+                "No runtime resource close may occur before the executor shutdown signal completes");
+            assertFalse(coordinator.isCloseRequested(),
+                "Runtime registrations must remain active while the executor shutdown signal is pending");
+
+            releaseExecutorShutdown.countDown();
+            shutdown.get(10, TimeUnit.SECONDS);
+
+            assertTrue(runtimeResourceClosed.await(5, TimeUnit.SECONDS),
+                "External graceful shutdown must retire runtime resources after the executor signal completes");
+            assertTrue(coordinator.isCloseRequested(),
+                "External shutdown must retire the runtime registration owner");
+            assertEquals(coordinator.getSubscriberRegistrationCount(), 0,
+                "Runtime retirement must leave no registered subscribers");
+            assertTrue(runtimeResources.isClosed(),
+                "External shutdown must close runtime-owned resources");
+            assertEquals(runtimeResourceCloseCount.get(), 1,
+                "The runtime-owned resource must close exactly once");
+        } finally {
+            releaseCleanup.countDown();
+            releaseExecutorShutdown.countDown();
+            shutdownCaller.shutdownNow();
+            if (!service.isShutdown()) {
+                service.shutdownNow();
+            }
+        }
     }
 
     @Test(groups = {"unit", "service"})
@@ -2839,15 +2957,36 @@ public class WebHarvestServiceExecutionLifecycleTest {
         private final AtomicInteger closeCount = new AtomicInteger();
         private final CountDownLatch firstClosed = new CountDownLatch(1);
         private final CountDownLatch secondClosed = new CountDownLatch(1);
+        private final String firstSessionId;
+        private final String secondSessionId;
 
         private HeldSessionResourceListener(int expectedSessions) {
+            this(expectedSessions, null, null);
+        }
+
+        private HeldSessionResourceListener(
+                int expectedSessions, String firstSessionId, String secondSessionId) {
             started = new CountDownLatch(expectedSessions);
+            this.firstSessionId = firstSessionId;
+            this.secondSessionId = secondSessionId;
         }
 
         @Subscribe
         @AllowConcurrentEvents
         public void onStarted(SessionStartedEvent event) {
-            int index = startIndex.getAndIncrement();
+            int index;
+            if (firstSessionId != null || secondSessionId != null) {
+                String sessionId = event.getSession().getSessionId();
+                if (firstSessionId != null && firstSessionId.equals(sessionId)) {
+                    index = 0;
+                } else if (secondSessionId != null && secondSessionId.equals(sessionId)) {
+                    index = 1;
+                } else {
+                    throw new AssertionError("Unexpected session in controlled lifecycle test: " + sessionId);
+                }
+            } else {
+                index = startIndex.getAndIncrement();
+            }
             if (index > 1) {
                 throw new AssertionError("Unexpected additional session in controlled lifecycle test");
             }

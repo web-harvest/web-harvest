@@ -32,8 +32,6 @@
  */
 package org.webharvest.runtime;
 
-import com.google.inject.Inject;
-
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
@@ -70,15 +68,11 @@ class RootConfigurationExecutor {
     private final PluginBodyExecutor bodyExecutor;
 
     /** Optional host construction adapter for legacy nested-plugin composition. */
-    @Inject(optional = true)
-    private PluginConstructionPort pluginConstructionPort;
+    private final PluginConstructionPort pluginConstructionPort;
 
-    /**
-     * Creates a legacy executor that uses its injected host provider when Guice-managed,
-     * or the registry and reflective fallback when used without an IoC container.
-     */
+    /** Creates a legacy executor using the registry and reflective fallback. */
     RootConfigurationExecutor() {
-        this.bodyExecutor = null;
+        this(null, null);
     }
 
     /**
@@ -87,7 +81,7 @@ class RootConfigurationExecutor {
      * @param pluginFactory runtime-owned factory shared with root construction
      */
     RootConfigurationExecutor(final RuntimePluginFactory pluginFactory) {
-        this(new DefaultPluginBodyExecutor(pluginFactory));
+        this(new DefaultPluginBodyExecutor(pluginFactory), null);
     }
 
     /**
@@ -96,7 +90,19 @@ class RootConfigurationExecutor {
      * @param bodyExecutor body executor used for config children
      */
     RootConfigurationExecutor(final PluginBodyExecutor providedBodyExecutor) {
+        this(providedBodyExecutor, null);
+    }
+
+    /**
+     * Creates an executor with explicit body execution and host plugin-construction adapters.
+     *
+     * @param providedBodyExecutor explicit body executor, or {@code null} for context-based fallback
+     * @param pluginConstructionPort host-owned plugin construction adapter, or {@code null} for legacy fallback
+     */
+    RootConfigurationExecutor(final PluginBodyExecutor providedBodyExecutor,
+                              final PluginConstructionPort pluginConstructionPort) {
         this.bodyExecutor = providedBodyExecutor;
+        this.pluginConstructionPort = pluginConstructionPort;
     }
 
     void execute(final PluginConfigurationTree rootTree, final DynamicScopeContext context) throws InterruptedException {

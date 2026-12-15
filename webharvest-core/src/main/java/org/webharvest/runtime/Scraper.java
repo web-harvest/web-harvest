@@ -47,10 +47,9 @@ import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.runtime.composition.CoreRuntime;
+import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.composition.PluginInstanceLease;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
-
-import com.google.inject.Inject;
 
 /**
  * Basic runtime class.
@@ -105,9 +104,22 @@ public class Scraper implements WebScraper {
      *
      * @param rootExecutor root {@code config} executor; may be {@code null}
      */
-    @Inject
     public Scraper(RootConfigurationExecutor rootExecutor) {
         this(rootExecutor, null);
+    }
+
+    /**
+     * Creates a scraper whose legacy nested-plugin path uses an explicit host construction port.
+     *
+     * @param pluginConstructionPort host-owned plugin construction adapter
+     * @return scraper bound to the supplied construction port
+     * @throws IllegalArgumentException when the construction port is {@code null}
+     */
+    public static Scraper withPluginConstructionPort(PluginConstructionPort pluginConstructionPort) {
+        if (pluginConstructionPort == null) {
+            throw new IllegalArgumentException("Plugin construction port is required");
+        }
+        return new Scraper(new RootConfigurationExecutor(null, pluginConstructionPort), null);
     }
 
     private Scraper(RootConfigurationExecutor rootExecutor,

@@ -82,6 +82,7 @@
     </properties>
     <modules>
         <module>webharvest-core</module>
+        <module>webharvest-guice</module>
         <module>webharvest-cli</module>
         <module>webharvest-ide</module>
         <module>webharvest-database</module>
