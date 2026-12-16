@@ -50,7 +50,11 @@ public final class PluginDescriptorCompatibility {
      * @param diagnostic deterministic explanation suitable for logs and diagnostics
      */
     public record Result(boolean compatible, FailureCode failureCode, String diagnostic) {
-        /** Creates a result while enforcing the success/failure invariant. */
+        /**
+         * Creates a result while enforcing the success/failure invariant.
+         *
+         * @throws IllegalArgumentException if the compatibility flag and failure code disagree
+         */
         public Result {
             Objects.requireNonNull(failureCode, "failureCode");
             Objects.requireNonNull(diagnostic, "diagnostic");
