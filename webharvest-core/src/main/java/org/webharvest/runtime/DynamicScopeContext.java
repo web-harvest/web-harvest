@@ -177,8 +177,9 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
 
     /**
      * Returns the script-engine factory owned by the runtime that created this context.
-     * Legacy context implementations may return {@code null}; callers may then use
-     * the deprecated process-wide compatibility fallback.
+     * Legacy context implementations may return {@code null}; template expressions that
+     * require script evaluation then fail explicitly instead of borrowing another runtime's
+     * process-global factory.
      *
      * @return runtime-owned script-engine factory, or {@code null} when unavailable
      */

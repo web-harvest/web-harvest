@@ -26,6 +26,7 @@
         </call>
     </def>
     <!-- download images and saves them to the files -->
+    <!-- unique keeps the first occurrence of each item and preserves source indexes. -->
     <loop item="link" index="i" filter="unique">
         <list>
             <get var="imgLinks"/>

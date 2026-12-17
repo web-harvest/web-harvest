@@ -658,7 +658,7 @@ public class ConstantPlugin extends AbstractPlugin {
         
         // v2.2.x FIX: Apply template interpolation to constant value
         Variable result;
-        if (BaseTemplater.scriptEngineFactory != null && value.contains("${")) {
+        if (context.getScriptEngineFactory() != null && value.contains("${")) {
             LOGGER.debug("ConstantPlugin.doExecute: Applying template interpolation to value");
             result = BaseTemplater.evaluateToVariable(value, context.getScriptingLanguage(), context);
             LOGGER.debug("ConstantPlugin.doExecute: Interpolated result: {}", result);

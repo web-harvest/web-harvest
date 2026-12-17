@@ -34,6 +34,10 @@
 package org.webharvest.runtime.service;
 
 import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.webharvest.runtime.session.ExecutionControl;
 
 /**
  * Configuration options for session execution.
@@ -66,6 +70,9 @@ public final class SessionOptions {
     private final Duration timeout;
     private final boolean trackTokens;
     private final long maxElements;
+    private final Map<String, Object> initialVariables;
+    private final String sessionId;
+    private final ExecutionControl executionControl;
     
     /**
      * Default options with sensible defaults.
@@ -76,6 +83,10 @@ public final class SessionOptions {
         this.timeout = builder.timeout;
         this.trackTokens = builder.trackTokens;
         this.maxElements = builder.maxElements;
+        this.initialVariables = Collections.unmodifiableMap(
+            new LinkedHashMap<>(builder.initialVariables));
+        this.sessionId = builder.sessionId;
+        this.executionControl = builder.executionControl;
     }
     
     /**
@@ -129,6 +140,43 @@ public final class SessionOptions {
     }
     
     /**
+     * Returns the immutable variables installed in each new session before scraper execution.
+     *
+     * @return an unmodifiable, insertion-ordered copy of the initial variables
+     */
+    public Map<String, Object> getInitialVariables() {
+        return initialVariables;
+    }
+
+    /**
+     * Returns the caller-supplied session identifier, or {@code null} when the
+     * service should generate one.
+     *
+     * @return the requested session identifier, or {@code null}
+     */
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    /**
+     * Checks whether a caller-supplied session identifier is configured.
+     *
+     * @return {@code true} when a session identifier was supplied
+     */
+    public boolean hasSessionId() {
+        return sessionId != null;
+    }
+
+    /**
+     * Returns the optional host-owned execution controller.
+     *
+     * @return execution controller, or {@code null} when execution is uncontrolled
+     */
+    public ExecutionControl getExecutionControl() {
+        return executionControl;
+    }
+
+    /**
      * Creates a new builder.
      * 
      * @return a new builder instance
@@ -137,6 +185,9 @@ public final class SessionOptions {
         return new Builder();
     }
     
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String toString() {
         return "SessionOptions{" +
@@ -153,6 +204,9 @@ public final class SessionOptions {
         private Duration timeout = null;  // No timeout by default
         private boolean trackTokens = true;  // Track by default
         private long maxElements = 0;  // No limit by default
+        private final Map<String, Object> initialVariables = new LinkedHashMap<>();
+        private String sessionId;
+        private ExecutionControl executionControl;
         
         private Builder() {}
         
@@ -202,6 +256,50 @@ public final class SessionOptions {
             return this;
         }
         
+        /**
+         * Sets the variables to define in the session context before its scraper starts.
+         * The supplied map is copied immediately; the built options expose an immutable copy.
+         * Passing {@code null} clears the configured initial variables.
+         *
+         * @param variables initial variable names and values
+         * @return this builder
+         */
+        public Builder initialVariables(Map<String, ?> variables) {
+            initialVariables.clear();
+            if (variables != null) {
+                initialVariables.putAll(variables);
+            }
+            return this;
+        }
+
+        /**
+         * Sets the session identifier to use for the new service-managed session.
+         * Passing {@code null} restores service-generated identifiers.
+         *
+         * @param sessionId requested session identifier, or {@code null}
+         * @return this builder
+         * @throws IllegalArgumentException if the identifier is blank
+         */
+        public Builder sessionId(final String sessionId) {
+            if (sessionId != null && sessionId.isBlank()) {
+                throw new IllegalArgumentException("Session ID cannot be blank");
+            }
+            this.sessionId = sessionId;
+            return this;
+        }
+
+        /**
+         * Sets the optional host-owned execution controller.
+         * Passing {@code null} leaves execution control unbound.
+         *
+         * @param executionControl host execution controller, or {@code null}
+         * @return this builder
+         */
+        public Builder executionControl(final ExecutionControl executionControl) {
+            this.executionControl = executionControl;
+            return this;
+        }
+
         /**
          * Builds the options.
          * 

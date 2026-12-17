@@ -40,7 +40,7 @@ import java.time.Instant;
 /**
  * Base class for all session-related events.
  * 
- * <p>Session events are published to Guava EventBus and can be subscribed to
+ * <p>Session events may be published through a host-provided event mechanism
  * for monitoring, logging, metrics collection, and custom business logic.</p>
  * 
  * <h2>Event Hierarchy:</h2>
@@ -53,29 +53,13 @@ import java.time.Instant;
  *   └── SessionCancelledEvent
  * </pre>
  * 
- * <h3>Usage Example:</h3>
- * <pre>{@code
- * // Subscribe to events
- * EventBus eventBus = injector.getInstance(EventBus.class);
- * eventBus.register(new Object() {
- *     @Subscribe
- *     public void onSessionStarted(SessionStartedEvent event) {
- *         System.out.println("Session started: " + event.getSessionId());
- *     }
- *     
- *     @Subscribe
- *     public void onSessionCompleted(SessionCompletedEvent event) {
- *         System.out.println("Session completed in: " + 
- *             event.getSession().getMetrics().getDuration());
- *     }
- * });
- * }</pre>
+ * <p>Host integrations may subscribe to these events using their chosen
+ * event-delivery mechanism; this Core contract does not prescribe a framework.</p>
  * 
  * @author Robert Bala
  * @since 2.2.0
  * @version %I%, %G%
  * @see ScraperSession
- * @see com.google.common.eventbus.EventBus
  */
 public abstract class SessionEvent {
     
@@ -132,6 +116,11 @@ public abstract class SessionEvent {
         return timestamp;
     }
     
+    /**
+     * Returns a concise description of this event, including its session and timestamp.
+     *
+     * @return the event description
+     */
     @Override
     public String toString() {
         return getClass().getSimpleName() + "{" +

@@ -1169,7 +1169,7 @@ public class WhilePlugin extends AbstractPlugin {
             // Use BeanShell to evaluate the already-evaluated condition as a boolean expression
             org.webharvest.runtime.scripting.ScriptSource scriptSource = 
                 new org.webharvest.runtime.scripting.ScriptSource(evaluatedCondition, context.getScriptingLanguage());
-            Object result = BaseTemplater.scriptEngineFactory.getEngine(scriptSource).evaluate(context, scriptSource);
+            Object result = context.getScriptEngineFactory().getEngine(scriptSource).evaluate(context, scriptSource);
             LOGGER.trace("WhilePlugin.doExecute: BeanShell result=" + result + ", type=" + (result != null ? result.getClass().getName() : "null"));
             
             if (result instanceof Boolean) {
@@ -1243,7 +1243,7 @@ public class WhilePlugin extends AbstractPlugin {
                 // Then evaluate as boolean using BeanShell
                 org.webharvest.runtime.scripting.ScriptSource scriptSource = 
                     new org.webharvest.runtime.scripting.ScriptSource(reEvaluatedCondition, context.getScriptingLanguage());
-                Object result = BaseTemplater.scriptEngineFactory.getEngine(scriptSource).evaluate(context, scriptSource);
+                Object result = context.getScriptEngineFactory().getEngine(scriptSource).evaluate(context, scriptSource);
                 LOGGER.trace("WhilePlugin.doExecute: Re-evaluated BeanShell result=" + result + ", type=" + (result != null ? result.getClass().getName() : "null"));
                 
                 if (result instanceof Boolean) {

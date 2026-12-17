@@ -1,0 +1,471 @@
+name: CI Change Impact Plan
+
+# Stable PR and merge-queue entry point. Existing workflow checks keep their
+# independent PR, push/main and manual triggers; the gate consumes matching
+# standalone runs and calls only validations that were not triggered.
+on:
+  pull_request:
+    branches:
+      - main
+  merge_group:
+    types: [checks_requested]
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: "Exact base commit SHA to compare"
+        required: true
+        type: string
+      head_sha:
+        description: "Exact head commit SHA to compare"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ci-impact-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Classify changes and emit machine-readable validation plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      checks: ${{ steps.plan.outputs.checks }}
+      modules: ${{ steps.plan.outputs.modules }}
+      changed_paths: ${{ steps.plan.outputs.changed_paths }}
+      base_sha: ${{ steps.plan.outputs.base_sha }}
+      head_sha: ${{ steps.plan.outputs.head_sha }}
+      input_valid: ${{ steps.plan.outputs.input_valid }}
+      tier: ${{ steps.plan.outputs.tier }}
+    steps:
+      - name: Checkout exact event revision and full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test the classifier contract
+        run: python3 -m unittest discover -s tools/ci -p 'test_ci_impact.py' -v
+
+      - name: Resolve event-specific base/head and classify changed paths
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SHA: ${{ github.sha }}
+          PR_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          MANUAL_BASE_SHA: ${{ inputs.base_sha }}
+          MANUAL_HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          set -euo pipefail
+          case "${EVENT_NAME}" in
+            pull_request)
+              # GITHUB_SHA is GitHub's synthetic PR merge commit. Its first
+              # parent is the exact base used for this run; the second is PR head.
+              base="$(git rev-parse "${EVENT_SHA}^1" 2>/dev/null || true)"
+              head="${PR_HEAD_SHA:-}"
+              merge_head="$(git rev-parse "${EVENT_SHA}^2" 2>/dev/null || true)"
+              mode="three-dot"
+              if [[ -z "${base}" || "${merge_head}" != "${head}" ]]; then
+                echo "::error::PR synthetic merge parents do not match exact event base/head."
+                mode="invalid"
+              fi
+              if [[ -n "${PR_EVENT_BASE_SHA}" && "${PR_EVENT_BASE_SHA}" != "${base}" ]]; then
+                echo "::notice::PR payload base SHA differs from synthetic merge first parent; using the immutable first parent for this run."
+              fi
+              ;;
+            merge_group)
+              base="${GROUP_BASE_SHA:-}"
+              head="${GROUP_HEAD_SHA:-}"
+              mode="two-dot"
+              if [[ "${EVENT_SHA}" != "${head}" ]]; then
+                echo "::error::Merge-group event head differs from GITHUB_SHA."
+                mode="invalid"
+              fi
+              ;;
+            workflow_dispatch)
+              base="${MANUAL_BASE_SHA:-}"
+              head="${MANUAL_HEAD_SHA:-}"
+              mode="three-dot"
+              ;;
+            *)
+              base=""
+              head=""
+              mode="invalid"
+              ;;
+          esac
+
+          if [[ ! "${base}" =~ ^[0-9a-fA-F]{40}$ || ! "${head}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::error::Missing or malformed event-specific base/head SHA; selecting full validation and failing the final gate."
+            mode="invalid"
+          fi
+
+          python3 tools/ci/ci_impact.py \
+            --event "${EVENT_NAME}" \
+            --base "${base}" \
+            --head "${head}" \
+            --diff-mode "${mode}"
+
+  detect_existing:
+    name: Identify matching independent validation runs
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      existing: ${{ steps.find.outputs.existing }}
+      to_call: ${{ steps.find.outputs.to_call }}
+    steps:
+      - name: Match selected checks to exact-head standalone workflow runs
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ needs.plan.outputs.head_sha }}
+          SELECTED_CHECKS: ${{ needs.plan.outputs.checks }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import time
+
+          workflow_paths = {
+              "semantic-core": ".github/workflows/semantic-core-ci.yml",
+              "java17": ".github/workflows/java17-reactor-compatibility.yml",
+              "ftp": ".github/workflows/ftp-coverage.yml",
+              "database": ".github/workflows/optional-database-ci.yml",
+              "ide": ".github/workflows/ide-frontend-validation.yml",
+              "docs": ".github/workflows/docs-module-ci.yml",
+              "dependency-inventory": ".github/workflows/dependency-inventory.yml",
+              "logging-audit": ".github/workflows/logging-dependency-audit.yml",
+              "osv": ".github/workflows/osv-scanner-pr.yml",
+              "workflow-validation": ".github/workflows/workflow-validation.yml",
+              "lockfile": ".github/workflows/verify-lockfile.yml",
+          }
+          selected = json.loads(os.environ["SELECTED_CHECKS"])
+          if not isinstance(selected, list) or not selected or set(selected) - set(workflow_paths):
+              raise SystemExit("Planner check list is malformed or contains an unknown check.")
+
+          repo = os.environ["REPOSITORY"]
+          event = os.environ["EVENT_NAME"]
+          head = os.environ["HEAD_SHA"]
+          existing = {}
+          if event in {"pull_request", "merge_group"} and len(head) == 40:
+              query = f"repos/{repo}/actions/runs?head_sha={head}&event={event}&per_page=100"
+              for attempt in range(4):
+                  raw = subprocess.check_output(["gh", "api", query], text=True)
+                  runs = json.loads(raw).get("workflow_runs", [])
+                  for check in selected:
+                      if check in existing:
+                          continue
+                      candidates = [
+                          run for run in runs
+                          if run.get("head_sha") == head
+                          and run.get("event") == event
+                          and run.get("path") == workflow_paths[check]
+                      ]
+                      if candidates:
+                          latest = max(candidates, key=lambda run: run.get("created_at", ""))
+                          existing[check] = latest["id"]
+                  if len(existing) == len(selected) or attempt == 3:
+                      break
+                  time.sleep(5)
+
+          to_call = [check for check in selected if check not in existing]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("existing=" + json.dumps(existing, separators=(",", ":")) + "\n")
+              output.write("to_call=" + json.dumps(to_call, separators=(",", ":")) + "\n")
+          print("Existing exact-head workflow runs:", json.dumps(existing, sort_keys=True))
+          print("Reusable workflows to invoke:", json.dumps(to_call))
+          PY
+
+  wait_existing:
+    name: Require existing independent checks to finish successfully
+    needs: [plan, detect_existing]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Wait for exact-head independent workflow conclusions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ needs.plan.outputs.head_sha }}
+          DETECT_RESULT: ${{ needs.detect_existing.result }}
+          EXISTING_RUNS: ${{ needs.detect_existing.outputs.existing }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+
+          if os.environ.get("DETECT_RESULT") != "success":
+              raise SystemExit("Existing-run detection did not conclude success.")
+          existing = json.loads(os.environ.get("EXISTING_RUNS", ""))
+          if not isinstance(existing, dict):
+              raise SystemExit("Existing-run map is malformed.")
+          if not existing:
+              print("No standalone runs selected for reuse.")
+              raise SystemExit(0)
+
+          repo = os.environ["REPOSITORY"]
+          event = os.environ["EVENT_NAME"]
+          head = os.environ["HEAD_SHA"]
+          query = f"repos/{repo}/actions/runs?head_sha={head}&event={event}&per_page=100"
+          pending = dict(existing)
+          for attempt in range(240):
+              runs = json.loads(subprocess.check_output(["gh", "api", query], text=True)).get("workflow_runs", [])
+              by_id = {str(run.get("id")): run for run in runs}
+              for check, run_id in list(pending.items()):
+                  run = by_id.get(str(run_id))
+                  if run is None:
+                      continue
+                  if run.get("status") == "completed":
+                      if run.get("conclusion") != "success":
+                          raise SystemExit(f"Existing validation {check} run {run_id} concluded {run.get('conclusion')}.")
+                      print(f"PASS: {check} run {run_id}")
+                      del pending[check]
+              if not pending:
+                  print("All reused standalone validations concluded success.")
+                  raise SystemExit(0)
+              print("Still waiting for:", json.dumps(pending, sort_keys=True))
+              time.sleep(15)
+          raise SystemExit("Timed out waiting for existing validation runs: " + json.dumps(pending))
+          PY
+
+  validate_semantic_core:
+    name: Core full tests and contracts
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'semantic-core')
+    uses: ./.github/workflows/semantic-core-ci.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_java17:
+    name: Java 17 reactor and static analysis
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'java17')
+    uses: ./.github/workflows/java17-reactor-compatibility.yml
+    with:
+      base_sha: ${{ needs.plan.outputs.base_sha }}
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_ftp:
+    name: FTP tests and JaCoCo coverage gate
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'ftp')
+    uses: ./.github/workflows/ftp-coverage.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_database:
+    name: Database and H2 validation
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'database')
+    uses: ./.github/workflows/optional-database-ci.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_ide:
+    name: IDE frontend type-check, Jest, build and Playwright
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'ide')
+    uses: ./.github/workflows/ide-frontend-validation.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_docs:
+    name: Documentation module validation
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'docs')
+    uses: ./.github/workflows/docs-module-ci.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_dependency_inventory:
+    name: Dependency inventory
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'dependency-inventory')
+    uses: ./.github/workflows/dependency-inventory.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_logging_audit:
+    name: Logging dependency audit
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'logging-audit')
+    uses: ./.github/workflows/logging-dependency-audit.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_osv:
+    name: OSV and SBOM security scan
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'osv')
+    uses: ./.github/workflows/osv-scanner-pr.yml
+    with:
+      base_sha: ${{ needs.plan.outputs.base_sha }}
+      head_sha: ${{ needs.plan.outputs.head_sha }}
+      gate_invocation: true
+    permissions:
+      actions: read
+      contents: read
+
+  validate_workflow_configuration:
+    name: Workflow syntax and configuration
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'workflow-validation')
+    uses: ./.github/workflows/workflow-validation.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_actions_lockfile:
+    name: Actions lockfile verification
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'lockfile')
+    uses: ./.github/workflows/verify-lockfile.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  gate:
+    name: Stable CI Validation Gate
+    if: always()
+    needs:
+      - plan
+      - detect_existing
+      - wait_existing
+      - validate_semantic_core
+      - validate_java17
+      - validate_ftp
+      - validate_database
+      - validate_ide
+      - validate_docs
+      - validate_dependency_inventory
+      - validate_logging_audit
+      - validate_osv
+      - validate_workflow_configuration
+      - validate_actions_lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected validation to conclude successfully
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          PLAN_CHECKS: ${{ needs.plan.outputs.checks }}
+          INPUT_VALID: ${{ needs.plan.outputs.input_valid }}
+          DETECT_RESULT: ${{ needs.detect_existing.result }}
+          WAIT_EXISTING_RESULT: ${{ needs.wait_existing.result }}
+          EXISTING_CHECKS: ${{ needs.detect_existing.outputs.existing }}
+          CALL_CHECKS: ${{ needs.detect_existing.outputs.to_call }}
+          SEMANTIC_CORE_RESULT: ${{ needs.validate_semantic_core.result }}
+          JAVA17_RESULT: ${{ needs.validate_java17.result }}
+          FTP_RESULT: ${{ needs.validate_ftp.result }}
+          DATABASE_RESULT: ${{ needs.validate_database.result }}
+          IDE_RESULT: ${{ needs.validate_ide.result }}
+          DOCS_RESULT: ${{ needs.validate_docs.result }}
+          DEPENDENCY_INVENTORY_RESULT: ${{ needs.validate_dependency_inventory.result }}
+          LOGGING_AUDIT_RESULT: ${{ needs.validate_logging_audit.result }}
+          OSV_RESULT: ${{ needs.validate_osv.result }}
+          WORKFLOW_VALIDATION_RESULT: ${{ needs.validate_workflow_configuration.result }}
+          LOCKFILE_RESULT: ${{ needs.validate_actions_lockfile.result }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          jobs = {
+              "semantic-core": "SEMANTIC_CORE_RESULT",
+              "java17": "JAVA17_RESULT",
+              "ftp": "FTP_RESULT",
+              "database": "DATABASE_RESULT",
+              "ide": "IDE_RESULT",
+              "docs": "DOCS_RESULT",
+              "dependency-inventory": "DEPENDENCY_INVENTORY_RESULT",
+              "logging-audit": "LOGGING_AUDIT_RESULT",
+              "osv": "OSV_RESULT",
+              "workflow-validation": "WORKFLOW_VALIDATION_RESULT",
+              "lockfile": "LOCKFILE_RESULT",
+          }
+          failures = []
+          if os.environ.get("PLAN_RESULT") != "success":
+              failures.append("planner job did not conclude success")
+          if os.environ.get("DETECT_RESULT") != "success":
+              failures.append("exact-head standalone-run detection did not conclude success")
+          if os.environ.get("WAIT_EXISTING_RESULT") != "success":
+              failures.append("one or more reused standalone validations did not conclude success")
+          if os.environ.get("INPUT_VALID") != "true":
+              failures.append("event revisions/diff are missing, malformed or inconclusive; broad validations were selected but gate remains closed")
+
+          try:
+              selected = json.loads(os.environ.get("PLAN_CHECKS", ""))
+              existing = json.loads(os.environ.get("EXISTING_CHECKS", ""))
+              to_call = json.loads(os.environ.get("CALL_CHECKS", ""))
+              if not isinstance(selected, list) or not selected or any(not isinstance(x, str) for x in selected):
+                  raise ValueError("selected checks must be a non-empty string array")
+              if len(selected) != len(set(selected)) or set(selected) - set(jobs):
+                  raise ValueError("selected checks contain duplicates or unknown identifiers")
+              if not isinstance(existing, dict) or not isinstance(to_call, list) or any(not isinstance(x, str) for x in to_call):
+                  raise ValueError("existing-run map or call list is malformed")
+              if set(existing) & set(to_call):
+                  raise ValueError("a check cannot be both reused and called")
+              if set(existing) | set(to_call) != set(selected):
+                  raise ValueError("reused and called checks do not exactly cover the planner selection")
+          except Exception as error:
+              selected, existing, to_call = [], {}, []
+              failures.append(f"malformed planner/run-selection output: {error}")
+
+          for check, env_name in jobs.items():
+              result = os.environ.get(env_name, "")
+              if check in to_call:
+                  if result != "success":
+                      failures.append(f"invoked validation {check} concluded {result or 'missing'}")
+              elif result != "skipped":
+                  failures.append(f"validation {check} was reused or unselected but reusable job concluded {result or 'missing'}")
+
+          if failures:
+              for failure in failures:
+                  print(f"::error::{failure}")
+              sys.exit(1)
+          print("Stable CI Validation Gate passed: every selected check is covered by one exact-head standalone run or a reusable workflow; all conclusions are success.")
+          PY

@@ -7,18 +7,24 @@ package org.webharvest.plugin.annotations;
  * their preferred widgets.
  */
 public enum UiFieldKind {
+    /** A single-line text input. */
     TEXT,
+    /** A multi-line text input. */
     TEXTAREA,
+    /** A control for choosing among values offered by the consuming editor. */
     SELECT,
+    /** A control for editing a boolean value. */
     BOOLEAN,
+    /** An input intended for an expression. */
     EXPRESSION,
+    /** An editor intended for source code or script content. */
     CODE,
+    /** A control for entering a numeric value. */
     NUMBER,
+    /** A slider-style control for a numeric value. */
     SLIDER,
+    /** An input intended for a URL value. */
     URL,
+    /** An editor intended for JSON content. */
     JSON
 }
-
-
-
-

@@ -27,10 +27,19 @@ package org.webharvest.runtime.session;
  */
 public interface ResourceDrainTrackedSession extends ExecutionTrackedSession {
 
-    /** Returns whether the owner-resource drain attempt has finished publishing diagnostics. */
+    /**
+     * Returns whether the owner-resource drain attempt has finished publishing diagnostics.
+     *
+     * @return true after the drain attempt and its diagnostics are complete
+     */
     boolean isResourceDrainComplete();
 
-    /** Blocks until the owner-resource drain attempt has finished. */
+    /**
+     * Blocks until the owner-resource drain attempt has finished.
+     *
+     * @throws InterruptedException if this waiting thread is interrupted; the drain attempt
+     *         remains owned by the session and is not cancelled by interrupting the waiter
+     */
     void awaitResourceDrainCompletion() throws InterruptedException;
 
     /**
@@ -39,6 +48,8 @@ public interface ResourceDrainTrackedSession extends ExecutionTrackedSession {
      * @param timeoutMillis maximum time to wait, in milliseconds
      * @return true only when the drain attempt has finished
      * @throws IllegalArgumentException if timeoutMillis is negative
+     * @throws InterruptedException if this waiting thread is interrupted; the drain attempt
+     *         remains owned by the session and is not cancelled by interrupting the waiter
      */
     boolean awaitResourceDrainCompletion(long timeoutMillis) throws InterruptedException;
 }

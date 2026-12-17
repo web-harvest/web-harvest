@@ -93,6 +93,14 @@ public class PluginMetadataServlet extends HttpServlet {
         "legacy-compatibility"
     );
     
+    /**
+     * Routes plugin metadata, version, ontology and XSD GET requests.
+     *
+     * @param req the incoming HTTP request
+     * @param resp the HTTP response to populate
+     * @throws ServletException if servlet request processing fails
+     * @throws IOException if writing the response fails
+     */
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {
@@ -127,20 +135,20 @@ public class PluginMetadataServlet extends HttpServlet {
             
             try {
                 plugins = getPluginMetadataFromCatalog();
-                schemaVersion = PluginMetadataCatalog.getSchemaVersion();
+                schemaVersion = getSchemaVersion();
                 catalogSchema = PluginMetadataCatalog.getCatalogSchema();
                 LOG.info("Loaded {} plugins from PluginMetadataCatalog (v{})", plugins.size(), schemaVersion);
             } catch (Exception e) {
                 LOG.warn("Failed to load from PluginMetadataCatalog, falling back to CorePluginRegistry: {}", e.getMessage());
                 plugins = getPluginMetadataFromRegistry();
-                schemaVersion = "2.2.0";
+                schemaVersion = getSchemaVersion();
                 catalogSchema = null;
             }
             
             Map<String, Object> response = new HashMap<>();
             response.put("plugins", plugins);
             response.put("count", plugins.size());
-            response.put("version", "2.2.0");
+            response.put("version", getProductVersion());
             response.put("schemaVersion", schemaVersion);
             if (catalogSchema != null) {
                 response.put("schema", catalogSchema);
@@ -171,21 +179,39 @@ public class PluginMetadataServlet extends HttpServlet {
     }
     
     /**
+     * Returns the product version recorded in the packaged IDE JAR manifest.
+     *
+     * <p>Development/test classpaths may not have a package implementation version;
+     * those environments are identified explicitly rather than reporting a stale release.</p>
+     */
+    String getProductVersion() {
+        Package servletPackage = PluginMetadataServlet.class.getPackage();
+        String implementationVersion = servletPackage == null
+                ? null
+                : servletPackage.getImplementationVersion();
+        return implementationVersion == null || implementationVersion.isBlank()
+                ? "development"
+                : implementationVersion;
+    }
+
+    /**
+     * Returns the metadata schema compatibility version, independent of the product release.
+     */
+    String getSchemaVersion() {
+        return PluginMetadataCatalog.getSchemaVersion();
+    }
+
+    /**
      * Handle version check requests
      */
     private void handleVersionRequest(HttpServletRequest req, HttpServletResponse resp) 
             throws IOException {
         try {
-            String schemaVersion;
-            try {
-                schemaVersion = PluginMetadataCatalog.getSchemaVersion();
-            } catch (Exception e) {
-                schemaVersion = "2.2.0";
-            }
+            String schemaVersion = getSchemaVersion();
             
             Map<String, Object> response = new HashMap<>();
             response.put("schemaVersion", schemaVersion);
-            response.put("version", "2.2.0");
+            response.put("version", getProductVersion());
             response.put("timestamp", System.currentTimeMillis());
             
             resp.setContentType("application/json");
@@ -381,7 +407,7 @@ public class PluginMetadataServlet extends HttpServlet {
     /**
      * Get plugin metadata from PluginMetadataCatalog (new semantic catalog)
      */
-    private List<Map<String, Object>> getPluginMetadataFromCatalog() {
+    List<Map<String, Object>> getPluginMetadataFromCatalog() {
         LOG.info("Building plugin metadata from PluginMetadataCatalog...");
         
         List<Map<String, Object>> visualPlugins = new ArrayList<>();
@@ -605,7 +631,7 @@ public class PluginMetadataServlet extends HttpServlet {
      * Get plugin metadata from CorePluginRegistry
      * Creates metadata dynamically from registered plugin classes
      */
-    private List<Map<String, Object>> getPluginMetadataFromRegistry() {
+    List<Map<String, Object>> getPluginMetadataFromRegistry() {
         LOG.info("Building plugin metadata from CorePluginRegistry...");
         
         List<Map<String, Object>> visualPlugins = new ArrayList<>();
@@ -1338,6 +1364,14 @@ public class PluginMetadataServlet extends HttpServlet {
         }
     }
     
+    /**
+     * Handles CORS preflight requests for the metadata API.
+     *
+     * @param req the incoming HTTP request
+     * @param resp the HTTP response to populate
+     * @throws ServletException if servlet request processing fails
+     * @throws IOException if writing the response fails
+     */
     @Override
     protected void doOptions(HttpServletRequest req, HttpServletResponse resp) 
             throws ServletException, IOException {

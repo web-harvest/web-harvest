@@ -183,7 +183,7 @@ public class WebHarvestServiceTest {
         try {
             assertTrue(blockerStarted.await(5, TimeUnit.SECONDS),
                 "The executor blocker should start before the session is submitted");
-            service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), new EventBus());
+            service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(new EventBus()));
             serviceOwnsExecutor[0] = true;
 
             ScraperSession session = service.executeAsync(mockConfig, null, null);
@@ -216,7 +216,7 @@ public class WebHarvestServiceTest {
         EventBus eventBus = new EventBus();
         BlockingStartedListener listener = new BlockingStartedListener();
         eventBus.register(listener);
-        service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), eventBus);
+        service = new WebHarvestServiceImpl(executor, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(mockConfig, null, null);
@@ -285,11 +285,7 @@ public class WebHarvestServiceTest {
     public void testEventsPublished() throws InterruptedException {
         EventBus eventBus = new EventBus();
         SessionRegistry registry = new SessionRegistryImpl();
-        WebHarvestService customService = new WebHarvestServiceImpl(
-            Executors.newSingleThreadExecutor(),
-            registry,
-            eventBus
-        );
+        WebHarvestService customService = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor(), registry, org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         
         TestEventCollector collector = new TestEventCollector();
         eventBus.register(collector);

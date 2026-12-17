@@ -447,7 +447,7 @@ public class HttpPluginTest {
             plugin.execute(context);
             fail("Expected RuntimeException when HttpService is not injected");
         } catch (RuntimeException e) {
-            assertTrue(e.getMessage().contains("HttpService is not properly injected"));
+            assertTrue(e.getMessage().contains("HttpService is not available from the runtime or host composition."));
             throw e; // Re-throw for expected exception test
         }
     }

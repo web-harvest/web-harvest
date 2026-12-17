@@ -4,6 +4,9 @@
 
 package org.webharvest.definition;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import org.testng.annotations.BeforeMethod;
@@ -133,5 +136,23 @@ public class StreamingXmlParserTextContentTest {
         PluginConfiguration childConfig = defConfig.getChildren().get(0);
         assertEquals(childConfig.getElementName(), "constant");
     }
-}
 
+    @Test
+    public void testMixedTextContentKeepsDirectTextSeparateFromNestedContent() throws Exception {
+        String resource = "historical-xml/v2.1/mixed-text.xml";
+        String xml;
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            assertNotNull(input, "Missing historical XML fixture: " + resource);
+            xml = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        PluginConfigurationTree tree = parser.parseToTree(new BufferConfigSource(xml));
+        PluginConfiguration constant = tree.getChildren().get(0).getConfiguration();
+
+        // The current parser trims the outer boundary but retains the two internal spaces
+        // around the nested element's text as the direct-text segments are concatenated.
+        assertEquals(constant.getProperty("_textContent"), "leading  trailing");
+        assertEquals(constant.getChildren().size(), 1);
+        assertEquals(constant.getChildren().get(0).getProperty("_textContent"), "inner");
+    }
+}

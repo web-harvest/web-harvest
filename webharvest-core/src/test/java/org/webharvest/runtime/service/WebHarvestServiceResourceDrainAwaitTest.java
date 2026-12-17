@@ -42,7 +42,7 @@ public class WebHarvestServiceResourceDrainAwaitTest {
         eventBus.register(listener);
         ExecutorService workers = Executors.newSingleThreadExecutor();
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
@@ -84,7 +84,7 @@ public class WebHarvestServiceResourceDrainAwaitTest {
         eventBus.register(new FatalResourceCloseListener());
         ExecutorService workers = Executors.newSingleThreadExecutor();
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
 
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);

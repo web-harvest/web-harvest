@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns="http://org.webharvest/schema/1.0/config">
+  <var-def name="answer" value="forty-two"/>
+  <var name="answer"/>
+  <if condition="true">
+    <then>
+      <text>selected</text>
+    </then>
+  </if>
+  <try>
+    <body>
+      <text>guarded</text>
+    </body>
+    <catch>
+      <text>recovered</text>
+    </catch>
+  </try>
+</config>

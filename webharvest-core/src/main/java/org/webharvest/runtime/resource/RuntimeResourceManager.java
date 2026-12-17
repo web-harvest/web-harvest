@@ -67,6 +67,10 @@ public final class RuntimeResourceManager implements AutoCloseable {
      *
      * @param resourceId stable non-empty runtime-local identity
      * @param resource resource to close during runtime retirement
+     * @throws IllegalArgumentException if resourceId is null or blank
+     * @throws NullPointerException if resource is null
+     * @throws IllegalStateException if the ID or resource instance is already registered,
+     *         or if retirement has started (the supplied resource is closed immediately)
      */
     public void register(String resourceId, AutoCloseable resource) {
         if (resourceId == null || resourceId.trim().isEmpty()) {
@@ -113,12 +117,23 @@ public final class RuntimeResourceManager implements AutoCloseable {
         }
     }
 
-    /** Returns the number of resources still owned by this manager. */
+    /**
+     * Returns the number of resources still registered with this manager.
+     *
+     * <p>Resources are removed from the registry when retirement begins, even
+     * while their close actions are still running.</p>
+     *
+     * @return number of resources awaiting retirement
+     */
     public synchronized int getRegisteredCount() {
         return resources.size();
     }
 
-    /** Returns whether runtime retirement has started. */
+    /**
+     * Returns whether runtime-resource retirement has started.
+     *
+     * @return true once registration has been closed and the retirement snapshot taken
+     */
     public synchronized boolean isClosed() {
         return closed;
     }
@@ -146,6 +161,9 @@ public final class RuntimeResourceManager implements AutoCloseable {
      *
      * @param timeout maximum time this caller waits for retirement
      * @return the observed completion state and any failure published so far
+     * @throws IllegalArgumentException if timeout is negative or cannot be represented
+     *         as a nanosecond duration
+     * @throws NullPointerException if timeout is null
      * @throws InterruptedException if this caller is interrupted while waiting;
      *         retirement continues independently
      */
@@ -177,12 +195,20 @@ public final class RuntimeResourceManager implements AutoCloseable {
         return new CloseResult(completed, getCloseFailure(), getCloseFailures());
     }
 
-    /** Returns the current retirement outcome without waiting. */
+    /**
+     * Returns a snapshot of the current retirement outcome without waiting.
+     *
+     * @return current completion state, aggregate failure and per-resource diagnostics
+     */
     public CloseResult getCloseResult() {
         return new CloseResult(closeCompleted.getCount() == 0, getCloseFailure(), getCloseFailures());
     }
 
-    /** True only after every close action has returned and its outcome is published. */
+    /**
+     * Returns whether every close action has returned and its outcome is published.
+     *
+     * @return true only after the retirement coordinator and all late close actions finish
+     */
     public boolean isCloseCompleted() {
         return closeCompleted.getCount() == 0;
     }
@@ -277,14 +303,29 @@ public final class RuntimeResourceManager implements AutoCloseable {
             this.causeType = failure.getCause() == null ? null : failure.getCause().getClass().getName();
         }
 
+        /**
+         * Returns the runtime-local identifier assigned when the resource was registered.
+         *
+         * @return stable resource identifier
+         */
         public String getResourceId() {
             return resourceId;
         }
 
+        /**
+         * Returns the fully qualified class name of the close failure.
+         *
+         * @return close failure type name
+         */
         public String getFailureType() {
             return failureType;
         }
 
+        /**
+         * Returns the fully qualified class name of the close failure's immediate cause.
+         *
+         * @return cause type name, or null when the failure has no cause
+         */
         public String getCauseType() {
             return causeType;
         }
@@ -302,10 +343,20 @@ public final class RuntimeResourceManager implements AutoCloseable {
             this.failures = Collections.unmodifiableList(new ArrayList<>(failures));
         }
 
+        /**
+         * Returns whether all retirement close actions have completed.
+         *
+         * @return true when retirement is complete
+         */
         public boolean isComplete() {
             return complete;
         }
 
+        /**
+         * Returns the aggregate failure observed while closing runtime resources.
+         *
+         * @return aggregate close failure, or null when no close failure has been recorded
+         */
         public Throwable getFailure() {
             return failure;
         }
@@ -313,6 +364,11 @@ public final class RuntimeResourceManager implements AutoCloseable {
         /**
          * Returns one sanitized failure record for every runtime resource whose
          * close action failed, including rejected late registrations racing retirement.
+         */
+        /**
+         * Returns the immutable per-resource failure diagnostics captured in this snapshot.
+         *
+         * @return immutable list of close failure diagnostics
          */
         public List<CloseFailureDiagnostic> getFailures() {
             return failures;

@@ -56,7 +56,7 @@ import org.webharvest.runtime.templaters.BaseTemplater;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.CommonUtil;
-import com.google.inject.Inject;
+import javax.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -348,6 +348,33 @@ public class ScriptPlugin extends AbstractPlugin {
 
     @Inject
     private ScriptEngineFactory scriptEngineFactory;
+
+    private ScriptEngineFactory runtimeDefaultScriptEngineFactory;
+
+    /**
+     * Supplies a host-owned script engine factory when the construction adapter
+     * has not already injected one.
+     *
+     * @param scriptEngineFactory host-owned script engine factory
+     */
+    public void setScriptEngineFactoryIfAbsent(ScriptEngineFactory scriptEngineFactory) {
+        if (this.scriptEngineFactory == null) {
+            this.scriptEngineFactory = java.util.Objects.requireNonNull(
+                scriptEngineFactory, "Script engine factory cannot be null");
+        }
+    }
+
+    /**
+     * Supplies the runtime-created fallback without replacing a host-owned factory.
+     *
+     * @param scriptEngineFactory runtime-scoped default script engine factory
+     */
+    public void setRuntimeDefaultScriptEngineFactoryIfAbsent(ScriptEngineFactory scriptEngineFactory) {
+        if (this.runtimeDefaultScriptEngineFactory == null) {
+            this.runtimeDefaultScriptEngineFactory = java.util.Objects.requireNonNull(
+                scriptEngineFactory, "Runtime default script engine factory cannot be null");
+        }
+    }
 
     /**
      * Metadata for ScriptPlugin.
@@ -1105,14 +1132,20 @@ public class ScriptPlugin extends AbstractPlugin {
         final ScriptSource scriptSource = new ScriptSource(sourceCode,
                 evaluateScriptingLanguage(context));
         
-        // Use ScriptEngineFactory if available, otherwise fallback to BaseTemplater
-        if (scriptEngineFactory != null) {
-            return CommonUtil.createVariable(scriptEngineFactory
+        // Preserve the established container/host precedence. Builder-supplied
+        // factories use the same host-owned field; only the runtime-created
+        // fallback may be overridden by an explicit execution-context factory.
+        final ScriptEngineFactory contextFactory = context.getScriptEngineFactory();
+        final ScriptEngineFactory resolvedFactory = scriptEngineFactory != null
+            ? scriptEngineFactory
+            : contextFactory != null ? contextFactory : runtimeDefaultScriptEngineFactory;
+        if (resolvedFactory != null) {
+            return CommonUtil.createVariable(resolvedFactory
                     .getEngine(scriptSource).evaluate(context, scriptSource));
-        } else {
-            LOGGER.warn("ScriptEngineFactory not injected, using BaseTemplater fallback");
-            return BaseTemplater.evaluateToVariable(sourceCode, evaluateScriptingLanguage(context), context);
         }
+
+        LOGGER.warn("ScriptEngineFactory not available on plugin or execution context; using legacy templater fallback");
+        return BaseTemplater.evaluateToVariable(sourceCode, evaluateScriptingLanguage(context), context);
     }
 
     private ScriptingLanguage evaluateScriptingLanguage(

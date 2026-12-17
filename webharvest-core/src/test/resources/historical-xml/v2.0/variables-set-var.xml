@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns="http://web-harvest.sourceforge.net/schema/2.0/core">
+  <def var="answer" value="forty-two"/>
+  <set-var var="answer" value="forty-three"/>
+  <get var="answer"/>
+</config>

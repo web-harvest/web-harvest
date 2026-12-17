@@ -44,7 +44,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
 
         ExecutorService workers = Executors.newSingleThreadExecutor();
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
@@ -102,7 +102,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
 
         ExecutorService workers = Executors.newSingleThreadExecutor();
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
@@ -158,7 +158,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
         when(legacySession.getStatus()).thenReturn(SessionStatus.COMPLETED);
         sessionRegistry.register(legacySession);
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, sessionRegistry, eventBus);
+            new WebHarvestServiceImpl(workers, sessionRegistry, org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
@@ -254,7 +254,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
 
         ExecutorService workers = Executors.newSingleThreadExecutor();
         WebHarvestServiceImpl service =
-            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), eventBus);
+            new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus));
         serviceReference.set(service);
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
@@ -302,9 +302,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
             throw new IllegalStateException("injected runtime close failure");
         });
         ExecutorService workers = Executors.newSingleThreadExecutor();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            workers, new SessionRegistryImpl(), eventBus,
-            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;
@@ -354,9 +352,7 @@ public class WebHarvestServiceDrainDiagnosticsTest {
         RuntimeResourceManager runtimeResources = new RuntimeResourceManager();
         runtimeResources.register("test/runtime-resource", runtimeResourceClosed::countDown);
         ExecutorService workers = Executors.newSingleThreadExecutor();
-        WebHarvestServiceImpl service = new WebHarvestServiceImpl(
-            workers, new SessionRegistryImpl(), eventBus,
-            new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
+        WebHarvestServiceImpl service = new WebHarvestServiceImpl(workers, new SessionRegistryImpl(), org.webharvest.ioc.GuavaEventBusRuntimeEventPort.borrow(eventBus), new RuntimeRegistrationCoordinator(eventBus, new ScrapingAwareHelper()), runtimeResources);
         try {
             ScraperSession session = service.executeAsync(mock(Config.class), null, null);
             ResourceDrainTrackedSession tracked = (ResourceDrainTrackedSession) session;

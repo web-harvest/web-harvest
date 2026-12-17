@@ -33,6 +33,7 @@
 
 package org.webharvest.plugin;
 
+import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.exception.ScraperExecutionExitException;
@@ -47,6 +48,7 @@ import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 
 /**
  * Abstract base class for all WebHarvest plugins.
@@ -66,15 +68,45 @@ public abstract class AbstractPlugin implements Plugin {
     protected static final Logger LOGGER = LoggerFactory.getLogger(AbstractPlugin.class);
 
     private boolean initialized = false;
+    private boolean disposed;
     private PluginConfiguration configuration;
     private Plugin parentPlugin;
     private int runningLevel = 1;
+
+    /** Optional host construction adapter; plain-Java execution leaves this unset. */
+    private PluginConstructionPort pluginConstructionPort;
+
+    /**
+     * Supplies the optional host construction adapter without coupling Core to
+     * the host's dependency-injection framework.
+     *
+     * @param constructionPort host-owned plugin construction adapter
+     */
+    public final void setPluginConstructionPortIfAbsent(PluginConstructionPort constructionPort) {
+        if (pluginConstructionPort == null) {
+            pluginConstructionPort = java.util.Objects.requireNonNull(
+                constructionPort, "Plugin construction port cannot be null");
+        }
+    }
+
+    /**
+     * Creates a child executor bound to this plugin's runtime-owned construction providers.
+     *
+     * @param context active execution context
+     * @return executor that preserves this plugin's runtime composition for nested children
+     */
+    protected final DefaultPluginBodyExecutor createBodyExecutor(DynamicScopeContext context) {
+        return DefaultPluginBodyExecutor.forContext(context, pluginConstructionPort);
+    }
 
     /**
      * {@inheritDoc}
      */
     @Override
     public final void initialize(PluginConfiguration configuration) throws PluginException {
+        if (disposed) {
+            throw new PluginException("Plugin has already been disposed");
+        }
         if (initialized) {
             throw new PluginException("Plugin is already initialized");
         }
@@ -168,7 +200,7 @@ public abstract class AbstractPlugin implements Plugin {
                 // as suppressed evidence. Cleanup failure after successful
                 // execution is itself a failed plugin execution.
                 try {
-                    doCleanup();
+                    doExecutionCleanup();
                 } catch (RuntimeException | Error cleanupEx) {
                     if (executionError == null) {
                         executionError = cleanupEx;
@@ -254,11 +286,17 @@ public abstract class AbstractPlugin implements Plugin {
      * {@inheritDoc}
      */
     @Override
-    public void cleanup() {
-        if (initialized) {
-            doCleanup();
-            this.initialized = false;
-            this.configuration = null;
+    public synchronized void cleanup() {
+        if (disposed) {
+            return;
+        }
+        // Disposal is terminal even when the hook fails; a failed close is not retried.
+        disposed = true;
+        try {
+            doDispose();
+        } finally {
+            initialized = false;
+            configuration = null;
         }
     }
 
@@ -332,11 +370,28 @@ public abstract class AbstractPlugin implements Plugin {
     protected abstract void doValidateConfiguration(PluginConfiguration configuration) throws PluginValidationException;
 
     /**
-     * Template method for plugin-specific cleanup.
-     * Subclasses should override this method to implement their cleanup logic.
+     * Per-execution cleanup hook. It runs once after every execute attempt,
+     * including failed and interrupted attempts. Existing subclasses may keep
+     * overriding this transition hook.
      */
     protected void doCleanup() {
         // Default implementation does nothing
+    }
+
+    /**
+     * Named per-execution cleanup phase. The default delegates to the legacy
+     * {@link #doCleanup()} hook so existing plugins retain their execution semantics.
+     */
+    protected void doExecutionCleanup() {
+        doCleanup();
+    }
+
+    /**
+     * Final-disposal hook invoked once by {@link #cleanup()} after the owning
+     * plugin-instance lease closes. It is also invoked after partial initialization.
+     */
+    protected void doDispose() {
+        // Default implementation owns no final-disposal resources.
     }
 
     /**
@@ -356,12 +411,15 @@ public abstract class AbstractPlugin implements Plugin {
             LOGGER.warn("Context is null in executeBody()");
             return EmptyVariable.INSTANCE;
         }
+        if (context.getSession() != null) {
+            context.getSession().checkpointExecution();
+        }
         
         // v2.2.x ULTRA-LEAN: Use PluginBodyExecutor with PluginConfiguration.getChildren()
         if (configuration != null && Boolean.TRUE.equals(configuration.hasChildren())) {
             LOGGER.debug("Using ULTRA-LEAN architecture: PluginBodyExecutor with {} children", configuration.getChildren().size());
             try {
-                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context);
+                PluginBodyExecutor executor = createBodyExecutor(context);
                 return executor.executeBody(configuration, context);
             } catch (ScraperExecutionExitException e) {
                 throw e;
@@ -491,7 +549,7 @@ public abstract class AbstractPlugin implements Plugin {
             if (textContent != null && !textContent.trim().isEmpty()) {
                 LOGGER.debug("AbstractPlugin.getBodyTextContent: Found _textContent: '{}'", textContent);
                 // Apply template interpolation if BaseTemplater is available
-                if (org.webharvest.runtime.templaters.BaseTemplater.scriptEngineFactory != null) {
+                if (context.getScriptEngineFactory() != null) {
                     return org.webharvest.runtime.templaters.BaseTemplater.evaluateToVariable(
                         textContent, context.getScriptingLanguage(), context);
                 } else {
@@ -505,7 +563,7 @@ public abstract class AbstractPlugin implements Plugin {
             LOGGER.debug("Using ULTRA-LEAN architecture: PluginBodyExecutor.getBodyTextContent() with {} children", 
                         configuration.getChildren().size());
             try {
-                PluginBodyExecutor executor = DefaultPluginBodyExecutor.forContext(context);
+                PluginBodyExecutor executor = createBodyExecutor(context);
                 return executor.getBodyTextContent(configuration, context);
             } catch (ScraperExecutionExitException e) {
                 throw e;

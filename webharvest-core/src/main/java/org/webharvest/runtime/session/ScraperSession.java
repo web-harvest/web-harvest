@@ -183,10 +183,41 @@ public interface ScraperSession {
     Throwable getError();
     
     /**
+     * Reaches the next host-controlled safe execution boundary.
+     *
+     * <p>Legacy sessions may retain the no-op default. Runtime-managed sessions can
+     * delegate this checkpoint to a host controller without introducing host or IDE
+     * dependencies into Core.</p>
+     *
+     * @throws InterruptedException when execution is stopped or interrupted while
+     *         waiting at a checkpoint
+     */
+    default void checkpointExecution() throws InterruptedException {
+        // Compatibility default for sessions without host execution control.
+    }
+
+    /**
+     * Binds an optional host-owned execution controller before execution starts.
+     *
+     * <p>Legacy session implementations may keep the default behavior when no
+     * controller is supplied. Implementations that cannot support a non-null
+     * controller must reject it explicitly.</p>
+     *
+     * @param control host execution controller, or {@code null} to leave control unbound
+     * @throws UnsupportedOperationException when a non-null controller is not supported
+     */
+    default void setExecutionControl(ExecutionControl control) {
+        if (control != null) {
+            throw new UnsupportedOperationException(
+                "This session does not support host execution control");
+        }
+    }
+
+    /**
      * Marks the session as running with the provided execution context.
-     * 
+     *
      * <p>Transitions session from PENDING to RUNNING status and starts timing metrics.</p>
-     * 
+     *
      * @param context the execution context
      */
     void markRunning(DynamicScopeContext context);

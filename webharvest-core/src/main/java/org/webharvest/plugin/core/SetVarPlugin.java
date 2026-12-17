@@ -226,7 +226,7 @@ public class SetVarPlugin extends AbstractPlugin {
                             + "' is not defined");
                     }
                     value = referenced == null ? EmptyVariable.INSTANCE : referenced;
-                } else if (BaseTemplater.scriptEngineFactory != null) {
+                } else if (context.getScriptEngineFactory() != null) {
                     value = BaseTemplater.evaluateToVariable(valueAttr, context.getScriptingLanguage(), context);
                 } else {
                     // Fallback for unit tests without BaseTemplater.
@@ -348,7 +348,7 @@ public class SetVarPlugin extends AbstractPlugin {
                 || bodyText.contains("*") || bodyText.contains("/")) {
             return evaluateArithmeticExpression(bodyText, context);
         }
-        if (BaseTemplater.scriptEngineFactory != null) {
+        if (context.getScriptEngineFactory() != null) {
             Variable evaluated = BaseTemplater.evaluateToVariable(
                 bodyText, context.getScriptingLanguage(), context);
             return evaluated == null ? EmptyVariable.INSTANCE : evaluated;
@@ -383,7 +383,7 @@ public class SetVarPlugin extends AbstractPlugin {
     }
 
     private Variable evaluateFallbackExpression(String expression, DynamicScopeContext context) {
-        if (BaseTemplater.scriptEngineFactory != null) {
+        if (context.getScriptEngineFactory() != null) {
             Variable evaluated = BaseTemplater.evaluateToVariable(
                 expression, context.getScriptingLanguage(), context);
             return evaluated == null ? EmptyVariable.INSTANCE : evaluated;
@@ -471,7 +471,7 @@ public class SetVarPlugin extends AbstractPlugin {
             }
             
             // Fallback to BaseTemplater for other expressions (v2.2.x FIX)
-            if (BaseTemplater.scriptEngineFactory != null) {
+            if (context.getScriptEngineFactory() != null) {
                 return BaseTemplater.evaluateToVariable(expression, context.getScriptingLanguage(), context);
             } else {
                 // Fallback for unit tests

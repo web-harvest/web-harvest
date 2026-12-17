@@ -3,6 +3,38 @@ export default {
     testEnvironment: 'jsdom',
     roots: ['<rootDir>/src'],
     testMatch: ['**/__tests__/**/*.test.ts', '**/*.test.ts'],
+    setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+    // D3 v7 and its closure ship ESM-only entry points ("type":"module").
+    // Transform that closure to CJS so Jest can load the real modules without
+    // global D3 mocks or --experimental-vm-modules. Allow-list is the verified
+    // ESM-only closure of d3@7.x: d3, d3-*, internmap, delaunator, robust-predicates.
+    transform: {
+        '^.+\\.tsx?$': [
+            'ts-jest',
+            {
+                tsconfig: {
+                    module: 'commonjs',
+                    esModuleInterop: true,
+                    isolatedModules: true,
+                },
+            },
+        ],
+        '^.+\\.m?js$': [
+            'ts-jest',
+            {
+                tsconfig: {
+                    allowJs: true,
+                    module: 'commonjs',
+                    target: 'es2020',
+                    esModuleInterop: true,
+                    isolatedModules: true,
+                },
+            },
+        ],
+    },
+    transformIgnorePatterns: [
+        '/node_modules/(?!(d3|d3-[^/]+|internmap|delaunator|robust-predicates)/)',
+    ],
     moduleNameMapper: {
         '^@/(.*)$': '<rootDir>/src/$1',
         '^@core/(.*)$': '<rootDir>/src/core/$1',
@@ -25,14 +57,3 @@ export default {
         },
     },
 };
-
-
-
-
-
-
-
-
-
-
-

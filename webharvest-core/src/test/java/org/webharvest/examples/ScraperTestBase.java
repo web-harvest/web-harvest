@@ -12,9 +12,12 @@ import org.webharvest.definition.Config;
 import org.webharvest.definition.ConfigFactory;
 import org.webharvest.definition.ConfigSource;
 import org.webharvest.ioc.ScraperModule;
+import org.webharvest.ioc.ScraperScope;
+import org.webharvest.ioc.ScopeAttributeHolder;
 import org.webharvest.runtime.DynamicScopeContext;
-import org.webharvest.runtime.Scraper;
+import org.webharvest.runtime.WebScraper;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 
 import java.io.File;
@@ -70,8 +73,13 @@ public abstract class ScraperTestBase {
         Config config = configFactory.create(configSource);
         config.reload(); // CRITICAL!
         
-        // Create execution context
-        DynamicScopeContext context = new ScraperContext();
+        // Create an execution context bound to this test runtime's factory.
+        DynamicScopeContext context = new ScraperContext() {
+            @Override
+            public ScriptEngineFactory getScriptEngineFactory() {
+                return injector.getInstance(ScriptEngineFactory.class);
+            }
+        };
         context.setConfig(config);
         
         // Create session
@@ -82,9 +90,15 @@ public abstract class ScraperTestBase {
         context.setSession(session);
         session.markRunning(context);
         
-        // Execute scraper
-        Scraper scraper = new Scraper();
-        scraper.execute(context);
+        // Execute through the adapter inside its required host scope.
+        ScraperScope scraperScope = injector.getInstance(ScraperScope.class);
+        scraperScope.enter(new ScopeAttributeHolder());
+        try {
+            WebScraper scraper = injector.getInstance(WebScraper.class);
+            scraper.execute(context);
+        } finally {
+            scraperScope.exit();
+        }
         
         LOG.info("XML configuration executed successfully");
         assertNotNull(context, "Execution context should not be null");

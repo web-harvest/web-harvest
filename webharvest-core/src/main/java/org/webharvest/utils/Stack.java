@@ -41,10 +41,23 @@ import java.util.LinkedList;
 import java.util.List;
 
 /**
- * Simple Stack (LIFO queue).
+ * A simple last-in-first-out stack backed by a linked list.
+ *
+ * <p>Elements are pushed and popped at the top of the stack. The stack accepts
+ * {@code null} elements. The list returned by {@link #getList()} is the live
+ * backing list, ordered from the bottom of the stack to the top.</p>
+ *
+ * @param <T> type of elements stored in the stack
  */
 public class Stack<T> {
 
+    /**
+     * Shared immutable empty stack.
+     *
+     * <p>{@link #push(Object)} throws {@link UnsupportedOperationException} on
+     * this instance, and {@link #getList()} returns an immutable empty list.
+     * Other operations retain their normal empty-stack behavior.</p>
+     */
     public static final Stack EMPTY = new Stack() {
         @Override
         public void push(Object o) {
@@ -59,30 +72,75 @@ public class Stack<T> {
 
     private LinkedList<T> list = new LinkedList<T>();
 
+    /**
+     * Pushes an element onto the top of this stack.
+     *
+     * @param o element to add; {@code null} is permitted
+     * @throws UnsupportedOperationException if this is {@link #EMPTY}
+     */
     public void push(T o) {
         list.addLast(o);
     }
 
+    /**
+     * Removes and returns the element at the top of this stack.
+     *
+     * @return the removed top element, which may be {@code null}
+     * @throws java.util.NoSuchElementException if this stack is empty
+     */
     public T pop() {
         return list.removeLast();
     }
 
+    /**
+     * Replaces the element at the top of this stack.
+     *
+     * @param value replacement element; {@code null} is permitted
+     * @return the element previously at the top of this stack
+     * @throws IndexOutOfBoundsException if this stack is empty
+     */
     public T replaceTop(T value) {
         return list.set(list.size() - 1, value);
     }
 
+    /**
+     * Returns the element at the top of this stack without removing it.
+     *
+     * @return the top element, which may be {@code null}
+     * @throws java.util.NoSuchElementException if this stack is empty
+     */
     public T peek() {
         return list.getLast();
     }
 
+    /**
+     * Returns whether this stack contains no elements.
+     *
+     * @return {@code true} if this stack is empty; otherwise {@code false}
+     */
     public boolean isEmpty() {
         return list.isEmpty();
     }
 
+    /**
+     * Returns the number of elements currently in this stack.
+     *
+     * @return the number of elements
+     */
     public int size() {
         return list.size();
     }
 
+    /**
+     * Returns the live list backing this stack.
+     *
+     * <p>The list is ordered from the bottom element to the top element.
+     * For an ordinary stack, changes made through the returned list are
+     * reflected by this stack. For {@link #EMPTY}, the returned list is
+     * immutable and empty.</p>
+     *
+     * @return the live backing list, or an immutable empty list for {@link #EMPTY}
+     */
     public List<T> getList() {
         return list;
     }

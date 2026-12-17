@@ -1,6 +1,12 @@
 name: Semantic Core Contract CI
 
 on:
+  workflow_call:
+    inputs:
+      gate_invocation:
+        required: false
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -43,7 +49,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: semantic-core-${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: semantic-core-${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
   cancel-in-progress: true
 
 permissions:
@@ -97,8 +103,8 @@ jobs:
               print("::error::False-green Core assertions are forbidden.", file=sys.stderr)
               sys.exit(1)
           PY
-      - name: Run unqualified Core verify
-        run: mvn --batch-mode --no-transfer-progress -U -Dquality=true -pl webharvest-core -am verify
+      - name: Run Core and adapter verify with aggregated Core coverage
+        run: mvn --batch-mode --no-transfer-progress -U -Dquality=true -pl webharvest-guice -am verify
       - name: Run Checkstyle independently if full verify is blocked
         if: failure()
         run: mvn --batch-mode --no-transfer-progress -U -pl webharvest-core -am checkstyle:check
@@ -114,6 +120,8 @@ jobs:
           test -s webharvest-core/target/jacoco.exec
           test -s webharvest-core/target/jacoco-report/jacoco.xml
           test -s webharvest-core/target/jacoco-report/index.html
+          echo "Aggregated Core + adapter JaCoCo report:"
+          test -s webharvest-guice/target/jacoco-aggregate/jacoco.xml
       - name: Upload full verify quality diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -122,6 +130,7 @@ jobs:
           path: |
             webharvest-core/target/jacoco-report/**
             webharvest-core/target/jacoco.exec
+            webharvest-guice/target/jacoco-aggregate/**
             **/target/jacoco-report/**
             **/target/spotbugsXml.xml
             **/target/checkstyle-result.xml
@@ -131,7 +140,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   groovy-production-jsr223:
-    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     name: Groovy 5.1.3 production Core + JSR-223
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -158,7 +167,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mvn --batch-mode --no-transfer-progress -pl webharvest-core \
+          mvn --batch-mode --no-transfer-progress -pl webharvest-core -am \
             dependency:tree \
             -Dincludes=org.apache.groovy:*,org.codehaus.groovy:* \
             -DoutputFile=target/groovy-production-dependency-tree.txt
@@ -171,25 +180,51 @@ jobs:
             echo "::error::The production Groovy graph contains a legacy aggregator or test-framework adapter."
             exit 1
           fi
-      - name: Verify the production Groovy runtime version
+      - name: Compile adapter integration tests and verify the production Groovy runtime version
         run: |
-          mvn --batch-mode --no-transfer-progress -pl webharvest-core \
+          mvn --batch-mode --no-transfer-progress -pl webharvest-guice -am \
             test-compile dependency:build-classpath \
             -DincludeScope=test \
             -Dmdep.outputFile=target/groovy-production-test-classpath.txt
-          test_classpath="webharvest-core/target/test-classes:webharvest-core/target/classes:$(cat webharvest-core/target/groovy-production-test-classpath.txt)"
+          test_classpath="webharvest-guice/target/test-classes:webharvest-guice/target/classes:webharvest-core/target/classes:$(cat webharvest-guice/target/groovy-production-test-classpath.txt)"
           java -cp "$test_classpath" groovy.ui.GroovyMain -e 'assert groovy.lang.GroovySystem.getVersion() == "5.1.3"'
       - name: Run JSR-223 provider discovery and evaluation tests
+        shell: bash
         run: |
-          mvn --batch-mode --no-transfer-progress -pl webharvest-core \
+          set -euo pipefail
+          # The reactor prerequisites (including Plugin SPI) have no matching
+          # JSRScriptEngineFactoryTest. Allow those modules to be skipped, then
+          # explicitly require a non-empty, passing Core Surefire report.
+          mvn --batch-mode --no-transfer-progress -pl webharvest-core -am \
             -Dtest=JSRScriptEngineFactoryTest \
-            -Dsurefire.failIfNoSpecifiedTests=true test
+            -Dsurefire.failIfNoSpecifiedTests=false test
+          report="webharvest-core/target/surefire-reports/TEST-org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactoryTest.xml"
+          test -s "$report"
+          python - "$report" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1]).getroot()
+          tests = int(root.attrib.get("tests", "0"))
+          failures = int(root.attrib.get("failures", "0"))
+          errors = int(root.attrib.get("errors", "0"))
+          skipped = int(root.attrib.get("skipped", "0"))
+          if tests <= 0 or failures or errors:
+              raise SystemExit(
+                  f"JSR-223 Core tests did not pass: tests={tests}, "
+                  f"failures={failures}, errors={errors}, skipped={skipped}"
+              )
+          print(
+              f"JSR-223 Core tests passed: tests={tests}, failures={failures}, "
+              f"errors={errors}, skipped={skipped}"
+          )
+          PY
       - name: Execute the real ScriptPlugin JSR-223 Groovy integration test
         shell: bash
         run: |
           set -euo pipefail
-          test_classpath="webharvest-core/target/test-classes:webharvest-core/target/classes:$(cat webharvest-core/target/groovy-production-test-classpath.txt)"
-          output_dir="webharvest-core/target/groovy-production-testng-output"
+          test_classpath="webharvest-guice/target/test-classes:webharvest-guice/target/classes:webharvest-core/target/classes:$(cat webharvest-guice/target/groovy-production-test-classpath.txt)"
+          output_dir="webharvest-guice/target/groovy-production-testng-output"
           mkdir -p "$output_dir"
           java --add-opens=java.xml/jdk.xml.internal=ALL-UNNAMED \
             --add-opens=java.base/java.lang=ALL-UNNAMED \
@@ -206,7 +241,7 @@ jobs:
             echo "::error::The production Groovy ScriptPlugin integration test failed or was skipped."
             exit 1
           fi
-          grep -q 'Total tests run: 1, Failures: 0, Skips: 0' "$output_dir/testng-console.log"
+          grep -q 'Total tests run: 1, Passes: 1, Failures: 0, Skips: 0' "$output_dir/testng-console.log"
       - name: Upload production Groovy diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -214,8 +249,8 @@ jobs:
           name: groovy-production-jsr223-diagnostics
           path: |
             webharvest-core/target/groovy-production-dependency-tree.txt
-            webharvest-core/target/groovy-production-test-classpath.txt
-            webharvest-core/target/groovy-production-testng-output/**
+            webharvest-guice/target/groovy-production-test-classpath.txt
+            webharvest-guice/target/groovy-production-testng-output/**
             webharvest-core/target/surefire-reports/**
           if-no-files-found: warn
           retention-days: 14
@@ -267,10 +302,10 @@ jobs:
             echo "::error::Legacy Groovy 2.x remains in the Groovy runtime compatibility graph."
             exit 1
           fi
-      - name: Compile Core tests and build the isolated test classpath
+      - name: Compile adapter integration tests and build the isolated test classpath
         run: |
           mvn --batch-mode --no-transfer-progress \
-            -pl webharvest-core \
+            -pl webharvest-guice -am \
             -Dgroovy.compatibility=true \
             -Dgroovy.compatibility.version="$GROOVY_COMPATIBILITY_VERSION" \
             test-compile dependency:build-classpath \
@@ -280,8 +315,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test_classpath="webharvest-core/target/test-classes:webharvest-core/target/classes:$(cat webharvest-core/target/groovy-compatibility-test-classpath.txt)"
-          output_dir="webharvest-core/target/groovy-compatibility-testng-output"
+          test_classpath="webharvest-guice/target/test-classes:webharvest-guice/target/classes:webharvest-core/target/classes:$(cat webharvest-guice/target/groovy-compatibility-test-classpath.txt)"
+          output_dir="webharvest-guice/target/groovy-compatibility-testng-output"
           mkdir -p "$output_dir"
           java --add-opens=java.xml/jdk.xml.internal=ALL-UNNAMED \
             --add-opens=java.base/java.lang=ALL-UNNAMED \
@@ -298,7 +333,7 @@ jobs:
             echo "::error::Groovy runtime TestNG compatibility test failed or was skipped."
             exit 1
           fi
-          grep -q 'Total tests run: 1, Failures: 0, Skips: 0' "$output_dir/testng-console.log"
+          grep -q 'Total tests run: 1, Passes: 1, Failures: 0, Skips: 0' "$output_dir/testng-console.log"
       - name: Run full Core verify with Groovy runtime
         run: |
           mvn --batch-mode --no-transfer-progress -U \
@@ -330,7 +365,8 @@ jobs:
           name: groovy-compatibility-diagnostics
           path: |
             webharvest-core/target/groovy-compatibility-dependency-tree.txt
-            webharvest-core/target/groovy-compatibility-testng-output/**
+            webharvest-guice/target/groovy-compatibility-test-classpath.txt
+            webharvest-guice/target/groovy-compatibility-testng-output/**
             webharvest-core/target/jacoco-report/**
             webharvest-core/target/jacoco.exec
             webharvest-core/target/surefire-reports/**

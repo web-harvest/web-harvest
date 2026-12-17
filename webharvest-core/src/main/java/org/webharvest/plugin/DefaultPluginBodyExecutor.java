@@ -37,15 +37,14 @@ import org.webharvest.exception.ScraperExecutionExitException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.CorePluginRegistry;
-import org.webharvest.ioc.InjectorHelper;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.composition.PluginConstructionPort;
+import org.webharvest.runtime.composition.PluginInstanceLease;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
-
-import com.google.inject.Injector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,10 +59,11 @@ import java.util.List;
  * {@link #forContext(DynamicScopeContext)} resolves a context-bound factory, child
  * plugins are created exclusively through that factory and its pinned dispatch
  * generation. The runtime-aware path never consults {@link CorePluginRegistry} or
- * {@link InjectorHelper}.</p>
+ * process-global injector state.</p>
  *
  * <p>The no-argument constructor remains an explicit legacy compatibility adapter that
- * still uses the process-global registry and optional Guice injector.</p>
+ * uses the process-global plugin registry and reflective construction. Hosts that require
+ * Guice-managed child plugins must provide their own injector provider explicitly.</p>
  *
  * @author Robert Bala
  * @since 2.2.0
@@ -77,12 +77,14 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     private final RuntimePluginFactory pluginFactory;
 
+    private final PluginConstructionPort constructionPort;
+
     /**
      * Creates a legacy compatibility executor that resolves children through the
-     * process-global registry and optional Guice injector.
+     * process-global registry and reflective construction without a global injector.
      */
     public DefaultPluginBodyExecutor() {
-        this((RuntimePluginFactory) null);
+        this(null, null);
     }
 
     /**
@@ -90,10 +92,22 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
      * {@code pluginFactory}.
      *
      * @param pluginFactory runtime-owned factory; when {@code null}, the legacy
-     *        global registry/injector path is used
+     *        global registry and reflective construction path is used
      */
     public DefaultPluginBodyExecutor(RuntimePluginFactory pluginFactory) {
+        this(pluginFactory, null);
+    }
+
+    /**
+     * Creates an executor with an optional runtime-owned factory and host construction port.
+     *
+     * @param pluginFactory runtime-owned factory; when {@code null}, the legacy registry path is used
+     * @param constructionPort optional framework-neutral host construction adapter
+     */
+    public DefaultPluginBodyExecutor(RuntimePluginFactory pluginFactory,
+                                     PluginConstructionPort constructionPort) {
         this.pluginFactory = pluginFactory;
+        this.constructionPort = constructionPort;
     }
 
     /**
@@ -104,8 +118,20 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
      * @return body executor for nested plugin construction
      */
     public static DefaultPluginBodyExecutor forContext(DynamicScopeContext context) {
+        return forContext(context, null);
+    }
+
+    /**
+     * Returns an executor bound to the context factory and optional host construction port.
+     *
+     * @param context execution context that may carry a runtime plugin factory
+     * @param constructionPort optional framework-neutral host construction adapter
+     * @return body executor for nested plugin construction
+     */
+    public static DefaultPluginBodyExecutor forContext(
+            DynamicScopeContext context, PluginConstructionPort constructionPort) {
         RuntimePluginFactory factory = context != null ? context.getPluginFactory() : null;
-        return new DefaultPluginBodyExecutor(factory);
+        return new DefaultPluginBodyExecutor(factory, constructionPort);
     }
 
     /**
@@ -446,20 +472,33 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
     private Variable executeChildPlugin(PluginConfiguration childConfig, DynamicScopeContext context)
             throws InterruptedException {
 
+        if (context != null && context.getSession() != null) {
+            context.getSession().checkpointExecution();
+        }
         LOGGER.debug("Executing child plugin: {}", childConfig.getElementName());
         Plugin childPlugin = createChildPlugin(childConfig, context);
-
-        Variable result = childPlugin.execute(context);
+        final Variable result;
+        if (childPlugin instanceof PluginInstanceLease) {
+            // Runtime-managed children are disposed before control returns to the parent.
+            try (PluginInstanceLease lease = (PluginInstanceLease) childPlugin) {
+                result = lease.execute(context);
+            }
+        } else {
+            // The legacy non-CoreRuntime construction path is deliberately not
+            // represented as a runtime-owned lease.
+            result = childPlugin.execute(context);
+        }
         LOGGER.debug("Child plugin {} executed successfully", childConfig.getElementName());
         return result;
     }
 
     /**
      * Creates and initializes a child plugin using the runtime-owned factory when
-     * available, otherwise the legacy global registry and injector path.
+     * available, otherwise the legacy global registry and optional host injector provider.
      *
      * @param childConfig child plugin configuration
-     * @return initialized plugin
+     * @return initialized plugin handle; the runtime-aware path returns a guarded
+     *         {@link PluginInstanceLease}, while the legacy path remains unowned
      * @throws IllegalArgumentException if no plugin is registered for the element
      * @throws IllegalStateException if plugin construction or initialization fails
      */
@@ -469,7 +508,7 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     /**
      * Creates and initializes a child plugin, preferring the executor's factory,
-     * then a context-bound factory, and only then the legacy global path.
+     * then a context-bound factory, and only then the legacy registry/construction-port or reflective path.
      *
      * @param childConfig child plugin configuration
      * @param context optional execution context that may carry a runtime factory
@@ -508,13 +547,12 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
         try {
             Plugin childPlugin;
-            Injector injector = InjectorHelper.getInjector();
-            if (injector != null) {
-                childPlugin = injector.getInstance(pluginClass);
-                LOGGER.debug("Created plugin {} via Guice injector", childConfig.getElementName());
+            if (constructionPort != null) {
+                childPlugin = constructionPort.create(pluginClass);
+                LOGGER.debug("Created plugin {} via host construction port", childConfig.getElementName());
             } else {
                 childPlugin = pluginClass.newInstance();
-                LOGGER.warn("Created plugin {} via reflection (no Guice injector available)",
+                LOGGER.warn("Created plugin {} via reflection (no host construction port available)",
                         childConfig.getElementName());
             }
 

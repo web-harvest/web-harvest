@@ -32,7 +32,6 @@
  */
 package org.webharvest.definition;
 
-import com.google.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.WHConstants;
@@ -67,7 +66,6 @@ public final class XMLConfig implements Config {
      * @param configParser reference to configuration parser.
      * @throws IllegalArgumentException if either argument is {@code null}
      */
-    @Inject
     public XMLConfig(final ConfigSource configSource, final ConfigParser configParser) {
         if (configSource == null) {
             throw new IllegalArgumentException("ConfigSource is required");

@@ -41,7 +41,8 @@ import org.webharvest.plugin.Plugin;
  * <p>Adapters may resolve dependencies through Guice, Spring or manual wiring.
  * Core must not require a container type on this contract. The returned plugin
  * is not initialized; callers invoke {@link Plugin#initialize} after
- * construction.</p>
+ * construction. A runtime requires a fresh object for every invocation and
+ * rejects reuse of a previously leased instance.</p>
  */
 @FunctionalInterface
 public interface PluginConstructionPort {

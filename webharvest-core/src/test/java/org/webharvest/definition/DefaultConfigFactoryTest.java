@@ -8,6 +8,8 @@ import org.webharvest.plugin.PluginConfiguration;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -57,22 +59,41 @@ public class DefaultConfigFactoryTest {
     }
 
     @Test
-    public void shouldProduceXmlConfigUsingProvidedParser() {
+    public void shouldUsePlainJavaSupplierAndObtainParserForEachConfiguration() {
         PluginConfiguration rootConfiguration = new DefaultPluginConfiguration(
                 "config", "http://org.webharvest/schema/2.1/core", "config");
         PluginConfigurationTree tree = new PluginConfigurationTree(rootConfiguration, "config", Object.class);
 
-        StubStreamingParser parser = new StubStreamingParser(tree);
-        DefaultConfigFactory factory = new DefaultConfigFactory(() -> parser);
+        AtomicInteger parserCreations = new AtomicInteger();
+        AtomicReference<StubStreamingParser> lastParser = new AtomicReference<>();
+        DefaultConfigFactory factory = new DefaultConfigFactory(() -> {
+            parserCreations.incrementAndGet();
+            StubStreamingParser parser = new StubStreamingParser(tree);
+            lastParser.set(parser);
+            return parser;
+        });
 
-        ConfigSource source = new StringConfigSource("<config/>");
-        Config config = factory.create(source);
+        ConfigSource firstSource = new StringConfigSource("<config/>");
+        Config firstConfig = factory.create(firstSource);
+        StubStreamingParser firstParser = lastParser.get();
 
-        assertTrue(config instanceof XMLConfig, "Factory should create XMLConfig instances");
-        assertSame(source, config.getConfigSource(), "Config should reference provided source");
+        ConfigSource secondSource = new StringConfigSource("<config/>");
+        Config secondConfig = factory.create(secondSource);
+        StubStreamingParser secondParser = lastParser.get();
 
-        config.reload();
-        assertSame(tree, config.getConfigurationTree(), "Reload should use provided parser");
-        assertSame(source, parser.getLastSource(), "Parser should receive the same source instance");
+        assertTrue(firstConfig instanceof XMLConfig, "Factory should create XMLConfig instances");
+        assertTrue(secondConfig instanceof XMLConfig, "Factory should create XMLConfig instances");
+        assertTrue(firstParser != secondParser, "Each configuration must receive a fresh parser");
+        assertTrue(parserCreations.get() == 2, "Supplier must be invoked once per configuration");
+        assertSame(firstSource, firstConfig.getConfigSource(), "First config should retain its source");
+        assertSame(secondSource, secondConfig.getConfigSource(), "Second config should retain its source");
+
+        firstConfig.reload();
+        secondConfig.reload();
+
+        assertSame(tree, firstConfig.getConfigurationTree(), "First reload should use its parser");
+        assertSame(tree, secondConfig.getConfigurationTree(), "Second reload should use its parser");
+        assertSame(firstSource, firstParser.getLastSource(), "First parser should receive first source");
+        assertSame(secondSource, secondParser.getLastSource(), "Second parser should receive second source");
     }
 }

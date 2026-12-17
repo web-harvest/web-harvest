@@ -33,7 +33,7 @@
 
 package org.webharvest.plugin.core;
 
-import com.google.inject.Inject;
+import javax.inject.Inject;
 import org.webharvest.exception.FileException;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.ioc.WorkingDir;
@@ -407,6 +407,22 @@ public class FilePlugin extends AbstractPlugin {
     @Inject
     @WorkingDir
     private String workingDir;
+
+    /**
+     * Supplies the runtime working directory when a host construction adapter
+     * has not already injected one.
+     *
+     * @param workingDir non-blank runtime default directory
+     * @throws IllegalArgumentException when the directory is null or blank
+     */
+    public void setWorkingDirIfAbsent(String workingDir) {
+        if (this.workingDir == null) {
+            if (workingDir == null || workingDir.trim().isEmpty()) {
+                throw new IllegalArgumentException("Working directory cannot be null or blank");
+            }
+            this.workingDir = workingDir;
+        }
+    }
 
     /**
      * Metadata for FilePlugin.

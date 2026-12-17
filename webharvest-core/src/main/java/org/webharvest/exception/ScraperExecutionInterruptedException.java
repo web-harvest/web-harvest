@@ -44,6 +44,11 @@ package org.webharvest.exception;
  */
 public final class ScraperExecutionInterruptedException extends RuntimeException {
 
+    /**
+     * Creates an unchecked boundary signal that retains the original interruption.
+     *
+     * @param cause checked interruption reported by the underlying execution operation
+     */
     public ScraperExecutionInterruptedException(final InterruptedException cause) {
         super("Scraper execution was interrupted", cause);
     }

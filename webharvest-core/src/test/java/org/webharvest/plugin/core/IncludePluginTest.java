@@ -23,8 +23,10 @@ import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.ConfigFactory;
 import org.webharvest.definition.ConfigSourceFactory;
 import org.webharvest.ioc.ScraperModule;
+import org.webharvest.ioc.ScraperScope;
+import org.webharvest.ioc.ScopeAttributeHolder;
 import org.webharvest.plugin.AbstractPlugin;
-import org.webharvest.plugin.DefaultPluginBodyExecutor;
+import org.webharvest.runtime.WebScraper;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.PluginConfigurationSchema;
@@ -239,7 +241,7 @@ public class IncludePluginTest {
             plugin.execute(context);
             fail("An Include plugin without Guice injection must fail explicitly");
         } catch (RuntimeException failure) {
-            assertTrue(hasMessageContaining(failure, "ConfigFactory was not injected"),
+            assertTrue(hasMessageContaining(failure, "no ConfigFactory was supplied"),
                     "Failure must explain the missing dependency instead of exposing a NullPointerException");
         }
         assertSame(context.getConfig(), main, "The parent config must remain active");
@@ -277,8 +279,19 @@ public class IncludePluginTest {
     }
 
     private Variable execute(Config config) throws InterruptedException {
-        return new DefaultPluginBodyExecutor().executeChildren(
-                config.getConfigurationTree().getConfiguration().getChildren(), context);
+        ScraperScope scraperScope = injector.getInstance(ScraperScope.class);
+        scraperScope.enter(new ScopeAttributeHolder());
+        try {
+            injector.getInstance(WebScraper.class).execute(context);
+        } catch (RuntimeException failure) {
+            if (failure.getCause() instanceof InterruptedException) {
+                throw (InterruptedException) failure.getCause();
+            }
+            throw failure;
+        } finally {
+            scraperScope.exit();
+        }
+        return context.getVar("configResult");
     }
 
     private void write(String name, String xml) throws IOException {

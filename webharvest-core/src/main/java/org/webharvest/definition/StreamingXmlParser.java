@@ -35,6 +35,7 @@ package org.webharvest.definition;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.webharvest.WHConstants;
 import org.webharvest.definition.ConfigParser;
 import org.webharvest.definition.ConfigSource;
 // REMOVED in v2.2.x - IElementDef no longer exists
@@ -132,7 +133,6 @@ public class StreamingXmlParser implements ConfigParser {
      * Creates a new streaming XML parser.
      * v2.2.x ULTRA-LEAN: No dependencies needed (ConfigurableResolver removed).
      */
-    @com.google.inject.Inject
     public StreamingXmlParser() {
         // v2.2.x ULTRA-LEAN: No dependencies needed
         // this.resolver = resolver;
@@ -446,8 +446,7 @@ public class StreamingXmlParser implements ConfigParser {
             if (uri == null || uri.isEmpty()) {
                 return CORE_NAMESPACE_10;  // Default to 1.0 for backward compatibility
             }
-            if (CORE_NAMESPACE_10.equals(uri) || 
-                "http://web-harvest.sourceforge.net/schema/1.0/config".equals(uri)) {
+            if (CORE_NAMESPACE_10.equals(uri) || WHConstants.XMLNS_CORE_10_ALIASES.contains(uri)) {
                 return CORE_NAMESPACE_10;
             }
             return uri;

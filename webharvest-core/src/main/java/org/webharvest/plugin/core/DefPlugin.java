@@ -779,7 +779,7 @@ public class DefPlugin extends AbstractPlugin {
                             + "' is not defined");
                     }
                     value = referenced == null ? EmptyVariable.INSTANCE : referenced;
-                } else if (BaseTemplater.scriptEngineFactory != null) {
+                } else if (context.getScriptEngineFactory() != null) {
                     Variable interpolated = BaseTemplater.evaluateToVariable(valueAttr,
                                                                              context.getScriptingLanguage(),
                                                                              context);
@@ -821,7 +821,7 @@ public class DefPlugin extends AbstractPlugin {
             // Historical var-def defaults to overwrite=true; false preserves the current binding.
             String overwriteAttr = config.getProperty("overwrite");
             if (overwriteAttr != null) {
-                String evaluatedOverwrite = BaseTemplater.scriptEngineFactory == null
+                String evaluatedOverwrite = context.getScriptEngineFactory() == null
                     ? overwriteAttr
                     : BaseTemplater.evaluateToString(overwriteAttr, null, context);
                 if (!CommonUtil.isBooleanTrue(evaluatedOverwrite)) {
@@ -909,7 +909,7 @@ public class DefPlugin extends AbstractPlugin {
     }
 
     private Variable evaluateFallbackExpression(String expression, DynamicScopeContext context) {
-        if (BaseTemplater.scriptEngineFactory != null) {
+        if (context.getScriptEngineFactory() != null) {
             Variable evaluated = BaseTemplater.evaluateToVariable(
                 expression, context.getScriptingLanguage(), context);
             return evaluated == null ? EmptyVariable.INSTANCE : evaluated;
@@ -931,7 +931,7 @@ public class DefPlugin extends AbstractPlugin {
         if (textContent != null && !textContent.trim().isEmpty()) {
             // v2.2.x FIX: Apply template interpolation to resolve ${variable} expressions
             // Check if BaseTemplater is available (it might be null in unit tests)
-            if (BaseTemplater.scriptEngineFactory != null) {
+            if (context.getScriptEngineFactory() != null) {
                 LOGGER.debug("DefPlugin.getBodyContentFromXmlNode: Applying template interpolation to: {}", textContent);
                 Variable interpolated = BaseTemplater.evaluateToVariable(textContent, 
                                                                          context.getScriptingLanguage(), 

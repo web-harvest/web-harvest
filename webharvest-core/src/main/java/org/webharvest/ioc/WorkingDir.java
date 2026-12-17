@@ -38,10 +38,10 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-import com.google.inject.BindingAnnotation;
+import javax.inject.Qualifier;
 
 /**
- * Guice binder helper annotation for scraper's working directory path
+ * Qualifier for the scraper's working directory path
  * (indicates where temporary files are kept).
  *
  * @author Robert Bala
@@ -50,7 +50,7 @@ import com.google.inject.BindingAnnotation;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.FIELD, ElementType.PARAMETER})
-@BindingAnnotation
+@Qualifier
 public @interface WorkingDir {
 
 }

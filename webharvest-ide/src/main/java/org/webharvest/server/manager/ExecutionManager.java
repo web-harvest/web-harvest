@@ -248,6 +248,10 @@ public class ExecutionManager {
             // v2.2: Set ThreadLocal for pause/resume access
             CURRENT_JOB.set(job);
             job.setExecutionThread(Thread.currentThread());
+            job.setPauseAcknowledgement(() -> {
+                sendLog(job.getId(), "WARN", "⏸ Execution paused at a safe checkpoint");
+                sendUpdate(job.getId(), "PAUSED", "Execution paused", job.getProgress(), null);
+            });
             
             LOG.info("Starting execution: {}", job.getId());
             
@@ -271,7 +275,7 @@ public class ExecutionManager {
             sendLog(job.getId(), "INFO", "Configuration loaded");
             
             // Create execution context
-            DynamicScopeContext context = new ScraperContext();
+            DynamicScopeContext context = injector.getInstance(ScraperContext.class);
             context.setConfig(config);
             
             // Create one EventBus shared by the session and a borrowed RuntimeEventPort
@@ -281,6 +285,7 @@ public class ExecutionManager {
             ScraperSessionImpl session = createSessionForContext(
                     job.getId(), "ide-client", config, context);
             job.setSession(session);
+            session.setExecutionControl(job);
             
             // Mark session as running
             session.markRunning(context);
@@ -288,7 +293,9 @@ public class ExecutionManager {
             
             // Create and execute scraper
             sendLog(job.getId(), "INFO", "Starting execution...");
-            Scraper scraper = new Scraper();
+            // Resolve the scraper from this manager's injector so its root executor
+            // receives the same per-runtime plugin construction provider as the context.
+            Scraper scraper = injector.getInstance(Scraper.class);
             scraper.execute(context);
             
             // v2.2: Check if execution was stopped during run
@@ -351,6 +358,16 @@ public class ExecutionManager {
             }
             
         } catch (Exception e) {
+            if (job.isStopped()) {
+                LOG.info("Execution stopped: {}", job.getId());
+                sendLog(job.getId(), "WARN", "Execution stopped before completion");
+                if (job.getSession() != null) {
+                    job.getSession().cancel();
+                }
+                job.setStatus("STOPPED");
+                sendUpdate(job.getId(), "STOPPED", "Execution stopped", 0, null);
+                return;
+            }
             LOG.error("Execution error: {}", job.getId(), e);
             sendLog(job.getId(), "ERROR", "Execution failed: " + e.getMessage());
             sendLog(job.getId(), "ERROR", "Exception: " + e.getClass().getSimpleName());
@@ -586,9 +603,11 @@ public class ExecutionManager {
         }
         
         LOG.info("Pausing execution: {}", executionId);
-        job.pause();
-        sendLog(executionId, "WARN", "⏸ Execution paused by user");
-        sendUpdate(executionId, "PAUSED", "Execution paused", job.getProgress(), null);
+        if (!job.requestPause()) {
+            return false;
+        }
+        sendLog(executionId, "WARN", "⏸ Pause requested; waiting for the next safe execution checkpoint");
+        sendUpdate(executionId, "PAUSE_REQUESTED", "Pause requested", job.getProgress(), null);
         return true;
     }
     
@@ -613,10 +632,12 @@ public class ExecutionManager {
         }
         
         LOG.info("Resuming execution: {}", executionId);
-        job.resume();
-        sendLog(executionId, "INFO", "▶ Execution resumed");
-        sendUpdate(executionId, "RUNNING", "Execution resumed", job.getProgress(), null);
-        return true;
+        return job.requestResume(() -> {
+            // Publish RUNNING while the worker is still held at its pause checkpoint.
+            // requestResume() releases the worker only after this callback returns.
+            sendLog(executionId, "INFO", "▶ Execution resumed");
+            sendUpdate(executionId, "RUNNING", "Execution resumed", job.getProgress(), null);
+        });
     }
     
     /**

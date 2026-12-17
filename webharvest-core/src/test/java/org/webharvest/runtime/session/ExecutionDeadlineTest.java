@@ -30,6 +30,7 @@ public class ExecutionDeadlineTest {
         assertTrue(initial > 0L);
         assertTrue(initial <= Duration.ofSeconds(5).toNanos());
         assertTrue(deadline.remainingNanos() <= initial);
+        assertTrue(deadline.remainingDuration().isPresent());
         assertTrue(deadline.cap(Duration.ofSeconds(30)).toNanos() <= initial);
         assertEquals(deadline.cap(Duration.ofMillis(10)), Duration.ofMillis(10));
     }
@@ -43,6 +44,19 @@ public class ExecutionDeadlineTest {
         assertTrue(deadline.isExpired());
         assertEquals(deadline.remainingNanos(), 0L);
         assertEquals(deadline.cap(Duration.ofSeconds(1)), Duration.ZERO);
+    }
+
+    @Test
+    public void saturatesTimeoutAndProviderMaximumWhenDurationNanosOverflow() {
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-overflow", 1L);
+        Duration tooLargeForNanos = Duration.ofSeconds(Long.MAX_VALUE);
+
+        ExecutionDeadline deadline = ExecutionDeadline.after(owner, tooLargeForNanos);
+        assertTrue(deadline.isBounded());
+        assertTrue(deadline.remainingNanos() > 0L);
+        Duration capped = deadline.cap(tooLargeForNanos);
+        assertTrue(!capped.isNegative());
+        assertTrue(capped.compareTo(tooLargeForNanos) <= 0);
     }
 
     @Test

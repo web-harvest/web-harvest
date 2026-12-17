@@ -70,8 +70,6 @@ import org.webharvest.utils.KeyValuePair;
 import org.webharvest.utils.Stack;
 import org.webharvest.utils.SystemUtilities;
 
-import com.google.inject.Inject;
-
 /**
  * Context of scraper execution. All the variables created during
  * scraper execution are stored in this context.
@@ -103,8 +101,7 @@ public class ScraperContext implements DynamicScopeContext {
     @Deprecated
     private String charset;
 
-    @Inject
-    private ScriptEngineFactory scriptEngineFactory;
+    private final ScriptEngineFactory scriptEngineFactory;
 
     private Config config;
     private volatile boolean executionBindingsFrozen;
@@ -124,11 +121,26 @@ public class ScraperContext implements DynamicScopeContext {
      * Creates an empty execution context with one root variable scope frame.
      */
     public ScraperContext() {
+        this(null);
+    }
+
+    /**
+     * Creates an empty execution context with an explicitly supplied script engine factory.
+     *
+     * <p>This constructor supports framework-neutral composition. Hosts using an IoC
+     * container should supply the factory through this constructor; the no-argument
+     * constructor remains available for legacy callers.</p>
+     *
+     * @param scriptEngineFactory script engine factory for this context, or {@code null}
+     *        when scripting is not configured
+     */
+    public ScraperContext(ScriptEngineFactory scriptEngineFactory) {
+        this.scriptEngineFactory = scriptEngineFactory;
         scopeStack.push(new ScopeFrame());
     }
 
     /**
-     * Initializes built-in system variables after construction or Guice injection.
+     * Initializes built-in system variables after construction by the owning runtime.
      */
     @PostConstruct
     public void initContext() {
