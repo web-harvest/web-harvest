@@ -68,7 +68,7 @@ The dispatch gate and ownership eligibility are defined only in [docs/AGENT_MULT
 
 ## Phase D — implement with low coordination cost
 
-- One Worker = one bounded task (tracked on its canonical Issue) = one owned branch = one PR, unless a documented dependency stack is necessary. Multiple bounded tasks may relate to one umbrella Issue; independent Workers may run in parallel up to the profile limit.
+- One Worker = one bounded task (tracked on its canonical Issue). For WRITE tasks, one Worker owns one branch and one PR; READ_ONLY_AUDIT tasks have neither and follow Protocol §3.8.1. Multiple bounded tasks may relate to one umbrella Issue; independent Workers may run in parallel up to the profile limit.
 - Branch from current `main`; use descriptive stable names. Do not create `verify2`, `rebased-final`, `main2` or similar branches.
 - Keep code, tests, rebase and CI-fix iterations on the same branch.
 - Inspect source/call sites/tests first; implement only after evidence and acceptance are clear.
