@@ -296,7 +296,7 @@ The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator
 
 ### Controller execution versus Worker delegation
 
-The normative routing decision is [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). The Coordinator/Controller executes supported GitHub reads, state reconstruction, comparisons, technical review, CI inspection, coordination records and authorized closeout itself. Delegate only work requiring implementation or execution capability unavailable in the Controller session. Before any delegation, identify whether the exact existing Worker chat must continue, a replacement requires an authorized transfer, or a genuinely new independent session is appropriate. The Maintainer receives a complete prompt with the exact destination; prompt delivery remains manual copy/paste.
+The normative delivery model is [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). The Coordinator executes control-plane work directly: queue reconstruction, task decomposition, authorization, dispatch, ledger/checkpoints, cross-task dependencies, independent PR review and merge/closeout decisions. It assigns every independent bounded deliverable to a separate Worker by default. Each Worker owns its task and PR end-to-end, including in-scope CI remediation, until merge-ready handoff. The Maintainer starts each chat and pastes its complete prompt; prompt delivery remains manual copy/paste.
 
 **Worker responsibilities**
 - Start from the assigned task card when supplied; revalidate it against live GitHub state.
