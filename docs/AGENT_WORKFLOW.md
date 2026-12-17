@@ -331,7 +331,7 @@ First progress due: <within the configured Worker heartbeat interval>
 All claim eligibility, raw timestamp ordering, predecessor authorization, heartbeat renewal, invalid-claim reporting and ownership transfer are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–5. WebHarvest uses Issue #680 for Coordinator ownership and the canonical task Issue/PR for Worker ownership; configured lease duration is four hours and heartbeat interval is 60 minutes. Do not define a second claim format or alternate validity rule in this adapter.
 
 **Concurrency limits**
-- Default operating mode: one Coordinator plus at most two actively claimed Workers. Do not exceed the profile limit; any increase requires an explicit maintainer-approved profile change after evidence that changed-file, contract and CI boundaries are independent.
+- Default operating mode: one Coordinator plus at most three actively claimed Workers, matching `.agent/project.yml`. Do not exceed the profile limit. Any future increase or decrease requires an explicit maintainer-approved profile change after evidence that changed-file, contract and CI boundaries are independent.
 - Keep one active implementation task per Worker. Do not create a new PR just because another chat is available.
 - Existing PR/branch ownership and merge authority follow [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5; this workflow defines only the WebHarvest delivery gates and task priority.
 
