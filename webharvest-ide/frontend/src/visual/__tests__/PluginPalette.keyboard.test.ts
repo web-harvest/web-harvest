@@ -20,6 +20,19 @@ describe('PluginPalette keyboard navigation across groups', () => {
         }));
     };
 
+    it('moves focus within a group in both directions', () => {
+        const firstGroup = container.querySelector<HTMLElement>('.plugin-group');
+        const items = firstGroup?.querySelectorAll<HTMLElement>('.plugin-item') ?? [];
+        expect(items.length).toBeGreaterThan(1);
+
+        items[0].focus();
+        press(items[0], 'ArrowDown');
+        expect(document.activeElement).toBe(items[1]);
+
+        press(items[1], 'ArrowUp');
+        expect(document.activeElement).toBe(items[0]);
+    });
+
     it('moves focus to the next group when ArrowDown reaches a group boundary', () => {
         const groups = Array.from(container.querySelectorAll<HTMLElement>('.plugin-group'));
         expect(groups.length).toBeGreaterThan(1);
@@ -68,5 +81,25 @@ describe('PluginPalette keyboard navigation across groups', () => {
         lastItem.focus();
         press(lastItem, 'ArrowDown');
         expect(document.activeElement).toBe(lastItem);
+    });
+
+    it('keeps keyboard navigation bounded to the current palette instance', () => {
+        const otherContainer = document.createElement('div');
+        otherContainer.id = 'other-keyboard-palette';
+        document.body.appendChild(otherContainer);
+        new PluginPalette('other-keyboard-palette');
+
+        const currentItems = container.querySelectorAll<HTMLElement>('.plugin-item');
+        const otherFirstItem = otherContainer.querySelector<HTMLElement>('.plugin-item');
+        const currentLastItem = currentItems[currentItems.length - 1];
+
+        expect(currentLastItem).toBeDefined();
+        expect(otherFirstItem).not.toBeNull();
+
+        currentLastItem.focus();
+        press(currentLastItem, 'ArrowDown');
+
+        expect(document.activeElement).toBe(currentLastItem);
+        expect(document.activeElement).not.toBe(otherFirstItem);
     });
 });
