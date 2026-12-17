@@ -2,14 +2,58 @@ import { PluginPalette } from '../PluginPalette';
 
 describe('PluginPalette keyboard navigation across groups', () => {
     let container: HTMLElement;
+    let originalFetch: typeof fetch | undefined;
 
-    beforeEach(() => {
+    beforeEach(async () => {
+        originalFetch = global.fetch;
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                count: 4,
+                plugins: [
+                    {
+                        id: 'workflow-container-a',
+                        name: 'Workflow Container A',
+                        group: 'Workflow Blocks',
+                        semantics: { roles: ['CONTEXT_CONTAINER'] },
+                        schema: {}
+                    },
+                    {
+                        id: 'workflow-container-b',
+                        name: 'Workflow Container B',
+                        group: 'Workflow Blocks',
+                        semantics: { roles: ['CONTEXT_CONTAINER'] },
+                        schema: {}
+                    },
+                    {
+                        id: 'utility-leaf-a',
+                        name: 'Utility Leaf A',
+                        group: 'Utilities',
+                        semantics: { roles: ['LEAF'] },
+                        schema: {}
+                    },
+                    {
+                        id: 'utility-leaf-b',
+                        name: 'Utility Leaf B',
+                        group: 'Utilities',
+                        semantics: { roles: ['LEAF'] },
+                        schema: {}
+                    }
+                ]
+            })
+        }) as unknown as typeof fetch;
+
         document.body.innerHTML = '<div id="keyboard-palette"></div>';
         container = document.getElementById('keyboard-palette')!;
-        new PluginPalette('keyboard-palette');
+        await new PluginPalette('keyboard-palette').init();
     });
 
     afterEach(() => {
+        if (originalFetch) {
+            global.fetch = originalFetch;
+        } else {
+            delete (global as any).fetch;
+        }
         document.body.innerHTML = '';
     });
 
@@ -83,11 +127,11 @@ describe('PluginPalette keyboard navigation across groups', () => {
         expect(document.activeElement).toBe(lastItem);
     });
 
-    it('keeps keyboard navigation bounded to the current palette instance', () => {
+    it('keeps keyboard navigation bounded to the current palette instance', async () => {
         const otherContainer = document.createElement('div');
         otherContainer.id = 'other-keyboard-palette';
         document.body.appendChild(otherContainer);
-        new PluginPalette('other-keyboard-palette');
+        await new PluginPalette('other-keyboard-palette').init();
 
         const currentItems = container.querySelectorAll<HTMLElement>('.plugin-item');
         const otherFirstItem = otherContainer.querySelector<HTMLElement>('.plugin-item');
