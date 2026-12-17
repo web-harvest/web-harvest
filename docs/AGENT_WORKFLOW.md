@@ -291,7 +291,7 @@ The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator
 - Review and integrate completed PRs concurrently with dispatch and execution of independent ready tasks; a merge-ready PR does not pause unrelated implementation.
 - Produce task cards only for ready, bounded, independent work. Include issue, objective, acceptance, allowed/expected paths, dependencies, exclusions, branch expectation and verification.
 - Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner + Session ID → status.
-- Do not silently take over a Worker branch or PR. Takeover requires the valid owner HANDOFF or the exact Maintainer authorization path in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2, followed by a fresh claim and complete read-back. Otherwise, claim a separate bounded issue as a Worker.
+- Do not silently take over a Worker branch or PR. Takeover requires the valid owner HANDOFF or the exact Maintainer authorization path in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2, followed by a fresh claim and complete read-back. Otherwise preserve the occupied resources and continue Coordinator queue/review work; do not switch this Coordinator session into Worker ownership without first handing off the Coordinator role and lease.
 - The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts each Worker chat and pastes the exact project-aware prompt and its Task Card/Dispatch. Start several independent Workers up to the profile limit; never claim that a prompt was sent or a chat activated.
 
 ### Coordinator control plane and Worker delivery ownership
