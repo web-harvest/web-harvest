@@ -307,6 +307,7 @@ The normative delivery model is [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL
 **Task card format**
 ```text
 WEBHARVEST TASK CARD
+Mode: <WRITE | READ_ONLY_AUDIT>
 Task identity: <stable bounded task identifier>
 Role: <Core Engineer | IDE Engineer | CI/Build Engineer | Quality/Test Engineer | Extensions Engineer | Documentation/Release Engineer>
 Issue: #<number> — <title>
