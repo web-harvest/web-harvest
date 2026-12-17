@@ -37,7 +37,8 @@ work_tracking:
     - web-harvest
   task_authorization:
     event_prefixes:
-      - MAINTAINER AUTHORIZATION
+      - "MAINTAINER AUTHORIZATION"
+      - "COORDINATOR AUTHORIZATION (DERIVED FROM STANDING MAINTAINER AUTHORIZATION)"
     maintainer_allowlist: []
 
 coordination:
