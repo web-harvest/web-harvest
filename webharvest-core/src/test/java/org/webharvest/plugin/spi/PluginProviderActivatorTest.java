@@ -32,8 +32,7 @@ public class PluginProviderActivatorTest {
     public void activatesInRequiredOrderAndReturnsPreparedProviderHandle() throws Exception {
         List<String> events = new ArrayList<>();
         TestProvider provider = new TestProvider("provider.one", events);
-        PluginProviderActivator activator = activator(
-                descriptor(), descriptor -> {
+        PluginProviderActivator activator = activator(descriptor -> {
                     events.add("policy");
                     return PolicyDecision.allow();
                 }, supplied -> {
@@ -56,9 +55,7 @@ public class PluginProviderActivatorTest {
         PluginProviderDescriptor invalid = descriptor(List.of(
                 component("duplicate", "first"),
                 component("duplicate", "second")));
-        PluginProviderActivator activator = activator(
-                invalid,
-                ignored -> {
+        PluginProviderActivator activator = activator(ignored -> {
                     policyCalls.incrementAndGet();
                     return PolicyDecision.allow();
                 },
@@ -104,9 +101,7 @@ public class PluginProviderActivatorTest {
                 ignored -> new PolicyDecision(Boolean.TRUE, " ", "Malformed decision."),
                 FailureCode.HOST_POLICY_MALFORMED);
 
-        PluginProviderActivator throwingPolicy = activator(
-                descriptor(),
-                ignored -> {
+        PluginProviderActivator throwingPolicy = activator(ignored -> {
                     throw new IllegalStateException("policy unavailable");
                 },
                 ignored -> {
@@ -140,9 +135,7 @@ public class PluginProviderActivatorTest {
 
     @Test
     public void factoryFailureAndNullFactoryResultDoNotActivateProvider() throws Exception {
-        PluginProviderActivator throwingFactory = activator(
-                descriptor(),
-                ignored -> PolicyDecision.allow(),
+        PluginProviderActivator throwingFactory = activator(ignored -> PolicyDecision.allow(),
                 ignored -> {
                     throw new IllegalStateException("construction failed");
                 });
@@ -152,8 +145,7 @@ public class PluginProviderActivatorTest {
         assertTrue(constructionFailure.getMessage().contains("construction failed"));
         assertNotNull(constructionFailure.getCause());
 
-        PluginProviderActivator nullFactoryResult = activator(
-                descriptor(), ignored -> PolicyDecision.allow(), ignored -> null);
+        PluginProviderActivator nullFactoryResult = activator(ignored -> PolicyDecision.allow(), ignored -> null);
         assertEquals(activateFailure(nullFactoryResult, descriptor(), hostContext()).code(),
                 FailureCode.NULL_PROVIDER);
     }
@@ -161,9 +153,7 @@ public class PluginProviderActivatorTest {
     @Test
     public void providerIdentityMismatchClosesProviderExactlyOnce() throws Exception {
         TestProvider provider = new TestProvider("provider.other", new ArrayList<>());
-        PluginProviderActivator activator = activator(
-                descriptor(),
-                ignored -> PolicyDecision.allow(),
+        PluginProviderActivator activator = activator(ignored -> PolicyDecision.allow(),
                 ignored -> provider);
 
         ActivationException failure = activateFailure(
@@ -182,9 +172,7 @@ public class PluginProviderActivatorTest {
         PluginException closeFailure = new PluginException("CLOSE_FAILED", "close failed");
         provider.prepareFailure = prepareFailure;
         provider.closeFailure = closeFailure;
-        PluginProviderActivator activator = activator(
-                descriptor(),
-                ignored -> PolicyDecision.allow(),
+        PluginProviderActivator activator = activator(ignored -> PolicyDecision.allow(),
                 ignored -> provider);
 
         ActivationException failure = activateFailure(
@@ -201,9 +189,7 @@ public class PluginProviderActivatorTest {
     @Test
     public void successfulHandleCloseIsIdempotent() throws Exception {
         TestProvider provider = new TestProvider("provider.one", new ArrayList<>());
-        ActivationHandle handle = activator(
-                descriptor(),
-                ignored -> PolicyDecision.allow(),
+        ActivationHandle handle = activator(ignored -> PolicyDecision.allow(),
                 ignored -> provider).activate(descriptor(), hostContext());
 
         handle.close();
@@ -217,9 +203,7 @@ public class PluginProviderActivatorTest {
     public void handleDoesNotRetryCloseAfterCleanupFailure() throws Exception {
         TestProvider provider = new TestProvider("provider.one", new ArrayList<>());
         provider.closeFailure = new PluginException("CLOSE_FAILED", "close failed");
-        ActivationHandle handle = activator(
-                descriptor(),
-                ignored -> PolicyDecision.allow(),
+        ActivationHandle handle = activator(ignored -> PolicyDecision.allow(),
                 ignored -> provider).activate(descriptor(), hostContext());
 
         try {
@@ -236,9 +220,7 @@ public class PluginProviderActivatorTest {
     @Test
     public void nullDescriptorAndNullHostContextFailBeforeProviderConstruction() throws Exception {
         AtomicInteger factoryCalls = new AtomicInteger();
-        PluginProviderActivator activator = activator(
-                descriptor(),
-                ignored -> PolicyDecision.allow(),
+        PluginProviderActivator activator = activator(ignored -> PolicyDecision.allow(),
                 ignored -> {
                     factoryCalls.incrementAndGet();
                     return new TestProvider("provider.one", new ArrayList<>());
@@ -256,9 +238,7 @@ public class PluginProviderActivatorTest {
         PluginProviderDescriptor invalid = descriptor(List.of(
                 component("duplicate", "first"),
                 component("duplicate", "second")));
-        PluginProviderActivator activator = activator(
-                invalid,
-                ignored -> PolicyDecision.allow(),
+        PluginProviderActivator activator = activator(ignored -> PolicyDecision.allow(),
                 ignored -> null);
 
         ActivationException first = activateFailure(activator, invalid, hostContext());
@@ -275,9 +255,7 @@ public class PluginProviderActivatorTest {
             FailureCode expectedCode) throws Exception {
         AtomicInteger policyCalls = new AtomicInteger();
         AtomicInteger factoryCalls = new AtomicInteger();
-        PluginProviderActivator activator = activator(
-                descriptor,
-                ignored -> {
+        PluginProviderActivator activator = activator(ignored -> {
                     policyCalls.incrementAndGet();
                     return PolicyDecision.allow();
                 },
@@ -298,9 +276,7 @@ public class PluginProviderActivatorTest {
             PluginProviderActivator.HostPolicy policy,
             FailureCode expectedCode) throws Exception {
         AtomicInteger factoryCalls = new AtomicInteger();
-        PluginProviderActivator activator = activator(
-                descriptor(),
-                policy,
+        PluginProviderActivator activator = activator(policy,
                 ignored -> {
                     factoryCalls.incrementAndGet();
                     return new TestProvider("provider.one", new ArrayList<>());
@@ -314,7 +290,6 @@ public class PluginProviderActivatorTest {
     }
 
     private static PluginProviderActivator activator(
-            PluginProviderDescriptor descriptor,
             PluginProviderActivator.HostPolicy policy,
             PluginProviderActivator.ProviderFactory factory) {
         return new PluginProviderActivator(
