@@ -71,7 +71,7 @@ WebHarvest adapter procedure:
 3. Apply the normative state machine; never treat an invalid claim as a predecessor or blocker.
 4. Rebuild live main, open PR/Issue, branch, changed-path and exact-head CI inventory.
 5. Publish a timestamp-valid Coordinator checkpoint before dispatch or other group-level scheduling decisions.
-6. Keep Dispatch PAUSED unless the normative gate and WebHarvest workflow closeout-first conditions are all satisfied.
+6. Keep Dispatch OPEN while independent ready tasks and Worker capacity exist and the Coordinator claim/checkpoint/authorization gates are valid. Pause only for a concrete global blocker, invalid Coordinator state, exhausted capacity or unresolved cross-task collision. A merge-ready PR awaiting review does not close the dispatch gate.
 
 This section is an operational sequence, not a second routing or claim policy.
 
@@ -193,7 +193,7 @@ The ownership effect and validity of HANDOFF/CLAIM WITHDRAWN are defined only in
 
 ## 9. Worker task-record adapter and Coordinator boundary
 
-Workers own one bounded task at a time and record task claims, progress, evidence and closeout on the canonical task Issue/PR. The generic task/branch/PR/merge ownership distinctions and takeover requirements are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.
+Each Worker owns exactly one bounded task and one PR end-to-end, recording task claims, progress, implementation/CI evidence, self-review and terminal merge-ready handoff on the canonical task Issue/PR. The Coordinator assigns independent tasks to separate Worker sessions in parallel and reviews completed PRs concurrently. The generic task/branch/PR/merge ownership distinctions and takeover requirements are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.
 
 WebHarvest task progress is recorded on the canonical Issue/PR using the progress and stall-recovery contract in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§5.4–5.6. A `WORKER BLOCKED` record is non-terminal and does not release or transfer the claim/resources; the claim remains effective only until its normal expiry, and expiry does not transfer occupied resources. `STALLED` is a Coordinator classification, not a Worker/session state or transfer. Terminal task events are either `WORKER HANDOFF` to an exact successor or an explicit `UNASSIGNED — released for election` under Protocol §3.2(4), or `WORKER CLOSEOUT` with `Outcome: DONE`; BLOCKED is never a terminal closeout. The Coordinator verifies every terminal event against live GitHub state.
 
