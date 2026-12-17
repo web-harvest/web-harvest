@@ -202,7 +202,7 @@ WebHarvest task progress is recorded on the canonical Issue/PR using the progres
 Follow the single Worker lifecycle, execution-continuity/stall-recovery contract and consolidated validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7–3.8, 5.4–5.6 and 6.1. The Coordinator must:
 
 1. Verify the Task Card/Dispatch and live task, PR, branch, HEAD and base.
-2. Independently verify the raw Maintainer authorization author and repository permission; fail closed under Protocol §3.7.
+2. Verify the standing Maintainer grant's raw author identity and repository permission, then revalidate that no later ledger event revoked or narrowed it. For each new write-capable Worker, automatically publish and read back the exact-session Coordinator-derived authorization under Protocol §3.7.2 before the Worker claim. Verify its exact Worker Session ID, Dispatch ID, Task Card, Coordinator claim, base, resource declarations and path allowlist. Use a direct Maintainer authorization only when the standing grant does not cover the task.
 3. Require one fresh claim by the exact named Worker Session ID, with a raw timestamp later than authorization.
 4. Verify one complete pre-edit result of VALID before treating the Worker as ACTIVE.
 5. At closeout, verify exactly one terminal HANDOFF or DONE CLOSEOUT and live resources/CI against the final SHA; treat WORKER BLOCKED as non-terminal and preserve ownership.
