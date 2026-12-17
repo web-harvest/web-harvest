@@ -288,7 +288,7 @@ The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator
 
 **Coordinator responsibilities**
 - Reconstruct the live queue from GitHub; do not rely on other chats' summaries.
-- Prioritize verifying and closing existing PRs/issues before dispatching additional implementation.
+- Review and integrate completed PRs concurrently with dispatch and execution of independent ready tasks; a merge-ready PR does not pause unrelated implementation.
 - Produce task cards only for ready, bounded, independent work. Include issue, objective, acceptance, allowed/expected paths, dependencies, exclusions, branch expectation and verification.
 - Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner + Session ID → status.
 - Do not silently take over a Worker branch or PR. Takeover requires the valid owner HANDOFF or the exact Maintainer authorization path in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2, followed by a fresh claim and complete read-back. Otherwise, claim a separate bounded issue as a Worker.
