@@ -307,17 +307,23 @@ The normative delivery model is [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL
 **Task card format**
 ```text
 WEBHARVEST TASK CARD
+Task identity: <stable bounded task identifier>
 Role: <Core Engineer | IDE Engineer | CI/Build Engineer | Quality/Test Engineer | Extensions Engineer | Documentation/Release Engineer>
 Issue: #<number> — <title>
+Dispatch ID: <server-issued ledger comment ID>
+Worker Session ID: <derived from the exact Dispatch ID>
+Coordinator Session ID: <currently valid Coordinator Session>
 Objective: <one bounded outcome>
 Acceptance: <observable criteria>
-Expected paths: <paths>
+Expected paths: <exact write allowlist>
 Dependencies: <issues/PRs or none>
 Do not touch: <active PR paths/shared contracts>
-Verification: <required tests/checks>
+Verification: <required tests/checks and CI gates>
+Base SHA: <exact starting main SHA>
+Branch: <reuse existing branch or proposed new branch>
+PR: <existing PR URL or NONE; otherwise create one PR for this task>
 Timebox: <default one four-hour Worker lease, or a smaller explicit window>
 First progress due: <within the configured Worker heartbeat interval>
-Branch: <reuse existing branch or proposed new branch>
 ```
 
 **Claims, race resolution and expiry**
