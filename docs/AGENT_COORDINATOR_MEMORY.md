@@ -79,6 +79,8 @@ This section is an operational sequence, not a second routing or claim policy.
 
 Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping, invalid-claim report and consolidated pre-edit/closeout validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.8.
 
+**Current standing Worker authorization:** Issue #680 comments [#7584259095](https://github.com/web-harvest/web-harvest/issues/680#issuecomment-7584259095) and [#7598817723](https://github.com/web-harvest/web-harvest/issues/680#issuecomment-7598817723) authorize the Coordinator to derive exact-session, exact-Dispatch Worker authorizations for bounded routine in-scope WRITE tasks without per-task Maintainer approval. The addendum makes this derivation an automatic Coordinator duty after SESSION STARTED / ACCEPTED is read back. Verify the grant's author/permission and inspect for later revocation/narrowing before each dispatch; the grant does not waive Task Card scope, fresh Worker claim, §3.8 VALID, CI, merge or safety boundaries.
+
 WebHarvest-specific Coordinator event prefixes:
 - `COORDINATOR CLAIM`
 - `COORDINATOR HEARTBEAT`
