@@ -89,7 +89,7 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 - Keep Dispatch OPEN while independent ready tasks and Worker capacity exist and the Coordinator checkpoint/authorization gates are valid. PAUSE for a concrete global blocker, invalid Coordinator state, exhausted capacity or unresolved cross-task collision—not merely because a PR awaits review.
 - Each coordination cycle must end with at least one of: verified merge/Issue close; blocker removed; stalled task classified and recovery action recorded; or a checkpoint explaining why no safe closeout action is currently possible. “Reviewed the queue” is not an outcome.
 - Each Worker owns one active task and one PR end-to-end. Reuse a Worker chat for another task only after terminal handoff/closeout and claim release. Never give one Worker multiple active tasks.
-- Track opened versus merged/closed PRs, open Draft count and age, Issues closed, stalled assignments and exact-head CI failures at each material checkpoint. If opened work exceeds completion for two consecutive checkpoints, stop new dispatch and focus on closeout until the trend reverses.
+- Track opened versus merged/closed PRs, open Draft count and age, Issues closed, stalled assignments and exact-head CI failures at each material checkpoint. If the review/merge backlog exceeds the Coordinator's sustainable capacity for two consecutive checkpoints, reassess intake size and review cadence; pause only when capacity is genuinely saturated. Do not pause independent Workers merely because PRs are awaiting review.
 - Do not optimize metrics by weakening gates, closing incomplete Issues, deleting unique branches or splitting work into cosmetic PRs.
 
 ## 2.3 Session registry adapter
