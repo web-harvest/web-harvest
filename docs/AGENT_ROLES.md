@@ -22,7 +22,7 @@ In addition to queue ownership, the Coordinator is accountable for flow efficien
 
 ## Roles
 
-### Controller execution discipline
+### Coordinator control-plane discipline
 
 The Coordinator follows the Coordinator-led, Worker-owned model in [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). It performs queue management, task decomposition, authorization, dispatch, ledger/checkpoint updates, cross-task dependency management, independent PR review and merge/closeout decisions. It does not default to implementing product changes itself.
 
