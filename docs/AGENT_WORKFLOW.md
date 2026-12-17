@@ -321,8 +321,8 @@ Dependencies: <issues/PRs or none>
 Do not touch: <active PR paths/shared contracts>
 Verification: <required tests/checks and CI gates>
 Base SHA: <exact starting main SHA>
-Branch: <reuse existing branch or proposed new branch>
-PR: <existing PR URL or NONE; otherwise create one PR for this task>
+Branch: <reuse existing branch or proposed new branch; NONE for READ_ONLY_AUDIT>
+PR: <existing PR URL or NONE; create exactly one PR for WRITE; NONE for READ_ONLY_AUDIT>
 Timebox: <default one four-hour Worker lease, or a smaller explicit window>
 First progress due: <within the configured Worker heartbeat interval>
 ```
