@@ -1,9 +1,5 @@
 package org.webharvest.plugin.spi;
 
-import org.webharvest.plugin.spi.PluginProviderDescriptorValidator.ValidationIssue;
-import org.webharvest.plugin.spi.PluginProviderDescriptorValidator.ValidationResult;
-import org.webharvest.plugin.spi.PluginProviderDescriptorValidator;
-
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -40,16 +36,16 @@ public final class PluginProviderActivator {
      * @param providerFactory host-owned provider construction callback
      */
     public PluginProviderActivator(
-            final PluginSemanticVersionRange supportedDescriptorVersions,
-            final PluginSemanticVersionRange supportedSpiVersions,
-            final PluginSemanticVersion runningCoreVersion,
-            final HostPolicy hostPolicy,
-            final ProviderFactory providerFactory) {
-        this.supportedDescriptorVersions = supportedDescriptorVersions;
-        this.supportedSpiVersions = supportedSpiVersions;
-        this.runningCoreVersion = runningCoreVersion;
-        this.hostPolicy = hostPolicy;
-        this.providerFactory = providerFactory;
+            final PluginSemanticVersionRange supportedDescriptorVersionsValue,
+            final PluginSemanticVersionRange supportedSpiVersionsValue,
+            final PluginSemanticVersion runningCoreVersionValue,
+            final HostPolicy hostPolicyValue,
+            final ProviderFactory providerFactoryValue) {
+        this.supportedDescriptorVersions = supportedDescriptorVersionsValue;
+        this.supportedSpiVersions = supportedSpiVersionsValue;
+        this.runningCoreVersion = runningCoreVersionValue;
+        this.hostPolicy = hostPolicyValue;
+        this.providerFactory = providerFactoryValue;
     }
 
     /**
@@ -73,7 +69,7 @@ public final class PluginProviderActivator {
                     "Provider host context was not supplied.");
         }
 
-        final ValidationResult validation =
+        final PluginProviderDescriptorValidator.ValidationResult validation =
                 PluginProviderDescriptorValidator.validate(List.of(descriptor));
         if (!validation.isValid()) {
             final String diagnostic = validation.issues().stream()
@@ -184,13 +180,14 @@ public final class PluginProviderActivator {
         try {
             provider.close();
         } catch (Exception cleanupFailure) {
-            if (cleanupFailure != primary) {
+            if (!cleanupFailure.equals(primary)) {
                 primary.addSuppressed(cleanupFailure);
             }
         }
     }
 
-    private static String formatValidationIssue(final ValidationIssue issue) {
+    private static String formatValidationIssue(
+            final PluginProviderDescriptorValidator.ValidationIssue issue) {
         return issue.code() + "[" + issue.subject() + "]: " + issue.message();
     }
 
@@ -252,11 +249,11 @@ public final class PluginProviderActivator {
         private final FailureCode code;
 
         private ActivationException(
-                final FailureCode code,
+                final FailureCode codeValue,
                 final String diagnostic,
                 final Throwable cause) {
             super(diagnostic, cause);
-            this.code = Objects.requireNonNull(code, "code");
+            this.code = Objects.requireNonNull(codeValue, "code");
         }
 
         /** @return stable machine-readable activation failure code */
@@ -322,8 +319,8 @@ public final class PluginProviderActivator {
         private final PluginProvider provider;
         private boolean closed;
 
-        private ActivationHandle(final PluginProvider provider) {
-            this.provider = Objects.requireNonNull(provider, "provider");
+        private ActivationHandle(final PluginProvider providerValue) {
+            this.provider = Objects.requireNonNull(providerValue, "provider");
         }
 
         /** @return the successfully prepared provider */
@@ -337,11 +334,13 @@ public final class PluginProviderActivator {
          * @throws org.webharvest.plugin.spi.PluginException if provider cleanup fails
          */
         @Override
-        public synchronized void close() throws org.webharvest.plugin.spi.PluginException {
-            if (closed) {
-                return;
+        public void close() throws PluginException {
+            synchronized (this) {
+                if (closed) {
+                    return;
+                }
+                closed = true;
             }
-            closed = true;
             provider.close();
         }
     }
