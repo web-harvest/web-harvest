@@ -36,7 +36,7 @@ public final class PluginProviderDescriptorValidator {
         List<ValidationIssue> issues = new ArrayList<>();
         Map<String, PluginProviderDescriptor> providers = new TreeMap<>();
         Map<String, PluginProviderDescriptor.Component> components = new TreeMap<>();
-        Map<String, List<String>> xmlOwners = new TreeMap<>();
+        Map<ExpandedName, List<String>> xmlOwners = new TreeMap<>();
         Map<String, Set<String>> dependencies = new TreeMap<>();
 
         for (PluginProviderDescriptor descriptor : descriptors) {
@@ -60,8 +60,11 @@ public final class PluginProviderDescriptorValidator {
                 }
                 dependencies.computeIfAbsent(component.pluginId(), key -> new TreeSet<>())
                         .addAll(component.dependencies());
+
+                validateXmlName(component.xmlName(), component.pluginId(), "primary", issues);
                 registerXmlName(xmlOwners, component.xmlName(), component.pluginId());
                 for (PluginProviderDescriptor.XmlName alias : component.aliases()) {
+                    validateXmlName(alias, component.pluginId(), "alias", issues);
                     registerXmlName(xmlOwners, alias, component.pluginId());
                 }
             }
@@ -86,15 +89,105 @@ public final class PluginProviderDescriptorValidator {
     }
 
     /**
+     * Validates a local name against the XML 1.0 Fifth Edition NCName grammar.
+     *
+     * <p>The ranges below are the XML 1.0 Fifth Edition NameStartChar and NameChar
+     * productions with colon excluded, as required for NCName. Iteration is by
+     * Unicode code point so supplementary-plane names are handled correctly.</p>
+     *
+     * @param name expanded XML name to validate
+     * @param pluginId logical plugin identity that owns the name
+     * @param kind primary name or alias
+     * @param issues diagnostics collected during validation
+     */
+    private static void validateXmlName(PluginProviderDescriptor.XmlName name,
+            String pluginId, String kind, List<ValidationIssue> issues) {
+        if (!isNcName(name.localName())) {
+            issues.add(issue("INVALID_XML_LOCAL_NAME", pluginId,
+                    "Plugin " + pluginId + " declares invalid " + kind
+                            + " XML local name '" + name.localName()
+                            + "'; expected an XML 1.0 Fifth Edition NCName"));
+        }
+    }
+
+    /**
+     * Returns whether a string is an XML 1.0 Fifth Edition NCName.
+     *
+     * @param value local name to validate
+     * @return true when every Unicode code point is permitted by NCName
+     */
+    private static boolean isNcName(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+
+        int offset = 0;
+        int first = value.codePointAt(offset);
+        if (!isNcNameStartChar(first)) {
+            return false;
+        }
+        offset += Character.charCount(first);
+
+        while (offset < value.length()) {
+            int codePoint = value.codePointAt(offset);
+            if (!isNcNameChar(codePoint)) {
+                return false;
+            }
+            offset += Character.charCount(codePoint);
+        }
+        return true;
+    }
+
+    /**
+     * XML 1.0 Fifth Edition NCNameStartChar (NameStartChar without colon).
+     *
+     * @param codePoint Unicode code point to test
+     * @return true when the code point may start an NCName
+     */
+    private static boolean isNcNameStartChar(int codePoint) {
+        return codePoint == 0x5F
+                || codePoint >= 0x41 && codePoint <= 0x5A
+                || codePoint >= 0x61 && codePoint <= 0x7A
+                || codePoint >= 0xC0 && codePoint <= 0xD6
+                || codePoint >= 0xD8 && codePoint <= 0xF6
+                || codePoint >= 0xF8 && codePoint <= 0x2FF
+                || codePoint >= 0x370 && codePoint <= 0x37D
+                || codePoint >= 0x37F && codePoint <= 0x1FFF
+                || codePoint >= 0x200C && codePoint <= 0x200D
+                || codePoint >= 0x2070 && codePoint <= 0x218F
+                || codePoint >= 0x2C00 && codePoint <= 0x2FEF
+                || codePoint >= 0x3001 && codePoint <= 0xD7FF
+                || codePoint >= 0xF900 && codePoint <= 0xFDCF
+                || codePoint >= 0xFDF0 && codePoint <= 0xFFFD
+                || codePoint >= 0x10000 && codePoint <= 0xEFFFF;
+    }
+
+    /**
+     * XML 1.0 Fifth Edition NCNameChar (NameChar without colon).
+     *
+     * @param codePoint Unicode code point to test
+     * @return true when the code point may occur after the first NCName character
+     */
+    private static boolean isNcNameChar(int codePoint) {
+        return isNcNameStartChar(codePoint)
+                || codePoint == 0x2D
+                || codePoint == 0x2E
+                || codePoint >= 0x30 && codePoint <= 0x39
+                || codePoint == 0xB7
+                || codePoint >= 0x300 && codePoint <= 0x36F
+                || codePoint >= 0x203F && codePoint <= 0x2040;
+    }
+
+    /**
      * Registers one claim to an XML expanded name for later collision analysis.
      *
      * @param owners XML expanded-name ownership map
      * @param name XML expanded name to register
      * @param pluginId logical plugin identity claiming the name
      */
-    private static void registerXmlName(Map<String, List<String>> owners,
+    private static void registerXmlName(Map<ExpandedName, List<String>> owners,
             PluginProviderDescriptor.XmlName name, String pluginId) {
-        String key = name.namespaceUri() + "\u0000" + name.localName();
+        ExpandedName key = new ExpandedName(name.namespaceUri(), name.localName());
         owners.computeIfAbsent(key, ignored -> new ArrayList<>()).add(pluginId);
     }
 
@@ -104,13 +197,11 @@ public final class PluginProviderDescriptorValidator {
      * @param owners XML expanded names mapped to all claiming plugin identities
      * @param issues diagnostics collected during validation
      */
-    private static void reportXmlNameCollisions(Map<String, List<String>> owners,
+    private static void reportXmlNameCollisions(Map<ExpandedName, List<String>> owners,
             List<ValidationIssue> issues) {
-        for (Map.Entry<String, List<String>> entry : owners.entrySet()) {
+        for (Map.Entry<ExpandedName, List<String>> entry : owners.entrySet()) {
             List<String> claimants = entry.getValue().stream().sorted().toList();
-            int separator = entry.getKey().indexOf('\u0000');
-            String expandedName = "{" + entry.getKey().substring(0, separator) + "}"
-                    + entry.getKey().substring(separator + 1);
+            String expandedName = entry.getKey().displayName();
             for (int firstIndex = 0; firstIndex < claimants.size(); firstIndex++) {
                 for (int secondIndex = firstIndex + 1; secondIndex < claimants.size(); secondIndex++) {
                     String first = claimants.get(firstIndex);
@@ -182,6 +273,25 @@ public final class PluginProviderDescriptorValidator {
      */
     private static ValidationIssue issue(String code, String subject, String message) {
         return new ValidationIssue(code, subject, message);
+    }
+
+    /**
+     * Exact expanded-name identity. Namespace URI and local name are compared
+     * independently and without normalization.
+     */
+    private record ExpandedName(String namespaceUri, String localName)
+            implements Comparable<ExpandedName> {
+
+        @Override
+        public int compareTo(ExpandedName other) {
+            int namespaceComparison = namespaceUri.compareTo(other.namespaceUri);
+            return namespaceComparison != 0
+                    ? namespaceComparison : localName.compareTo(other.localName);
+        }
+
+        private String displayName() {
+            return "{" + namespaceUri + "}" + localName;
+        }
     }
 
     /**
