@@ -24,7 +24,7 @@ Follow [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md): the Coordinator man
 
 - Start multiple independent Worker sessions up to the profile's configured limit; do not serialize unrelated work behind a merge-ready PR.
 - The Coordinator handles task selection, exact-scope authorization, dispatch, progress supervision, independent review and merge/Issue-close decisions.
-- A Worker does not wait for routine Coordinator approval after its entry validator is VALID. It resolves in-scope implementation and CI failures itself and hands off only when its PR is complete and verified.
+- A Worker does not wait for routine Coordinator approval after its entry validator is VALID. For an in-scope WRITE task, the Coordinator automatically derives the exact-session authorization from the standing grant after SESSION STARTED / ACCEPTED; no per-task Maintainer approval prompt is required. The Worker resolves in-scope implementation and CI failures itself and hands off only when its PR is complete and verified.
 - Every Worker handoff states the specialist role, canonical task, exact Session ID, Dispatch ID and one complete prompt. Never claim it was sent.
 - PROMPT_READY is manual copy/paste only. The Coordinator cannot send to or wake another ChatGPT chat.
 
