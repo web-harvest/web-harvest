@@ -109,7 +109,7 @@ Profiles may add repository roles, decision sources, Coordinator and Worker leas
 coordination.transport declares the actual session transport. For this WebHarvest adapter, mode: manual-chatgpt and worker_runtime: manual-chatgpt-only mean a human must open each chat; automatic_session_creation and background_polling are explicitly false. A chat cannot spawn/resume another chat or guarantee background polling. GitHub Actions is not an agent runtime and Copilot is not a Worker runtime. Do not configure aspirational or unavailable transports.
 
 `work_tracking.task_authorization` is a separate task-authority adapter, not part of `coordination.event_prefixes`:
-- `event_prefixes` lists task-scoped authority event names recorded on canonical task Issues/PRs; the Maintainer authorization event is not a Coordinator/session lease event.
+- `event_prefixes` lists task-scoped authority event names recorded on canonical task Issues/PRs. WebHarvest registers both direct `MAINTAINER AUTHORIZATION` and `COORDINATOR AUTHORIZATION (DERIVED FROM STANDING MAINTAINER AUTHORIZATION)` events. A derived event is valid only when it references a verified standing Maintainer grant and the exact currently valid Coordinator claim/session; it is not a new independent Maintainer grant. Neither authority event belongs in `coordination.event_prefixes`.
 - `maintainer_allowlist` is an optional list of exact GitHub logins used only when the provider cannot expose repository collaborator permission. An empty or absent list disables this fallback. If collaborator permission is available, the author must independently have `admin` or `maintain`; an allowlist entry cannot override a returned lower permission.
 
 
