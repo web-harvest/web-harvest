@@ -63,7 +63,7 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 - The Coordinator ledger is an operational control-plane record, not a product task. Keep it open, exclude it from product-roadmap/backlog counts and routine Worker task selection, and do not create duplicate management Issues. A process-policy change is maintainer-directed governance work; batch it rather than opening one Issue/PR per session or checkpoint.
 
 **Bound each assignment**
-- A Task Card states one observable outcome, explicit acceptance criteria, expected/allowed paths, dependencies, verification gates, owner and timebox.
+- A Task Card states one observable outcome, explicit acceptance criteria, expected/allowed paths, dependencies, verification gates, specialist role, owner and timebox. It assigns exactly one Worker, one branch and one PR by default.
 - Default Worker execution window is one four-hour lease. Select work that can reach a merge/close decision within that window. Split larger work into independently verifiable milestones before claiming; do not let an umbrella issue become an indefinite assignment.
 - WebHarvest's first and subsequent evidence-bearing progress interval is 60 minutes. The exact progress evidence, raw timestamp measurement, lease-renewal conditions and stalled recovery are defined only by Protocol §§5.4–5.5.
 - A commit, PR creation, comment, or CI run alone is not meaningful progress unless it advances a named acceptance criterion.
@@ -76,19 +76,19 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 
 **PR and closeout discipline**
 - Do not open a Draft PR as a placeholder before there is a coherent, reviewable implementation or evidence artifact. Open one PR for the bounded task, not a series of cosmetic PRs.
-- Once a PR exists, keep its body synchronized with the actual HEAD SHA, base SHA, changed paths, acceptance matrix, self-review and exact-head checks. Refresh stale evidence whenever the HEAD or base changes.
+- The Worker owns the PR through implementation, CI remediation and merge-ready handoff. Keep its body synchronized with actual HEAD/base SHAs, changed paths, acceptance matrix, self-review and exact-head checks. Refresh stale evidence whenever HEAD or base changes.
 - PR ownership and merge authority are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This adapter adds no separate merge-eligibility or transfer rule.
 
 **Coordinator throughput and manual dispatch adapter**
-- Closeout first: before new dispatch, act on existing merge-ready/close-ready PRs, overdue Worker closeouts, stale PR metadata and blockers the Coordinator can resolve.
-- Do not dispatch a new Worker while an existing Worker awaits a Coordinator decision/action or while a merge-ready PR can be safely integrated. Never exceed the profile's Worker limit.
+- Run a continuous delivery pipeline: review/merge completed PRs while independent Workers continue implementation. A merge-ready PR awaiting Coordinator review does not pause unrelated dispatch.
+- Do not dispatch a conflicting task while its path/resource owner awaits a Coordinator decision/action. A task-specific wait blocks only that task and its dependent work, not the entire queue. Never exceed the profile's Worker limit.
 - Treat Dispatch state OPEN only as queue eligibility. For manual transport, record `READY_FOR_MAINTAINER_START`, the exact Task Card/Dispatch ID and the acknowledgement expected in `SESSION STARTED`. Do not label it SENT or ACKNOWLEDGED: WebHarvest has no agent-runtime delivery receipt or cross-chat wake-up adapter.
 - The Maintainer must open the Worker chat and provide the Task Card. A GitHub comment or Actions run is not proof that another chat was started, notified or resumed.
 - A direct Maintainer task card/reference bypasses auto-selection only, not ownership, readiness or changed-path checks. For replacement work, use the continuation Dispatch and takeover path in Protocol §5.5.
 - If the Worker fails to progress, follow Protocol §5.5; do not duplicate a Worker or take over an occupied Issue/PR/branch without the explicit authority required by Protocol §§3.7 and 5.2.
-- Keep Dispatch PAUSED unless the normative gate and these closeout-first conditions both pass.
+- Keep Dispatch OPEN while independent ready tasks and Worker capacity exist and the Coordinator checkpoint/authorization gates are valid. PAUSE for a concrete global blocker, invalid Coordinator state, exhausted capacity or unresolved cross-task collision—not merely because a PR awaits review.
 - Each coordination cycle must end with at least one of: verified merge/Issue close; blocker removed; stalled task classified and recovery action recorded; or a checkpoint explaining why no safe closeout action is currently possible. “Reviewed the queue” is not an outcome.
-- Prefer reusing a Worker chat for its next task only after the previous task reaches a terminal state and its claim is released. Never give one Worker multiple active tasks.
+- Each Worker owns one active task and one PR end-to-end. Reuse a Worker chat for another task only after terminal handoff/closeout and claim release. Never give one Worker multiple active tasks.
 - Track opened versus merged/closed PRs, open Draft count and age, Issues closed, stalled assignments and exact-head CI failures at each material checkpoint. If opened work exceeds completion for two consecutive checkpoints, stop new dispatch and focus on closeout until the trend reverses.
 - Do not optimize metrics by weakening gates, closing incomplete Issues, deleting unique branches or splitting work into cosmetic PRs.
 
