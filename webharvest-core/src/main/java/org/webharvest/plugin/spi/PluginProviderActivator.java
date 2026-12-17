@@ -29,11 +29,11 @@ public final class PluginProviderActivator {
      * configuration is reported as a stable activation failure at activation
      * time rather than causing partial construction or provider side effects.</p>
      *
-     * @param supportedDescriptorVersions host-supported descriptor-format range
-     * @param supportedSpiVersions host-supported SPI range
-     * @param runningCoreVersion current Core version
-     * @param hostPolicy host authorization callback
-     * @param providerFactory host-owned provider construction callback
+     * @param supportedDescriptorVersionsValue host-supported descriptor-format range
+     * @param supportedSpiVersionsValue host-supported SPI range
+     * @param runningCoreVersionValue current Core version
+     * @param hostPolicyValue host authorization callback
+     * @param providerFactoryValue host-owned provider construction callback
      */
     public PluginProviderActivator(
             final PluginSemanticVersionRange supportedDescriptorVersionsValue,
