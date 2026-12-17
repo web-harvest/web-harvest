@@ -43,7 +43,11 @@ public final class PluginCapabilityCatalog {
         this.orderedDescriptors = List.copyOf(indexed.values());
     }
 
-    /** Returns descriptors in deterministic composite-identity order. */
+    /**
+     * Returns descriptors in deterministic composite-identity order.
+     *
+     * @return immutable descriptors ordered by provider, plugin, and capability identity
+     */
     public List<PluginCapabilityDescriptor> descriptors() {
         return orderedDescriptors;
     }
@@ -71,7 +75,13 @@ public final class PluginCapabilityCatalog {
         return find(new Identity(providerId, pluginId, capabilityId));
     }
 
-    /** Composite identity of one capability contribution. */
+    /**
+     * Composite identity of one capability contribution.
+     *
+     * @param providerId provider identity
+     * @param pluginId logical plugin identity
+     * @param capabilityId capability identity
+     */
     public record Identity(String providerId, String pluginId, String capabilityId)
             implements Comparable<Identity> {
 
@@ -82,13 +92,25 @@ public final class PluginCapabilityCatalog {
             capabilityId = required(capabilityId, "capabilityId");
         }
 
-        /** Creates the composite identity for a descriptor. */
+        /**
+         * Creates the composite identity for a descriptor.
+         *
+         * @param descriptor descriptor whose identity is copied
+         * @return the descriptor's composite identity
+         */
         public static Identity of(PluginCapabilityDescriptor descriptor) {
             Objects.requireNonNull(descriptor, "descriptor");
             return new Identity(descriptor.providerId(), descriptor.pluginId(),
                     descriptor.capabilityId());
         }
 
+        /**
+         * Compares identities by provider, then plugin, then capability identifier.
+         *
+         * @param other identity to compare with
+         * @return a negative, zero, or positive value as this identity is ordered before,
+         *         equal to, or after the supplied identity
+         */
         @Override
         public int compareTo(Identity other) {
             Objects.requireNonNull(other, "other");
@@ -110,6 +132,11 @@ public final class PluginCapabilityCatalog {
             return normalized;
         }
 
+        /**
+         * Returns a readable representation of the composite identity.
+         *
+         * @return provider, plugin, and capability identifiers in tuple form
+         */
         @Override
         public String toString() {
             return "(" + providerId + ", " + pluginId + ", " + capabilityId + ")";
