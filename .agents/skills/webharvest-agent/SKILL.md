@@ -42,7 +42,7 @@ Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative
 
 ## Phase A — reconstruct state (every start and resume)
 
-A Coordinator reads the complete #680 ledger and validates the effective claim chain using raw GitHub metadata; a Worker reads its canonical task Issue/PR. Rebuild live main, open Issues/PRs, branches, changed paths and exact-head checks. Publish the appropriate session event and, for a Coordinator, a timestamp-valid checkpoint before dispatch. All claim eligibility, lease renewal, WAITING and takeover decisions follow [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–7.
+A Coordinator reads the complete #680 ledger and validates the effective claim chain using raw GitHub metadata; it rebuilds the queue and dispatches multiple independent ready tasks up to the configured Worker limit while reviewing completed PRs. Each Worker reads its canonical task Issue/PR and owns one PR end-to-end. Rebuild live main, open Issues/PRs, branches, changed paths and exact-head checks. Publish the appropriate session event and, for a Coordinator, a timestamp-valid checkpoint before dispatch. All claim eligibility, lease renewal, WAITING and takeover decisions follow [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–7.
 
 Inspect local branch/worktree status when the execution environment provides a local checkout. A new chat can recover only committed/pushed remote state and canonical GitHub records.
 
