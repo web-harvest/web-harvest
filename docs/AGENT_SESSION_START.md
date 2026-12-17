@@ -18,14 +18,15 @@ Optional inputs:
 - `SESSION_REF`: the exact predecessor Session ID, or reserved `latest-coordinator` / `task-owner` lookup selector for a replacement chat. `latest-coordinator` resolves from ledger #680; `task-owner` resolves from the one TASK_REF.
 - `SESSION_MODE`: `coordinator`, `worker`, `resume` or `audit` for an explicit override; normally leave it as `auto`.
 
-## Controller decision: act directly or prepare a Worker prompt
+## Coordinator-led, Worker-owned delivery
 
-Follow the normative decision algorithm in [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md).
+Follow [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md): the Coordinator manages the queue and assigns independent bounded deliverables to separate Workers by default. Each Worker owns one task, one branch and one PR from inspection through implementation, tests, CI remediation, self-review and merge-ready handoff.
 
-- If the Controller has the supported GitHub capability and authority, it inspects, decides and executes directly. Do not ask the Maintainer to perform routine Controller operations and do not prepare a Worker prompt for read/review/coordination-only work.
-- If implementation or repository-environment execution is genuinely required, inspect current task ownership and choose exactly one destination: the existing Worker chat, a new independent Worker session, or an authorized replacement session.
-- Every Worker handoff states the specialist role, canonical task, exact Session ID and destination type. Supply a complete prompt; never say it was sent.
-- PROMPT_READY is manual copy/paste only. The Controller cannot send to or wake another ChatGPT chat.
+- Start multiple independent Worker sessions up to the profile's configured limit; do not serialize unrelated work behind a merge-ready PR.
+- The Coordinator handles task selection, exact-scope authorization, dispatch, progress supervision, independent review and merge/Issue-close decisions.
+- A Worker does not wait for routine Coordinator approval after its entry validator is VALID. It resolves in-scope implementation and CI failures itself and hands off only when its PR is complete and verified.
+- Every Worker handoff states the specialist role, canonical task, exact Session ID, Dispatch ID and one complete prompt. Never claim it was sent.
+- PROMPT_READY is manual copy/paste only. The Coordinator cannot send to or wake another ChatGPT chat.
 
 ## Session continuity: reuse or replace
 
@@ -73,7 +74,7 @@ For a same-chat continuation, paste a complete `RESUME_PROMPT_READY` packet into
 - Coordinator ledger: Issue #680.
 - Coordinator and Worker lease duration: four hours.
 - Ownership heartbeat interval: 60 minutes.
-- Maximum active Worker sessions: two.
+- Maximum active Worker sessions: three.
 - Worker auto-selection: enabled only under the newest valid Coordinator checkpoint with `Dispatch state: OPEN`.
 
 All state transitions, timestamp validation, claim formats, transfer rules, dispatch gating and merge authority are normative only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md). The workflow document supplies product priority, engineering and CI policy; this file supplies invocation examples only.
