@@ -63,7 +63,7 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 - The Coordinator ledger is an operational control-plane record, not a product task. Keep it open, exclude it from product-roadmap/backlog counts and routine Worker task selection, and do not create duplicate management Issues. A process-policy change is maintainer-directed governance work; batch it rather than opening one Issue/PR per session or checkpoint.
 
 **Bound each assignment**
-- A Task Card states one observable outcome, explicit acceptance criteria, expected/allowed paths, dependencies, verification gates, specialist role, owner and timebox. It assigns exactly one Worker, one branch and one PR by default.
+- A Task Card states one observable outcome, explicit acceptance criteria, expected/allowed paths, dependencies, verification gates, specialist role, owner and timebox. It assigns exactly one Worker and one bounded task; for WRITE mode, exactly one branch and one PR. READ_ONLY audits use neither branch nor PR and follow Protocol §3.8.1.
 - Default Worker execution window is one four-hour lease. Select work that can reach a merge/close decision within that window. Split larger work into independently verifiable milestones before claiming; do not let an umbrella issue become an indefinite assignment.
 - WebHarvest's first and subsequent evidence-bearing progress interval is 60 minutes. The exact progress evidence, raw timestamp measurement, lease-renewal conditions and stalled recovery are defined only by Protocol §§5.4–5.5.
 - A commit, PR creation, comment, or CI run alone is not meaningful progress unless it advances a named acceptance criterion.
