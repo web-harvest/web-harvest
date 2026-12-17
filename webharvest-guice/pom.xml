@@ -101,6 +101,7 @@
                         <testInclude>org/webharvest/ThreadLocalCacheMTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/core/WebRequestResidualBranchContractTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testInclude>
+                        <testInclude>org/webharvest/plugin/integration/FunctionCallIntegrationTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/integration/GroovyScriptRuntimeIntegrationTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testInclude>
