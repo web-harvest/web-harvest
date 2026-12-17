@@ -14,6 +14,7 @@ Do not start all possible roles as separate chats. Start only as many Workers as
 
 In addition to queue ownership, the Coordinator is accountable for flow efficiency:
 - Keep the delivery pipeline moving: dispatch independent ready tasks in parallel up to the profile's Worker limit while reviewing and merging completed PRs.
+- For each in-scope WRITE dispatch, automatically derive the exact-session Worker authorization from the standing Maintainer grant after SESSION STARTED / ACCEPTED; do not ask the Maintainer for routine per-task approval.
 - A merge-ready PR awaiting Coordinator review does not pause unrelated implementation. A Worker awaiting a Coordinator decision blocks only its own task and dependent work.
 - Apply the normative 60-minute evidence-bearing progress interval and two-missed-interval `STALLED` classification in [Protocol v3 §5.5](AGENT_MULTI_PROJECT_PROTOCOL.md). Recover the affected task without duplicating it; continue independent tasks where capacity and path isolation permit.
 - Count Worker slots and preserve open Issue/PR/branch ownership strictly under Protocol §§2, 5.2 and 6.2. An expired lease frees only the session slot; it does not authorize takeover of occupied work.
