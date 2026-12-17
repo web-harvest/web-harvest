@@ -101,6 +101,7 @@
                         <testInclude>org/webharvest/ThreadLocalCacheMTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/core/WebRequestResidualBranchContractTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/integration/XmlBasedIntegrationTestBase.java</testInclude>
+                        <testInclude>org/webharvest/plugin/integration/FunctionCallIntegrationTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/integration/GroovyScriptRuntimeIntegrationTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/services/HttpClient5MigrationWithMockTest.java</testInclude>
                         <testInclude>org/webharvest/plugin/DefaultPluginBodyExecutorValidationTest.java</testInclude>
@@ -156,7 +157,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
                 <configuration>
-                    <argLine>--add-opens java.xml/jdk.xml.internal=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED</argLine>
+                    <argLine>${argLine} --add-opens java.xml/jdk.xml.internal=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED</argLine>
                     <excludedGroups>network</excludedGroups>
                     <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
                 </configuration>

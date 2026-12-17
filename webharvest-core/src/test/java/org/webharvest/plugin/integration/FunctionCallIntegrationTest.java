@@ -3,7 +3,11 @@ package org.webharvest.plugin.integration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testng.annotations.Test;
+import org.webharvest.plugin.DefaultPluginConfiguration;
+import org.webharvest.plugin.core.CallPlugin;
+import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -282,6 +286,35 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
      * Expected:
      * - Should throw exception or return EmptyVariable
      */
+    @Test(groups = {"integration", "function", "call", "validation"})
+    public void testBlankFunctionNameIsRejectedDuringInitialization() throws Exception {
+        DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
+                "call", "http://org.webharvest/schema/2.1/core", "call");
+        configuration.setProperty("name", " ");
+
+        try {
+            new CallPlugin().initialize(configuration);
+            fail("A blank function name must be rejected during initialization");
+        } catch (PluginValidationException expected) {
+            assertEquals(expected.getMessage(), "Name attribute is required");
+        }
+    }
+
+    @Test(groups = {"integration", "function", "call", "error-handling"})
+    public void testCallWithoutConfigurationTreeReturnsExactEmptyValue() throws Exception {
+        DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
+                "call", "http://org.webharvest/schema/2.1/core", "call");
+        configuration.setProperty("name", "missingTree");
+        CallPlugin plugin = new CallPlugin();
+        plugin.initialize(configuration);
+
+        Variable result = plugin.execute(new ScraperContext());
+
+        assertNotNull(result, "A call without a configuration tree must return a value");
+        assertEquals(result.toString(), "",
+                "A call without a configuration tree must return the exact empty value");
+    }
+
     @Test(groups = {"integration", "function", "call", "error-handling"})
     public void testCallNonExistentFunction() throws Exception {
         LOG.info("Testing call to non-existent function");
@@ -296,8 +329,8 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         DynamicScopeContext ctx = executeXmlStringFromTest(xml);
         Variable result = ctx.getVar("result");
         assertNotNull(result, "CallPlugin should define the result variable");
-        assertTrue(result instanceof EmptyVariable || result.isEmpty(),
-            "A non-existent function should resolve to an empty result");
+        assertEquals(result.toString(), "",
+                "A non-existent function must resolve to the exact empty return value");
         
         LOG.info("✓ Call to non-existent function handled");
     }
@@ -338,8 +371,8 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         Variable result = ctx.getVar("result");
 
         assertNotNull(result, "The call result variable should exist");
-        assertTrue(result instanceof EmptyVariable || result.isEmpty(),
-                "An empty XPath result must remain an empty function result");
+        assertEquals(result.toString(), "",
+                "An empty XPath result must remain the exact empty function result");
     }
 
     @Test(groups = {"integration", "function", "call", "return-normalization"})
@@ -409,8 +442,266 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
         Variable result = ctx.getVar("result");
 
         assertNotNull(result, "The call result variable should exist");
-        assertTrue(result instanceof EmptyVariable || result.isEmpty(),
-                "An explicit empty return must override an earlier body expression");
+        assertEquals(result.toString(), "",
+                "An explicit empty return must override an earlier body expression with an exact empty value");
+    }
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testDuplicateExactCallParameterNameUsesLastXmlValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"echo\">" +
+            "    <call-param name=\"value\">first</call-param>" +
+            "    <call-param name=\"value\">second</call-param>" +
+            "  </call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "second",
+                "Duplicate exact names are replaced by the later XML child during collection");
+    }
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testParameterNamesDifferingOnlyByInitialCaseShareCurrentBinding() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"readBoth\">" +
+            "    <def var=\"lower\"><call-param name=\"foo\"/></def>" +
+            "    <def var=\"upper\"><call-param name=\"Foo\"/></def>" +
+            "    <template>${lower}|${upper}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"readBoth\">" +
+            "    <call-param name=\"foo\">lower-value</call-param>" +
+            "  </call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        String[] values = ctx.getVar("result").toString().trim().split("\\|", -1);
+        values[0] = values[0].trim();
+        values[1] = values[1].trim();
+        assertEquals(values.length, 2, "Both parameter reads must produce a result");
+        assertEquals(values[0], values[1],
+                "Names differing only by initial case currently resolve through the same callParam binding");
+        assertEquals(values[0], "lower-value",
+                "The lowercase parameter read must resolve to the one supplied binding");
+        assertEquals(values[1], "lower-value",
+                "The uppercase-initial parameter read must resolve to that same binding");
+    }
+
+    @Test(groups = {"integration", "function", "call", "multiple-calls"})
+    public void testNestedCallsKeepSameNamedParametersIsolated() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <function name=\"outer\">" +
+            "    <def var=\"first\"><call name=\"echo\"><call-param name=\"value\">inner-one</call-param></call></def>" +
+            "    <def var=\"second\"><call name=\"echo\"><call-param name=\"value\">inner-two</call-param></call></def>" +
+            "    <template>${first}|${second}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"outer\"/></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        String[] values = ctx.getVar("result").toString().split("\\|", -1);
+        assertEquals(values.length, 2, "Both nested invocations must produce a result");
+        assertEquals(values[0].trim(), "inner-one",
+                "The first nested invocation must retain its own parameter");
+        assertEquals(values[1].trim(), "inner-two",
+                "The second nested invocation must not reuse the first invocation's parameter");
+    }
+
+    @Test(groups = {"integration", "function", "call", "lookup"})
+    public void testFunctionLookupFindsFunctionNestedInAnotherFunction() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"outer\">" +
+            "    <function name=\"nestedEcho\">" +
+            "      <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "      <template>${value}</template>" +
+            "    </function>" +
+            "    <def var=\"result\"><call name=\"nestedEcho\"><call-param name=\"value\">nested-value</call-param></call></def>" +
+            "    <template>${result}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"outer\"/></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "nested-value",
+                "Function lookup must recurse through nested configuration-tree children");
+    }
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testCallParamWithoutNameIsIgnoredAndFunctionReceivesEmptyValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"echo\"><call-param>ignored</call-param></call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        Variable result = ctx.getVar("result");
+        assertNotNull(result, "The call result variable should be present");
+        assertEquals(result.toString(), "",
+                "A call-param child without a name is ignored, leaving the requested value exactly empty");
+    }
+
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testCallWithoutCallParamChildrenProvidesEmptyParameterValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"echo\"/></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "",
+                "A call with zero call-param children must supply an exact empty parameter value");
+    }
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testCallParamWithEmptyBodyProvidesExactEmptyValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"echo\"><call-param name=\"value\"></call-param></call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "",
+                "A named call-param with an empty body must supply an exact empty value");
+    }
+
+    @Test(groups = {"integration", "function", "call", "parameters"})
+    public void testCallParamWithEmptyNameIsIgnored() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"value\"><call-param name=\"value\"/></def>" +
+            "    <template>${value}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"echo\">" +
+            "    <call-param name=\"\">ignored</call-param>" +
+            "    <call-param name=\"value\">valid</call-param>" +
+            "  </call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "valid",
+                "A call-param with an empty name must be ignored without affecting a valid parameter");
+    }
+
+    @Test(groups = {"integration", "function", "call", "error-handling"})
+    public void testCallWithoutNameAttributeReturnsExactEmptyValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <def var=\"result\"><call/></def>" +
+            "</config>";
+
+        assertCallXmlReturnsExactEmptyValue(xml);
+    }
+
+    @Test(groups = {"integration", "function", "call", "error-handling"})
+    public void testCallWithEmptyNameAttributeReturnsExactEmptyValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <def var=\"result\"><call name=\"\"></call></def>" +
+            "</config>";
+
+        assertCallXmlReturnsExactEmptyValue(xml);
+    }
+
+    @Test(groups = {"integration", "function", "call", "validation"})
+    public void testCallNameResolvedFromEmptyVariableReturnsExactEmptyValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <def var=\"emptyName\"><template></template></def>" +
+            "  <def var=\"result\"><call name=\"${emptyName}\"/></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertNotNull(ctx.getVar("result"), "The call result variable must be present");
+        assertEquals(ctx.getVar("result").toString(), "",
+                "A function name that evaluates to empty must produce the exact empty result");
+    }
+
+    @Test(groups = {"integration", "function", "call", "scope"})
+    public void testCallParametersAndFunctionLocalsRemainInInvocationScope() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"echo\">" +
+            "    <def var=\"localValue\"><call-param name=\"value\"/></def>" +
+            "    <template>${localValue}</template>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"echo\"><call-param name=\"value\">inside</call-param></call></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "inside",
+                "The function must receive its invocation parameter");
+        assertNull(ctx.getVar("localValue"),
+                "A local variable defined inside the function must not leak into the caller scope");
+        assertNull(ctx.getVar("callParamValue"),
+                "The invocation parameter binding must not leak into the caller scope");
+    }
+
+    @Test(groups = {"integration", "function", "call", "return-normalization"})
+    public void testExplicitNonEmptyReturnOverridesEarlierBodyValue() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"explicitValue\">" +
+            "    <template>body value must not be returned</template>" +
+            "    <return><template>explicit return value</template></return>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"explicitValue\"/></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "explicit return value",
+                "An explicit non-empty return must override the earlier body expression");
+    }
+
+    @Test(groups = {"integration", "function", "call", "return-normalization"})
+    public void testFunctionNormalizesNestedListReturnToLastNonEmptyItem() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+            "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
+            "  <function name=\"nestedList\">" +
+            "    <list>" +
+            "      <list><template>first</template><template>second</template></list>" +
+            "      <list/>" +
+            "    </list>" +
+            "  </function>" +
+            "  <def var=\"result\"><call name=\"nestedList\"/></def>" +
+            "</config>";
+
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        assertEquals(ctx.getVar("result").toString(), "second",
+                "Nested public ListPlugin results must normalize to the last non-empty item");
+    }
+
+    private void assertCallXmlReturnsExactEmptyValue(String xml) throws Exception {
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        Variable result = ctx.getVar("result");
+
+        assertNotNull(result, "The call result variable must be present");
+        assertEquals(result.toString(), "",
+                "A missing or empty function name must return the exact empty value through XML/runtime execution");
     }
 
     /**
