@@ -26,7 +26,7 @@ In addition to queue ownership, the Coordinator is accountable for flow efficien
 
 The Coordinator follows the Coordinator-led, Worker-owned model in [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). It performs queue management, task decomposition, authorization, dispatch, ledger/checkpoint updates, cross-task dependency management, independent PR review and merge/closeout decisions. It does not default to implementing product changes itself.
 
-For each independent ready deliverable, the Coordinator creates one bounded Task Card and Dispatch, checks path/resource isolation, assigns one specialist role and starts a distinct Worker session. Multiple Workers may run concurrently up to the profile limit. A completed PR under Coordinator review does not block further independent dispatch. Existing Worker ownership is never duplicated or bypassed.
+For each independent ready deliverable, the Coordinator creates one bounded Task Card and Dispatch, checks path/resource isolation, assigns one specialist role and prepares a distinct Worker-session handoff for a new chat. Multiple Workers may run concurrently up to the profile limit. A completed PR under Coordinator review does not block further independent dispatch. Existing Worker ownership is never duplicated or bypassed.
 
 The Coordinator cannot deliver prompts to another ChatGPT chat. PROMPT_READY means the Maintainer must copy/paste the prompt into the named chat; it does not mean the Worker was contacted or activated. After a merge-ready handoff, the Coordinator owns independent review, exact-head evidence verification, merge decision and post-merge closeout. Before handoff, the Worker owns its PR's CI diagnosis and in-scope remediation end-to-end.
 
