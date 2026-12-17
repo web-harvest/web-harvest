@@ -55,8 +55,8 @@ public record PluginCapabilityDescriptor(
 
         /** Creates a validated immutable port declaration. */
         public Port {
-            portId = required(portId, "portId");
-            valueTypeId = required(valueTypeId, "valueTypeId");
+            portId = PluginCapabilityDescriptor.required(portId, "portId");
+            valueTypeId = PluginCapabilityDescriptor.required(valueTypeId, "valueTypeId");
             multiplicity = Objects.requireNonNull(multiplicity, "multiplicity");
         }
     }
