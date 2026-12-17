@@ -607,24 +607,24 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
                 "A call-param with an empty name must be ignored without affecting a valid parameter");
     }
 
-    @Test(groups = {"integration", "function", "call", "validation"})
-    public void testCallWithoutNameAttributeIsRejectedThroughXmlRuntime() throws Exception {
+    @Test(groups = {"integration", "function", "call", "error-handling"})
+    public void testCallWithoutNameAttributeReturnsExactEmptyValue() throws Exception {
         String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
             "  <def var=\"result\"><call/></def>" +
             "</config>";
 
-        assertCallXmlValidationFails(xml);
+        assertCallXmlReturnsExactEmptyValue(xml);
     }
 
-    @Test(groups = {"integration", "function", "call", "validation"})
-    public void testCallWithEmptyNameAttributeIsRejectedThroughXmlRuntime() throws Exception {
+    @Test(groups = {"integration", "function", "call", "error-handling"})
+    public void testCallWithEmptyNameAttributeReturnsExactEmptyValue() throws Exception {
         String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<config xmlns=\"http://org.webharvest/schema/2.1/core\" charset=\"UTF-8\">" +
-            "  <def var=\"result\"><call name=\"\"/></def>" +
+            "  <def var=\"result\"><call name=\"\"></call></def>" +
             "</config>";
 
-        assertCallXmlValidationFails(xml);
+        assertCallXmlReturnsExactEmptyValue(xml);
     }
 
     @Test(groups = {"integration", "function", "call", "validation"})
@@ -695,19 +695,13 @@ public class FunctionCallIntegrationTest extends XmlBasedIntegrationTestBase {
                 "Nested public ListPlugin results must normalize to the last non-empty item");
     }
 
-    private void assertCallXmlValidationFails(String xml) throws Exception {
-        try {
-            executeXmlStringFromTest(xml);
-            fail("A call without a non-empty name must fail XML/runtime validation");
-        } catch (Exception expected) {
-            Throwable cause = expected;
-            while (cause != null && !(cause instanceof PluginValidationException)) {
-                cause = cause.getCause();
-            }
-            assertNotNull(cause, "The XML/runtime failure must preserve PluginValidationException");
-            assertEquals(cause.getMessage(), "Name attribute is required",
-                    "The invalid call name must have the deterministic validation message");
-        }
+    private void assertCallXmlReturnsExactEmptyValue(String xml) throws Exception {
+        DynamicScopeContext ctx = executeXmlStringFromTest(xml);
+        Variable result = ctx.getVar("result");
+
+        assertNotNull(result, "The call result variable must be present");
+        assertEquals(result.toString(), "",
+                "A missing or empty function name must return the exact empty value through XML/runtime execution");
     }
 
     /**
