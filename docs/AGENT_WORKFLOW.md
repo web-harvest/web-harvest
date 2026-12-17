@@ -294,7 +294,7 @@ The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator
 - Do not silently take over a Worker branch or PR. Takeover requires the valid owner HANDOFF or the exact Maintainer authorization path in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2, followed by a fresh claim and complete read-back. Otherwise, claim a separate bounded issue as a Worker.
 - The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts each Worker chat and pastes the exact project-aware prompt and its Task Card/Dispatch. Start several independent Workers up to the profile limit; never claim that a prompt was sent or a chat activated.
 
-### Controller execution versus Worker delegation
+### Coordinator control plane and Worker delivery ownership
 
 The normative delivery model is [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). The Coordinator executes control-plane work directly: queue reconstruction, task decomposition, authorization, dispatch, ledger/checkpoints, cross-task dependencies, independent PR review and merge/closeout decisions. It assigns every independent bounded deliverable to a separate Worker by default. Each Worker owns its task and PR end-to-end, including in-scope CI remediation, until merge-ready handoff. The Maintainer starts each chat and pastes its complete prompt; prompt delivery remains manual copy/paste.
 
