@@ -712,14 +712,16 @@ A Coordinator checkpoint is a current navigation snapshot, not an ownership even
 
 **OPEN is queue eligibility, not proof of delivery.** It means a ready task may be assigned under the gates below. It does not mean a Worker was started, notified, or has accepted work. A Coordinator MUST NOT report a task as dispatched merely because it posted an Issue/PR comment, created a task card, or invoked a GitHub Actions workflow.
 
-Dispatch defaults to PAUSED. OPEN is permitted only after a fresh review establishes that:
+A new, missing, stale or invalid checkpoint defaults to PAUSED. After a fresh review, the Coordinator may keep Dispatch OPEN for a continuous parallel queue while all of these conditions hold:
 - the Coordinator claim is valid and unexpired;
 - the checkpoint's own `Checked at` matches its raw GitHub `created_at`;
 - `Main SHA` equals live main;
-- no merge-ready, close-ready or Coordinator-owned unblock action is waiting;
-- a concrete task is ready, bounded and dependency-clear;
-- no task/PR/branch/path conflict exists; and
+- at least one concrete task is ready, bounded and dependency-clear;
+- each proposed task is independent of active tasks or has an explicitly documented dependency order;
+- no task/PR/branch/path conflict exists for the specific proposed assignment; and
 - a Worker slot is available.
+
+A merge-ready PR, a close-ready Issue or a Coordinator review action does not by itself close the dispatch gate. The Coordinator handles review/merge work concurrently with independent Workers. PAUSE the affected task for a task-specific Coordinator decision or dependency; PAUSE the global queue only for invalid Coordinator state, a genuine global blocker, exhausted safe capacity or an unresolved cross-task collision.
 
 ### 6.1 v3 manual dispatch and Worker lifecycle
 
