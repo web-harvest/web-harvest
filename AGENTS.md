@@ -17,7 +17,7 @@ The reusable startup and coordination contract is [docs/AGENT_MULTI_PROJECT_PROT
 
 ## Session coordination
 
-Follow the single normative lifecycle, routing, claim/lease, recovery, WAITING, dispatch, ownership-transfer and closeout contract in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md). Before each next action, apply Protocol §4.3: Controller executes supported GitHub work directly; delegate only when a Worker capability is genuinely required; name the exact existing/new/replacement Worker session and never imply that a prepared prompt was delivered. WebHarvest-specific values and operational procedures are in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md), [docs/AGENT_SESSION_START.md](docs/AGENT_SESSION_START.md), [docs/AGENT_COORDINATOR_MEMORY.md](docs/AGENT_COORDINATOR_MEMORY.md) and `.agent/project.yml`.
+Follow the single normative lifecycle, routing, claim/lease, recovery, WAITING, dispatch, ownership-transfer and closeout contract in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](docs/AGENT_MULTI_PROJECT_PROTOCOL.md). Before each next action, apply Protocol §4.3: the Coordinator manages queue, scope, authorization, dispatch, independent review and merge; assign each independent bounded deliverable to its own autonomous Worker by default. Each Worker owns one task; write-capable tasks include one branch/PR through implementation, tests, CI remediation, self-review and merge-ready handoff; read-only audits remain branch/PR-free. Dispatch independent tasks in parallel up to the profile limit; never let a PR awaiting Coordinator review pause unrelated work. Name the exact existing/new/replacement Worker session and never imply that a prepared prompt was delivered. WebHarvest-specific values and operational procedures are in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md), [docs/AGENT_SESSION_START.md](docs/AGENT_SESSION_START.md), [docs/AGENT_COORDINATOR_MEMORY.md](docs/AGENT_COORDINATOR_MEMORY.md) and `.agent/project.yml`.
 
 At every start/resume, reconstruct the live GitHub state and ownership map. Never infer ownership from authorship, assignees, branch names, missing heartbeat or elapsed time. Before changing an existing task/PR/branch, satisfy the normative takeover and exact-HEAD read-back requirements. The Coordinator uses #680; Workers use their canonical task Issue/PR.
 
@@ -41,7 +41,7 @@ Detailed branch and PR rules live in [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLO
 - Select work by architectural dependency, Core impact, issue readiness and acceptance evidence. Keep release blockers and security defects visible, but do not confuse a P0 label with permission to let optional adapters dominate the roadmap.
 - Do not implement `needs-analysis`, `blocked`, or `deferred` work. Resolve the prerequisite or update the issue first.
 - Inspect first. Decide second. Implement third. Verify last.
-- Work one bounded issue at a time; prefer one focused PR per issue.
+- Each session owns one bounded issue at a time; each Worker owns one focused PR end-to-end. Multiple independent Worker sessions may run concurrently up to the profile limit.
 - Before implementation, record evidence, scope, non-goals, acceptance criteria, dependencies, risks and verification plan in the canonical issue.
 - Reconcile obsolete, duplicate, completed or out-of-scope issues with evidence; preserve project history.
 - Do not make product, architecture, release, publication or production decisions by inference.

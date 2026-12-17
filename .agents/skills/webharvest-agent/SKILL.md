@@ -35,14 +35,14 @@ Resolve `PROJECT_REF` and `.agent/project.yml`, then follow the single normative
 
 - A task is one bounded outcome with explicit acceptance criteria, allowed paths, verification gates and a timebox. WebHarvest's default Worker execution window is four hours; split oversized work into independently verifiable milestones before claiming.
 - Follow the normative execution-continuity, progress, closeout and stall-recovery contract in [Protocol v3 §§5.4–5.6](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md). WebHarvest values are a 60-minute evidence-bearing progress interval and a four-hour Worker lease.
-- After valid entry validation, continue through implementation/audit, exact-revision verification, substantive self-review and terminal HANDOFF/DONE CLOSEOUT without unnecessary approval pauses. A genuine blocker is recorded as non-terminal WORKER BLOCKED; STALLED is a Coordinator classification, not a transfer.
-- Coordinator scheduling is closeout-first: resolve merge-ready/close-ready work and Coordinator-owned blockers before new dispatch. Keep Dispatch PAUSED until the workflow's closeout-first conditions and the normative dispatch gate both pass.
+- Each Worker owns one task/branch/PR end-to-end: inspect, implement/audit, test, open/maintain the PR, remediate in-scope CI failures, verify the exact revision, self-review and deliver a terminal merge-ready HANDOFF/DONE CLOSEOUT without unnecessary approval pauses. A genuine blocker is recorded as non-terminal WORKER BLOCKED; STALLED is a Coordinator classification, not a transfer.
+- Coordinator scheduling is parallel by default: dispatch independent ready tasks up to the profile's Worker limit while reviewing/merging completed PRs. A merge-ready PR does not pause unrelated work; a task-specific Coordinator decision blocks only that task and its dependents. Keep Dispatch OPEN while safe independent work and capacity exist.
 - Do not open placeholder Draft PRs, duplicate branches or cosmetic PRs. Keep PR descriptions and evidence synchronized to exact current HEAD/base SHAs.
 - Task terminal states, ownership release/transfer, occupied PR/branch behavior and merge authority are defined only in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 5.4–5.6.
 
 ## Phase A — reconstruct state (every start and resume)
 
-A Coordinator reads the complete #680 ledger and validates the effective claim chain using raw GitHub metadata; a Worker reads its canonical task Issue/PR. Rebuild live main, open Issues/PRs, branches, changed paths and exact-head checks. Publish the appropriate session event and, for a Coordinator, a timestamp-valid checkpoint before dispatch. All claim eligibility, lease renewal, WAITING and takeover decisions follow [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–7.
+A Coordinator reads the complete #680 ledger and validates the effective claim chain using raw GitHub metadata; it rebuilds the queue and dispatches multiple independent ready tasks up to the configured Worker limit while reviewing completed PRs. Each Worker reads its canonical task Issue/PR and owns one PR end-to-end. Rebuild live main, open Issues/PRs, branches, changed paths and exact-head checks. Publish the appropriate session event and, for a Coordinator, a timestamp-valid checkpoint before dispatch. All claim eligibility, lease renewal, WAITING and takeover decisions follow [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–7.
 
 Inspect local branch/worktree status when the execution environment provides a local checkout. A new chat can recover only committed/pushed remote state and canonical GitHub records.
 
@@ -51,7 +51,7 @@ Inspect local branch/worktree status when the execution environment provides a l
 Before editing or creating a branch, follow the single normative Worker lifecycle in [docs/AGENT_MULTI_PROJECT_PROTOCOL.md](../../../docs/AGENT_MULTI_PROJECT_PROTOCOL.md) §§3, 5 and 6.1:
 
 - One SESSION STARTED event must include the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED; do not post a separate Worker ACK.
-- For write-capable work, verify the exact MAINTAINER AUTHORIZATION against raw GitHub author identity and repository permission; for a qualifying read-only audit, verify the Coordinator-issued READ-ONLY Dispatch under §3.8.1 instead.
+- For write-capable work, verify the exact-session Coordinator-derived authorization and its standing Maintainer grant under §3.7.2 (or a valid direct task-scoped Maintainer authorization if one is already required). The Coordinator must derive the authorization automatically for in-scope tasks; do not request routine per-task user approval. For a qualifying read-only audit, verify the Coordinator-issued READ-ONLY Dispatch under §3.8.1 instead.
 - For `SAME_CHAT_RESUME`, preserve the existing valid claim; create one fresh claim only when the normative same-owner reclaim/claim rules require it. For `NEW_CHAT_REPLACEMENT`, create one fresh eligible claim after exact authorization. Stamp and read back any new claim's raw timestamp and lease.
 - Run the one consolidated §3.8 pre-edit validator. Edit only when its result is VALID; otherwise report BLOCKED.
 
@@ -68,7 +68,7 @@ The dispatch gate and ownership eligibility are defined only in [docs/AGENT_MULT
 
 ## Phase D — implement with low coordination cost
 
-- One bounded issue = one owned branch = one PR, unless a documented dependency stack is necessary.
+- One Worker = one bounded task (tracked on its canonical Issue). For WRITE tasks, one Worker owns one branch and one PR; READ_ONLY_AUDIT tasks have neither and follow Protocol §3.8.1. Multiple bounded tasks may relate to one umbrella Issue; independent Workers may run in parallel up to the profile limit.
 - Branch from current `main`; use descriptive stable names. Do not create `verify2`, `rebased-final`, `main2` or similar branches.
 - Keep code, tests, rebase and CI-fix iterations on the same branch.
 - Inspect source/call sites/tests first; implement only after evidence and acceptance are clear.

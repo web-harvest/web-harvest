@@ -71,13 +71,15 @@ WebHarvest adapter procedure:
 3. Apply the normative state machine; never treat an invalid claim as a predecessor or blocker.
 4. Rebuild live main, open PR/Issue, branch, changed-path and exact-head CI inventory.
 5. Publish a timestamp-valid Coordinator checkpoint before dispatch or other group-level scheduling decisions.
-6. Keep Dispatch PAUSED unless the normative gate and WebHarvest workflow closeout-first conditions are all satisfied.
+6. Keep Dispatch OPEN while independent ready tasks and Worker capacity exist and the Coordinator claim/checkpoint/authorization gates are valid. Pause only for a concrete global blocker, invalid Coordinator state, exhausted capacity or unresolved cross-task collision. A merge-ready PR awaiting review does not close the dispatch gate.
 
 This section is an operational sequence, not a second routing or claim policy.
 
 ## 5. Coordinator ledger event adapter
 
 Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping, invalid-claim report and consolidated pre-edit/closeout validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.8.
+
+**Current standing Worker authorization:** Issue #680 comments [#7584259095](https://github.com/web-harvest/web-harvest/issues/680#issuecomment-7584259095) and [#7598817723](https://github.com/web-harvest/web-harvest/issues/680#issuecomment-7598817723) authorize the Coordinator to derive exact-session, exact-Dispatch Worker authorizations for bounded routine in-scope WRITE tasks without per-task Maintainer approval. The addendum makes this derivation an automatic Coordinator duty after SESSION STARTED / ACCEPTED is read back. Verify the grant's author/permission and inspect for later revocation/narrowing before each dispatch; the grant does not waive Task Card scope, fresh Worker claim, §3.8 VALID, CI, merge or safety boundaries.
 
 WebHarvest-specific Coordinator event prefixes:
 - `COORDINATOR CLAIM`
@@ -193,7 +195,7 @@ The ownership effect and validity of HANDOFF/CLAIM WITHDRAWN are defined only in
 
 ## 9. Worker task-record adapter and Coordinator boundary
 
-Workers own one bounded task at a time and record task claims, progress, evidence and closeout on the canonical task Issue/PR. The generic task/branch/PR/merge ownership distinctions and takeover requirements are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.
+Each Worker owns exactly one bounded task and one PR end-to-end, recording task claims, progress, implementation/CI evidence, self-review and terminal merge-ready handoff on the canonical task Issue/PR. The Coordinator assigns independent tasks to separate Worker sessions in parallel and reviews completed PRs concurrently. The generic task/branch/PR/merge ownership distinctions and takeover requirements are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.
 
 WebHarvest task progress is recorded on the canonical Issue/PR using the progress and stall-recovery contract in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§5.4–5.6. A `WORKER BLOCKED` record is non-terminal and does not release or transfer the claim/resources; the claim remains effective only until its normal expiry, and expiry does not transfer occupied resources. `STALLED` is a Coordinator classification, not a Worker/session state or transfer. Terminal task events are either `WORKER HANDOFF` to an exact successor or an explicit `UNASSIGNED — released for election` under Protocol §3.2(4), or `WORKER CLOSEOUT` with `Outcome: DONE`; BLOCKED is never a terminal closeout. The Coordinator verifies every terminal event against live GitHub state.
 
@@ -202,7 +204,7 @@ WebHarvest task progress is recorded on the canonical Issue/PR using the progres
 Follow the single Worker lifecycle, execution-continuity/stall-recovery contract and consolidated validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7–3.8, 5.4–5.6 and 6.1. The Coordinator must:
 
 1. Verify the Task Card/Dispatch and live task, PR, branch, HEAD and base.
-2. Independently verify the raw Maintainer authorization author and repository permission; fail closed under Protocol §3.7.
+2. Verify the standing Maintainer grant's raw author identity and repository permission, then revalidate that no later ledger event revoked or narrowed it. For each new write-capable Worker, automatically publish and read back the exact-session Coordinator-derived authorization under Protocol §3.7.2 before the Worker claim. Verify its exact Worker Session ID, Dispatch ID, Task Card, Coordinator claim, base, resource declarations and path allowlist. Use a direct Maintainer authorization only when the standing grant does not cover the task.
 3. Require one fresh claim by the exact named Worker Session ID, with a raw timestamp later than authorization.
 4. Verify one complete pre-edit result of VALID before treating the Worker as ACTIVE.
 5. At closeout, verify exactly one terminal HANDOFF or DONE CLOSEOUT and live resources/CI against the final SHA; treat WORKER BLOCKED as non-terminal and preserve ownership.
