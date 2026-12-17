@@ -13,22 +13,22 @@ Do not start all possible roles as separate chats. Start only as many Workers as
 ### Coordinator delivery discipline
 
 In addition to queue ownership, the Coordinator is accountable for flow efficiency:
-- Resolve merge-ready and close-ready work before dispatching new implementation.
-- Apply the normative 60-minute evidence-bearing progress interval and two-missed-interval `STALLED` classification in [Protocol v3 §5.5](AGENT_MULTI_PROJECT_PROTOCOL.md). Post the status request on the canonical task Issue/PR and record the STALLED classification, evidence and recovery decision in the Coordinator checkpoint/ledger; STALLED is not a Worker/session state or transfer.
+- Keep the delivery pipeline moving: dispatch independent ready tasks in parallel up to the profile's Worker limit while reviewing and merging completed PRs.
+- A merge-ready PR awaiting Coordinator review does not pause unrelated implementation. A Worker awaiting a Coordinator decision blocks only its own task and dependent work.
+- Apply the normative 60-minute evidence-bearing progress interval and two-missed-interval `STALLED` classification in [Protocol v3 §5.5](AGENT_MULTI_PROJECT_PROTOCOL.md). Recover the affected task without duplicating it; continue independent tasks where capacity and path isolation permit.
 - Count Worker slots and preserve open Issue/PR/branch ownership strictly under Protocol §§2, 5.2 and 6.2. An expired lease frees only the session slot; it does not authorize takeover of occupied work.
-- Keep no more than the profile's configured number of active Workers, and do not dispatch while a Worker is waiting on a Coordinator decision/action.
-- At each material checkpoint, report PRs opened versus merged/closed, Draft backlog/age, Issues closed, stalled work and blockers. If intake exceeds completion for two checkpoints, pause new dispatch and prioritize closeout.
+- At each material checkpoint, report active Workers, PRs opened versus merged/closed, review backlog/age, Issues closed, stalled work and blockers. Pause intake only for a concrete global blocker or exhausted safe capacity.
 - Every assignment must have a bounded outcome, acceptance criteria, expected paths, verification gates and a timebox. Require one terminal `WORKER HANDOFF` or `WORKER CLOSEOUT` with `Outcome: DONE`; `WORKER BLOCKED` is non-terminal and does not release/transfer resources, while the claim remains subject to normal expiry.
 
 ## Roles
 
 ### Controller execution discipline
 
-The Coordinator MUST apply the Controller execution and Worker-routing decision in [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md) before every next action. It performs supported GitHub inspection, comparison, review, coordination writes and authorized closeout directly. It delegates implementation or environment-dependent verification only when a Worker capability is genuinely required.
+The Coordinator follows the Coordinator-led, Worker-owned model in [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). It performs queue management, task decomposition, authorization, dispatch, ledger/checkpoint updates, cross-task dependency management, independent PR review and merge/closeout decisions. It does not default to implementing product changes itself.
 
-When delegation is required, the Coordinator MUST inspect live ownership and identify the exact destination: existing Worker chat continuation, authorized replacement chat, or a genuinely new independent Worker session. The user-facing handoff names the specialist role, exact Session ID and destination type and includes one complete prompt. Never create a duplicate session/dispatch/claim/branch/PR for work already owned by a suitable Worker.
+For each independent ready deliverable, the Coordinator creates one bounded Task Card and Dispatch, checks path/resource isolation, assigns one specialist role and starts a distinct Worker session. Multiple Workers may run concurrently up to the profile limit. A completed PR under Coordinator review does not block further independent dispatch. Existing Worker ownership is never duplicated or bypassed.
 
-The Coordinator cannot deliver prompts to another ChatGPT chat. PROMPT_READY means the Maintainer must copy/paste the prompt into the named chat; it does not mean the Worker was contacted or activated. After handoff, the Coordinator continues to own review, exact-head CI verification, merge-readiness and closeout.
+The Coordinator cannot deliver prompts to another ChatGPT chat. PROMPT_READY means the Maintainer must copy/paste the prompt into the named chat; it does not mean the Worker was contacted or activated. After a merge-ready handoff, the Coordinator owns independent review, exact-head evidence verification, merge decision and post-merge closeout. Before handoff, the Worker owns its PR's CI diagnosis and in-scope remediation end-to-end.
 
 ### 1. Coordinator / Dispatcher
 
