@@ -641,16 +641,29 @@ export class PluginPalette {
                 this.onAddNodeCallback(newNode);
             } else if (event.key === 'ArrowDown') {
                 event.preventDefault();
-                const next = item.nextElementSibling as HTMLElement | null;
-                next?.focus();
+                this.focusAdjacentPluginItem(item, 1);
             } else if (event.key === 'ArrowUp') {
                 event.preventDefault();
-                const previous = item.previousElementSibling as HTMLElement | null;
-                previous?.focus();
+                this.focusAdjacentPluginItem(item, -1);
             }
         };
 
         return item;
+    }
+
+    /**
+     * Move keyboard focus through the rendered palette items in DOM order.
+     *
+     * @param currentItem currently focused plugin item
+     * @param offset direction to move: -1 for previous, 1 for next
+     */
+    private focusAdjacentPluginItem(currentItem: HTMLElement, offset: -1 | 1): void {
+        const items = Array.from(this.container.querySelectorAll<HTMLElement>('.plugin-item'));
+        const currentIndex = items.indexOf(currentItem);
+        if (currentIndex < 0) {
+            return;
+        }
+        items[currentIndex + offset]?.focus();
     }
 
     /**
