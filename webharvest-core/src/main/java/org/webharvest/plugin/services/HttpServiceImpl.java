@@ -138,9 +138,14 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
      * @param httpClient the HTTP client to use; its request configuration is preserved
      */
     public HttpServiceImpl(CloseableHttpClient httpClient) {
+        this(httpClient, false);
+    }
+
+    /** Package-private constructor for exercising request-scoped settings with a controlled client. */
+    HttpServiceImpl(CloseableHttpClient httpClient, boolean configurePerRequestTimeouts) {
         this.httpClient = Objects.requireNonNull(httpClient, "HTTP client cannot be null");
         this.followRedirects = true;
-        this.configurePerRequestTimeouts = false;
+        this.configurePerRequestTimeouts = configurePerRequestTimeouts;
     }
 
     /**
@@ -288,13 +293,7 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
         }
 
         if (configurePerRequestTimeouts) {
-            RequestConfig requestConfig = RequestConfig.custom()
-                .setRedirectsEnabled(followRedirects)
-                .setResponseTimeout(Timeout.ofMilliseconds(timeoutMillis))
-                .setConnectionRequestTimeout(Timeout.ofMilliseconds(timeoutMillis))
-                .setHardCancellationEnabled(true)
-                .build();
-            request.setConfig(requestConfig);
+            request.setConfig(createPerRequestConfig(followRedirects, timeoutMillis));
         }
 
         beginRequest();
@@ -314,6 +313,31 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
         } finally {
             endRequest();
         }
+    }
+
+    /**
+     * Builds immutable request-scoped timeouts. RequestConfig's connect timeout is
+     * deprecated in HttpClient 5.6.5, but remains the request-level override consumed
+     * by the classic execution runtime when it calls the connection manager's connect
+     * operation. ConnectionConfig is route/connection scoped and cannot safely carry
+     * different owner deadlines for concurrent requests to the same route.
+     */
+    @SuppressWarnings("deprecation")
+    private static RequestConfig createPerRequestConfig(boolean followRedirects, long timeoutMillis) {
+        Timeout requestTimeout = Timeout.ofMilliseconds(timeoutMillis);
+        Timeout connectTimeout = Timeout.ofMilliseconds(effectiveConnectTimeoutMillis(timeoutMillis));
+        return RequestConfig.custom()
+            .setRedirectsEnabled(followRedirects)
+            .setConnectTimeout(connectTimeout)
+            .setResponseTimeout(requestTimeout)
+            .setConnectionRequestTimeout(requestTimeout)
+            .setHardCancellationEnabled(true)
+            .build();
+    }
+
+    /** Package-private for lifecycle regression coverage of the configured connect cap. */
+    static long effectiveConnectTimeoutMillis(long requestTimeoutMillis) {
+        return Math.min(DEFAULT_CONNECT_TIMEOUT.toMilliseconds(), requestTimeoutMillis);
     }
 
     private static HttpClientBuilder createHttpClientBuilder() {

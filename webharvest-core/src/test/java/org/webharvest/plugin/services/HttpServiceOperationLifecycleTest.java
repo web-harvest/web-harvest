@@ -1,11 +1,14 @@
 package org.webharvest.plugin.services;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -17,6 +20,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.sun.net.httpserver.HttpServer;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.io.ConnectionEndpoint;
+import org.apache.hc.core5.http.protocol.HttpContext;
+import org.apache.hc.core5.util.TimeValue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -201,6 +210,98 @@ public class HttpServiceOperationLifecycleTest {
                 assertTrue(expected.getCause() != null,
                     "Timeout failure should retain the underlying I/O cause");
             }
+        }
+    }
+
+    @Test
+    public void connectTimeoutUsesRemainingRequestBudgetAndIsIsolatedAcrossConcurrentRequests()
+            throws Exception {
+        assertEquals(HttpServiceImpl.effectiveConnectTimeoutMillis(150), 150L,
+            "A shorter owner-bounded request timeout must cap TCP connection establishment");
+        assertEquals(HttpServiceImpl.effectiveConnectTimeoutMillis(45_000), 30_000L,
+            "A longer request timeout must retain the configured 30-second connect cap");
+
+        BlockingConnectConnectionManager connectionManager = new BlockingConnectConnectionManager();
+        CloseableHttpClient client = HttpClients.custom()
+            .disableAutomaticRetries()
+            .setConnectionManager(connectionManager)
+            .build();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch requestsStarted = new CountDownLatch(2);
+        try (HttpServiceImpl service = new HttpServiceImpl(client, true)) {
+            Future<HttpResponse> shortBudget = executor.submit(() -> {
+                requestsStarted.countDown();
+                return service.request("GET", "http://127.0.0.1:9/blocked-connect",
+                    null, Map.of(), Duration.ofMillis(150), null);
+            });
+            Future<HttpResponse> longerBudget = executor.submit(() -> {
+                requestsStarted.countDown();
+                return service.request("GET", "http://127.0.0.1:9/blocked-connect",
+                    null, Map.of(), Duration.ofMillis(2_500), null);
+            });
+
+            assertTrue(requestsStarted.await(2, TimeUnit.SECONDS),
+                "Both concurrent requests must enter the connection-establishment path");
+            assertTrue(connectionManager.connectCalls.await(2, TimeUnit.SECONDS),
+                "Apache's pooled connection manager must receive both connect operations");
+
+            try {
+                shortBudget.get(2, TimeUnit.SECONDS);
+                fail("The short request budget must bound blocked TCP connection establishment");
+            } catch (ExecutionException expected) {
+                assertTrue(expected.getCause() instanceof HttpServiceException,
+                    "The connect timeout must be surfaced as an HTTP service failure");
+            }
+
+            assertTrue(!longerBudget.isDone(),
+                "The short request's timeout must not leak into a concurrent request to the same route");
+            try {
+                longerBudget.get(4, TimeUnit.SECONDS);
+                fail("The longer request must also time out at its own connect budget");
+            } catch (ExecutionException expected) {
+                assertTrue(expected.getCause() instanceof HttpServiceException,
+                    "The longer request must fail at its own connect timeout");
+            }
+
+            assertTrue(connectionManager.connectTimeouts.contains(150L),
+                "The classic HttpClient execution runtime must pass the short request timeout to connect()");
+            assertTrue(connectionManager.connectTimeouts.contains(2_500L),
+                "The classic HttpClient execution runtime must pass the independent longer timeout to connect()");
+        } finally {
+            connectionManager.release.countDown();
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(3, TimeUnit.SECONDS),
+                "Connect-timeout requests must terminate and release their request resources");
+        }
+    }
+
+    /**
+     * Holds Apache's actual pooled connection-manager connect operation so the
+     * request-level timeout passed through the classic execution runtime can be
+     * observed and exercised without depending on kernel backlog behavior.
+     */
+    private static final class BlockingConnectConnectionManager extends PoolingHttpClientConnectionManager {
+        private final CountDownLatch connectCalls = new CountDownLatch(2);
+        private final CountDownLatch release = new CountDownLatch(1);
+        private final ConcurrentLinkedQueue<Long> connectTimeouts = new ConcurrentLinkedQueue<>();
+
+        @Override
+        public void connect(ConnectionEndpoint endpoint, TimeValue timeout, HttpContext context)
+                throws IOException {
+            long timeoutMillis = timeout.toMilliseconds();
+            connectTimeouts.add(timeoutMillis);
+            connectCalls.countDown();
+            try {
+                if (!release.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
+                    throw new SocketTimeoutException("Controlled TCP connect timeout after "
+                        + timeoutMillis + " ms");
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted during controlled TCP connection establishment",
+                    interrupted);
+            }
+            super.connect(endpoint, timeout, context);
         }
     }
 
