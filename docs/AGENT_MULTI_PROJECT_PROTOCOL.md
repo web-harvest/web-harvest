@@ -74,7 +74,7 @@ A session may remain ACTIVE, IDLE, WAITING or BLOCKED while it is open. In v3, A
 
 **Session telemetry is not ownership:**
 - SESSION HEARTBEAT records session liveness/progress only; it never renews a Coordinator or Worker ownership lease.
-- SESSION ACTIVE does not prove a valid claim or lease.
+- An ACTIVE session classification does not prove a valid claim or lease.
 - CHECKPOINT does not renew, release or transfer a lease.
 - IDLE does not release an existing PR, branch or task.
 - WAITING is non-terminal and must not be rewritten as Worker/IDLE or CLOSED merely because the lease is active.
@@ -371,13 +371,13 @@ A read-only audit may recommend a follow-up implementation Task Card, but MUST N
 | `SESSION_MODE=resume` with Worker predecessor and one TASK_REF | Worker recovery; follow §5. |
 | `SESSION_MODE=audit` | Read-only; no canonical task/PR/branch ownership changes. A bounded audit may claim only its dedicated `READ_ONLY_AUDIT:<Dispatch ID>` scope under §3.8.1. |
 
-An active Coordinator lease causes ordinary new auto sessions to be evaluated as Workers; it does not authorize implementation. A Worker needs an explicit task or a valid dispatch gate. If dispatch is PAUSED, stale, missing or invalid, the Worker records IDLE without claiming a task or branch.
+An active Coordinator lease causes ordinary new auto sessions to be evaluated as Workers; it does not authorize implementation. A Worker needs an explicit task or a valid dispatch gate. If dispatch is PAUSED, stale, missing or invalid, the Worker is classified IDLE and does not claim a task or branch. The Coordinator derives this from live dispatch/ownership state; a routine `SESSION STATUS: IDLE` event is not required.
 
 ### 4.2 Explicit Coordinator recovery
 
 When `SESSION_MODE=resume` resolves a Coordinator predecessor (including `SESSION_REF=latest-coordinator`), or `SESSION_MODE=coordinator` requests Coordinator ownership:
 
-- If the effective predecessor lease is active and there is no valid HANDOFF or separate Maintainer authorization naming that exact claim, publish `SESSION STATUS: WAITING_FOR_COORDINATOR_LEASE` with predecessor Session ID, exact effective claim and raw server-derived expiry. Do not claim, route as Worker, publish IDLE or close the session.
+- If the effective predecessor lease is active and there is no valid HANDOFF or separate Maintainer authorization naming that exact claim, publish `SESSION STATUS: WAITING_FOR_COORDINATOR_LEASE` with predecessor Session ID, exact effective claim and raw server-derived expiry. Do not claim, begin Worker execution, classify this waiting session as IDLE, or close the session.
 - Keep this same chat/session open. On the next user turn, re-read the complete ledger and validate the entire chain again. If the lease remains active, refresh WAITING. If it expired and no later valid claim or named successor supersedes it, create a fresh claim with this waiting session's existing Session ID.
 - Do not promise background polling, timers or automatic wake-up. A user turn resumes the same chat.
 - If a valid HANDOFF names this replacement Session ID, only that session may claim. If it names another session, follow that successor's chain and do not claim on its behalf.
