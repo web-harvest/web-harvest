@@ -2,6 +2,7 @@ package org.webharvest.plugin.core;
 
 import org.testng.annotations.Test;
 import org.webharvest.exception.ScraperExecutionExitException;
+import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.variables.Variable;
@@ -83,6 +84,8 @@ public class XQueryPluginTest {
 
     @Test(description = "A nested xq-param child interruption escapes the real XQuery child-execution wrapper")
     public void nestedXqParamChildInterruptionPropagatesThroughXQueryExecution() throws Exception {
+        CorePluginsRegistrar.registerCorePlugins();
+
         CountDownLatch childEntered = new CountDownLatch(1);
         CountDownLatch releaseChild = new CountDownLatch(1);
         AtomicReference<InterruptedException> childInterruption = new AtomicReference<>();
