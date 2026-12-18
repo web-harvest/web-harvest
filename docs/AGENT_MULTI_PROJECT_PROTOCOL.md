@@ -401,9 +401,7 @@ Before each such write, the Coordinator MUST re-read the complete ledger and ver
 
 A Coordinator claim cannot validate itself. Its generation and predecessor chain are accepted only after the claim's own §3.5 timestamp stamping, full ledger pagination/read-back and eligibility validation complete.
 
-#### 4.2.2 Expiry-based election
-
-For an election, handoff succession or recovery after expiry:
+#### 4.2.2 Election, handoff succession and recovery
 
 1. Register and verify the successor Coordinator's exact `SESSION STARTED` event under §1.1. Re-read the complete ledger, all applicable raw timestamps, the effective predecessor claim, its latest valid heartbeat/lease-renewing PROGRESS, effective expiry, generation and any later HANDOFF, withdrawal, authorization or competing claim.
 2. Resolve a valid HANDOFF before considering lease expiry or forced takeover:
@@ -412,15 +410,15 @@ For an election, handoff succession or recovery after expiry:
    - If it names another successor, do not claim on that session's behalf. Follow that successor's chain.
    - A HANDOFF never authorizes Worker task/PR/branch transfer unless it separately and validly names those resources under the Worker transfer rules.
 3. If no valid HANDOFF determines the successor and no effective predecessor exists, use `INITIAL_ELECTION`, predecessor Session/claim `NONE`, predecessor generation `0`, and generation `1`.
-4. If no valid HANDOFF determines the successor and a predecessor exists, the successor claim's own raw `created_at` MUST be greater than or equal to the predecessor's effective expiry. Use `EXPIRY_ELECTION`, name the exact predecessor Session ID and claim comment ID, and set the new generation to predecessor generation + 1. A claim created even one instant before expiry is invalid; later expiry cannot repair it.
-5. Post the claim with pending timestamps, stamp the same comment using §3.5, then paginate and re-read the complete ledger. The candidate is effective only if no earlier eligible successor, HANDOFF, withdrawal or valid forced authorization changes the ownership chain.
+4. If no valid HANDOFF determines the successor and a predecessor exists:
+   - If the predecessor lease is still active, the successor MUST remain `WAITING_FOR_COORDINATOR_LEASE` unless a valid forced-takeover authorization under §4.2.3 names this exact successor and predecessor claim. With that authorization, use `MAINTAINER_FORCED_TAKEOVER`, cite the authorization and predecessor claim, and ensure the authorization's raw `created_at` is strictly earlier than the successor claim's raw `created_at`.
+   - If the predecessor lease has expired by the successor claim's raw `created_at`, use `EXPIRY_ELECTION`, name the exact predecessor Session ID and claim comment ID, and set the new generation to predecessor generation + 1. A claim created even one instant before expiry is invalid; later expiry cannot repair it.
+5. For every mode, post the successor claim with pending timestamps and all required predecessor/generation/mode/authorization/HANDOFF fields; stamp the same comment using §3.5; then paginate and re-read the complete ledger. The candidate is effective only if no earlier eligible successor, HANDOFF, withdrawal, conflicting authorization or competing claim changes the ownership chain.
 6. Only after the claim is verified may the successor publish authoritative checkpoints, Dispatches, derived Worker authorizations or other project-level writes. Every such record cites the generation and exact claim ID.
-2. If no effective predecessor exists, use `INITIAL_ELECTION`, predecessor Session/claim `NONE`, predecessor generation `0`, and generation `1`.
-3. If a predecessor exists, the successor claim's own raw `created_at` MUST be greater than or equal to the predecessor's effective expiry. Use `EXPIRY_ELECTION`, name the exact predecessor Session ID and claim comment ID, and set the new generation to predecessor generation + 1. A claim created even one instant before expiry is invalid; later expiry cannot repair it.
-4. Post the claim with pending timestamps, stamp the same comment using §3.5, then paginate and re-read the complete ledger. The candidate is effective only if no earlier eligible successor, HANDOFF, withdrawal or valid forced authorization changes the ownership chain.
-5. Only after the claim is verified may the successor publish authoritative checkpoints, Dispatches, derived Worker authorizations or other project-level writes. Every such record cites the generation and exact claim ID.
 
-If the predecessor lease is still active and there is no valid forced-takeover authorization under §4.2.3, the successor remains `WAITING_FOR_COORDINATOR_LEASE` under §2.1. It MUST NOT claim, dispatch, publish authoritative checkpoints or start Coordinator-only work. Keep the same chat/session open; a later user turn re-reads the ledger. Do not promise background polling or automatic wake-up.
+If the predecessor lease is still active and there is no valid forced-takeover authorization under §4.2.3 or valid HANDOFF, the successor remains `WAITING_FOR_COORDINATOR_LEASE` under §2.1. It MUST NOT claim, dispatch, publish authoritative checkpoints or start Coordinator-only work. Keep the same chat/session open; a later user turn re-reads the ledger. Do not promise background polling or automatic wake-up.
+
+Same-chat Coordinator continuation keeps its existing Session ID. If its lease has expired, it must create a fresh eligible claim rather than a late heartbeat. A HANDOFF naming a different successor cannot be claimed by the current session; `UNASSIGNED — released for election` permits election only after a complete ledger read confirms no later valid claim.
 
 #### 4.2.3 Maintainer-authorized forced takeover of an active lease
 
