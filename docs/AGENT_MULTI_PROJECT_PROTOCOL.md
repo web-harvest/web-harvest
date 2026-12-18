@@ -56,21 +56,21 @@ Session lifecycle and resource ownership are separate state machines. Neither st
 ### 2.1 Session lifecycle
 
 ```text
-STARTED → ROUTED → ACTIVE | IDLE | WAITING | BLOCKED
-                         ↕ status updates while the session remains open
-                    HANDOFF | CLOSED
+STARTED → ACTIVE | IDLE | WAITING | BLOCKED
+                    ↕ status updates while the session remains open
+               HANDOFF | CLOSED
 ```
 
 - **STARTED** registers the chat before extended inspection. It does not claim a task or lease.
-- **ROUTED** records the role and routing decision after live state has been inspected. It does not claim a task or lease.
-- **ACTIVE** means the session is currently working within its authorized scope. It does not prove that a resource lease exists.
+- **ROUTED (legacy v2 only)** records a historical role/routing decision. It is not a state transition in v3. Existing v2 records remain readable, but new v3 sessions MUST NOT emit or require a `SESSION ROUTED` event.
+- **ACTIVE** is a Coordinator-derived classification that the session is working within its authorized scope. For a dispatched Worker, derive it only after the exact `SESSION STARTED` / dispatch receipt is verified, applicable authority is valid, the fresh eligible task claim is verified, and the matching §3.8 or §3.8.1 entry validator returns VALID. It is not a Worker-published event and does not by itself prove a resource lease exists.
 - **IDLE** means no task is currently being worked. It does not release, transfer or abandon an existing Issue, PR or branch.
 - **WAITING** is non-terminal. For explicit Coordinator recovery blocked by an active predecessor lease, use the exact status `WAITING_FOR_COORDINATOR_LEASE`. Keep the same chat/session open.
 - **BLOCKED** records a concrete blocker, its evidence, the unblock owner and next action.
 - **HANDOFF** ends the current session by explicitly transferring its remaining work/ownership to a named successor or releasing it for election where permitted.
 - **CLOSED** ends the session only after explicitly accounting for every resource it owned: released, transferred, expired, superseded, or retained as occupied work with its exact Issue/PR/branch/HEAD and next owner/action recorded.
 
-A session may publish status updates among ACTIVE, IDLE, WAITING and BLOCKED while it remains open. HANDOFF and CLOSED are terminal lifecycle events. A session must not disappear silently.
+A session may remain ACTIVE, IDLE, WAITING or BLOCKED while it is open. In v3, ACTIVE is derived by the Coordinator rather than published as a routine Worker status event. Publish `SESSION STATUS` only when a material WAITING or BLOCKED condition needs a durable session-ledger record. HANDOFF and CLOSED are terminal lifecycle events. A session must not disappear silently.
 
 **Session telemetry is not ownership:**
 - SESSION HEARTBEAT records session liveness/progress only; it never renews a Coordinator or Worker ownership lease.
@@ -778,18 +778,20 @@ Build capacity from the latest valid event per Session ID together with the comp
 
 The project-configured ledger is an append-only session registry and coordination journal, not a second task tracker. Task-specific claims, `WORKER PROGRESS`, `WORKER BLOCKED` and terminal closeouts remain on the canonical task Issue/PR. These task events are not session-ledger events and MUST NOT be added to `coordination.event_prefixes`.
 
-Required session event prefixes are configured by the project profile. The generic lifecycle meanings are:
+The project profile's `coordination.event_prefixes` is an event-recognition allowlist for the ledger, not a mandatory event sequence that every session must publish. A new v3 chat requires one verified `SESSION STARTED` event under §1.1 and one terminal `SESSION HANDOFF` or `SESSION CLOSED` event under §10.
 
-- `SESSION STARTED`: register the chat.
-- `SESSION ROUTED`: record role/routing result.
-- `SESSION STATUS`: record ACTIVE, IDLE, WAITING or BLOCKED.
+The generic event meanings are:
+
+- `SESSION STARTED`: register the chat and, for a manual Worker dispatch, record its receipt.
+- `SESSION ROUTED`: legacy v2 event retained only so existing history remains recognizable; MUST NOT be emitted or required by v3.
+- `SESSION STATUS`: optional material session-state record; use for WAITING or BLOCKED when durable session-ledger visibility is needed. It is not an ownership event.
 - `SESSION HEARTBEAT`: session telemetry only; never renews ownership.
 - `SESSION HANDOFF`: terminal session transfer with exact successor/resource accounting.
 - `SESSION CLOSED`: terminal session closure with explicit ownership accounting.
 
-Every fully registered event carries the same Project ID and Session ID. For a v3 manual Worker dispatch, the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED are fields of the one SESSION STARTED event; do not create a separate Worker ACK event. The session event is a receipt only. For write-capable work, the independently verified Maintainer authorization grants scope and the fresh claim activates the authorized ownership. For a strictly read-only audit, the Coordinator-issued Dispatch grants only the dedicated audit scope under §3.8.1; the fresh audit claim reserves that scope without changing canonical task or implementation ownership. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before `SESSION ROUTED` or any claim. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
+Every fully registered event carries the same Project ID and Session ID. For a v3 manual Worker dispatch, the exact Dispatch ID and Dispatch acknowledgement: ACCEPTED are fields of the one SESSION STARTED event; do not create a separate Worker ACK event. The session event is a receipt only. For write-capable work, the independently verified Maintainer authorization grants scope and the fresh claim activates the authorized ownership. For a strictly read-only audit, the Coordinator-issued Dispatch grants only the dedicated audit scope under §3.8.1; the fresh audit claim reserves that scope without changing canonical task or implementation ownership. The only temporary exception is the initial `SESSION STARTED` bootstrap record in §1.1: it begins with `PENDING_SERVER_ID` / `PENDING_SERVER_TIMESTAMP`, is stamped in place, and MUST be fully verified before the Coordinator derives any v3 session state beyond STARTED, issues an authorization, or accepts a claim. New v3 sessions do not emit `SESSION ROUTED`; existing v2 records remain historical evidence. An unresolved placeholder is invalid and grants no routing or ownership authority. Use raw GitHub server `created_at` for timestamp evidence. Session events do not declare or imply ownership lease expiry.
 
-A Worker routed while Dispatch is PAUSED records IDLE. Explicit Coordinator recovery blocked by an active predecessor lease records non-terminal WAITING, never Worker/IDLE/CLOSED. The Coordinator inventories latest state per Session ID and reconciles every ACTIVE/WAITING resource claim against live Issues, PRs, branches and exact-head checks. Session heartbeat is never evidence of task progress.
+A Worker session registered while its Dispatch is PAUSED is classified IDLE from the live Dispatch state; no `SESSION ROUTED` or routine `SESSION STATUS: IDLE` event is needed. Explicit Coordinator recovery blocked by an active predecessor lease records non-terminal WAITING, never Worker/IDLE/CLOSED. The Coordinator inventories latest state per Session ID and reconciles every ACTIVE/WAITING resource claim against live Issues, PRs, branches and exact-head checks. Session heartbeat is never evidence of task progress.
 
 
 A task-level `MAINTAINER AUTHORIZATION` is recorded on the canonical task Issue/PR, not on the Coordinator ledger as a Coordinator/session lease event. Event recognition MUST remain separate: `coordination.event_prefixes` contains only Coordinator/session/ledger lifecycle events and MUST NOT contain `MAINTAINER AUTHORIZATION`; the task-authority prefix is registered separately under `work_tracking.task_authorization.event_prefixes`. The event is an independent authority record, not a session event or claim; its authenticity, scope, predecessor/successor identity, timestamp ordering and required follow-on claim are governed by §3.7.
