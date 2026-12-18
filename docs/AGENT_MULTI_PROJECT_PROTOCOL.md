@@ -401,6 +401,20 @@ Before each such write, the Coordinator MUST re-read the complete ledger and ver
 
 A Coordinator claim cannot validate itself. Its generation and predecessor chain are accepted only after the claim's own §3.5 timestamp stamping, full ledger pagination/read-back and eligibility validation complete.
 
+##### 4.2.1.1 Activation and legacy transition
+
+This fencing contract activates when this protocol revision is adopted on the project's default branch. Opening or updating a Draft PR does not activate it early. Before activation, the then-current protocol governs; activation is forward-only and does not rewrite append-only history.
+
+At activation, apply the following transition without invalidating previously authorized work:
+
+1. **Legacy Coordinator owner:** the currently effective, valid Coordinator claim created before generation tracking is immutable and is treated as generation `0`, with fencing token `(0, exact effective claim comment ID)`. Do not edit the historical claim or retroactively add fields to it.
+2. **Grandfathered task authority:** every pre-activation Task Card, Dispatch and derived Worker authorization that was valid under the protocol in force when issued remains valid only for its originally named exact Worker Session, task, allowed paths, exclusions and existing lifetime under §3.7.3. It is not retroactively invalidated, reissued or broadened. It does not authorize a new Worker Session, a new Dispatch, a new derived authorization or any scope change.
+3. **New writes under the legacy owner:** from activation onward, every new Coordinator heartbeat/lease-renewing PROGRESS, checkpoint, HANDOFF, Dispatch, Task Card, derived Worker authorization and other project-level ownership/queue write MUST cite generation `0` and the exact effective legacy Coordinator claim comment ID. A pre-activation record is not rewritten merely to add this provenance.
+4. **Legacy heartbeat:** after activation, the legacy Coordinator may renew only that same still-effective claim, and only by a heartbeat created before its then-current expiry. The heartbeat MUST explicitly cite generation `0` and the exact claim comment ID. It retains generation `0`; it cannot revive an expired/superseded claim, create generation `1`, or alter the historical claim.
+5. **First successor:** the first successful successor claim after expiry, valid HANDOFF or valid Maintainer-forced takeover uses predecessor generation `0` and advances to generation `1`. Its claim and every subsequent new Coordinator record use the new token `(1, exact successor claim comment ID)`.
+
+This transition is consistent with §3.7.3: expiry or reacquisition of the Coordinator lease does not suspend an already-issued, bounded Worker authority. It is also applied by §6.1: only new post-activation dispatch/authorization records require the generation and exact claim provenance; grandfathered records remain confined to their original lifetime and scope.
+
 #### 4.2.2 Election, handoff succession and recovery
 
 1. Register and verify the successor Coordinator's exact `SESSION STARTED` event under §1.1. Re-read the complete ledger, all applicable raw timestamps, the effective predecessor claim, its latest valid heartbeat/lease-renewing PROGRESS, effective expiry, generation and any later HANDOFF, withdrawal, authorization or competing claim.
@@ -461,6 +475,9 @@ A stale or losing event is preserved as append-only history and has no ownership
 | Current state | Event / condition | Required result |
 |---|---|---|
 | No effective claim | Initial eligible Coordinator claim, generation 1 | `COORDINATOR_ACTIVE(1, claim-id)` after §3.5 read-back |
+| Protocol fencing activation with a valid pre-generation effective claim | Preserve that owner as legacy generation 0; grandfather only valid pre-activation Task Cards/Dispatches/derived authorizations for their original exact scope and lifetime; all new writes cite `(0, exact claim-id)` |
+| `COORDINATOR_ACTIVE(0)` legacy owner | Valid post-activation heartbeat before expiry cites generation 0 and the same exact claim | Same claim and generation 0; expiry may be extended only |
+| Legacy generation-0 claim expires or is validly handed off/forcibly superseded | First eligible successor claim cites predecessor generation 0 | `COORDINATOR_ACTIVE(1, new-claim-id)` after §3.5 read-back |
 | `COORDINATOR_ACTIVE(g)` | Valid heartbeat before expiry, same claim | Same owner and generation `g`; expiry extended only |
 | `COORDINATOR_ACTIVE(g)` | Lease expires; no successor | Election may begin; predecessor generation remains historical |
 | `COORDINATOR_ACTIVE(g)` | Valid HANDOFF names this successor or releases the claim for election | `HANDOFF_SUCCESSION` / `HANDOFF_ELECTION`; successor claim advances to `g+1` after full read-back |
@@ -819,6 +836,8 @@ The Worker explicitly releases its task claim only through a valid terminal HAND
 A Coordinator checkpoint is a current navigation snapshot, not an ownership event. It MUST identify the Coordinator Session ID, exact effective Coordinator claim, current Coordinator generation and fencing token, raw server timestamp, live main SHA, queue/ownership inventory, blockers, unknowns, next actions and `Dispatch state: OPEN | PAUSED`.
 
 **OPEN is queue eligibility, not proof of delivery.** It means a ready task may be assigned under the gates below. It does not mean a Worker was started, notified, or has accepted work. A Coordinator MUST NOT report a task as dispatched merely because it posted an Issue/PR comment, created a task card, or invoked a GitHub Actions workflow.
+
+**Activation compatibility:** the legacy-transition rules in §4.2.1.1 govern any pre-activation Task Card, Dispatch or derived authorization that lacks generation provenance. Such records remain limited to their original exact Worker Session, task scope and lifetime under §3.7.3; every new post-activation Task Card/Dispatch/derived authorization MUST cite the current generation and exact Coordinator claim ID.
 
 A new, missing, stale or invalid checkpoint defaults to PAUSED. After a fresh review, the Coordinator may keep Dispatch OPEN for a continuous parallel queue while all of these conditions hold:
 - the Coordinator claim is valid and unexpired;
