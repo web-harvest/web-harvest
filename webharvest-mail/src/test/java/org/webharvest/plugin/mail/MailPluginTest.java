@@ -257,20 +257,14 @@ public class MailPluginTest {
     }
 
     @Test
-    public void testGetBooleanProperty() throws Exception {
-        DefaultPluginConfiguration config = new DefaultPluginConfiguration("mail", "http://org.webharvest/schema/2.1/core", "mail");
-        config.setProperty("smtp-host", "localhost");
-        config.setProperty("smtp-port", "25");
-        config.setProperty("from", "test@example.com");
-        config.setProperty("to", "recipient@example.com");
-        config.setProperty("subject", "Test Subject");
-        config.setProperty("body", "Test Body");
-        config.setProperty("ssl", "true");
-        
-        plugin.initialize(config);
-        
-        // Test getBooleanProperty method - this is protected, so we can't test it directly
-        // We can only test that the plugin initializes without errors
+    public void schemaDoesNotAdvertiseUnsupportedSmtpAuthenticationOrTlsOptions() {
+        java.util.List<String> optionalAttributes = java.util.Arrays.asList(
+                plugin.getConfigurationSchema().getOptionalAttributes());
+
+        assertFalse(optionalAttributes.contains("username"));
+        assertFalse(optionalAttributes.contains("password"));
+        assertFalse(optionalAttributes.contains("ssl"));
+        assertFalse(optionalAttributes.contains("starttls"));
     }
 
     @Test
