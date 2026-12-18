@@ -377,12 +377,12 @@ An active Coordinator lease causes ordinary new auto sessions to be evaluated as
 
 The Coordinator lease is a project-wide coordination resource. It is independent of every Worker task, Issue, PR, branch, path and merge authority. A Coordinator takeover never transfers, cancels, suspends or supersedes Worker-owned resources.
 
-There are exactly two successor paths. They are mutually exclusive for a given predecessor claim:
+Coordinator ownership can advance through a voluntary, valid Coordinator HANDOFF, or through one of two takeover paths when no valid HANDOFF already determines the successor:
 
 1. **Expiry-based election** — the exact effective predecessor Coordinator lease has expired by the successor claim's raw GitHub `created_at`. No Maintainer takeover authorization is required.
 2. **Maintainer-authorized forced takeover** — the lease may still be active, but a separate, independently authored Maintainer authorization names one exact predecessor claim and one exact successor Coordinator Session ID. The authorization must precede the successor claim.
 
-A Coordinator MUST NOT blend these paths, infer one from the other, or treat a generic “go ahead”, heartbeat, checkpoint, chat message, Task Card, Worker authorization or Coordinator claim as forced-takeover authority.
+A valid HANDOFF is a separate voluntary transfer/release path under §§2.2, 3.2 and 3.5; it is neither an expiry election nor a forced takeover. The HANDOFF rules below preserve its exact-successor and `UNASSIGNED — released for election` semantics. A Coordinator MUST NOT blend the two takeover paths, infer one from the other, or treat a generic “go ahead”, heartbeat, checkpoint, chat message, Task Card, Worker authorization or Coordinator claim as forced-takeover authority.
 
 #### 4.2.1 Coordinator generation and fencing token
 
@@ -392,7 +392,7 @@ Every new v3 Coordinator claim MUST carry a project-wide, monotonically increasi
 - A valid historical effective Coordinator claim created before generation tracking is introduced is treated as the immutable legacy baseline generation `0`. Do not edit or retrofit historical comments.
 - Every successful successor claim uses exactly `predecessor generation + 1`. Never skip, reuse, reset or decrement a generation.
 - The effective fencing token is the pair `(Coordinator generation, exact Coordinator claim comment ID)`. The comment ID makes the token unique even when two competing candidates calculate the same next integer.
-- A claim MUST explicitly record: predecessor Coordinator Session ID or `NONE`; exact predecessor Coordinator claim comment ID or `NONE`; predecessor generation; new Coordinator generation; takeover mode (`INITIAL_ELECTION`, `EXPIRY_ELECTION` or `MAINTAINER_FORCED_TAKEOVER`); exact authorization comment ID or `NONE`; successor Session ID; and the verified successor `SESSION STARTED` comment ID.
+- A claim MUST explicitly record: predecessor Coordinator Session ID or `NONE`; exact predecessor Coordinator claim comment ID or `NONE`; predecessor generation; new Coordinator generation; takeover/transfer mode (`INITIAL_ELECTION`, `EXPIRY_ELECTION`, `MAINTAINER_FORCED_TAKEOVER`, `HANDOFF_SUCCESSION` or `HANDOFF_ELECTION`); exact authorization comment ID or `NONE`; exact HANDOFF comment ID or `NONE`; successor Session ID; and the verified successor `SESSION STARTED` comment ID.
 - The ordinary claim fields and two-phase raw timestamp/lease rules in §§3.1–3.5 still apply. The generation does not make an otherwise ineligible claim valid.
 
 Every Coordinator ownership-changing event and every project-level dispatch/group write MUST reference both the current generation and exact effective Coordinator claim ID. This includes Coordinator HEARTBEAT/lease-renewing PROGRESS, CHECKPOINT, HANDOFF, claim withdrawal, Task Card/Dispatch creation, derived Worker authorization, queue-state mutation and any action presented as an authoritative Coordinator decision. A heartbeat retains its referenced claim's generation; it cannot create a new generation.
@@ -403,9 +403,18 @@ A Coordinator claim cannot validate itself. Its generation and predecessor chain
 
 #### 4.2.2 Expiry-based election
 
-For an ordinary election or recovery after expiry:
+For an election, handoff succession or recovery after expiry:
 
 1. Register and verify the successor Coordinator's exact `SESSION STARTED` event under §1.1. Re-read the complete ledger, all applicable raw timestamps, the effective predecessor claim, its latest valid heartbeat/lease-renewing PROGRESS, effective expiry, generation and any later HANDOFF, withdrawal, authorization or competing claim.
+2. Resolve a valid HANDOFF before considering lease expiry or forced takeover:
+   - If the effective Coordinator HANDOFF names this exact successor Session ID, use `HANDOFF_SUCCESSION`, cite the exact HANDOFF comment ID, and claim under §3.2(3). Only that named session may claim.
+   - If it says `UNASSIGNED — released for election`, use `HANDOFF_ELECTION`, cite the exact HANDOFF comment ID, and claim only after a full ledger read confirms no later valid claim exists (§3.2(4)). The successor need not wait for the former lease expiry because the owner explicitly released it.
+   - If it names another successor, do not claim on that session's behalf. Follow that successor's chain.
+   - A HANDOFF never authorizes Worker task/PR/branch transfer unless it separately and validly names those resources under the Worker transfer rules.
+3. If no valid HANDOFF determines the successor and no effective predecessor exists, use `INITIAL_ELECTION`, predecessor Session/claim `NONE`, predecessor generation `0`, and generation `1`.
+4. If no valid HANDOFF determines the successor and a predecessor exists, the successor claim's own raw `created_at` MUST be greater than or equal to the predecessor's effective expiry. Use `EXPIRY_ELECTION`, name the exact predecessor Session ID and claim comment ID, and set the new generation to predecessor generation + 1. A claim created even one instant before expiry is invalid; later expiry cannot repair it.
+5. Post the claim with pending timestamps, stamp the same comment using §3.5, then paginate and re-read the complete ledger. The candidate is effective only if no earlier eligible successor, HANDOFF, withdrawal or valid forced authorization changes the ownership chain.
+6. Only after the claim is verified may the successor publish authoritative checkpoints, Dispatches, derived Worker authorizations or other project-level writes. Every such record cites the generation and exact claim ID.
 2. If no effective predecessor exists, use `INITIAL_ELECTION`, predecessor Session/claim `NONE`, predecessor generation `0`, and generation `1`.
 3. If a predecessor exists, the successor claim's own raw `created_at` MUST be greater than or equal to the predecessor's effective expiry. Use `EXPIRY_ELECTION`, name the exact predecessor Session ID and claim comment ID, and set the new generation to predecessor generation + 1. A claim created even one instant before expiry is invalid; later expiry cannot repair it.
 4. Post the claim with pending timestamps, stamp the same comment using §3.5, then paginate and re-read the complete ledger. The candidate is effective only if no earlier eligible successor, HANDOFF, withdrawal or valid forced authorization changes the ownership chain.
@@ -456,6 +465,7 @@ A stale or losing event is preserved as append-only history and has no ownership
 | No effective claim | Initial eligible Coordinator claim, generation 1 | `COORDINATOR_ACTIVE(1, claim-id)` after §3.5 read-back |
 | `COORDINATOR_ACTIVE(g)` | Valid heartbeat before expiry, same claim | Same owner and generation `g`; expiry extended only |
 | `COORDINATOR_ACTIVE(g)` | Lease expires; no successor | Election may begin; predecessor generation remains historical |
+| `COORDINATOR_ACTIVE(g)` | Valid HANDOFF names this successor or releases the claim for election | `HANDOFF_SUCCESSION` / `HANDOFF_ELECTION`; successor claim advances to `g+1` after full read-back |
 | `COORDINATOR_ACTIVE(g)` | Exact Maintainer forced authorization names one successor | `FORCED_SUCCESSOR_AUTHORIZED(g)`; predecessor remains owner until successor claim is valid |
 | Expired or forced-authorized predecessor | Eligible successor claim references exact predecessor and generation `g+1` | `COORDINATOR_ACTIVE(g+1, new-claim-id)` after full read-back |
 | Any state | Stale-generation Coordinator event | `STALE_EVENT_REJECTED`; no lease, queue or authority change |
