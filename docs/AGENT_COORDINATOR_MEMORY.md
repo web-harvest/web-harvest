@@ -75,6 +75,18 @@ WebHarvest adapter procedure:
 
 This section is an operational sequence, not a second routing or claim policy.
 
+
+### 4.1 Coordinator fencing adapter
+
+The generic generation, forced-takeover and stale-event state machine is defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §4.2. This adapter does not create a second lease or transfer policy.
+
+- Issue #680 is the Coordinator lease ledger. A forced active-lease takeover uses a separate Maintainer event beginning `MAINTAINER AUTHORIZATION — COORDINATOR FORCED TAKEOVER`, posted on #680 and verified under Protocol §§3.5 and 4.2.3. The standing Worker authorization comments #7584259095/#7598817723 do not authorize forced Coordinator takeover.
+- Every new Coordinator claim records predecessor Session/claim, predecessor generation, new `Coordinator generation`, takeover mode, and exact forced authorization ID or `NONE`. Legacy effective claims without a generation are read as baseline generation 0; never rewrite them.
+- Every Coordinator heartbeat, checkpoint, handoff, dispatch, derived Worker authorization and project-level queue write cites the current generation and exact effective Coordinator claim ID. Heartbeats retain the same generation.
+- Before a group-level write, read the complete ledger and reject any stale-generation event. A stale event is preserved and referenced in the next valid Coordinator checkpoint; it never changes ownership.
+- Coordinator takeover affects only the project lease. Worker task claims, Issues, PRs, branches, HEADs, paths and merge authority remain unchanged.
+- WebHarvest's current manual-chatgpt/GitHub-only mode provides logical fencing, not atomic mutual exclusion. Do not promise hard fencing until an independent serialized arbiter enforces the token at each operation boundary.
+
 ## 5. Coordinator ledger event adapter
 
 Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping, invalid-claim report and consolidated pre-edit/closeout validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.8.
