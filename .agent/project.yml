@@ -62,7 +62,7 @@ coordination:
     - COORDINATOR HANDOFF
     - COORDINATOR CLAIM WITHDRAWN
     - SESSION STARTED
-    - SESSION ROUTED
+    - SESSION ROUTED  # Legacy v2 recognition only; new v3 sessions do not emit this event.
     - SESSION STATUS
     - SESSION HEARTBEAT
     - SESSION HANDOFF
