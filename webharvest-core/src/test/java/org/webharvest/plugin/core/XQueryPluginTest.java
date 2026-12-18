@@ -165,7 +165,7 @@ public class XQueryPluginTest {
         assertSame(executionFailure.get(), childInterruption.get(),
             "The original InterruptedException must escape the XQuery child wrapper unchanged");
         assertNull(executionResult.get(),
-            "Interrupted child execution must not return EmptyVariable, an empty fallback, or a successful XQuery result");
+            "No EmptyVariable, empty fallback, or successful result may be returned");
         assertTrue(interruptRestored.get(),
             "The plugin execution lifecycle must restore the worker thread interrupt status");
     }
