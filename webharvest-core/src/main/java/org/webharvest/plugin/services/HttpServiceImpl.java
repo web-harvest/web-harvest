@@ -138,9 +138,14 @@ public class HttpServiceImpl implements ExecutionAwareHttpService, AutoCloseable
      * @param httpClient the HTTP client to use; its request configuration is preserved
      */
     public HttpServiceImpl(CloseableHttpClient httpClient) {
+        this(httpClient, false);
+    }
+
+    /** Package-private constructor for exercising request-scoped settings with a controlled client. */
+    HttpServiceImpl(CloseableHttpClient httpClient, boolean configurePerRequestTimeouts) {
         this.httpClient = Objects.requireNonNull(httpClient, "HTTP client cannot be null");
         this.followRedirects = true;
-        this.configurePerRequestTimeouts = false;
+        this.configurePerRequestTimeouts = configurePerRequestTimeouts;
     }
 
     /**
