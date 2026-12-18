@@ -419,6 +419,8 @@ A forced takeover is permitted only through a separate Maintainer event on the c
 
 The authorization MUST be independently authored by a raw GitHub identity whose repository collaborator permission is independently verified as `admin` or `maintain`. It MUST be a separate event, not text inside a claim, heartbeat, checkpoint, Task Card, Worker authorization or chat message. A Coordinator MUST NOT manufacture or infer this authorization from its role, lease, standing Worker grant or a generic user acknowledgment. If the provider cannot establish that the event is an independent Maintainer action, fail closed and request the Maintainer to publish the exact event through an independently attributable channel.
 
+**Single-account provenance check:** in `SIMPLIFIED_SINGLE_ACCOUNT` mode, the same GitHub login may be used by both the Maintainer and Coordinator. Therefore `user.login` plus `admin` permission alone does not prove that the forced-takeover event was independently authored by the Maintainer. The raw comment must be a Maintainer-controlled GitHub UI action and must not carry `performed_via_github_app` or other automation/agent provenance. A comment created through the Coordinator's ChatGPT/Codex connector is not a valid forced-takeover authorization, even when its raw author login is the repository admin. If raw provenance is absent, ambiguous or cannot distinguish the Maintainer action from the Coordinator, fail closed; do not infer independence from the body text.
+
 The event MUST identify all of the following:
 
 - Repository/project and exact scope: `PROJECT_COORDINATOR_LEASE_ONLY`.
@@ -985,7 +987,7 @@ If any condition is not met, keep the PR open and report the exact unmet conditi
 |---|---|
 | Effective lease is active | Without valid HANDOFF or independent Maintainer authorization naming the exact claim, explicit Coordinator recovery is WAITING and no replacement claim is allowed; with valid authority, only the authorized/named successor may claim after full read-back. |
 | Active Coordinator lease with exact forced-takeover authorization | Only the exact named successor may claim after the independently authenticated authorization and claim are timestamped/read back; generation advances by exactly one. |
-| Forced-takeover authorization missing, late, malformed or names wrong predecessor/successor | Successor claim is invalid; no Coordinator writes; obtain a valid independent Maintainer event. |
+| Forced-takeover authorization missing, late, malformed, names wrong predecessor/successor, or lacks independent Maintainer provenance | Successor claim is invalid; no Coordinator writes; obtain a valid independent Maintainer event. |
 | Two competing expiry-election successors | Earliest raw claim timestamp wins; equal timestamps use lower numeric comment ID; unknown ordering blocks both. |
 | Conflicting forced authorizations for one predecessor | FENCING_BLOCKED; no successor claim or Coordinator writes until Maintainer reconciliation. |
 | Stale Coordinator event/generation | Preserve event but reject it; it cannot renew, dispatch, alter queue state or publish an authoritative checkpoint. |

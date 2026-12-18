@@ -125,6 +125,8 @@ COORDINATOR CHECKPOINT
 
 Session ID: <session ID whose Coordinator lease is currently valid>
 Coordinator claim comment: #680 comment <exact CLAIM comment ID>
+Coordinator generation: <monotonic integer>
+Fencing token: (<generation>, #680 claim comment ID)
 Checked at: <UTC ISO-8601 matching this comment's server created_at>
 Recovery: <yes/no>
 Main SHA: <full SHA>
@@ -174,6 +176,8 @@ COORDINATOR HANDOFF
 
 Session ID: <predecessor session ID>
 Claim comment: #680 comment <exact CLAIM comment ID being released>
+Coordinator generation: <generation held by this claim>
+Fencing token: (<generation>, #680 claim comment ID)
 Transferred to Session ID: <exact successor Session ID, or UNASSIGNED — released for election>
 Ended at: <UTC ISO-8601 matching this comment's server created_at>
 Final main SHA observed: <full SHA>
