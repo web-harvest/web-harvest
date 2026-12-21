@@ -75,6 +75,19 @@ WebHarvest adapter procedure:
 
 This section is an operational sequence, not a second routing or claim policy.
 
+
+### 4.1 Coordinator fencing adapter
+
+The generic generation, forced-takeover and stale-event state machine is defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §4.2. This adapter does not create a second lease or transfer policy.
+
+- Issue #680 is the Coordinator lease ledger. A forced active-lease takeover uses a separate Maintainer event beginning `MAINTAINER AUTHORIZATION — COORDINATOR FORCED TAKEOVER`, posted on #680 and verified under Protocol §§3.5 and 4.2.3. The standing Worker authorization comments #7584259095/#7598817723 do not authorize forced Coordinator takeover.
+- Every new Coordinator claim records predecessor Session/claim, predecessor generation, new `Coordinator generation`, transfer/takeover mode, exact forced authorization ID or `NONE`, and exact HANDOFF ID or `NONE`. Legacy effective claims without a generation are read as baseline generation 0; never rewrite them.
+- Apply the protocol's forward-only activation transition in §4.2.1.1: pre-activation Task Cards/Dispatches/derived authorizations remain grandfathered only for their original exact Worker Session, scope and lifetime under §3.7.3. While a legacy claim remains effective, new Coordinator writes cite generation 0 plus its exact claim ID; any post-activation legacy heartbeat renews only that same unexpired claim and keeps generation 0. The first valid successor advances to generation 1.
+- Every Coordinator heartbeat, checkpoint, handoff, dispatch, derived Worker authorization and project-level queue write cites the current generation and exact effective Coordinator claim ID. Heartbeats retain the same generation.
+- Before a group-level write, read the complete ledger and reject any stale-generation event. A stale event is preserved and referenced in the next valid Coordinator checkpoint; it never changes ownership.
+- Coordinator takeover affects only the project lease. Worker task claims, Issues, PRs, branches, HEADs, paths and merge authority remain unchanged.
+- WebHarvest's current manual-chatgpt/GitHub-only mode provides logical fencing, not atomic mutual exclusion. Do not promise hard fencing until an independent serialized arbiter enforces the token at each operation boundary.
+
 ## 5. Coordinator ledger event adapter
 
 Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping, invalid-claim report and consolidated pre-edit/closeout validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.8.
@@ -113,6 +126,8 @@ COORDINATOR CHECKPOINT
 
 Session ID: <session ID whose Coordinator lease is currently valid>
 Coordinator claim comment: #680 comment <exact CLAIM comment ID>
+Coordinator generation: <monotonic integer>
+Fencing token: (<generation>, #680 claim comment ID)
 Checked at: <UTC ISO-8601 matching this comment's server created_at>
 Recovery: <yes/no>
 Main SHA: <full SHA>
@@ -162,6 +177,8 @@ COORDINATOR HANDOFF
 
 Session ID: <predecessor session ID>
 Claim comment: #680 comment <exact CLAIM comment ID being released>
+Coordinator generation: <generation held by this claim>
+Fencing token: (<generation>, #680 claim comment ID)
 Transferred to Session ID: <exact successor Session ID, or UNASSIGNED — released for election>
 Ended at: <UTC ISO-8601 matching this comment's server created_at>
 Final main SHA observed: <full SHA>
