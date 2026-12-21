@@ -1,13 +1,13 @@
 # WebHarvest Coordinator Memory Adapter
 
-**Generic protocol:** [Multi-Project Agent Coordination Protocol](AGENT_MULTI_PROJECT_PROTOCOL.md)  
+**Protocol registry:** [`.agent/protocol-registry.yml`](../.agent/protocol-registry.yml) — resolve its registered normative path before applying protocol rules.  
 **Project profile:** [`.agent/project.yml`](../.agent/project.yml)  
 **WebHarvest coordination ledger:** [Issue #680](https://github.com/web-harvest/web-harvest/issues/680)  
 **This file:** WebHarvest-specific ledger adapter and recovery details. It is not the reusable protocol for other projects.
 
 ## 1. Purpose
 
-Every WebHarvest Coordinator session must be initialized with `PROJECT_REF=https://github.com/web-harvest/web-harvest` and must resolve `.agent/project.yml` before using this adapter. The reusable, project-neutral routing rules are in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md).
+Every WebHarvest Coordinator session must be initialized with `PROJECT_REF=https://github.com/web-harvest/web-harvest`, resolve `.agent/project.yml`, validate `.agent/protocol-registry.yml`, and load the normative document selected by the resolved version. This adapter stores WebHarvest operational state; it does not define a protocol default or duplicate normative routing/ownership rules.
 
 
 A Coordinator must not depend on its own model memory, previous chat transcript, hidden context, or a hand-written summary supplied by the maintainer. It must externalize operational memory to GitHub so that a replacement Coordinator can reconstruct the work accurately after a chat is lost, compacted, rate-limited or restarted.
@@ -24,6 +24,9 @@ The goal is not to preserve every thought. Preserve the minimum durable informat
 A new Coordinator must be able to resume without asking the maintainer to repeat repository context or trusting the previous conversation.
 
 ## 2. Memory architecture and authority
+
+Before interpreting any Coordinator or Worker event, resolve its immutable `PROTOCOL_VERSION`. New prompts accept optional `PROTOCOL_VERSION=vN`; a same-chat continuation inherits its pinned version, a replacement chat explicitly carries forward the predecessor's version, and a genuinely new session without an explicit value uses the validated registry default. Historical records without a version use only `legacy_unversioned_version`. Record the resolved version and resolution source in every new checkpoint, dispatch, Task Card, authorization and Worker handoff. Never let a changed default rewrite an active session or historical record.
+
 
 Use four distinct layers. Never merge them into one manually maintained status document.
 
@@ -62,7 +65,7 @@ A recovery checkpoint is a `COORDINATOR CHECKPOINT` with `Recovery: yes`.
 
 ## 4. Coordinator startup and recovery adapter
 
-The authoritative session lifecycle, claim eligibility, lease validation, Coordinator recovery, WAITING behavior, ownership transfer and timestamp protocol are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–4.
+The authoritative session lifecycle, claim eligibility, lease validation, Coordinator recovery, WAITING behavior, ownership transfer and timestamp protocol are defined only in §§2–4 of the normative document selected by the [protocol registry](../.agent/protocol-registry.yml).
 
 WebHarvest adapter procedure:
 
@@ -78,7 +81,7 @@ This section is an operational sequence, not a second routing or claim policy.
 
 ### 4.1 Coordinator fencing adapter
 
-The generic generation, forced-takeover and stale-event state machine is defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §4.2. This adapter does not create a second lease or transfer policy.
+The generic generation, forced-takeover and stale-event state machine is defined only in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §4.2. This adapter does not create a second lease or transfer policy.
 
 - Issue #680 is the Coordinator lease ledger. A forced active-lease takeover uses a separate Maintainer event beginning `MAINTAINER AUTHORIZATION — COORDINATOR FORCED TAKEOVER`, posted on #680 and verified under Protocol §§3.5 and 4.2.3. The standing Worker authorization comments #7584259095/#7598817723 do not authorize forced Coordinator takeover.
 - Every new Coordinator claim records predecessor Session/claim, predecessor generation, new `Coordinator generation`, transfer/takeover mode, exact forced authorization ID or `NONE`, and exact HANDOFF ID or `NONE`. Legacy effective claims without a generation are read as baseline generation 0; never rewrite them.
@@ -90,7 +93,7 @@ The generic generation, forced-takeover and stale-event state machine is defined
 
 ## 5. Coordinator ledger event adapter
 
-Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping, invalid-claim report and consolidated pre-edit/closeout validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–3.8.
+Issue #680 is the WebHarvest append-only Coordinator ledger. The profile configures four-hour Coordinator/Worker leases, 60-minute ownership heartbeat intervals and the event prefixes. Use the normative claim schema, eligibility, raw timestamp ordering, two-phase stamping, invalid-claim report and consolidated pre-edit/closeout validators in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§2–3.8.
 
 **Current standing Worker authorization:** Issue #680 comments [#7584259095](https://github.com/web-harvest/web-harvest/issues/680#issuecomment-7584259095) and [#7598817723](https://github.com/web-harvest/web-harvest/issues/680#issuecomment-7598817723) authorize the Coordinator to derive exact-session, exact-Dispatch Worker authorizations for bounded routine in-scope WRITE tasks without per-task Maintainer approval. The addendum makes this derivation an automatic Coordinator duty after SESSION STARTED / ACCEPTED is read back. Verify the grant's author/permission and inspect for later revocation/narrowing before each dispatch; the grant does not waive Task Card scope, fresh Worker claim, §3.8 VALID, CI, merge or safety boundaries.
 
@@ -115,7 +118,7 @@ Append a checkpoint when it materially helps another session resume. Required po
 - after a blocker appears or is removed;
 - before a long context transition, model/context compaction, or any planned pause.
 
-Before ending the Coordinator session, publish the terminal HANDOFF or CLOSED event required by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §2. Use the WebHarvest-specific event and checkpoint templates below.
+Before ending the Coordinator session, publish the terminal HANDOFF or CLOSED event required by the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §2. Use the WebHarvest-specific event and checkpoint templates below.
 
 Avoid noisy comments: do not post a heartbeat/checkpoint for every read-only tool call or repeated poll. Group observations into one evidence-backed checkpoint.
 
@@ -125,6 +128,8 @@ Avoid noisy comments: do not post a heartbeat/checkpoint for every read-only too
 COORDINATOR CHECKPOINT
 
 Session ID: <session ID whose Coordinator lease is currently valid>
+PROTOCOL_VERSION: <resolved vN>
+Protocol resolution: <PINNED_CONTINUATION | EXPLICIT_PROMPT | REGISTRY_DEFAULT | LEGACY_UNVERSIONED_FALLBACK>
 Coordinator claim comment: #680 comment <exact CLAIM comment ID>
 Coordinator generation: <monotonic integer>
 Fencing token: (<generation>, #680 claim comment ID)
@@ -176,6 +181,8 @@ Do not copy the full open queue into this comment. List active assignments and i
 COORDINATOR HANDOFF
 
 Session ID: <predecessor session ID>
+PROTOCOL_VERSION: <immutable resolved vN>
+Protocol resolution: <source recorded at startup>
 Claim comment: #680 comment <exact CLAIM comment ID being released>
 Coordinator generation: <generation held by this claim>
 Fencing token: (<generation>, #680 claim comment ID)
@@ -208,17 +215,17 @@ Recovery instructions:
 4. Publish a recovery checkpoint before dispatch.
 ```
 
-The ownership effect and validity of HANDOFF/CLAIM WITHDRAWN are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §3. This template is the WebHarvest ledger adapter.
+The ownership effect and validity of HANDOFF/CLAIM WITHDRAWN are defined only in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §3. This template is the WebHarvest ledger adapter.
 
 ## 9. Worker task-record adapter and Coordinator boundary
 
-Each Worker owns exactly one bounded task and one PR end-to-end, recording task claims, progress, implementation/CI evidence, self-review and terminal merge-ready handoff on the canonical task Issue/PR. The Coordinator assigns independent tasks to separate Worker sessions in parallel and reviews completed PRs concurrently. The generic task/branch/PR/merge ownership distinctions and takeover requirements are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.
+Each Worker owns exactly one bounded task and one PR end-to-end, recording task claims, progress, implementation/CI evidence, self-review and terminal merge-ready handoff on the canonical task Issue/PR. The Coordinator assigns independent tasks to separate Worker sessions in parallel and reviews completed PRs concurrently. The generic task/branch/PR/merge ownership distinctions and takeover requirements are defined only in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §5.
 
-WebHarvest task progress is recorded on the canonical Issue/PR using the progress and stall-recovery contract in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§5.4–5.6. A `WORKER BLOCKED` record is non-terminal and does not release or transfer the claim/resources; the claim remains effective only until its normal expiry, and expiry does not transfer occupied resources. `STALLED` is a Coordinator classification, not a Worker/session state or transfer. Terminal task events are either `WORKER HANDOFF` to an exact successor or an explicit `UNASSIGNED — released for election` under Protocol §3.2(4), or `WORKER CLOSEOUT` with `Outcome: DONE`; BLOCKED is never a terminal closeout. The Coordinator verifies every terminal event against live GitHub state.
+WebHarvest task progress is recorded on the canonical Issue/PR using the progress and stall-recovery contract in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§5.4–5.6. A `WORKER BLOCKED` record is non-terminal and does not release or transfer the claim/resources; the claim remains effective only until its normal expiry, and expiry does not transfer occupied resources. `STALLED` is a Coordinator classification, not a Worker/session state or transfer. Terminal task events are either `WORKER HANDOFF` to an exact successor or an explicit `UNASSIGNED — released for election` under Protocol §3.2(4), or `WORKER CLOSEOUT` with `Outcome: DONE`; BLOCKED is never a terminal closeout. The Coordinator verifies every terminal event against live GitHub state.
 
-### 9.1 v3 Worker assignment adapter
+### 9.1 Worker assignment adapter
 
-Follow the single Worker lifecycle, execution-continuity/stall-recovery contract and consolidated validators in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3.7–3.8, 5.4–5.6 and 6.1. The Coordinator must:
+Follow the single Worker lifecycle, execution-continuity/stall-recovery contract and consolidated validators in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§3.7–3.8, 5.4–5.6 and 6.1. The Coordinator must:
 
 1. Verify the Task Card/Dispatch and live task, PR, branch, HEAD and base.
 2. Verify the standing Maintainer grant's raw author identity and repository permission, then revalidate that no later ledger event revoked or narrowed it. For each new write-capable Worker, automatically publish and read back the exact-session Coordinator-derived authorization under Protocol §3.7.2 before the Worker claim. Verify its exact Worker Session ID, Dispatch ID, Task Card, Coordinator claim, base, resource declarations and path allowlist. Use a direct Maintainer authorization only when the standing grant does not cover the task.
@@ -271,7 +278,7 @@ No part of correctness depends on paid ChatGPT plans, ChatGPT Projects, Codex, W
 A Coordinator is ready to dispatch only when all are true:
 
 - [ ] It has read the current operating policy and this protocol.
-- [ ] It has validated the Coordinator claim/lease and complete read-back under [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§3–4.
+- [ ] It has validated the Coordinator claim/lease and complete read-back under the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§3–4.
 - [ ] It has validated the previous checkpoint against live main, PR heads, branches and exact-head checks.
 - [ ] It has enumerated all open PRs and Issues (including pagination).
 - [ ] It has an ownership map for all active PRs/Workers and relevant issues.
@@ -283,4 +290,4 @@ A session is safely resumable only to its last durable GitHub state: every mater
 
 ## Session registry adapter
 
-The generic session lifecycle and observer contract are defined only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 7. WebHarvest stores the registry in #680 using the session event prefixes configured in `.agent/project.yml`. On each recovery/checkpoint, build latest state per Session ID and reconcile claimed resources against canonical Issues, PRs, branches and exact-head checks. Session heartbeats are telemetry only.
+The generic session lifecycle and observer contract are defined only in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§2 and 7. WebHarvest stores the registry in #680 using the session event prefixes configured in `.agent/project.yml`. On each recovery/checkpoint, build latest state per Session ID and reconcile claimed resources against canonical Issues, PRs, branches and exact-head checks. Session heartbeats are telemetry only.

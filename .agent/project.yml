@@ -1,6 +1,6 @@
 # WebHarvest project profile — schema v1
 schema_version: 1
-agent_protocol_version: 3
+protocol_registry: .agent/protocol-registry.yml
 
 project:
   id: web-harvest
@@ -20,7 +20,6 @@ instructions:
   roles: docs/AGENT_ROLES.md
   session_guide: docs/AGENT_SESSION_START.md
   coordinator_memory: docs/AGENT_COORDINATOR_MEMORY.md
-  generic_protocol: docs/AGENT_MULTI_PROJECT_PROTOCOL.md
   profile_schema: docs/AGENT_PROJECT_PROFILE_SCHEMA.md
   skill: .agents/skills/webharvest-agent/SKILL.md
   additional:

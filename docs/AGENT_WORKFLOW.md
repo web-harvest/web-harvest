@@ -6,8 +6,10 @@
 **Governing product priority:** [Roadmap Issue #1 — Core-first architecture](https://github.com/web-harvest/web-harvest/issues/1); **independent delivery gate:** Release Stabilization Gate  
 **Project reference:** `https://github.com/web-harvest/web-harvest`  
 **Profile:** [`.agent/project.yml`](../.agent/project.yml)  
-**Generic protocol:** [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md)  
+**Protocol registry:** [protocol registry](../.agent/protocol-registry.yml)  
 **Mandatory entry point:** Root `AGENTS.md`
+
+**Protocol selection:** Resolve the version and normative document through [the authoritative registry](../.agent/protocol-registry.yml). This workflow is protocol-version-neutral; numbered protocol section references refer to the selected normative document. Do not infer a version from this file or maintain a second default here. All Coordinator/Worker prompts accept optional `PROTOCOL_VERSION=vN`; omitted values on genuinely new sessions resolve through the registry.
 
 ## 1. Product objective and independent release gate
 
@@ -36,7 +38,7 @@ No agent may publish a release, push a release tag, deploy Maven artifacts, alte
 GitHub is the only upstream and source of truth. SourceForge is legacy only: never fetch, sync, cite as upstream or use as fallback.
 
 At session start:
-1. Require `PROJECT_REF=https://github.com/web-harvest/web-harvest`; load `.agent/project.yml` and `docs/AGENT_MULTI_PROJECT_PROTOCOL.md`. The profile resolves the project identity, tracker, ledger, policies and verification gates.
+1. Require `PROJECT_REF=https://github.com/web-harvest/web-harvest`; load `.agent/project.yml` and `../.agent/protocol-registry.yml`. The profile resolves the project identity, tracker, ledger, policies and verification gates.
 2. Read `AGENTS.md` and this WebHarvest workflow.
 3. Read Issue #1 and its Release Stabilization Gate.
 4. Inspect current `main` SHA, open PRs and relevant CI.
@@ -47,7 +49,7 @@ At session start:
 
 ### 2.1 Session startup and ownership adapter
 
-Use the single normative state machines and ownership rules in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–7. This file supplies WebHarvest-specific startup inventory and engineering execution policy only.
+Use the single normative state machines and ownership rules in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§2–7. This file supplies WebHarvest-specific startup inventory and engineering execution policy only.
 
 At startup/resume, read the configured profile, root instructions, role catalog and current roadmap; inspect live main, Issues, PRs, branches, changed paths and exact-head checks. Build the ownership map required by the normative protocol. Resolve the WebHarvest ledger through `.agent/project.yml` (Issue #680); never infer ownership from PR authorship, assignees or branch names. Do not repeat claim eligibility, lease, heartbeat, WAITING or transfer rules here.
 
@@ -55,7 +57,7 @@ Before editing an existing Issue/PR/branch, satisfy the normative takeover and r
 
 ## 2.2 Delivery cadence, progress evidence and stalled work
 
-The purpose of coordination is completed, verified work—not occupied Worker slots, claims, commits, Draft PRs or green checks in isolation. The normative execution-continuity, progress, STALLED classification, takeover and terminal-state rules live exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§5.4–5.6, with ownership governed by §§2–5.
+The purpose of coordination is completed, verified work—not occupied Worker slots, claims, commits, Draft PRs or green checks in isolation. The normative execution-continuity, progress, STALLED classification, takeover and terminal-state rules live exclusively in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§5.4–5.6, with ownership governed by §§2–5.
 
 **Product backlog versus coordination journal**
 - Do not create Issues or PRs merely to start/resume chats, assign or monitor Workers, renew leases, record Coordinator checkpoints, report session status, or perform routine agent-process housekeeping. Record these events in the permanent [Coordinator ledger, Issue #680](https://github.com/web-harvest/web-harvest/issues/680) and keep canonical process documentation synchronized in one consolidated change when necessary.
@@ -77,7 +79,7 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 **PR and closeout discipline**
 - Do not open a Draft PR as a placeholder before there is a coherent, reviewable implementation or evidence artifact. Open one PR for the bounded task, not a series of cosmetic PRs.
 - The Worker owns the PR through implementation, CI remediation and merge-ready handoff. Keep its body synchronized with actual HEAD/base SHAs, changed paths, acceptance matrix, self-review and exact-head checks. Refresh stale evidence whenever HEAD or base changes.
-- PR ownership and merge authority are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This adapter adds no separate merge-eligibility or transfer rule.
+- PR ownership and merge authority are governed exclusively by the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §5.3. This adapter adds no separate merge-eligibility or transfer rule.
 
 **Coordinator throughput and manual dispatch adapter**
 - Run a continuous delivery pipeline: review/merge completed PRs while independent Workers continue implementation. A merge-ready PR awaiting Coordinator review does not pause unrelated dispatch.
@@ -94,7 +96,7 @@ The purpose of coordination is completed, verified work—not occupied Worker sl
 
 ## 2.3 Session registry adapter
 
-The generic lifecycle, event meanings and observer contract are defined exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 7. WebHarvest stores the append-only registry in Issue #680; its event prefixes are declared in `.agent/project.yml`. This section adds no alternative lifecycle or ownership semantics.
+The generic lifecycle, event meanings and observer contract are defined exclusively in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§2 and 7. WebHarvest stores the append-only Coordinator ledger in Issue #680; its event prefixes are declared in `.agent/project.yml`. This section adds no alternative lifecycle or ownership semantics.
 
 ## 3. Product priority and issue triage
 
@@ -181,8 +183,8 @@ Do not select solely by age, convenience, title prefix, issue count pressure, ad
 - An agent must not overwrite or delete branches belonging to another active session.
 - Before editing, record the ownership claim in the canonical issue and compare expected paths with every open PR's changed-file set.
 - Same-file overlap is prohibited unless both owners agree on exact non-overlapping hunks and record the agreement in GitHub.
-- Batch all related changes into one logical commit. Prefer useful local verification when available, but do not make a local checkout, local build tool or local network a prerequisite when a supported remote editing/commit path and configured GitHub Actions can validate the exact PR HEAD. Follow the mandatory environment discovery and fallback policy in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §9.1.
-- Task/branch/PR ownership and transfer are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5. Other sessions must not push to an owned branch without a valid transfer and read-back.
+- Batch all related changes into one logical commit. Prefer useful local verification when available, but do not make a local checkout, local build tool or local network a prerequisite when a supported remote editing/commit path and configured GitHub Actions can validate the exact PR HEAD. Follow the mandatory environment discovery and fallback policy in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §9.1.
+- Task/branch/PR ownership and transfer are governed exclusively by the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §5. Other sessions must not push to an owned branch without a valid transfer and read-back.
 - Never create a PR for work already represented by an open PR or canonical issue; update the existing thread instead.
 - PR body states issue link, problem/evidence, scope/non-goals, implementation, compatibility/security risks, tests/commands actually run, skipped/pending/environment-limited checks and exact head SHA.
 - Use `Closes #N` only when the PR fully satisfies the issue.
@@ -214,7 +216,7 @@ Before requesting merge, the PR owner performs and records a substantive technic
 
 For WebHarvest verification, use the exact-revision gates in `.agent/project.yml` and this workflow. A new commit invalidates earlier exact-HEAD evidence. Preserve Core/FTP coverage, H2 integration when affected, Java 17 reactor/static analysis, XML compatibility, Groovy/JSR-223, SBOM/OSV and dependency lockfile gates. Never weaken a gate to obtain green CI.
 
-PR ownership and merge authority are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.3. This workflow does not define a second merge policy.
+PR ownership and merge authority are governed exclusively by the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §5.3. This workflow does not define a second merge policy.
 
 ### 9.1 WebHarvest post-merge closeout evidence
 
@@ -224,7 +226,7 @@ Escalate unresolved product/architecture choices, high-risk security judgment, r
 
 ## 10. Fire-and-forget CI cadence
 
-1. Batch related changes and run useful available local/source checks when practical; local checks are not a prerequisite when configured GitHub Actions provide the authoritative exact-HEAD verification. Follow [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §9.1.
+1. Batch related changes and run useful available local/source checks when practical; local checks are not a prerequisite when configured GitHub Actions provide the authoritative exact-HEAD verification. Follow the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §9.1.
 2. After a commit/PR, record exact SHA and run links when available.
 3. Continue independent work rather than polling/waiting on unrelated Actions.
 4. Revisit runs at merge, Gate-completion and closeout decision points.
@@ -284,19 +286,19 @@ Before ending every session:
 
 ## 14. Session roles and group coordination
 
-The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Resolve routing, recovery and session state exclusively through [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §4. WebHarvest's Coordinator ledger is Issue #680; this section defines only local role boundaries and task-card fields.
+The role catalog is maintained in [AGENT_ROLES.md](AGENT_ROLES.md); the operator procedure and copy-ready prompts are in [AGENT_SESSION_START.md](AGENT_SESSION_START.md). Resolve routing, recovery and session state exclusively through the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §4. WebHarvest's Coordinator ledger is Issue #680; this section defines only local role boundaries and task-card fields.
 
 **Coordinator responsibilities**
 - Reconstruct the live queue from GitHub; do not rely on other chats' summaries.
 - Review and integrate completed PRs concurrently with dispatch and execution of independent ready tasks; a merge-ready PR does not pause unrelated implementation.
 - Produce task cards only for ready, bounded, independent work. Include issue, objective, acceptance, allowed/expected paths, dependencies, exclusions, branch expectation and verification.
 - Maintain a group-level view of issue → PR → branch/SHA → changed paths → owner + Session ID → status.
-- Do not silently take over a Worker branch or PR. Takeover requires the valid owner HANDOFF or the exact Maintainer authorization path in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5.2, followed by a fresh claim and complete read-back. Otherwise preserve the occupied resources and continue Coordinator queue/review work; do not switch this Coordinator session into Worker ownership without first handing off the Coordinator role and lease.
+- Do not silently take over a Worker branch or PR. Takeover requires the valid owner HANDOFF or the exact Maintainer authorization path in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §5.2, followed by a fresh claim and complete read-back. Otherwise preserve the occupied resources and continue Coordinator queue/review work; do not switch this Coordinator session into Worker ownership without first handing off the Coordinator role and lease.
 - The Coordinator does not spawn or message ChatGPT conversations. The maintainer starts each Worker chat and pastes the exact project-aware prompt and its Task Card/Dispatch. Start several independent Workers up to the profile limit; never claim that a prompt was sent or a chat activated.
 
 ### Coordinator control plane and Worker delivery ownership
 
-The normative delivery model is [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). The Coordinator executes control-plane work directly: queue reconstruction, task decomposition, authorization, dispatch, ledger/checkpoints, cross-task dependencies, independent PR review and merge/closeout decisions. It assigns every independent bounded deliverable to a separate Worker by default. Each Worker owns its task and PR end-to-end, including in-scope CI remediation, until merge-ready handoff. The Maintainer starts each chat and pastes its complete prompt; prompt delivery remains manual copy/paste.
+The normative delivery model is §4.3 in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml). The Coordinator executes control-plane work directly: queue reconstruction, task decomposition, authorization, dispatch, ledger/checkpoints, cross-task dependencies, independent PR review and merge/closeout decisions. It assigns every independent bounded deliverable to a separate Worker by default. Each Worker owns its task and PR end-to-end, including in-scope CI remediation, until merge-ready handoff. The Maintainer starts each chat and pastes its complete prompt; prompt delivery remains manual copy/paste.
 
 **Worker responsibilities**
 - Start from the assigned task card when supplied; revalidate it against live GitHub state.
@@ -329,16 +331,16 @@ First progress due: <within the configured Worker heartbeat interval>
 
 **Claims, race resolution and expiry**
 
-All claim eligibility, raw timestamp ordering, predecessor authorization, heartbeat renewal, invalid-claim reporting and ownership transfer are governed exclusively by [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2–5. WebHarvest uses Issue #680 for Coordinator ownership and the canonical task Issue/PR for Worker ownership; configured lease duration is four hours and heartbeat interval is 60 minutes. Do not define a second claim format or alternate validity rule in this adapter.
+All claim eligibility, raw timestamp ordering, predecessor authorization, heartbeat renewal, invalid-claim reporting and ownership transfer are governed exclusively by the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§2–5. WebHarvest uses Issue #680 for Coordinator ownership and the canonical task Issue/PR for Worker ownership; configured lease duration is four hours and heartbeat interval is 60 minutes. Do not define a second claim format or alternate validity rule in this adapter.
 
 **Concurrency limits**
 - Default operating mode: one Coordinator plus at most three actively claimed Workers, matching `.agent/project.yml`. Do not exceed the profile limit. Any future increase or decrease requires an explicit maintainer-approved profile change after evidence that changed-file, contract and CI boundaries are independent.
 - Keep one active implementation task per Worker. Do not create a new PR just because another chat is available.
-- Existing PR/branch ownership and merge authority follow [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §5; this workflow defines only the WebHarvest delivery gates and task priority.
+- Existing PR/branch ownership and merge authority follow the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §5; this workflow defines only the WebHarvest delivery gates and task priority.
 
 ## 15. Project-aware ChatGPT session adapter
 
-The universal routing and recovery state machine is defined exclusively in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§1–7. WebHarvest's canonical project reference is `https://github.com/web-harvest/web-harvest`; the profile selects the Coordinator ledger (#680), four-hour ownership leases, 60-minute heartbeat interval, role catalog and maximum of two active Worker sessions.
+The universal routing and recovery state machine is defined exclusively in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§1–7. WebHarvest's canonical project reference is `https://github.com/web-harvest/web-harvest`; the profile selects the Coordinator ledger (#680), four-hour ownership leases, 60-minute heartbeat interval, role catalog and maximum of two active Worker sessions.
 
 Use [AGENT_SESSION_START.md](AGENT_SESSION_START.md) only for copy-ready WebHarvest invocation examples. It must not redefine routing, WAITING, claim eligibility or ownership transfer.
 
