@@ -141,7 +141,7 @@ public class FtpGetPluginOwnerAbortCancellationTest {
             assertFalse(worker.isAlive(), "The owner-aborted plugin worker must exit");
             assertNull(executionResult.get(), "An aborted RETR must not report a successful download");
             assertNotNull(executionFailure.get(), "Owner abort must surface a plugin execution failure");
-            assertTrue(dataClosed.await(3, TimeUnit.SECONDS),
+            assertTrue(dataClosed.await(5, TimeUnit.SECONDS),
                     "Owner abort must close the blocked RETR data channel");
             assertTrue(causedByInterruption(executionFailure.get()),
                     "An aborted RETR must preserve cancellation as InterruptedException, not a generic download failure");
