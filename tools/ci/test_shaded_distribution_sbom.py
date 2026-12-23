@@ -215,6 +215,73 @@ class DistributionSbomTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different shaded archives"):
                 build(p, o, a, "ide", root / "out.json", root / "delta.json")
 
+    def test_first_party_reactor_parent_licenses_are_recorded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            provenance = {
+                "distribution": "cli",
+                "archive": {"file": "webharvest-cli.jar", "sha256": "a" * 64},
+                "legal_resources": [],
+                "components": [{
+                    "group": "org.webharvest",
+                    "name": "webharvest-plugin-spi",
+                    "version": "1.0.0-preview",
+                    "purl": "pkg:maven/org.webharvest/webharvest-plugin-spi@1.0.0-preview?type=jar",
+                    "metadata_evidence": [
+                        "META-INF/maven/org.webharvest/webharvest-plugin-spi/pom.properties"
+                    ],
+                    "embedded_pom_licenses": [],
+                    "aggregate_sbom_licenses": [],
+                    "reactor_parent_pom_licenses": ["BSD License"],
+                }, {
+                    "group": "org.webharvest",
+                    "name": "webharvest-cli",
+                    "version": "2.3.1",
+                    "purl": "pkg:maven/org.webharvest/webharvest-cli@2.3.1?type=jar",
+                    "metadata_evidence": [
+                        "META-INF/maven/org.webharvest/webharvest-cli/pom.properties"
+                    ],
+                    "embedded_pom_licenses": ["BSD License"],
+                    "aggregate_sbom_licenses": ["BSD License"],
+                }],
+            }
+            origin = {
+                "distribution": "cli",
+                "archive": {"file": "webharvest-cli.jar", "sha256": "a" * 64, "class_count": 1},
+                "components": [{
+                    "coordinate": "org.webharvest:webharvest-plugin-spi:1.0.0-preview:jar",
+                    "dependency_jar_sha256": ["b" * 64],
+                    "dependency_jars": [
+                        "org/webharvest/webharvest-plugin-spi/1.0.0-preview/webharvest-plugin-spi-1.0.0-preview.jar"
+                    ],
+                    "dependency_class_count": 1,
+                    "matched_archive_class_count": 1,
+                    "unmatched_dependency_class_count": 0,
+                    "metadata_only_or_unmatched": False,
+                }],
+            }
+            aggregate = {
+                "bomFormat": "CycloneDX",
+                "components": [{
+                    "purl": "pkg:maven/org.webharvest/webharvest-plugin-spi@1.0.0-preview?type=jar"
+                }],
+            }
+            p = root / "p.json"
+            o = root / "o.json"
+            a = root / "a.json"
+            p.write_text(json.dumps(provenance), encoding="utf-8")
+            o.write_text(json.dumps(origin), encoding="utf-8")
+            a.write_text(json.dumps(aggregate), encoding="utf-8")
+            bom, _ = build(p, o, a, "cli", root / "out.json", root / "delta.json")
+            component = next(item for item in bom["components"]
+                             if item["name"] == "webharvest-plugin-spi")
+            self.assertEqual(component["licenses"], [{"license": {"name": "BSD License"}}])
+            self.assertEqual(
+                next(x["value"] for x in component["properties"]
+                     if x["name"].endswith("license-source")),
+                "first_party_reactor_parent_pom",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

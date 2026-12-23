@@ -91,7 +91,32 @@ def pom_parent_coordinates(data: bytes) -> tuple[str, str, str] | None:
     return group, artifact, version
 
 
-def resolved_maven_pom(path: Path, root: Path, repository: Path) -> dict | None:
+def reactor_parent_license_evidence(reactor_pom: Path | None, chain: list[dict[str, str]]) -> dict | None:
+    if reactor_pom is None or not reactor_pom.is_file():
+        return None
+    payload = reactor_pom.read_bytes()
+    licenses = embedded_pom_license_names(payload)
+    if not licenses:
+        return None
+    reactor_entry = {
+        "coordinate": "org.webharvest:webharvest:reactor-parent:pom",
+        "pom_path": reactor_pom.as_posix(),
+        "pom_sha256": sha256(payload),
+    }
+    return {
+        "pom_path": reactor_entry["pom_path"],
+        "pom_sha256": reactor_entry["pom_sha256"],
+        "licenses": licenses,
+        "evidence_scope": (
+            "first-party reactor parent POM license declarations; "
+            "the standalone org.webharvest module POM omitted licenses and the reactor parent POM is SHA-256 recorded"
+        ),
+        "inheritance_chain": [*chain, reactor_entry],
+    }
+
+
+def resolved_maven_pom(path: Path, root: Path, repository: Path,
+                       reactor_pom: Path | None = None) -> dict | None:
     coordinate = coordinates_from_repository_path(path, root)
     if not coordinate:
         return None
@@ -108,7 +133,7 @@ def resolved_maven_pom(path: Path, root: Path, repository: Path) -> dict | None:
         group_id, artifact_id, version_id = current
         pom_path = repository / group_id.replace(".", "/") / artifact_id / version_id / f"{artifact_id}-{version_id}.pom"
         if not pom_path.is_file():
-            return None
+            break
         payload = pom_path.read_bytes()
         chain.append({
             "coordinate": f"{group_id}:{artifact_id}:{version_id}:pom",
@@ -133,14 +158,17 @@ def resolved_maven_pom(path: Path, root: Path, repository: Path) -> dict | None:
             }
         current = pom_parent_coordinates(payload)
 
+    if group == "org.webharvest":
+        return reactor_parent_license_evidence(reactor_pom, chain)
     return None
 
 
-def inspect_dependency_jar(path: Path, root: Path, maven_repository: Path) -> dict:
+def inspect_dependency_jar(path: Path, root: Path, maven_repository: Path,
+                           reactor_pom: Path | None = None) -> dict:
     digest = sha256(path.read_bytes())
     embedded_coordinates: set[str] = set()
     embedded_pom_license_evidence = []
-    resolved_pom_license_evidence = resolved_maven_pom(path, root, maven_repository)
+    resolved_pom_license_evidence = resolved_maven_pom(path, root, maven_repository, reactor_pom)
     classes: dict[str, str] = {}
     with zipfile.ZipFile(path) as jar:
         names = sorted(set(jar.namelist()))
@@ -200,10 +228,10 @@ def archive_coordinates(archive: zipfile.ZipFile) -> set[str]:
 
 
 def audit(archive_path: Path, dependency_dir: Path, distribution: str,
-         maven_repository: Path | None = None) -> dict:
+         maven_repository: Path | None = None, reactor_pom: Path | None = None) -> dict:
     maven_repository = maven_repository or (Path.home() / ".m2" / "repository")
     dependencies = [
-        inspect_dependency_jar(path, dependency_dir, maven_repository)
+        inspect_dependency_jar(path, dependency_dir, maven_repository, reactor_pom)
         for path in sorted(dependency_dir.rglob("*.jar"))
         if path.is_file()
     ]
@@ -417,9 +445,12 @@ def main() -> int:
     parser.add_argument("--distribution", required=True, choices=("cli", "ide"))
     parser.add_argument("--maven-repository", type=Path,
                         default=Path.home() / ".m2" / "repository")
+    parser.add_argument("--reactor-pom", type=Path,
+                        help="Reactor parent POM used only for first-party org.webharvest modules that omit licenses")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    report = audit(args.archive, args.dependency_dir, args.distribution, args.maven_repository)
+    report = audit(args.archive, args.dependency_dir, args.distribution, args.maven_repository,
+                   args.reactor_pom)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(

@@ -2,6 +2,7 @@
 """Regression tests for exact shaded-class origin correlation."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -28,7 +29,8 @@ def maven_properties(group: str, artifact: str, version: str) -> bytes:
 
 class ShadedClassOriginAuditTests(unittest.TestCase):
     def run_audit(self, root: Path, distribution: str = "ide",
-                  maven_repository: Path | None = None) -> dict:
+                  maven_repository: Path | None = None,
+                  reactor_pom: Path | None = None) -> dict:
         archive = root / "distribution.jar"
         output = root / "report.json"
         command = [
@@ -40,6 +42,8 @@ class ShadedClassOriginAuditTests(unittest.TestCase):
         ]
         if maven_repository is not None:
             command.extend(["--maven-repository", str(maven_repository)])
+        if reactor_pom is not None:
+            command.extend(["--reactor-pom", str(reactor_pom)])
         subprocess.run(command, check=True, capture_output=True, text=True)
         return json.loads(output.read_text(encoding="utf-8"))
 
@@ -252,6 +256,67 @@ class ShadedClassOriginAuditTests(unittest.TestCase):
             self.assertEqual(len(evidence[0]["pom_sha256"]), 64)
             self.assertIn("direct license declarations", evidence[0]["evidence_scope"])
             self.assertNotIn("parent POM chain", evidence[0]["evidence_scope"])
+
+    def test_first_party_standalone_module_inherits_reactor_parent_licenses(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            repository = root / "m2"
+            module_pom = repository / "org/webharvest/webharvest-plugin-spi/1.0.0-preview/webharvest-plugin-spi-1.0.0-preview.pom"
+            module_pom.parent.mkdir(parents=True)
+            module_pom.write_text(
+                "<project><groupId>org.webharvest</groupId>"
+                "<artifactId>webharvest-plugin-spi</artifactId>"
+                "<version>1.0.0-preview</version></project>",
+                encoding="utf-8",
+            )
+            reactor_pom = root / "pom.xml"
+            reactor_pom.write_text(
+                "<project><licenses><license><name>BSD License</name></license></licenses></project>",
+                encoding="utf-8",
+            )
+            write_jar(root / "distribution.jar", {
+                "org/webharvest/plugin/spi/PluginProvider.class": b"spi-bytes",
+            })
+            write_jar(root / "dependencies/org/webharvest/webharvest-plugin-spi/1.0.0-preview/"
+                      "webharvest-plugin-spi-1.0.0-preview.jar", {
+                "org/webharvest/plugin/spi/PluginProvider.class": b"spi-bytes",
+            })
+            report = self.run_audit(root, maven_repository=repository, reactor_pom=reactor_pom)
+            component = next(
+                x for x in report["components"]
+                if x["coordinate"] == "org.webharvest:webharvest-plugin-spi:1.0.0-preview:jar"
+            )
+            evidence = component["resolved_maven_pom_license_evidence"]
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0]["licenses"], ["BSD License"])
+            self.assertIn("first-party reactor parent POM", evidence[0]["evidence_scope"])
+            self.assertEqual(evidence[0]["pom_sha256"], hashlib.sha256(
+                reactor_pom.read_bytes()).hexdigest())
+
+    def test_third_party_module_does_not_inherit_reactor_parent_licenses(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            repository = root / "m2"
+            module_pom = repository / "example/library/1.0/library-1.0.pom"
+            module_pom.parent.mkdir(parents=True)
+            module_pom.write_text(
+                "<project><groupId>example</groupId><artifactId>library</artifactId>"
+                "<version>1.0</version></project>",
+                encoding="utf-8",
+            )
+            reactor_pom = root / "pom.xml"
+            reactor_pom.write_text(
+                "<project><licenses><license><name>BSD License</name></license></licenses></project>",
+                encoding="utf-8",
+            )
+            write_jar(root / "distribution.jar", {"com/example/Library.class": b"same"})
+            write_jar(root / "dependencies/example/library/1.0/library-1.0.jar", {
+                "com/example/Library.class": b"same",
+            })
+            report = self.run_audit(root, maven_repository=repository, reactor_pom=reactor_pom)
+            component = next(x for x in report["components"]
+                             if x["coordinate"] == "example:library:1.0:jar")
+            self.assertEqual(component["resolved_maven_pom_license_evidence"], [])
 
 
 if __name__ == "__main__":
