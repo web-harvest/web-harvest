@@ -107,7 +107,7 @@ public class CommonUtilRemainingBranchContractTest {
     public void fullUrlNormalizesParentSegmentsAfterSchemePrefixing() {
         assertEquals(
                 CommonUtil.fullUrl("example.com/dir/page.html", "../file.txt"),
-                "http://example.com/dir/file.txt");
+                "http://example.com/file.txt");
     }
 
     private static void writeBody(
