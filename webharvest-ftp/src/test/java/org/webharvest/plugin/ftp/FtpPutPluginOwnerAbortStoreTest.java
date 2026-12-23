@@ -250,29 +250,47 @@ public class FtpPutPluginOwnerAbortStoreTest {
              BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
                      control.getOutputStream(), StandardCharsets.US_ASCII))) {
             reply(writer, "220 test FTP ready");
+            String activeHost = null;
+            int activePort = -1;
+            boolean passive = false;
             String command;
             while ((command = reader.readLine()) != null) {
-                String verb = command.split(" ", 2)[0];
+                String[] parts = command.split(" ", 2);
+                String verb = parts[0];
                 if ("USER".equals(verb)) {
                     reply(writer, "331 password required");
                 } else if ("PASS".equals(verb)) {
                     reply(writer, "230 logged in");
                 } else if ("TYPE".equals(verb)) {
                     reply(writer, "200 binary type set");
+                } else if ("PORT".equals(verb)) {
+                    String[] nums = parts[1].split(",");
+                    activeHost = nums[0] + "." + nums[1] + "." + nums[2] + "." + nums[3];
+                    activePort = Integer.parseInt(nums[4]) * 256 + Integer.parseInt(nums[5]);
+                    passive = false;
+                    reply(writer, "200 PORT completed");
                 } else if ("EPSV".equals(verb)) {
+                    passive = true;
                     reply(writer, "229 Entering Extended Passive Mode (|||"
                             + dataServer.getLocalPort() + "|)");
                 } else if ("PASV".equals(verb)) {
+                    passive = true;
                     int port = dataServer.getLocalPort();
                     reply(writer, "227 Entering Passive Mode (127,0,0,1,"
                             + (port / 256) + "," + (port % 256) + ")");
                 } else if ("STOR".equals(verb)) {
                     storCount.incrementAndGet();
                     reply(writer, "150 opening data connection");
-                    try (Socket data = dataServer.accept()) {
+                    Socket data;
+                    if (passive) {
+                        data = dataServer.accept();
+                    } else {
+                        data = new Socket(activeHost, activePort);
+                    }
+                    try (Socket opened = data) {
                         byte[] buffer = new byte[8192];
                         int read;
-                        while ((read = data.getInputStream().read(buffer)) != -1) {
+                        while ((read = opened.getInputStream().read(buffer)) != -1) {
                             receivedBytes.addAndGet(read);
                         }
                     }
