@@ -634,8 +634,8 @@ Before proceeding to implementation:
 **Project Lead:** [To be assigned]  
 **Email:** [To be assigned]  
 **Slack Channel:** #webharvest-visual-designer  
-**Repository:** https://github.com/webharvest/webharvest  
-**Issue Tracker:** https://github.com/webharvest/webharvest/issues
+**Repository:** https://github.com/web-harvest/web-harvest  
+**Issue Tracker:** https://github.com/web-harvest/web-harvest/issues
 
 ---
 

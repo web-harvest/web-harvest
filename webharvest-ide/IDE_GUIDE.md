@@ -416,5 +416,5 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for development guidelines.
 **Maintained by:** Web-Harvest Team  
 **Project Site:** https://sourceforge.net/projects/web-harvest/  
 **Documentation:** https://web-harvest.sourceforge.io/  
-**License:** BSD 3-Clause
+**License:** BSD-style license
 

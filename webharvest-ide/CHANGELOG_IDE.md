@@ -391,5 +391,5 @@ Requires JavaScript enabled and WebSocket support (all modern browsers).
 
 **Maintained by:** Web-Harvest Team  
 **Project:** https://sourceforge.net/projects/web-harvest/  
-**License:** BSD 3-Clause
+**License:** BSD-style license
 

@@ -293,7 +293,7 @@ The only "breaking" change is the UI (Swing → Web), but this is an improvement
 ## 🙏 Credits
 
 **Developed by:** WebHarvest Team  
-**License:** BSD 3-Clause  
+**License:** BSD-style license
 **Project:** https://sourceforge.net/projects/web-harvest/  
 **Documentation:** https://web-harvest.sourceforge.io/
 
