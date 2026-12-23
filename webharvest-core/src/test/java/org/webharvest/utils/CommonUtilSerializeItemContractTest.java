@@ -109,6 +109,55 @@ public class CommonUtilSerializeItemContractTest {
         }
     }
 
+    @Test
+    public void atomicItemsIgnoreNullOutputProperties() throws XPathException {
+        assertEquals(CommonUtil.serializeItem(new StringValue("plain-text"), null), "plain-text");
+    }
+
+    @Test
+    public void commentAndProcessingInstructionNodesSerializeToTheirStringValue() throws XPathException {
+        NodeInfo document = document("<root><!--note--><?target data?></root>");
+        NodeInfo comment = firstNode(document, "/root/comment()");
+        NodeInfo processingInstruction = firstNode(document, "/root/processing-instruction()");
+
+        assertEquals(CommonUtil.serializeItem(comment, new Properties()), "note");
+        assertEquals(CommonUtil.serializeItem(processingInstruction, new Properties()), "data");
+    }
+
+    @Test
+    public void prefixedXhtmlNamespaceDeclarationsAreRetained() throws XPathException {
+        NodeInfo element = firstNode(
+                document("<html xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:body>page</h:body></html>"),
+                "/*");
+
+        String xml = CommonUtil.serializeItem(element, new Properties());
+
+        assertTrue(xml.contains("xmlns:h=\"http://www.w3.org/1999/xhtml\""),
+                "serializeItem currently strips only the default XHTML namespace declaration");
+        assertTrue(xml.contains("<h:body>page</h:body>"),
+                "Prefixed XHTML serialization must retain the prefixed element markup");
+    }
+
+    @Test
+    public void nullPropertiesAreRejectedForElementAndDocumentNodes() throws XPathException {
+        NodeInfo document = document("<root><child>value</child></root>");
+        NodeInfo element = firstNode(document, "/root");
+
+        try {
+            CommonUtil.serializeItem(element, null);
+            fail("serializeItem currently rejects null properties for element nodes");
+        } catch (NullPointerException expected) {
+            // Existing public behavior: node serialization copies caller properties into the defaults.
+        }
+
+        try {
+            CommonUtil.serializeItem(document, null);
+            fail("serializeItem currently rejects null properties for document nodes");
+        } catch (NullPointerException expected) {
+            // Existing public behavior: node serialization copies caller properties into the defaults.
+        }
+    }
+
     private static NodeInfo document(String xml) throws XPathException {
         Configuration configuration = new Configuration();
         StaticQueryContext staticContext = new StaticQueryContext(configuration);
