@@ -4,6 +4,8 @@ import org.apache.commons.net.ftp.FTPClient;
 import org.webharvest.runtime.session.ExecutionDeadline;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -12,6 +14,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+
+import javax.net.ServerSocketFactory;
 
 /**
  * Creates FTP clients with explicit transport bounds and safe PASV handling.
@@ -63,11 +67,14 @@ final class FtpClientFactory {
      * Commons Net keeps the active data socket local to its blocking transfer
      * method. Closing only the control socket is not sufficient to guarantee
      * that a blocked data read/write is released, so retain every opened data
-     * socket until this one-operation client is disconnected.
+     * socket until this one-operation client is disconnected. Active-mode
+     * accepts are tracked immediately, before the server-side peer can observe
+     * the data connection and an owner abort can race the later return path.
      */
     static final class ManagedFtpClient extends FTPClient {
 
         private final Set<Socket> activeDataSockets = ConcurrentHashMap.newKeySet();
+        private final Set<ServerSocket> activeServerSockets = ConcurrentHashMap.newKeySet();
         private final Object dataSocketLock = new Object();
         private final CountDownLatch firstDataSocketTracked = new CountDownLatch(1);
         private boolean disconnecting;
@@ -79,6 +86,7 @@ final class FtpClientFactory {
 
         ManagedFtpClient(ExecutionDeadline deadline) {
             this.deadline = deadline;
+            setServerSocketFactory(new TrackingServerSocketFactory());
         }
 
         void applyDeadlineToConnectedSocket() throws IOException {
@@ -127,23 +135,21 @@ final class FtpClientFactory {
         @Override
         public void disconnect() throws IOException {
             List<Socket> socketsToClose;
+            List<ServerSocket> serversToClose;
             synchronized (dataSocketLock) {
                 disconnecting = true;
                 socketsToClose = new ArrayList<>(activeDataSockets);
+                serversToClose = new ArrayList<>(activeServerSockets);
                 activeDataSockets.clear();
+                activeServerSockets.clear();
             }
 
             IOException failure = null;
             for (Socket socket : socketsToClose) {
-                try {
-                    socket.close();
-                } catch (IOException closeFailure) {
-                    if (failure == null) {
-                        failure = closeFailure;
-                    } else if (failure != closeFailure) {
-                        failure.addSuppressed(closeFailure);
-                    }
-                }
+                failure = closeAndCollect(socket, failure);
+            }
+            for (ServerSocket server : serversToClose) {
+                failure = closeAndCollect(server, failure);
             }
 
             try {
@@ -156,6 +162,105 @@ final class FtpClientFactory {
             }
             if (failure != null) {
                 throw failure;
+            }
+        }
+
+        private ServerSocket trackServerSocket(ServerSocket server) throws IOException {
+            if (server == null) {
+                return null;
+            }
+            synchronized (dataSocketLock) {
+                if (!disconnecting) {
+                    activeServerSockets.add(server);
+                    return server;
+                }
+            }
+            server.close();
+            throw new IOException("FTP client is already disconnecting");
+        }
+
+        private static IOException closeAndCollect(Socket socket, IOException failure) {
+            try {
+                socket.close();
+            } catch (IOException closeFailure) {
+                return collectFailure(failure, closeFailure);
+            }
+            return failure;
+        }
+
+        private static IOException closeAndCollect(ServerSocket server, IOException failure) {
+            try {
+                server.close();
+            } catch (IOException closeFailure) {
+                return collectFailure(failure, closeFailure);
+            }
+            return failure;
+        }
+
+        private static IOException collectFailure(IOException failure, IOException closeFailure) {
+            if (failure == null) {
+                return closeFailure;
+            }
+            if (failure != closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            return failure;
+        }
+
+        private final class TrackingServerSocketFactory extends ServerSocketFactory {
+            @Override
+            public ServerSocket createServerSocket() throws IOException {
+                return trackServerSocket(new TrackingServerSocket());
+            }
+
+            @Override
+            public ServerSocket createServerSocket(int port) throws IOException {
+                return trackServerSocket(new TrackingServerSocket(port));
+            }
+
+            @Override
+            public ServerSocket createServerSocket(int port, int backlog) throws IOException {
+                return trackServerSocket(new TrackingServerSocket(port, backlog));
+            }
+
+            @Override
+            public ServerSocket createServerSocket(int port, int backlog, InetAddress ifAddress)
+                    throws IOException {
+                return trackServerSocket(new TrackingServerSocket(port, backlog, ifAddress));
+            }
+        }
+
+        private final class TrackingServerSocket extends ServerSocket {
+            TrackingServerSocket() throws IOException {
+                super();
+            }
+
+            TrackingServerSocket(int port) throws IOException {
+                super(port);
+            }
+
+            TrackingServerSocket(int port, int backlog) throws IOException {
+                super(port, backlog);
+            }
+
+            TrackingServerSocket(int port, int backlog, InetAddress bindAddr) throws IOException {
+                super(port, backlog, bindAddr);
+            }
+
+            @Override
+            public Socket accept() throws IOException {
+                Socket accepted = super.accept();
+                trackDataSocket(accepted);
+                return accepted;
+            }
+
+            @Override
+            public void close() throws IOException {
+                try {
+                    super.close();
+                } finally {
+                    activeServerSockets.remove(this);
+                }
             }
         }
     }

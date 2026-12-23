@@ -524,6 +524,85 @@ public class FtpClientResourceTest {
         }
     }
 
+    @Test
+    public void activeModeAcceptTracksTheDataSocketBeforeReturning() throws Exception {
+        FtpClientFactory.ManagedFtpClient client = new FtpClientFactory.ManagedFtpClient();
+        ServerSocket listener = client.getServerSocketFactory().createServerSocket(
+                0, 1, java.net.InetAddress.getLoopbackAddress());
+        AtomicReference<Socket> accepted = new AtomicReference<>();
+        AtomicReference<Throwable> acceptFailure = new AtomicReference<>();
+        Thread acceptor = new Thread(() -> {
+            try {
+                accepted.set(listener.accept());
+            } catch (Throwable failure) {
+                acceptFailure.set(failure);
+            }
+        }, "ftp-active-accept-track");
+        Socket peer = new Socket();
+        try {
+            acceptor.start();
+            peer.connect(listener.getLocalSocketAddress());
+            acceptor.join(3000);
+            assertFalse(acceptor.isAlive(), "Active-mode accept must complete after the peer connects");
+            if (acceptFailure.get() != null) {
+                throw new AssertionError("Active-mode accept failed", acceptFailure.get());
+            }
+            assertNotNull(accepted.get(), "Active-mode accept must return the connected data socket");
+            assertTrue(client.awaitDataSocketTracked(1, TimeUnit.SECONDS),
+                    "Active-mode accept must publish the data socket before returning to Commons Net");
+            assertEquals(client.getActiveDataSocketCount(), 1);
+
+            client.disconnect();
+            assertTrue(accepted.get().isClosed(),
+                    "Owner abort must close an active-mode data socket accepted before transfer setup");
+            assertEquals(client.getActiveDataSocketCount(), 0);
+        } finally {
+            peer.close();
+            if (accepted.get() != null) {
+                accepted.get().close();
+            }
+            listener.close();
+            if (acceptor.isAlive()) {
+                acceptor.interrupt();
+                acceptor.join(1000);
+            }
+        }
+    }
+
+    @Test
+    public void disconnectClosesActiveModeListenerAndUnblocksAccept() throws Exception {
+        FtpClientFactory.ManagedFtpClient client = new FtpClientFactory.ManagedFtpClient();
+        ServerSocket listener = client.getServerSocketFactory().createServerSocket(
+                0, 1, java.net.InetAddress.getLoopbackAddress());
+        AtomicReference<Throwable> acceptFailure = new AtomicReference<>();
+        CountDownLatch acceptReturned = new CountDownLatch(1);
+        Thread acceptor = new Thread(() -> {
+            try {
+                listener.accept();
+            } catch (Throwable failure) {
+                acceptFailure.set(failure);
+            } finally {
+                acceptReturned.countDown();
+            }
+        }, "ftp-active-accept-abort");
+        try {
+            acceptor.start();
+            client.disconnect();
+            assertTrue(acceptReturned.await(3, TimeUnit.SECONDS),
+                    "Disconnect must unblock a blocked active-mode accept");
+            acceptor.join(1000);
+            assertFalse(acceptor.isAlive());
+            assertTrue(listener.isClosed(), "Disconnect must close the active-mode data listener");
+            assertNotNull(acceptFailure.get(), "A closed active-mode listener must fail accept");
+        } finally {
+            listener.close();
+            if (acceptor.isAlive()) {
+                acceptor.interrupt();
+                acceptor.join(1000);
+            }
+        }
+    }
+
     private static void serveBlockedStore(ServerSocket controlServer, ServerSocket dataServer,
                                           CountDownLatch payloadReceived, CountDownLatch allowCompletionReply,
                                           AtomicInteger receivedBytes, AtomicReference<Throwable> serverFailure) {
