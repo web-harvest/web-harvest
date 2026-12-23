@@ -371,9 +371,9 @@ Follow the detailed plan in **VISUAL_DESIGNER_ROADMAP.md**
 ## 📞 Contact & Support
 
 ### Project Information
-- **Repository:** https://github.com/webharvest/webharvest
+- **Repository:** https://github.com/web-harvest/web-harvest
 - **Documentation:** https://web-harvest.sourceforge.io/
-- **Issues:** https://github.com/webharvest/webharvest/issues
+- **Issues:** https://github.com/web-harvest/web-harvest/issues
 
 ### Team Communication
 - **Slack:** #webharvest-visual-designer
@@ -385,7 +385,7 @@ Follow the detailed plan in **VISUAL_DESIGNER_ROADMAP.md**
 ## 📄 License & Copyright
 
 **Copyright:** © 2006-2025 WebHarvest Project  
-**License:** BSD 3-Clause License
+**License:** BSD-style license
 
 See project root for full license text.
 

@@ -805,7 +805,7 @@ Special thanks to all contributors, testers, and users who have helped improve W
 
 ---
 
-For more information about WebHarvest, visit our [GitHub repository](https://github.com/webharvest/webharvest) or check the [Developer Guide](DEVELOPER_GUIDE.md).
+For more information about WebHarvest, visit our [GitHub repository](https://github.com/web-harvest/web-harvest) or check the [Developer Guide](DEVELOPER_GUIDE.md).
 
 
 
