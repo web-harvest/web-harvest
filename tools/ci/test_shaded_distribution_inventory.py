@@ -241,6 +241,59 @@ class ShadedInventoryTests(unittest.TestCase):
             self.assertEqual(inherited["aggregate_sbom_licenses"], ["Apache-2.0"])
             self.assertEqual(inherited["license_evidence"], "aggregate_sbom_effective_model")
 
+    def test_first_party_module_inherits_reactor_parent_licenses_when_pom_omits_them(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "cli.jar"
+            with zipfile.ZipFile(archive, "w") as jar:
+                jar.writestr("org/webharvest/plugin/spi/PluginProvider.class", b"spi-bytes")
+                jar.writestr("META-INF/maven/org.webharvest/webharvest-plugin-spi/pom.properties",
+                             "groupId=org.webharvest\nartifactId=webharvest-plugin-spi\nversion=1.0.0-preview\n")
+                jar.writestr("META-INF/NOTICE.txt", "first-party notice")
+            reactor_pom = root / "pom.xml"
+            reactor_pom.write_text(
+                "<project><licenses><license><name>BSD License</name></license></licenses></project>",
+                encoding="utf-8",
+            )
+            output = root / "report.json"
+            subprocess.run([
+                sys.executable, str(SCRIPT), "--archive", str(archive),
+                "--distribution", "cli", "--reactor-pom", str(reactor_pom),
+                "--output", str(output),
+            ], check=True, capture_output=True, text=True)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            component = report["components"][0]
+            self.assertEqual(component["name"], "webharvest-plugin-spi")
+            self.assertEqual(component["embedded_pom_licenses"], [])
+            self.assertEqual(component["reactor_parent_pom_licenses"], ["BSD License"])
+            self.assertEqual(component["license_evidence"], "first_party_reactor_parent_pom")
+            self.assertEqual(len(component["reactor_parent_pom_license_evidence"]["pom_sha256"]), 64)
+
+    def test_third_party_module_does_not_inherit_reactor_parent_licenses(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "cli.jar"
+            with zipfile.ZipFile(archive, "w") as jar:
+                jar.writestr("com/example/Library.class", b"class-bytes")
+                jar.writestr("META-INF/maven/example/library/pom.properties",
+                             "groupId=example\nartifactId=library\nversion=1.0\n")
+                jar.writestr("META-INF/NOTICE.txt", "third-party notice")
+            reactor_pom = root / "pom.xml"
+            reactor_pom.write_text(
+                "<project><licenses><license><name>BSD License</name></license></licenses></project>",
+                encoding="utf-8",
+            )
+            output = root / "report.json"
+            subprocess.run([
+                sys.executable, str(SCRIPT), "--archive", str(archive),
+                "--distribution", "cli", "--reactor-pom", str(reactor_pom),
+                "--output", str(output),
+            ], check=True, capture_output=True, text=True)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            component = report["components"][0]
+            self.assertEqual(component["license_evidence"], "unresolved")
+            self.assertEqual(component["reactor_parent_pom_licenses"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

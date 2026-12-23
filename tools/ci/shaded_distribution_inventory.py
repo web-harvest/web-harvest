@@ -184,8 +184,24 @@ def parse_embedded_pom(data: bytes) -> list[str]:
     return licenses
 
 
-def build_inventory(archive_path: Path, distribution: str, sbom_path: Path | None) -> dict:
+def reactor_parent_licenses(reactor_pom: Path | None) -> tuple[list[str], dict | None]:
+    if reactor_pom is None or not reactor_pom.is_file():
+        return [], None
+    payload = reactor_pom.read_bytes()
+    licenses = parse_embedded_pom(payload)
+    if not licenses:
+        return [], None
+    return licenses, {
+        "pom_path": reactor_pom.as_posix(),
+        "pom_sha256": sha256(payload),
+        "licenses": licenses,
+    }
+
+
+def build_inventory(archive_path: Path, distribution: str, sbom_path: Path | None,
+                    reactor_pom: Path | None = None) -> dict:
     archive_bytes = archive_path.read_bytes()
+    reactor_licenses, reactor_evidence = reactor_parent_licenses(reactor_pom)
     components: dict[tuple[str, str, str], dict] = {}
     class_entries: list[str] = []
     legal_resources = []
@@ -226,6 +242,7 @@ def build_inventory(archive_path: Path, distribution: str, sbom_path: Path | Non
                 "embedded_pom": None,
                 "embedded_pom_licenses": [],
                 "aggregate_sbom_licenses": [],
+                "reactor_parent_pom_licenses": [],
                 "upstream_project_license_evidence": None,
                 "license_evidence": "unresolved",
                 "code_attribution": "embedded_metadata_only_unattributed",
@@ -320,6 +337,10 @@ def build_inventory(archive_path: Path, distribution: str, sbom_path: Path | Non
             item["license_evidence"] = "aggregate_sbom_effective_model"
         elif item["upstream_project_license_evidence"]:
             item["license_evidence"] = "upstream_project_root_license_and_notice"
+        elif item["group"] == "org.webharvest" and reactor_licenses:
+            item["reactor_parent_pom_licenses"] = list(reactor_licenses)
+            item["reactor_parent_pom_license_evidence"] = reactor_evidence
+            item["license_evidence"] = "first_party_reactor_parent_pom"
 
     roots: dict[str, int] = {}
     for name in class_entries:
@@ -356,7 +377,7 @@ def build_inventory(archive_path: Path, distribution: str, sbom_path: Path | Non
         "evidence_policy": {
             "pom_properties": "metadata presence only; not proof of executable code",
             "code_attribution": "only explicitly correlated namespaces are marked; all other origins remain unattributed",
-            "license": "embedded POM declarations take precedence; aggregate CycloneDX effective-model license data is recorded separately; otherwise unresolved",
+            "license": "embedded POM declarations take precedence; aggregate CycloneDX effective-model license data is recorded separately; first-party org.webharvest modules may inherit SHA-256-recorded reactor parent POM licenses; otherwise unresolved",
         },
         "class_inventory": {
             "total_class_files": len(class_entries),
@@ -404,9 +425,11 @@ def main() -> int:
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--distribution", required=True, choices=("cli", "ide"))
     parser.add_argument("--sbom", type=Path)
+    parser.add_argument("--reactor-pom", type=Path,
+                        help="Reactor parent POM used only for first-party org.webharvest modules that omit licenses")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    report = build_inventory(args.archive, args.distribution, args.sbom)
+    report = build_inventory(args.archive, args.distribution, args.sbom, args.reactor_pom)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"{args.distribution}: {len(report['components'])} embedded coordinates; "

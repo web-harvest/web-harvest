@@ -598,12 +598,14 @@ jobs:
             --archive webharvest-cli/target/webharvest-cli-2.3.1.jar \
             --distribution cli \
             --sbom target/shaded-provenance/aggregate/bom.json \
+            --reactor-pom pom.xml \
             --output target/shaded-provenance/reports/cli-provenance.json
 
           python3 tools/ci/shaded_distribution_inventory.py \
             --archive webharvest-ide/target/webharvest-ide-2.3.1.jar \
             --distribution ide \
             --sbom target/shaded-provenance/aggregate/bom.json \
+            --reactor-pom pom.xml \
             --output target/shaded-provenance/reports/ide-provenance.json
 
           python3 -m unittest discover -s tools/ci -p 'test_shaded_class_origin_audit.py' -v
@@ -611,11 +613,13 @@ jobs:
             --archive webharvest-cli/target/webharvest-cli-2.3.1.jar \
             --dependency-dir webharvest-cli/target/dependency \
             --distribution cli \
+            --reactor-pom pom.xml \
             --output target/shaded-provenance/reports/cli-class-origin.json
           python3 tools/ci/shaded_class_origin_audit.py \
             --archive webharvest-ide/target/webharvest-ide-2.3.1.jar \
             --dependency-dir webharvest-ide/target/dependency \
             --distribution ide \
+            --reactor-pom pom.xml \
             --output target/shaded-provenance/reports/ide-class-origin.json
 
           python3 -m unittest discover -s tools/ci -p 'test_shaded_distribution_sbom.py' -v
@@ -633,6 +637,25 @@ jobs:
             --distribution ide \
             --output target/shaded-provenance/reports/ide-distribution-bom.json \
             --delta-output target/shaded-provenance/reports/ide-sbom-delta.json
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          reports = Path("target/shaded-provenance/reports")
+          for distribution in ("cli", "ide"):
+              bom = json.loads((reports / f"{distribution}-distribution-bom.json").read_text(encoding="utf-8"))
+              unresolved = [
+                  component.get("purl") or component.get("name")
+                  for component in bom.get("components", [])
+                  if not component.get("licenses")
+              ]
+              if unresolved:
+                  raise SystemExit(
+                      f"{distribution} distribution BOM has unresolved license metadata: {unresolved}"
+                  )
+          print("CLI and IDE distribution BOMs record license metadata for every component.")
+          PY
 
           python3 - <<'PY'
           import json

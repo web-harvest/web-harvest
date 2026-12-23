@@ -51,6 +51,7 @@ def license_records(provenance: dict, origin: dict) -> tuple[list[dict], str]:
         if isinstance(value, str) and value
     })
     aggregate = provenance.get("aggregate_sbom_licenses") or []
+    reactor_parent = provenance.get("reactor_parent_pom_licenses") or []
     upstream = (provenance.get("upstream_project_license_evidence") or {}).get(
         "license_choices_declared_by_upstream", []
     )
@@ -59,6 +60,15 @@ def license_records(provenance: dict, origin: dict) -> tuple[list[dict], str]:
     if dependency_jar_pom:
         return [{"license": {"name": value}} for value in dependency_jar_pom], "resolved_dependency_jar_embedded_pom"
     if resolved_maven_pom:
+        reactor_inherited = any(
+            "first-party reactor parent" in evidence.get("evidence_scope", "")
+            for evidence in origin.get("resolved_maven_pom_license_evidence", [])
+        )
+        if reactor_inherited:
+            return (
+                [{"license": {"name": value}} for value in resolved_maven_pom],
+                "first_party_reactor_parent_pom",
+            )
         inherited = any(
             "parent POM chain" in evidence.get("evidence_scope", "")
             for evidence in origin.get("resolved_maven_pom_license_evidence", [])
@@ -77,6 +87,11 @@ def license_records(provenance: dict, origin: dict) -> tuple[list[dict], str]:
                    if isinstance(value, str) and value]
         if records:
             return records, "aggregate_sbom_effective_model"
+    if reactor_parent:
+        records = [{"license": {"name": value}} for value in reactor_parent
+                   if isinstance(value, str) and value]
+        if records:
+            return records, "first_party_reactor_parent_pom"
     if upstream:
         expression = " OR ".join(upstream)
         return [{"expression": expression}], "pinned_upstream_project_model_choices"
