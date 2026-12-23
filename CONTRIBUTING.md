@@ -133,3 +133,58 @@ Never commit credentials, access tokens, private keys, production data or other 
 Report suspected vulnerabilities privately through the repository owner's GitHub security contact or GitHub's private vulnerability reporting facility when enabled. Do not publish exploit details in a public issue.
 
 Preserve existing copyright, license and third-party attribution notices. See [LICENSE](LICENSE), [NOTICE](NOTICE) and the license files before redistributing.
+
+## 9. Developer Certificate of Origin
+
+This section applies only to contributions submitted after the pull request that adds this DCO text is merged. It is not retroactive. There is no Contributor License Agreement for current contributions.
+
+By submitting a contribution after that merge date, certify it under Developer Certificate of Origin 1.1 by adding a `Signed-off-by` line to the commit message:
+
+```text
+Signed-off-by: Full Name <email>
+```
+
+That line records that you have the right to submit the contribution under the project's open-source license. `git commit -s` can add the line from your configured name and email. Use a real name and a reachable email address.
+
+For AI-assisted contributions, the human who reviewed the contribution and submits it signs off. Do not treat a model, bot or other tool as the signer.
+
+The complete original DCO 1.1 text from https://developercertificate.org/ follows. It is reproduced without modification:
+
+```text
+Developer Certificate of Origin
+Version 1.1
+
+Copyright (C) 2004, 2006 The Linux Foundation and its contributors.
+
+Everyone is permitted to copy and distribute verbatim copies of this
+license document, but changing it is not allowed.
+
+
+Developer's Certificate of Origin 1.1
+
+By making a contribution to this project, I certify that:
+
+(a) The contribution was created in whole or in part by me and I
+    have the right to submit it under the open source license
+    indicated in the file; or
+
+(b) The contribution is based upon previous work that, to the best
+    of my knowledge, is covered under an appropriate open source
+    license and I have the right under that license to submit that
+    work with modifications, whether created in whole or in part
+    by me, under the same open source license (unless I am
+    permitted to submit under a different license), as indicated
+    in the file; or
+
+(c) The contribution was provided directly to me by some other
+    person who certified (a), (b) or (c) and I have not modified
+    it.
+
+(d) I understand and agree that this project and the contribution
+    are public and that a record of the contribution (including all
+    personal information I submit with it, including my sign-off) is
+    maintained indefinitely and may be redistributed consistent with
+    this project or the open source license(s) involved.
+```
+
+See also [NAME_POLICY.md](NAME_POLICY.md) for use of the Web-Harvest name.
