@@ -296,7 +296,9 @@ public class FtpGetPlugin extends AbstractPlugin {
         
         LOGGER.debug("FTP Get Plugin - Host: " + host + ":" + port + ", User: " + username + ", Path: " + path);
         
+        FtpClientResource openedResource = null;
         try (FtpClientResource ftpResource = FtpClientResource.open(context)) {
+            openedResource = ftpResource;
             // Create FTP connection
             FTPClient ftpClient = ftpResource.getClient();
             ftpClient.connect(host, port);
@@ -312,6 +314,7 @@ public class FtpGetPlugin extends AbstractPlugin {
             // Download file
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             boolean success = ftpClient.retrieveFile(path, outputStream);
+            throwIfOwnerAborted(openedResource, null);
             
             if (!success) {
                 throw new PluginException("Failed to download file: " + path);
@@ -328,12 +331,27 @@ public class FtpGetPlugin extends AbstractPlugin {
             
         } catch (IOException e) {
             FtpPlugin.rethrowControlFlow(e);
+            throwIfOwnerAborted(openedResource, e);
             LOGGER.error("FTP Get Plugin - IOException", e);
             throw new RuntimeException("FTP Get failed: " + e.getMessage(), e);
         } catch (Exception e) {
             FtpPlugin.rethrowControlFlow(e);
+            throwIfOwnerAborted(openedResource, e);
             LOGGER.error("FTP Get Plugin - Unexpected error", e);
             throw new RuntimeException("FTP Get failed: " + e.getMessage(), e);
+        }
+    }
+
+    private static void throwIfOwnerAborted(FtpClientResource ftpResource, Throwable cause)
+            throws InterruptedException {
+        if (ftpResource != null && ftpResource.wasAbortRequested()) {
+            InterruptedException interruption =
+                    new InterruptedException("FTP GET interrupted by owner termination");
+            if (cause != null) {
+                interruption.initCause(cause);
+            }
+            Thread.currentThread().interrupt();
+            throw interruption;
         }
     }
 

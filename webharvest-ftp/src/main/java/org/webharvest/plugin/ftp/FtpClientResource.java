@@ -11,6 +11,7 @@ import org.webharvest.runtime.session.ExecutionDeadline;
 
 import java.io.IOException;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Owns one FTP operation's client, cancellation boundary and resource lease.
@@ -25,13 +26,16 @@ final class FtpClientResource implements AutoCloseable {
     private final FTPClient client;
     private final ExecutionResourceAccess.OperationResource operation;
     private final ExecutionResourceAccess.Lease lease;
+    private final AtomicBoolean abortRequested;
 
     private FtpClientResource(FTPClient client,
                               ExecutionResourceAccess.OperationResource operation,
-                              ExecutionResourceAccess.Lease lease) {
+                              ExecutionResourceAccess.Lease lease,
+                              AtomicBoolean abortRequested) {
         this.client = client;
         this.operation = operation;
         this.lease = lease;
+        this.abortRequested = abortRequested;
     }
 
     static FtpClientResource open(DynamicScopeContext context) {
@@ -39,14 +43,18 @@ final class FtpClientResource implements AutoCloseable {
         FTPClient client = FtpClientFactory.create(deadline);
         ExecutionResourceAccess access = context == null ? null : context.getResourceAccess();
         if (access == null) {
-            return new FtpClientResource(client, null, null);
+            return new FtpClientResource(client, null, null, new AtomicBoolean());
         }
 
+        AtomicBoolean abortRequested = new AtomicBoolean();
         ExecutionResourceAccess.OperationResource operation;
         try {
             operation = access.registerOperationResource(
                 "ftp/client/" + UUID.randomUUID(),
-                () -> disconnect(client),
+                () -> {
+                    abortRequested.set(true);
+                    disconnect(client);
+                },
                 () -> closeClient(client));
         } catch (RuntimeException | Error failure) {
             try {
@@ -64,11 +72,15 @@ final class FtpClientResource implements AutoCloseable {
             operation.close();
             throw failure;
         }
-        return new FtpClientResource(client, operation, lease);
+        return new FtpClientResource(client, operation, lease, abortRequested);
     }
 
     FTPClient getClient() {
         return client;
+    }
+
+    boolean wasAbortRequested() {
+        return abortRequested.get();
     }
 
     void applyDeadlineToConnectedSocket() throws IOException {
