@@ -60,6 +60,15 @@ def license_records(provenance: dict, origin: dict) -> tuple[list[dict], str]:
     if dependency_jar_pom:
         return [{"license": {"name": value}} for value in dependency_jar_pom], "resolved_dependency_jar_embedded_pom"
     if resolved_maven_pom:
+        reactor_inherited = any(
+            "first-party reactor parent" in evidence.get("evidence_scope", "")
+            for evidence in origin.get("resolved_maven_pom_license_evidence", [])
+        )
+        if reactor_inherited:
+            return (
+                [{"license": {"name": value}} for value in resolved_maven_pom],
+                "first_party_reactor_parent_pom",
+            )
         inherited = any(
             "parent POM chain" in evidence.get("evidence_scope", "")
             for evidence in origin.get("resolved_maven_pom_license_evidence", [])
