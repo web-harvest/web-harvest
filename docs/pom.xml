@@ -15,8 +15,8 @@
     <url>https://github.com/web-harvest/web-harvest</url>
     <licenses>
         <license>
-            <name>BSD License</name>
-            <url>http://www.opensource.org/licenses/bsd-license.php</url>
+            <name>BSD-style license</name>
+            <url>https://github.com/web-harvest/web-harvest/blob/main/LICENSE</url>
             <distribution>repo</distribution>
             <comments>
                 Original work: Copyright (c) 2006-2007, Vladimir Nikic

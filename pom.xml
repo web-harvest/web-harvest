@@ -18,15 +18,14 @@
             <id>vnikic</id>
             <name>Vladimir Nikic</name>
             <roles>
-                <role>Project Admin</role>
-                <role>Developer</role>
+                <role>Original Author</role>
             </roles>
         </developer>
         <developer>
             <id>awajda</id>
             <name>Alexander Wajda</name>
             <roles>
-                <role>Developer</role>
+                <role>Historical Developer</role>
             </roles>
         </developer>
         <developer>
@@ -34,27 +33,28 @@
             <name>Robert Bala</name>
             <roles>
                 <role>Project Admin</role>
+                <role>Lead Developer</role>
             </roles>
         </developer>
         <developer>
             <id>pdyraga</id>
             <name>Piotr Dyraga</name>
             <roles>
-                <role>Developer</role>
+                <role>Historical Developer</role>
             </roles>
         </developer>
         <developer>
             <id>mczapiewski</id>
             <name>Maciej Czapiewski</name>
             <roles>
-                <role>Developer</role>
+                <role>Historical Developer</role>
             </roles>
         </developer>
     </developers>
     <licenses>
         <license>
-            <name>BSD License</name>
-            <url>http://www.opensource.org/licenses/bsd-license.php</url>
+            <name>BSD-style license</name>
+            <url>https://github.com/web-harvest/web-harvest/blob/main/LICENSE</url>
             <distribution>repo</distribution>
             <comments>
                 Original work: Copyright (c) 2006-2007, Vladimir Nikic
