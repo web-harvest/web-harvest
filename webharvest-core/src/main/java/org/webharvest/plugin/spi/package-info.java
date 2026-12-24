@@ -5,6 +5,7 @@
  * <p>Descriptor format version {@code "1"} is preview. Compatibility evaluation
  * fails closed. These types do not load provider implementations and do not
  * grant authorization. The independent public provider SPI lives in
- * {@code webharvest-plugin-spi}.</p>
+ * {@code webharvest-plugin-spi}. {@code ImmutablePluginDescriptorRegistry}
+ * publishes immutable descriptor snapshots without loading provider classes.</p>
  */
 package org.webharvest.plugin.spi;

@@ -67,6 +67,10 @@ Each component declares:
 
 These examples use the same preview contracts. They do not make `CorePluginsRegistrar` the authoritative registry; that migration is tracked by Issue #347.
 
+## Descriptor registry snapshot
+
+`ImmutablePluginDescriptorRegistry` publishes an immutable snapshot from descriptor data. Publication validates identities, XML names, dependencies and capability bindings, optionally evaluates explicit host compatibility ranges, and projects metadata without loading provider classes. A failed candidate preserves the caller-supplied last-known-good snapshot. This slice does not discover artifacts, authorize providers, or replace XML dispatch.
+
 ## Non-goals
 
 This contract does not publish Maven artifacts, enable live hot-plug, replace XML dispatch, or claim a same-JVM permission model is a sandbox.
