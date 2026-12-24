@@ -9,7 +9,7 @@ The profile is the adapter between the project-neutral coordination protocol and
 
 ```yaml
 schema_version: 1
-agent_protocol_version: 3
+protocol_registry: .agent/protocol-registry.yml
 
 project:
   id: stable-kebab-case-id
@@ -29,7 +29,6 @@ instructions:
   roles: docs/AGENT_ROLES.md
   session_guide: docs/AGENT_SESSION_START.md
   coordinator_memory: docs/AGENT_COORDINATOR_MEMORY.md
-  generic_protocol: docs/AGENT_MULTI_PROJECT_PROTOCOL.md
   additional: []
 
 decisions:
@@ -88,7 +87,7 @@ safety:
 ## 2. Required fields and validation
 
 - `schema_version`: supported integer for the profile structure.
-- `agent_protocol_version`: supported integer for the reusable session/coordination protocol.
+- `protocol_registry`: required path to the single authoritative protocol registry; it must exist, validate and resolve the selected normative document before ownership-changing work.
 - `project.id`: stable, unique, immutable lowercase kebab-case ID.
 - `project.name`: non-empty display name.
 - `project.anchor_repository`: matches exactly one repository entry with role `primary`.
@@ -102,7 +101,13 @@ safety:
 - `verification.policy`: existing source of project verification rules.
 - `safety.*`: explicit authority boundaries; no implicit permission to publish, deploy or destroy.
 
-## 3. Extension rules
+## 3. Protocol registry and version resolution
+
+The profile MUST contain exactly one top-level `protocol_registry` path (WebHarvest: `.agent/protocol-registry.yml`). Do not define `agent_protocol_version`, a competing default, or a fallback protocol version in the profile or schema. The registry alone defines `default_version`, `legacy_unversioned_version`, each version's normative path, lifecycle, selectability, compatibility and optional pilot scope.
+
+Coordinator and Worker prompts accept optional `PROTOCOL_VERSION=vN`. Resolve a same-chat continuation from its immutable Session pin; require a replacement chat to explicitly carry forward its predecessor's version; accept an explicit version for a new session only when the registry permits it; otherwise use the validated registry default. Pre-registry records use only `legacy_unversioned_version`. The resolved version must match Task Card, Dispatch, authorization and session/Worker events. Invalid registry, unknown version, lifecycle/scope violation or mismatch fails closed. Startup output states the resolved version and resolution source. Normative resolver rules live in the selected versioned protocol document, not in this profile schema.
+
+## 4. Extension rules
 
 Profiles may add repository roles, decision sources, Coordinator and Worker lease/heartbeat settings, readiness/priority policy, non-substitutable verification gates, project safety rules and non-secret adapter configuration. Extensions may not redefine schema v1 fields.
 
@@ -116,7 +121,7 @@ coordination.transport declares the actual session transport. For this WebHarves
 
 Never store credentials, access tokens, passwords, private keys or secret values in the profile.
 
-## 4. Multi-repository identity
+## 5. Multi-repository identity
 
 A logical project may include many repositories but has one anchor profile:
 - `project.anchor_repository` is the canonical PROJECT_REF for repository-backed protocol v3;
@@ -125,7 +130,7 @@ A logical project may include many repositories but has one anchor profile:
 - secondary-repository task references retain their own repository identity;
 - membership is explicit and must not be inferred from organization ownership.
 
-## 5. Adapter contract
+## 6. Adapter contract
 
 Provider strings identify actual integrations, not aspirations. The pilot adapters are:
 - `github-issues-pulls`

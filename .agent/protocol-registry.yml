@@ -1,0 +1,25 @@
+# Authoritative protocol-version registry for WebHarvest agent sessions.
+# This file is the sole source of protocol-version truth for new session resolution.
+schema_version: 1
+
+default_version: v3
+legacy_unversioned_version: v3
+
+versions:
+  v3:
+    normative_path: docs/AGENT_MULTI_PROJECT_PROTOCOL.md
+    status: ACTIVE
+    selectable: true
+    compatibility:
+      inherits: null
+      notes: "Original versioned protocol; existing sessions and dispatches remain pinned to v3."
+    pilot_scope: null
+
+  v4:
+    normative_path: docs/AGENT_MULTI_PROJECT_PROTOCOL_V4.md
+    status: DRAFT
+    selectable: false
+    compatibility:
+      inherits: v3
+      notes: "Adds registry-backed resolution, immutable version pinning, and provider-neutral dispatch receipts; V3 remains immutable."
+    pilot_scope: null

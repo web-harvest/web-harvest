@@ -1,10 +1,10 @@
 # WebHarvest project session adapter
 
-This file contains only WebHarvest-specific invocation details. The reusable, project-neutral protocol and universal prompt are in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md). The profile is [.agent/project.yml](../.agent/project.yml); its schema is [AGENT_PROJECT_PROFILE_SCHEMA.md](AGENT_PROJECT_PROFILE_SCHEMA.md).
+This file contains only WebHarvest-specific invocation details. The project-neutral protocol is selected through the authoritative [protocol registry](../.agent/protocol-registry.yml); load the registered `normative_path` for the resolved version. The profile is [.agent/project.yml](../.agent/project.yml); its schema is [AGENT_PROJECT_PROFILE_SCHEMA.md](AGENT_PROJECT_PROFILE_SCHEMA.md).
 
 ## Start or resume
 
-Use the one-line wake-up prompt defined in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md). For this project, the complete normal input is:
+Use the one-line wake-up prompt defined by the selected normative protocol; resolve that document through the [protocol registry](../.agent/protocol-registry.yml). For this project, the complete normal input is:
 
 ```text
 PROJECT_REF=https://github.com/web-harvest/web-harvest
@@ -13,14 +13,19 @@ PROJECT_REF=https://github.com/web-harvest/web-harvest
 `SESSION_MODE` defaults to `auto`; do not ask the user to repeat it or supply a role. Treat this one line as an instruction to bootstrap, select/resume the role and execute the work. Keep routine execution quiet and return only a concise outcome/blocker.
 
 Optional inputs:
+- `PROTOCOL_VERSION`: optional `vN` pin for a genuinely new session; when omitted, resolve to the validated registry default. A same-chat continuation keeps its immutable Session pin, and a replacement chat explicitly carries forward the predecessor's version.
 - `TASK_REF`: a WebHarvest Issue or PR URL when starting a specific Worker task.
 - `TASK_CARD`: one complete Worker card from the Coordinator.
 - `SESSION_REF`: the exact predecessor Session ID, or reserved `latest-coordinator` / `task-owner` lookup selector for a replacement chat. `latest-coordinator` resolves from ledger #680; `task-owner` resolves from the one TASK_REF.
 - `SESSION_MODE`: `coordinator`, `worker`, `resume` or `audit` for an explicit override; normally leave it as `auto`.
 
+## Protocol version resolution
+
+Before role routing or any ownership-changing operation, validate `.agent/protocol-registry.yml` and resolve the selected normative document. Resolution order: immutable same-chat Session pin; explicit predecessor version for a replacement chat; permitted explicit `PROTOCOL_VERSION=vN` for a new session; otherwise registry `default_version`. Pre-registry records use only `legacy_unversioned_version`. The resolved version must match the Task Card, Dispatch, exact-session authorization and all session/Worker events. Fail closed on unknown versions, lifecycle/selectability/pilot-scope violations, invalid registry or mismatch. Startup output reports the resolved version and source (`PINNED_CONTINUATION`, `EXPLICIT_PROMPT`, `REGISTRY_DEFAULT` or `LEGACY_UNVERSIONED_FALLBACK`). The selected normative document owns all protocol semantics; this adapter does not duplicate them.
+
 ## Coordinator-led, Worker-owned delivery
 
-Follow [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md): the Coordinator manages the queue and assigns independent bounded deliverables to separate Workers by default. Each Worker owns one task, one branch and one PR from inspection through implementation, tests, CI remediation, self-review and merge-ready handoff.
+Follow §4.3 in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml): the Coordinator manages the queue and assigns independent bounded deliverables to separate Workers by default. Each Worker owns one task, one branch and one PR from inspection through implementation, tests, CI remediation, self-review and merge-ready handoff.
 
 - Start multiple independent Worker sessions up to the profile's configured limit; do not serialize unrelated work behind a merge-ready PR.
 - The Coordinator handles task selection, exact-scope authorization, dispatch, progress supervision, independent review and merge/Issue-close decisions.
@@ -30,7 +35,7 @@ Follow [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md): the Coordinator man
 
 ## Session continuity: reuse or replace
 
-There are exactly two Worker continuation destinations; their authority, claim and validation semantics are defined only in [Protocol v3 §5.2.1](AGENT_MULTI_PROJECT_PROTOCOL.md).
+There are exactly two Worker continuation destinations; their authority, claim and validation semantics are defined only in §5.2.1 in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml).
 
 - `SAME_CHAT_RESUME`: continue in the exact existing Worker chat. Preserve its verified Session ID and role; do not create another `SESSION STARTED`, Dispatch, duplicate claim, branch or PR. Re-read live state and follow the same-owner claim rules.
 - `NEW_CHAT_REPLACEMENT`: a genuinely new chat uses a new continuation Dispatch ID and a new Session ID, with exact predecessor ownership reconstruction, explicit transfer authorization, one fresh claim and one applicable entry validation.
@@ -77,7 +82,7 @@ For a same-chat continuation, paste a complete `RESUME_PROMPT_READY` packet into
 - Maximum active Worker sessions: three.
 - Worker auto-selection: enabled only under the newest valid Coordinator checkpoint with `Dispatch state: OPEN`.
 
-All state transitions, timestamp validation, claim formats, transfer rules, dispatch gating and merge authority are normative only in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md). The workflow document supplies product priority, engineering and CI policy; this file supplies invocation examples only.
+All state transitions, timestamp validation, claim formats, transfer rules, dispatch gating and merge authority are normative only in [protocol registry](../.agent/protocol-registry.yml). The workflow document supplies product priority, engineering and CI policy; this file supplies invocation examples only.
 
 ## WebHarvest policy sources
 
@@ -95,8 +100,8 @@ A WebHarvest Session ID and ledger entry must never be reused for another projec
 
 ## Server timestamp stamping
 
-Follow the mandatory two-phase server timestamp procedure in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §3.5. This adapter does not define an alternative timestamp format.
+Follow the mandatory two-phase server timestamp procedure in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §3.5. This adapter does not define an alternative timestamp format.
 
 ## Session visibility requirement
 
-Follow the single lifecycle and registry contract in [AGENT_MULTI_PROJECT_PROTOCOL.md](AGENT_MULTI_PROJECT_PROTOCOL.md) §§2 and 7. WebHarvest's event prefixes and ledger location are configured in `.agent/project.yml` (Issue #680).
+Follow the single lifecycle and registry contract in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml), §§2 and 7. WebHarvest's event prefixes and ledger location are configured in `.agent/project.yml` (Issue #680).

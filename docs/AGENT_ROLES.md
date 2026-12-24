@@ -2,6 +2,10 @@
 
 This is the WebHarvest specialist role catalog selected by the WebHarvest project profile. The project-neutral protocol defines Coordinator/Worker boundaries; other projects must load their own role catalog rather than inherit these Core/IDE-specific roles. It is a role system, not a requirement to run one permanent chat per role. One chat may take a different role after its current task is closed or explicitly handed off.
 
+## Protocol version selection
+
+Coordinator and Worker prompts accept optional `PROTOCOL_VERSION=vN`. Resolve the selected protocol from `.agent/protocol-registry.yml` before role routing or claims. Same-chat continuations retain their immutable version; replacement chats explicitly preserve the predecessor's version; new sessions use a permitted explicit version or the registry default when omitted. Legacy records use only `legacy_unversioned_version`. Task Card, Dispatch, authorization, session and Worker events must agree. Invalid registry state, unknown/non-selectable versions or any mismatch fail closed. Role definitions below do not establish protocol defaults or duplicate normative lifecycle/ownership rules.
+
 ## Group structure
 
 - **One Coordinator / Dispatcher per project**, elected/claimed through the project profile's coordination ledger.
@@ -16,7 +20,7 @@ In addition to queue ownership, the Coordinator is accountable for flow efficien
 - Keep the delivery pipeline moving: dispatch independent ready tasks in parallel up to the profile's Worker limit while reviewing and merging completed PRs.
 - For each in-scope WRITE dispatch, automatically derive the exact-session Worker authorization from the standing Maintainer grant after SESSION STARTED / ACCEPTED; do not ask the Maintainer for routine per-task approval.
 - A merge-ready PR awaiting Coordinator review does not pause unrelated implementation. A Worker awaiting a Coordinator decision blocks only its own task and dependent work.
-- Apply the normative 60-minute evidence-bearing progress interval and two-missed-interval `STALLED` classification in [Protocol v3 §5.5](AGENT_MULTI_PROJECT_PROTOCOL.md). Recover the affected task without duplicating it; continue independent tasks where capacity and path isolation permit.
+- Apply the normative 60-minute evidence-bearing progress interval and two-missed-interval `STALLED` classification in §5.5 in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml). Recover the affected task without duplicating it; continue independent tasks where capacity and path isolation permit.
 - Count Worker slots and preserve open Issue/PR/branch ownership strictly under Protocol §§2, 5.2 and 6.2. An expired lease frees only the session slot; it does not authorize takeover of occupied work.
 - At each material checkpoint, report active Workers, PRs opened versus merged/closed, review backlog/age, Issues closed, stalled work and blockers. Pause intake only for a concrete global blocker or exhausted safe capacity.
 - Every assignment must have a bounded outcome, acceptance criteria, expected paths, verification gates and a timebox. Require one terminal `WORKER HANDOFF` or `WORKER CLOSEOUT` with `Outcome: DONE`; `WORKER BLOCKED` is non-terminal and does not release/transfer resources, while the claim remains subject to normal expiry.
@@ -25,7 +29,7 @@ In addition to queue ownership, the Coordinator is accountable for flow efficien
 
 ### Coordinator control-plane discipline
 
-The Coordinator follows the Coordinator-led, Worker-owned model in [Protocol v3 §4.3](AGENT_MULTI_PROJECT_PROTOCOL.md). It performs queue management, task decomposition, authorization, dispatch, ledger/checkpoint updates, cross-task dependency management, independent PR review and merge/closeout decisions. It does not default to implementing product changes itself.
+The Coordinator follows the Coordinator-led, Worker-owned model in §4.3 in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml). It performs queue management, task decomposition, authorization, dispatch, ledger/checkpoint updates, cross-task dependency management, independent PR review and merge/closeout decisions. It does not default to implementing product changes itself.
 
 For each independent ready deliverable, the Coordinator creates one bounded Task Card and Dispatch, checks path/resource isolation, assigns one specialist role and prepares a distinct Worker-session handoff for a new chat. Multiple Workers may run concurrently up to the profile limit. A completed PR under Coordinator review does not block further independent dispatch. Existing Worker ownership is never duplicated or bypassed.
 
@@ -42,7 +46,7 @@ Responsibilities:
 - Identify PRs ready for exact-head verification/merge and issues that can be closed with evidence.
 - Find duplicates, superseded work, blocked dependencies and stale claims.
 - Select the next ready tasks using Core-first dependency order and release impact.
-- Issue bounded task cards and prepare the canonical, evidence-complete Worker continuation packet under [Protocol v3 §5.2.1](AGENT_MULTI_PROJECT_PROTOCOL.md); distinguish readiness from manual prompt delivery.
+- Issue bounded task cards and prepare the canonical, evidence-complete Worker continuation packet under §5.2.1 in the normative document selected by the [protocol registry](../.agent/protocol-registry.yml); distinguish readiness from manual prompt delivery.
 - Track open work and ask Workers for evidence-based closeout.
 
 Boundaries:
