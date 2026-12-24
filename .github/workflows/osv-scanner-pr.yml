@@ -31,7 +31,7 @@ on:
         type: string
 
 concurrency:
-  group: osv-pr-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}-${{ github.sha }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
+  group: osv-pr-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
   cancel-in-progress: true
 
 permissions:
@@ -107,13 +107,37 @@ jobs:
           root="${RUNNER_TEMP}/osv-sbom/base"
           mkdir -p "${root}/production" "${root}/test"
 
-          mvn --batch-mode --no-transfer-progress -DskipTests \
+          mvn_with_retry() {
+            local log_file status attempt delay
+            log_file="$(mktemp)"
+            for attempt in 1 2 3; do
+              if mvn "$@" >"$log_file" 2>&1; then
+                cat "$log_file"
+                rm -f "$log_file"
+                return 0
+              else
+                status=$?
+              fi
+              cat "$log_file"
+              if ! grep -Eqi 'status code: 429|Too Many Requests|Could not find artifact|Non-resolvable|Could not transfer artifact|Connection timed out|status code: 50[23]' "$log_file" || [ "$attempt" -eq 3 ]; then
+                rm -f "$log_file"
+                return "$status"
+              fi
+              delay=$((attempt * 20))
+              echo "Transient Maven Central resolution failure; retrying in ${delay}s (attempt $((attempt + 1))/3)."
+              sleep "$delay"
+            done
+            rm -f "$log_file"
+            return 1
+          }
+
+          mvn_with_retry --batch-mode --no-transfer-progress -DskipTests \
             -DincludeTestScope=false -DoutputFormat=json -DoutputName=bom \
             -DoutputDirectory="${root}/production" -DoutputReactorProjects=false \
             -Dcyclonedx.skipAttach=true \
             org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom
 
-          mvn --batch-mode --no-transfer-progress -DskipTests \
+          mvn_with_retry --batch-mode --no-transfer-progress -DskipTests \
             -DincludeCompileScope=false -DincludeProvidedScope=false \
             -DincludeRuntimeScope=false -DincludeSystemScope=false -DincludeTestScope=true \
             -DoutputFormat=json -DoutputName=bom \
@@ -135,13 +159,37 @@ jobs:
           root="${RUNNER_TEMP}/osv-sbom/head"
           mkdir -p "${root}/production" "${root}/test"
 
-          mvn --batch-mode --no-transfer-progress -DskipTests \
+          mvn_with_retry() {
+            local log_file status attempt delay
+            log_file="$(mktemp)"
+            for attempt in 1 2 3; do
+              if mvn "$@" >"$log_file" 2>&1; then
+                cat "$log_file"
+                rm -f "$log_file"
+                return 0
+              else
+                status=$?
+              fi
+              cat "$log_file"
+              if ! grep -Eqi 'status code: 429|Too Many Requests|Could not find artifact|Non-resolvable|Could not transfer artifact|Connection timed out|status code: 50[23]' "$log_file" || [ "$attempt" -eq 3 ]; then
+                rm -f "$log_file"
+                return "$status"
+              fi
+              delay=$((attempt * 20))
+              echo "Transient Maven Central resolution failure; retrying in ${delay}s (attempt $((attempt + 1))/3)."
+              sleep "$delay"
+            done
+            rm -f "$log_file"
+            return 1
+          }
+
+          mvn_with_retry --batch-mode --no-transfer-progress -DskipTests \
             -DincludeTestScope=false -DoutputFormat=json -DoutputName=bom \
             -DoutputDirectory="${root}/production" -DoutputReactorProjects=false \
             -Dcyclonedx.skipAttach=true \
             org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom
 
-          mvn --batch-mode --no-transfer-progress -DskipTests \
+          mvn_with_retry --batch-mode --no-transfer-progress -DskipTests \
             -DincludeCompileScope=false -DincludeProvidedScope=false \
             -DincludeRuntimeScope=false -DincludeSystemScope=false -DincludeTestScope=true \
             -DoutputFormat=json -DoutputName=bom \

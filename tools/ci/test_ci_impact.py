@@ -41,6 +41,25 @@ class ChangeImpactPlannerTest(unittest.TestCase):
         self.assertNotIn("java17", plan.checks)
         self.assertNotIn("workflow-validation", plan.checks)
 
+    def test_agent_and_root_markdown_docs_do_not_fail_safe_to_full_reactor(self):
+        plan = classify_paths([
+            "AGENTS.md",
+            "NAME_POLICY.md",
+            "NOTICE",
+            "OCTOBER_2025_RELEASE_NOTES.md",
+            ".agent/project.yml",
+            ".agents/skills/webharvest-agent/SKILL.md",
+            ".cursor/commands/start-or-resume.md",
+        ])
+        self.assertEqual("docs-only", plan.tier)
+        self.assertChecks(plan, "docs", "osv", "lockfile")
+        self.assertNotIn("java17", plan.checks)
+
+    def test_build_markdown_still_selects_full_reactor(self):
+        plan = classify_paths(["BUILD_AND_TEST.md"])
+        self.assertEqual("full-reactor", plan.tier)
+        self.assertEqual(CHECK_ORDER, plan.checks)
+
     def test_root_build_change_selects_full_reactor(self):
         plan = classify_paths(["pom.xml"])
         self.assertEqual("full-reactor", plan.tier)
