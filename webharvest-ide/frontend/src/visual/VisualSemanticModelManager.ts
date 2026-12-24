@@ -3024,9 +3024,16 @@ export class VisualSemanticModelManager {
         requestedPortId?: string
     ): ConnectionPoint | null {
         if (requestedPortId === undefined) {
-            return this.selectBestConnectionPoint(
-                fromNode, toNode, type, usedPointIds, incomingSide, allNodeStates, allConnections, connectionId
-            );
+            // Preserve the existing automatic-selection argument order: input lookup
+            // historically swapped the node pair so selectBestConnectionPoint reads
+            // the intended endpoint from its second parameter.
+            return type === 'input'
+                ? this.selectBestConnectionPoint(
+                    toNode, fromNode, type, usedPointIds, incomingSide, allNodeStates, allConnections, connectionId
+                )
+                : this.selectBestConnectionPoint(
+                    fromNode, toNode, type, usedPointIds, incomingSide, allNodeStates, allConnections, connectionId
+                );
         }
 
         const nodeId = type === 'output' ? fromNode.nodeId : toNode.nodeId;
