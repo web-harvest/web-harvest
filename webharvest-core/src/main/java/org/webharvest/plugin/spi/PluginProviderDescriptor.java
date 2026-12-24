@@ -19,6 +19,8 @@ import java.util.Set;
  * @param coreCompatibility supported Core version range
  * @param artifactId stable artifact coordinate or host-defined artifact identity
  * @param artifactDigest content digest of the immutable provider artifact
+ * @param provenance source metadata for diagnostics; never an authorization grant
+ * @param schemaDigest canonical digest of schema and composition metadata
  * @param components logical plugin contributions supplied by this provider
  */
 public record PluginProviderDescriptor(
@@ -29,7 +31,29 @@ public record PluginProviderDescriptor(
         VersionRange coreCompatibility,
         String artifactId,
         String artifactDigest,
+        PluginDescriptorProvenance provenance,
+        String schemaDigest,
         List<Component> components) {
+
+    /**
+     * Creates a descriptor using unspecified provenance and a computed schema digest.
+     *
+     * <p>This overload preserves the first provider-descriptor constructor while
+     * new providers migrate to explicit provenance.</p>
+     */
+    public PluginProviderDescriptor(
+            String providerId,
+            String providerVersion,
+            String descriptorVersion,
+            String spiVersion,
+            VersionRange coreCompatibility,
+            String artifactId,
+            String artifactDigest,
+            List<Component> components) {
+        this(providerId, providerVersion, descriptorVersion, spiVersion, coreCompatibility,
+                artifactId, artifactDigest, PluginDescriptorProvenance.unspecified(artifactId),
+                null, components);
+    }
 
     /** Creates a validated immutable provider contribution value. */
     public PluginProviderDescriptor {
@@ -40,9 +64,22 @@ public record PluginProviderDescriptor(
         coreCompatibility = Objects.requireNonNull(coreCompatibility, "coreCompatibility");
         artifactId = required(artifactId, "artifactId");
         artifactDigest = required(artifactDigest, "artifactDigest");
+        provenance = provenance == null
+                ? PluginDescriptorProvenance.unspecified(artifactId)
+                : provenance;
         components = List.copyOf(Objects.requireNonNull(components, "components"));
         if (components.isEmpty()) {
             throw new IllegalArgumentException("components must not be empty");
+        }
+        String computedDigest = PluginDescriptorDigest.sha256(
+                providerId, descriptorVersion, spiVersion, provenance, components);
+        if (schemaDigest == null || schemaDigest.isBlank()) {
+            schemaDigest = computedDigest;
+        } else {
+            schemaDigest = schemaDigest.trim();
+            if (!schemaDigest.equals(computedDigest)) {
+                throw new IllegalArgumentException("schemaDigest does not match descriptor metadata");
+            }
         }
     }
 
@@ -98,6 +135,7 @@ public record PluginProviderDescriptor(
      * @param requiredPermissions host policy permission identifiers
      * @param invocationMode provider instance invocation policy
      * @param configurationSchema typed initialization and value-source schema
+     * @param xmlConstraints parent, child and body composition constraints
      */
     public record Component(
             String pluginId,
@@ -108,7 +146,8 @@ public record PluginProviderDescriptor(
             List<String> dependencies,
             Set<String> requiredPermissions,
             InvocationMode invocationMode,
-            PluginDescriptorConfigurationSchema configurationSchema) {
+            PluginDescriptorConfigurationSchema configurationSchema,
+            PluginXmlCompositionConstraints xmlConstraints) {
         /**
          * Creates an immutable component contribution without a declared configuration schema.
          *
@@ -119,7 +158,31 @@ public record PluginProviderDescriptor(
                 List<XmlName> aliases, List<String> capabilityIds, List<String> dependencies,
                 Set<String> requiredPermissions, InvocationMode invocationMode) {
             this(pluginId, factoryId, xmlName, aliases, capabilityIds, dependencies,
-                    requiredPermissions, invocationMode, PluginDescriptorConfigurationSchema.empty());
+                    requiredPermissions, invocationMode, PluginDescriptorConfigurationSchema.empty(),
+                    PluginXmlCompositionConstraints.unspecified());
+        }
+
+        /**
+         * Creates an immutable component contribution with a schema and unspecified
+         * composition constraints.
+         *
+         * @param pluginId stable logical plugin identity
+         * @param factoryId host-resolved factory binding identifier
+         * @param xmlName primary XML grammar expanded name
+         * @param aliases explicit compatibility XML names
+         * @param capabilityIds stable semantic capability identifiers
+         * @param dependencies logical plugin IDs required by this component
+         * @param requiredPermissions host policy permission identifiers
+         * @param invocationMode provider instance invocation policy
+         * @param configurationSchema typed initialization schema
+         */
+        public Component(String pluginId, String factoryId, XmlName xmlName,
+                List<XmlName> aliases, List<String> capabilityIds, List<String> dependencies,
+                Set<String> requiredPermissions, InvocationMode invocationMode,
+                PluginDescriptorConfigurationSchema configurationSchema) {
+            this(pluginId, factoryId, xmlName, aliases, capabilityIds, dependencies,
+                    requiredPermissions, invocationMode, configurationSchema,
+                    PluginXmlCompositionConstraints.unspecified());
         }
 
         /** Creates an immutable component contribution. */
@@ -136,6 +199,9 @@ public record PluginProviderDescriptor(
             }
             invocationMode = Objects.requireNonNull(invocationMode, "invocationMode");
             configurationSchema = Objects.requireNonNull(configurationSchema, "configurationSchema");
+            xmlConstraints = xmlConstraints == null
+                    ? PluginXmlCompositionConstraints.unspecified()
+                    : xmlConstraints;
         }
     }
 
