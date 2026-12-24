@@ -20,7 +20,8 @@ public class LoopbackRequestGuardIntegrationTest {
     public void allowsLocalUiReadRequestWithoutOrigin() throws Exception {
         int status = request("GET", "/api/execute/test-execution/status", null,
                 "localhost", null, null);
-        assertEquals(status, 200);
+        // Guard allows the local read; unknown execution IDs now return 404.
+        assertEquals(status, 404);
     }
 
     @Test
@@ -28,7 +29,8 @@ public class LoopbackRequestGuardIntegrationTest {
         EmbeddedIdeTestServer server = EmbeddedIdeTestServer.getInstance();
         int status = request("GET", "/api/execute/test-execution/status",
                 "http://localhost:" + server.getPort(), "localhost", null, null);
-        assertEquals(status, 200);
+        // Guard allows the same-origin read; unknown execution IDs now return 404.
+        assertEquals(status, 404);
     }
 
     @Test
