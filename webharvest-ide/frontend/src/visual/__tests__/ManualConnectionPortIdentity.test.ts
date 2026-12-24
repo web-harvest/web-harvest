@@ -117,8 +117,16 @@ describe('manual connection port identity', () => {
     it('uses the exact explicitly selected port instead of the automatic center point', () => {
         const designer = { getAllNodes: () => [], getNodes: () => [] } as unknown as VisualDesigner;
         const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
-        const sourcePort = { id: 'output-else', type: 'output', semanticSelection: {} } as any;
-        const targetPort = { id: 'input-default', type: 'input', semanticSelection: {} } as any;
+        const sourcePort = {
+            id: 'output-else',
+            type: 'output',
+            semanticSelection: { isSelected: false, selectedForConnections: [] }
+        } as any;
+        const targetPort = {
+            id: 'input-default',
+            type: 'input',
+            semanticSelection: { isSelected: false, selectedForConnections: [] }
+        } as any;
         (semanticManager as any).connectionPointsCache.set('source-node', [sourcePort]);
         (semanticManager as any).connectionPointsCache.set('target-node', [targetPort]);
         const updateSelection = jest.spyOn(semanticManager as any, 'updateConnectionPointSemanticSelection');

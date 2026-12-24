@@ -3629,6 +3629,34 @@ export class VisualSemanticModelManager {
      * 
      * CRITICAL: Updates both cache and model node states to ensure consistency
      */
+    private ensureSemanticSelection(point: ConnectionPoint): void {
+        if (!point.semanticSelection) {
+            point.semanticSelection = {
+                isSelected: false,
+                selectedForConnections: [],
+                selectionReason: '',
+                priority: 0,
+                spatialContext: {
+                    pathLength: 0,
+                    clearance: 0,
+                    avoidsCollisions: false
+                }
+            };
+            return;
+        }
+
+        if (!Array.isArray(point.semanticSelection.selectedForConnections)) {
+            point.semanticSelection.selectedForConnections = [];
+        }
+        if (!point.semanticSelection.spatialContext) {
+            point.semanticSelection.spatialContext = {
+                pathLength: 0,
+                clearance: 0,
+                avoidsCollisions: false
+            };
+        }
+    }
+
     private updateConnectionPointSemanticSelection(
         point: ConnectionPoint,
         fromNodeId: string,
@@ -3669,20 +3697,7 @@ export class VisualSemanticModelManager {
             }
         }
 
-        // Initialize semanticSelection if not exists
-        if (!pointToUpdate.semanticSelection) {
-            pointToUpdate.semanticSelection = {
-                isSelected: false,
-                selectedForConnections: [],
-                selectionReason: '',
-                priority: 0,
-                spatialContext: {
-                    pathLength: 0,
-                    clearance: 0,
-                    avoidsCollisions: false
-                }
-            };
-        }
+        this.ensureSemanticSelection(pointToUpdate);
 
         // Update metadata
         // CRITICAL: Set isSelected to true BEFORE checking - this ensures the assignment happens
@@ -3717,19 +3732,7 @@ export class VisualSemanticModelManager {
         // CRITICAL: Also update provided point if it's different from cache point
         // This ensures that if point is not from cache, we still update it
         if (pointToUpdate !== point) {
-            if (!point.semanticSelection) {
-                point.semanticSelection = {
-                    isSelected: false,
-                    selectedForConnections: [],
-                    selectionReason: '',
-                    priority: 0,
-                    spatialContext: {
-                        pathLength: 0,
-                        clearance: 0,
-                        avoidsCollisions: false
-                    }
-                };
-            }
+            this.ensureSemanticSelection(point);
             point.semanticSelection.isSelected = true;
             if (!point.semanticSelection.selectedForConnections.includes(finalConnectionId)) {
                 point.semanticSelection.selectedForConnections.push(finalConnectionId);
