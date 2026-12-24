@@ -37,7 +37,7 @@ public class ExecutionServletStatusTest {
 
         try {
             String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
-                + "<sleep millis=\"1500\"/><def var=\"done\">yes</def></config>";
+                + "<sleep milliseconds=\"1500\"/><def var=\"done\">yes</def></config>";
             JsonObject requestBody = new JsonObject();
             requestBody.addProperty("configName", "legacy-status-test.xml");
             requestBody.addProperty("configXml", configXml);
@@ -112,7 +112,7 @@ public class ExecutionServletStatusTest {
 
         try {
             String configXml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\">"
-                + "<sleep millis=\"10000\"/></config>";
+                + "<sleep milliseconds=\"10000\"/></config>";
             JsonObject requestBody = new JsonObject();
             requestBody.addProperty("configName", "legacy-control-test.xml");
             requestBody.addProperty("configXml", configXml);
