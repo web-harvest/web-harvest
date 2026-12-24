@@ -289,3 +289,20 @@ This update is separate from the historical 2026-11-23 evidence snapshot above.
 - No release tag, GitHub Release, Maven Central publication, signing-key use or website deployment is authorized by these merges.
 
 **Current recommendation remains: RELEASE = NO-GO** until the exact publication scope, legal disposition and plugin-platform conformance gates are explicitly approved.
+
+## 2026-12-24 checkpoint — Waves 1–5, #346, #770 and #755; release remains NO-GO
+
+This update is separate from the historical 2026-11-30 snapshot above. It records later merged increments. It is not a release approval.
+
+| Item | Evidence on 2026-12-24 | Classification |
+|---|---|---|
+| Waves 1–4 | Iteration 6 merged PRs #641, #767, #647, #633, #637, #625, #660, #631, #654 and #650 after exact-HEAD GitHub Actions. `main` after that wave set: `643441f0bdcf83daf2963c8f269fa738d1eb90fb` | FACT |
+| Wave 5 | PRs #752 (`50980f9e`), #755 (`2404db9e`) and #640 (`ae0d408d`) merged after exact-HEAD GitHub Actions | FACT |
+| #346 | Closed at 2026-12-24T14:29:14Z when PR #640 merged. Remaining descriptor-contract gaps were completed by PRs #768 (`b000f620`) and #769 (`7396d4e4`). Preview SPI remains unpublished | FACT |
+| #770 | First #347 registry slice merged: immutable descriptor snapshots. Merge / `main`: `0cd242890abf06a61ec4241304c75b961f0feb79`. #347 remains OPEN | FACT |
+| #755 | DCO 1.1 contribution rules and `NAME_POLICY.md` merged. Merge commit `2404db9e0fbf9d80055fd6432841ba4b5b833835`. This is documentation, not a licence-text change or a legal opinion | FACT |
+| Same-day #347 follow-on | Additive catalog, parity and shadow-resolver increments merged as PRs #771, #772 and #773. Live `CorePluginsRegistrar` dispatch is unchanged | FACT |
+| Plugin-platform gate | #347 live registry unification, #348–#350 conformance and ClassLoader lifecycle remain open | OPEN |
+| Publication / legal | No release tag, GitHub Release, Maven Central publication, signing-key use or website deployment is authorized by these merges. #342 publication-scope decision remains outstanding | OPEN |
+
+**Current recommendation remains: RELEASE = NO-GO.** Waves 1–5, #346 closure, #770 and #755 do not authorize publication.
