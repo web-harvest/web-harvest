@@ -1,7 +1,7 @@
 {
-  "description": "Observed Jest baseline after the ConnectionRenderer SVG contract added one D3 replacement regression (2026-12-24): failure ceilings remain 53 suites / 260 tests; totals are 133 suites and 1,343 tests. The gate rejects any increase in known failures and any total-count drift.",
+  "description": "Observed Jest baseline after adding the cycle-safe LayoutLayering suite (2026-12-24): failure ceilings remain 53 suites / 260 tests; totals are 134 suites and 1,348 tests. The gate rejects any increase in known failures and any total-count drift.",
   "maxFailedSuites": 53,
   "maxFailedTests": 260,
-  "requiredTotalSuites": 133,
-  "requiredTotalTests": 1343
+  "requiredTotalSuites": 134,
+  "requiredTotalTests": 1348
 }
