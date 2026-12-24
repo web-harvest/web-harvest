@@ -180,7 +180,11 @@ public final class ImmutablePluginDescriptorRegistry {
      * @param diagnostics ordered diagnostics; empty when {@code accepted} is true
      */
     public record Publication(boolean accepted, Snapshot snapshot, List<Diagnostic> diagnostics) {
-        /** Creates an immutable publication result. */
+        /**
+         * Creates an immutable publication result.
+         *
+         * @throws IllegalArgumentException if the accepted flag and diagnostics disagree
+         */
         public Publication {
             diagnostics = List.copyOf(Objects.requireNonNull(diagnostics, "diagnostics"));
             if (accepted && !diagnostics.isEmpty()) {
