@@ -35,6 +35,15 @@ DEPENDENCY_NAMES = {
     "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml",
 }
 WORKFLOW_PREFIXES = (".github/workflows/", ".github/actions/")
+DOC_PREFIXES = ("docs/", ".agent/", ".agents/", ".cursor/")
+ROOT_DOC_FILES = {"README.md", "CHANGELOG.md", "LICENSE", "AGENTS.md", "NOTICE"}
+
+
+def _is_docs_path(path: str) -> bool:
+    if path.startswith(DOC_PREFIXES) or path in ROOT_DOC_FILES:
+        return True
+    pure = PurePosixPath(path)
+    return len(pure.parts) == 1 and pure.suffix.lower() == ".md"
 
 
 @dataclass(frozen=True)
@@ -72,7 +81,7 @@ def classify_paths(paths: list[str]) -> Plan:
             dependency_change = True
         if path.startswith(WORKFLOW_PREFIXES) or path in {".github/dependabot.yml", ".github/pull_request_template.md"}:
             workflow_change = True
-        if path.startswith("docs/") or path in {"README.md", "CHANGELOG.md", "LICENSE"}:
+        if _is_docs_path(path):
             docs_change = True
 
         matched = False
@@ -94,11 +103,11 @@ def classify_paths(paths: list[str]) -> Plan:
                     ide_frontend_change = True
                 break
 
-        if matched or path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/", "docs/")):
+        if matched or path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/")):
             continue
         if path.startswith(WORKFLOW_PREFIXES) or path in {".github/dependabot.yml", ".github/pull_request_template.md"}:
             continue
-        if path in {"README.md", "CHANGELOG.md", "LICENSE"}:
+        if _is_docs_path(path):
             continue
         unknown.append(path)
 
