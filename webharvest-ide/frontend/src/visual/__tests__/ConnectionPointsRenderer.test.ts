@@ -137,4 +137,15 @@ describe('ConnectionPointsRenderer', () => {
         expect(registerAnchor).toHaveBeenCalledTimes(2);
         expect(recalculate).toHaveBeenCalledTimes(1);
     });
+
+    it('shows center points only for the requested node list', () => {
+        renderer.showForNodes(['node-2']);
+        const rendered = Array.from(canvas.querySelectorAll<HTMLElement>('.connection-point'));
+        expect(rendered).toHaveLength(2);
+        expect(rendered.every(element => element.dataset.nodeId === 'node-2')).toBe(true);
+        expect(rendered.map(element => element.dataset.pointId)).toEqual([
+            'input-left-center',
+            'output-right-center'
+        ]);
+    });
 });
