@@ -67,10 +67,12 @@ public final class PluginProviderDescriptorValidator {
                     validateXmlName(alias, component.pluginId(), "alias", issues);
                     registerXmlName(xmlOwners, alias, component.pluginId());
                 }
+                validateComposition(component, issues);
             }
         }
 
         reportXmlNameCollisions(xmlOwners, issues);
+        reportMissingConstraintTargets(components, xmlOwners, issues);
 
         for (Map.Entry<String, Set<String>> entry : dependencies.entrySet()) {
             for (String dependency : entry.getValue()) {
@@ -86,6 +88,64 @@ public final class PluginProviderDescriptorValidator {
                 .thenComparing(ValidationIssue::subject)
                 .thenComparing(ValidationIssue::message));
         return new ValidationResult(issues);
+    }
+
+    private static void validateComposition(
+            PluginProviderDescriptor.Component component, List<ValidationIssue> issues) {
+        PluginXmlCompositionConstraints constraints = component.xmlConstraints();
+        for (PluginProviderDescriptor.XmlName name : constraints.requiredParents()) {
+            validateXmlName(name, component.pluginId(), "required parent", issues);
+        }
+        for (PluginProviderDescriptor.XmlName name : constraints.allowedChildren()) {
+            validateXmlName(name, component.pluginId(), "allowed child", issues);
+        }
+        for (PluginProviderDescriptor.XmlName name : constraints.requiredChildren()) {
+            validateXmlName(name, component.pluginId(), "required child", issues);
+        }
+        if (constraints.bodyPolicy() == PluginXmlCompositionConstraints.BodyPolicy.FORBID_BODY
+                && constraints.childPolicy() != PluginXmlCompositionConstraints.ChildPolicy.FORBID_CHILDREN
+                && constraints.childPolicy() != PluginXmlCompositionConstraints.ChildPolicy.UNKNOWN) {
+            issues.add(issue("BODY_CHILD_POLICY_CONFLICT", component.pluginId(),
+                    "FORBID_BODY requires FORBID_CHILDREN or UNKNOWN child policy"));
+        }
+        if (constraints.bodyPolicy() == PluginXmlCompositionConstraints.BodyPolicy.TEXT_ONLY
+                && constraints.childPolicy() == PluginXmlCompositionConstraints.ChildPolicy.ANY_CHILD) {
+            issues.add(issue("BODY_CHILD_POLICY_CONFLICT", component.pluginId(),
+                    "TEXT_ONLY body policy conflicts with ANY_CHILD"));
+        }
+    }
+
+    private static void reportMissingConstraintTargets(
+            Map<String, PluginProviderDescriptor.Component> components,
+            Map<ExpandedName, List<String>> xmlOwners,
+            List<ValidationIssue> issues) {
+        for (PluginProviderDescriptor.Component component : components.values()) {
+            PluginXmlCompositionConstraints constraints = component.xmlConstraints();
+            reportMissingNames(component.pluginId(), "required parent",
+                    constraints.requiredParents(), xmlOwners, issues);
+            if (constraints.childPolicy() == PluginXmlCompositionConstraints.ChildPolicy.ALLOW_LIST) {
+                reportMissingNames(component.pluginId(), "allowed child",
+                        constraints.allowedChildren(), xmlOwners, issues);
+            }
+            reportMissingNames(component.pluginId(), "required child",
+                    constraints.requiredChildren(), xmlOwners, issues);
+        }
+    }
+
+    private static void reportMissingNames(
+            String pluginId,
+            String kind,
+            List<PluginProviderDescriptor.XmlName> names,
+            Map<ExpandedName, List<String>> xmlOwners,
+            List<ValidationIssue> issues) {
+        for (PluginProviderDescriptor.XmlName name : names) {
+            ExpandedName key = new ExpandedName(name.namespaceUri(), name.localName());
+            if (!xmlOwners.containsKey(key)) {
+                issues.add(issue("MISSING_XML_CONSTRAINT_TARGET", pluginId,
+                        "Plugin " + pluginId + " declares " + kind + " "
+                                + key.displayName() + " that is not a declared plugin XML name"));
+            }
+        }
     }
 
     /**
