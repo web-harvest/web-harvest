@@ -126,7 +126,7 @@ The only active V4 AI execution transport is an ordinary ChatGPT Free conversati
 
 - OpenAI API keys, paid API usage, paid Codex Cloud, paid Copilot or paid overage;
 - external model APIs or paid agent services;
-- Grok Build, Cursor Cloud Agents or any other future provider.
+- Cursor Cloud Agents or any other future remote provider. Local Cursor sessions continue under the ACTIVE Protocol v3 default; this DRAFT v4 transport rule does not activate v4.
 
 Manual chat creation is an explicit human boundary. No agent may claim that GitHub Actions creates, wakes, messages, resumes or background-polls ChatGPT sessions.
 
