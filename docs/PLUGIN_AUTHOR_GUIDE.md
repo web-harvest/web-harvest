@@ -2,7 +2,7 @@
 
 **Status:** Developer-facing design guide for the target external plugin contract. The independent public SPI is not yet declared stable; check the release notes and compatibility matrix before depending on any API.
 **Audience:** Plugin developers, integrators and maintainers.
-**Related:** [Project direction](PROJECT_DIRECTION.md), [module policy](MONOREPO.md), [contribution guide](../CONTRIBUTING.md).
+**Related:** [Project direction](PROJECT_DIRECTION.md), [module policy](MONOREPO.md), [contribution guide](../CONTRIBUTING.md), [Plugin SPI and descriptor contract](PLUGIN_SPI_DESCRIPTOR_CONTRACT.md).
 
 ## 1. The goal
 

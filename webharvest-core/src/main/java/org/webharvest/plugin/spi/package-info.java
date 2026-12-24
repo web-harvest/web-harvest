@@ -1,0 +1,10 @@
+/**
+ * Versioned, data-only plugin descriptor contract used by Core validation and
+ * descriptor-only projection.
+ *
+ * <p>Descriptor format version {@code "1"} is preview. Compatibility evaluation
+ * fails closed. These types do not load provider implementations and do not
+ * grant authorization. The independent public provider SPI lives in
+ * {@code webharvest-plugin-spi}.</p>
+ */
+package org.webharvest.plugin.spi;
