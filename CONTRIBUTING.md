@@ -187,4 +187,4 @@ By making a contribution to this project, I certify that:
     this project or the open source license(s) involved.
 ```
 
-See also [NAME_POLICY.md](NAME_POLICY.md) for use of the Web-Harvest name.
+See also [NAME_POLICY.md](NAME_POLICY.md) for use of the WebHarvest name.
