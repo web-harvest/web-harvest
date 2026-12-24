@@ -13,8 +13,9 @@ This index distinguishes current project guidance from historical and version-sp
 3. [Project Direction and Architecture Roadmap](docs/PROJECT_DIRECTION.md) — accepted architecture direction, staged delivery and decision gates.
 4. [Monorepo and Module Boundary Policy](docs/MONOREPO.md) — current Maven modules and dependency boundaries.
 5. [Plugin Author Guide](docs/PLUGIN_AUTHOR_GUIDE.md) — target extension contract and explicit stability limitations.
-6. [Release Readiness](docs/RELEASE_READINESS.md) — evidence-based distribution status; do not infer publication from POM versions.
-7. [Semantic Metadata](docs/semantic-metadata/) — current semantic metadata and catalog material.
+6. [Plugin SPI and descriptor contract](docs/PLUGIN_SPI_DESCRIPTOR_CONTRACT.md) — current preview SPI and descriptor-format versions.
+7. [Release Readiness](docs/RELEASE_READINESS.md) — evidence-based distribution status; do not infer publication from POM versions.
+8. [Semantic Metadata](docs/semantic-metadata/) — current semantic metadata and catalog material.
 
 ## Core engineering references
 
