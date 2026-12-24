@@ -25,6 +25,8 @@ describe('ConnectionRenderer SVG Element Handling', () => {
             getPlugins: () => [],
             getPlugin: () => null,
             findPlugin: () => null,
+            getSchemaVersion: () => null,
+            getCatalogSchema: () => null,
             getPluginMetadata: () => null
         } as any;
 
