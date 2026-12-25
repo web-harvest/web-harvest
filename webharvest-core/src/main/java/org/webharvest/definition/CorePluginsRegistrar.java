@@ -52,6 +52,7 @@ import org.webharvest.plugin.core.XPathPlugin;
 import org.webharvest.plugin.core.XQueryPlugin;
 import org.webharvest.plugin.core.XmlToJsonPlugin;
 import org.webharvest.plugin.core.XsltPlugin;
+import org.webharvest.plugin.spi.CoreBuiltinShadowDispatchAdapter;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 
 /**
@@ -150,6 +151,7 @@ public class CorePluginsRegistrar {
         LOG.info("Registering core plugins...");
 
         ImmutablePluginDispatchGeneration generation = coreDispatchBuilder().build();
+        CoreBuiltinShadowDispatchAdapter.fromBuiltInCatalog().verifyOrThrow(generation);
 
         CorePluginRegistry.getInstance().publish(generation);
 

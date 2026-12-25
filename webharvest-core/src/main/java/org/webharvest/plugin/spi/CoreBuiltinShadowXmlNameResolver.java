@@ -73,6 +73,15 @@ public final class CoreBuiltinShadowXmlNameResolver {
     }
 
     /**
+     * Returns the published snapshot used by this resolver.
+     *
+     * @return descriptor snapshot backing this resolver
+     */
+    public ImmutablePluginDescriptorRegistry.Snapshot snapshot() {
+        return snapshot;
+    }
+
+    /**
      * One shadow resolution of an XML local name.
      *
      * @param localName requested XML local name
