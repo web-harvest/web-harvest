@@ -8,10 +8,11 @@ import java.util.Set;
 /**
  * Declarative built-in descriptor catalog for the Core XML mapping set.
  *
- * <p>The catalog is data-only. It does not register plugins, load implementation
- * classes, or replace {@code CorePluginsRegistrar}. XML names are local names
- * because the current Core dispatcher keys mappings by local name. Historical
- * compatibility spellings are declared as aliases, including {@code set-var}.</p>
+ * <p>The catalog is data-only. It does not register plugins or load implementation
+ * classes. Core dispatch reads XML names and aliases from the published snapshot
+ * of this catalog. XML names are local names because the current Core dispatcher
+ * keys mappings by local name. Historical compatibility spellings are declared
+ * as aliases, including {@code set-var}.</p>
  */
 public final class CoreBuiltinDescriptorCatalog {
 
