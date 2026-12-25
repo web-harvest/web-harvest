@@ -10,7 +10,7 @@ import java.util.Optional;
  * <p>Resolution uses XML local names because the current Core dispatcher keys
  * mappings by local name. Aliases such as {@code set-var} and {@code set}
  * resolve to the same logical plugin. The resolver does not load provider
- * classes and is not consulted by live execution.</p>
+ * classes. Live class lookup remains a separate Core dispatch binding.</p>
  */
 public final class CoreBuiltinShadowXmlNameResolver {
 

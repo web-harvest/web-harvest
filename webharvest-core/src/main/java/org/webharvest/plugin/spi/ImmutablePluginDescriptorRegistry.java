@@ -15,10 +15,11 @@ import java.util.Optional;
 /**
  * Publishes immutable descriptor registry snapshots without loading provider classes.
  *
- * <p>This is the first authoritative-registry slice for Issue #347. Publication
+ * <p>This is an authoritative-registry slice for Issue #347. Publication
  * validates descriptor data, optionally evaluates host compatibility, and
  * projects metadata. It does not discover artifacts, construct providers,
- * authorize execution, or replace {@code CorePluginsRegistrar}.</p>
+ * or authorize execution. Built-in Core XML names are read from the published
+ * snapshot; implementation class binding remains a separate Core concern.</p>
  *
  * <p>A failed candidate never replaces the last-known-good snapshot supplied by
  * the caller. There is no process-global mutable registry.</p>
