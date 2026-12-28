@@ -39,12 +39,15 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.core.IfPlugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.PluginMetadata;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.session.SessionPluginInvocationBudget;
+import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.Variable;
 
 /**
@@ -149,6 +152,11 @@ public final class PluginInstanceLease implements Plugin, AutoCloseable {
             executing = true;
             executionThread = Thread.currentThread();
             target = delegate;
+        }
+
+        if (!(target instanceof AbstractPlugin)
+                && !SessionPluginInvocationBudget.admitForExecution(context)) {
+            return EmptyVariable.INSTANCE;
         }
 
         Throwable executionFailure = null;

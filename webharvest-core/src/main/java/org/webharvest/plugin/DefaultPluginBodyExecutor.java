@@ -38,6 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.composition.PluginInstanceLease;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
@@ -476,6 +477,9 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
             context.getSession().checkpointExecution();
         }
         LOGGER.debug("Executing child plugin: {}", childConfig.getElementName());
+        if (!SessionPluginInvocationBudget.admitBeforeConstruction(context)) {
+            return EmptyVariable.INSTANCE;
+        }
         Plugin childPlugin = createChildPlugin(childConfig, context);
         final Variable result;
         if (childPlugin instanceof PluginInstanceLease) {

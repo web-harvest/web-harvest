@@ -59,6 +59,7 @@ import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
+import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ScriptingVariable;
@@ -116,6 +117,7 @@ public class ScraperContext implements DynamicScopeContext {
     private volatile ExecutionDeadline executionDeadline;
     private volatile ExecutionResourceAccess resourceAccess;
     private volatile RuntimePluginFactory pluginFactory;
+    private volatile SessionPluginInvocationBudget pluginInvocationBudget;
 
     /**
      * Creates an empty execution context with one root variable scope frame.
@@ -670,6 +672,28 @@ public class ScraperContext implements DynamicScopeContext {
                 "Runtime plugin factory is already bound to this context");
         }
         this.pluginFactory = pluginFactory;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public SessionPluginInvocationBudget getPluginInvocationBudget() {
+        return pluginInvocationBudget;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public synchronized void setPluginInvocationBudget(SessionPluginInvocationBudget budget) {
+        if (budget == null) {
+            return;
+        }
+        if (this.pluginInvocationBudget != null && this.pluginInvocationBudget != budget) {
+            throw new IllegalStateException("Plugin invocation budget is already bound to this context");
+        }
+        this.pluginInvocationBudget = budget;
     }
 
 }
