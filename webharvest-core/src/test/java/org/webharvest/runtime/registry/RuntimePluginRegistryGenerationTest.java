@@ -138,7 +138,8 @@ public class RuntimePluginRegistryGenerationTest {
         AtomicBoolean publishFinished = new AtomicBoolean();
         AtomicReference<String> newGenerationId = new AtomicReference<>();
 
-        ExecutorService executor = Executors.newFixedThreadPool(8);
+        // One thread per racing worker so every task can register before blocking on raceStart.
+        ExecutorService executor = Executors.newFixedThreadPool(21);
         try {
             Future<?> publishFuture = executor.submit(() -> {
                 workersReady.countDown();
