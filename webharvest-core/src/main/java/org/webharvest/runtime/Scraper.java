@@ -49,6 +49,7 @@ import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.composition.PluginInstanceLease;
+import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 
 /**
@@ -170,6 +171,10 @@ public class Scraper implements WebScraper {
                         if (context.getSession() != null) {
                             context.getSession().checkpointExecution();
                         }
+                        if (!SessionPluginInvocationBudget.admitBeforeConstruction(context)) {
+                            context.setLocalVar("configResult", EmptyVariable.INSTANCE);
+                            return;
+                        }
                         try (PluginInstanceLease lease =
                                 pluginFactory.create(rootConfig.getElementName(), rootConfig)) {
                             lease.execute(context);
@@ -181,6 +186,10 @@ public class Scraper implements WebScraper {
                         if (pluginClass != null) {
                             if (context.getSession() != null) {
                                 context.getSession().checkpointExecution();
+                            }
+                            if (!SessionPluginInvocationBudget.admitBeforeConstruction(context)) {
+                                context.setLocalVar("configResult", EmptyVariable.INSTANCE);
+                                return;
                             }
                             Plugin plugin = pluginClass.newInstance();
                             plugin.initialize(rootConfig);

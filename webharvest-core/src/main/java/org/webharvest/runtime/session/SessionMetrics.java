@@ -9,9 +9,11 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Thread-safe accumulator for session timing and explicitly recorded counters.
  * 
- * <p>The built-in service records session start/end timing. It does not currently
- * connect processed-element, HTTP-request, or plugin-duration counters to runtime
- * events; those values change only when a caller explicitly records them. See
+ * <p>The built-in service records session start/end timing and increments
+ * {@link #getProcessedElements()} when
+ * {@link org.webharvest.runtime.service.SessionOptions#getMaxElements()} is
+ * enforced (including the unlimited default). HTTP-request and plugin-duration counters
+ * still require explicit recording. See
  * <a href="https://github.com/web-harvest/web-harvest/issues/168">issue #168</a>.</p>
  * 
  * <h2>Available Values:</h2>
@@ -45,6 +47,7 @@ public class SessionMetrics {
     private final Instant startTime;
     private volatile Instant endTime;
     private final AtomicLong processedElements;
+    private volatile boolean pluginInvocationLimitReached;
     
     // HTTP metrics
     private final AtomicLong httpRequestCount;
@@ -151,12 +154,31 @@ public class SessionMetrics {
     /**
      * Returns the explicitly recorded processed-element count.
      * 
-     * <p>The built-in service does not currently increment this counter.</p>
-     * 
+     * <p>When {@link org.webharvest.runtime.service.SessionOptions#getMaxElements()} enforcement
+     * is active, each admitted
+     * plugin invocation increments this counter once.</p>
+     *
      * @return the recorded count
      */
     public long getProcessedElements() {
         return processedElements.get();
+    }
+
+    /**
+     * Returns whether the session stopped scheduling further plugins because the runtime
+     * invocation limit was reached.
+     *
+     * @return {@code true} when a positive {@code maxElements} budget was exhausted
+     */
+    public boolean isPluginInvocationLimitReached() {
+        return pluginInvocationLimitReached;
+    }
+
+    /**
+     * Marks that the runtime plugin invocation limit was reached for this session.
+     */
+    public void markPluginInvocationLimitReached() {
+        pluginInvocationLimitReached = true;
     }
     
     /**
@@ -218,6 +240,11 @@ public class SessionMetrics {
         return (double) elements / seconds;
     }
     
+    /**
+     * Returns a concise diagnostic summary of timing and processed-element counters.
+     *
+     * @return human-readable metrics snapshot
+     */
     @Override
     public String toString() {
         return "SessionMetrics{" +

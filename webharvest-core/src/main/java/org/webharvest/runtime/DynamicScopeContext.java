@@ -49,6 +49,7 @@ import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.scripting.ScriptingLanguage;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.session.ScraperSession;
+import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
@@ -370,6 +371,32 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
         if (pluginFactory != null) {
             throw new UnsupportedOperationException(
                 "This context does not support runtime plugin factory binding");
+        }
+    }
+
+    /**
+     * Returns the per-session runtime plugin invocation budget, when bound.
+     *
+     * <p>This enforces {@link org.webharvest.runtime.service.SessionOptions#getMaxElements()}
+     * and is unrelated to parse-time XML element limits during semantic analysis.</p>
+     *
+     * @return invocation budget, or {@code null} when not bound (legacy compatibility)
+     */
+    default SessionPluginInvocationBudget getPluginInvocationBudget() {
+        return null;
+    }
+
+    /**
+     * Binds the invocation budget for a service-managed session before scrape entry.
+     *
+     * @param budget budget instance, or {@code null} to leave unbound
+     * @throws UnsupportedOperationException when the compatibility implementation receives a
+     *         non-null budget
+     */
+    default void setPluginInvocationBudget(SessionPluginInvocationBudget budget) {
+        if (budget != null) {
+            throw new UnsupportedOperationException(
+                "This context does not support plugin invocation budgets");
         }
     }
 

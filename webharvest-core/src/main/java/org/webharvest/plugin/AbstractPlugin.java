@@ -38,6 +38,7 @@ import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.runtime.session.ScraperSession;
+import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.session.events.PluginExecutionStartedEvent;
 import org.webharvest.runtime.session.events.PluginExecutionCompletedEvent;
 import org.webharvest.runtime.session.events.PluginExecutionFailedEvent;
@@ -139,6 +140,10 @@ public abstract class AbstractPlugin implements Plugin {
         
         if (context == null) {
             throw new IllegalArgumentException("Context cannot be null");
+        }
+
+        if (!SessionPluginInvocationBudget.admitForExecution(context)) {
+            return EmptyVariable.INSTANCE;
         }
         
         // Bug #24: Event Sourcing - Get event port and Session from context

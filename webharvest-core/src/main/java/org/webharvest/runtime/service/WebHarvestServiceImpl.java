@@ -56,6 +56,7 @@ import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
 import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ScraperSession;
+import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.session.ScraperSessionImpl;
@@ -489,6 +490,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             context.setExecutionOwner(owner);
             context.setExecutionDeadline(deadline);
             context.setResourceAccess(task.resourceCoordinator.getAccess());
+            context.setPluginInvocationBudget(
+                SessionPluginInvocationBudget.fromSessionOptions(task.options, session.getMetrics()));
             context.freezeExecutionBindings();
             // Mutable variable frames are single-thread confined. Plugins that need
             // parallel work must capture an ExecutionContextToken and install a distinct
@@ -574,6 +577,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             }
             LOG.error("Session {} failed", session.getSessionId(), failure);
         } finally {
+            SessionPluginInvocationBudget.clearThreadLocalAdmissionState();
             if (timeoutFuture != null) {
                 timeoutFuture.cancel(false);
             }

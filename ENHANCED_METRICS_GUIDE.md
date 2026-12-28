@@ -155,7 +155,7 @@ The example's plugin timings are illustrative measured-duration fields; the zero
 - **Plugin timing:** the source-level lifecycle producer exists; add focused tests and reconcile the remaining acceptance wording in Issue #168.
 - **CPU/memory:** expose only if a reliable portable measurement source is selected and tested.
 - **Result count:** the IDE currently counts final result variables; it does not count source records or loop iterations. Core's processed-element accumulator is not populated by the built-in service.
-- **Element limit:** `SessionOptions.maxElements` is stored but not enforced by the built-in service; see [Issue #307](https://github.com/web-harvest/web-harvest/issues/307).
+- **Element limit:** `SessionOptions.maxElements` caps started plugin invocations per session; `SessionMetrics.isPluginInvocationLimitReached()` signals early completion. Distinct from parse-time XML limits in `SemanticXmlAnalyzer`.
 - No release version or delivery date is committed for real HTTP/resource telemetry.
 
 ---

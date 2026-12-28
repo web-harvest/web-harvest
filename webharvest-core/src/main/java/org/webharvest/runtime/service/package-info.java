@@ -48,7 +48,7 @@
  * <h2>Current limitations</h2>
  * <p>The {@code SessionOptions.trackTokens} flag does not yet connect runtime events
  * to resource counters (see <a href="https://github.com/web-harvest/web-harvest/issues/168">issue #168</a>).
- * The {@code maxElements} option is stored but not enforced by the built-in service
+ * The {@code maxElements} option limits runtime plugin invocations per session (0 = unlimited)
  * (see <a href="https://github.com/web-harvest/web-harvest/issues/307">issue #307</a>).</p>
  * 
  * <h2>Quick Start</h2>

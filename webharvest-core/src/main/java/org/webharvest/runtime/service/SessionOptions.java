@@ -45,10 +45,14 @@ import org.webharvest.runtime.session.ExecutionControl;
  * <p>Immutable configuration object created using builder pattern.</p>
  * 
  * <p><strong>Current limitations:</strong> The built-in service enforces the timeout
- * option. The token-tracking flag does not currently connect runtime events to
- * {@code TokenTracker} (see <a href="https://github.com/web-harvest/web-harvest/issues/168">issue #168</a>),
- * and {@code maxElements} is stored but not enforced (see
- * <a href="https://github.com/web-harvest/web-harvest/issues/307">issue #307</a>).</p>
+ * and {@code maxElements} runtime invocation options. The token-tracking flag does
+ * not currently connect runtime events to {@code TokenTracker} (see
+ * <a href="https://github.com/web-harvest/web-harvest/issues/168">issue #168</a>).</p>
+ *
+ * <p><strong>Runtime {@code maxElements}:</strong> Counts plugin invocations that actually
+ * start in one session (nested plugins and loop iterations included). {@code 0} means
+ * unlimited. This is not the parse-time XML element cap configured on
+ * {@link org.webharvest.semantic.internal.SemanticXmlAnalyzer.Limits}.</p>
  * 
  * <h2>Usage Example:</h2>
  * <pre>{@code
@@ -122,8 +126,9 @@ public final class SessionOptions {
     /**
      * Returns the configured element-limit request.
      * 
-     * <p>The built-in service currently does not enforce this value; see issue #307.</p>
-     * 
+     * <p>When positive, the built-in service stops starting further plugin invocations
+     * after this many have begun. The session still completes successfully.</p>
+     *
      * @return configured maximum, or 0 for unlimited
      */
     public long getMaxElements() {
@@ -241,10 +246,10 @@ public final class SessionOptions {
         /**
          * Sets the requested maximum number of elements.
          * 
-         * <p>The built-in service currently stores but does not enforce this value;
-         * see issue #307.</p>
-         * 
-         * @param maxElements maximum elements, or 0 for unlimited
+         * <p>When positive, limits started plugin invocations per session ({@code 0} = unlimited).
+         * Distinct from parse-time XML element limits in semantic analysis.</p>
+         *
+         * @param maxElements maximum started invocations, or 0 for unlimited
          * @return this builder
          * @throws IllegalArgumentException if maxElements is negative
          */
