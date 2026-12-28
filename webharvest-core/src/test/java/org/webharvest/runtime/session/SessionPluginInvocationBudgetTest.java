@@ -68,18 +68,28 @@ public class SessionPluginInvocationBudgetTest {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             pool.submit(() -> {
-                start.await(5, TimeUnit.SECONDS);
-                if (budgetA.tryAdmit() == SessionPluginInvocationBudget.Admission.PROCEED) {
-                    admitsA.incrementAndGet();
+                try {
+                    start.await(5, TimeUnit.SECONDS);
+                    if (budgetA.tryAdmit() == SessionPluginInvocationBudget.Admission.PROCEED) {
+                        admitsA.incrementAndGet();
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    done.countDown();
                 }
-                done.countDown();
             });
             pool.submit(() -> {
-                start.await(5, TimeUnit.SECONDS);
-                if (budgetB.tryAdmit() == SessionPluginInvocationBudget.Admission.PROCEED) {
-                    admitsB.incrementAndGet();
+                try {
+                    start.await(5, TimeUnit.SECONDS);
+                    if (budgetB.tryAdmit() == SessionPluginInvocationBudget.Admission.PROCEED) {
+                        admitsB.incrementAndGet();
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    done.countDown();
                 }
-                done.countDown();
             });
             start.countDown();
             assertTrue(done.await(5, TimeUnit.SECONDS));
