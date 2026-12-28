@@ -146,22 +146,26 @@ public class RuntimePluginRegistryGenerationTest {
         try {
             Future<?> publishFuture = executor.submit(() -> {
                 workersReady.countDown();
-                if (!raceStart.await(30, TimeUnit.SECONDS)) {
-                    throw new IllegalStateException("Timed out waiting for concurrent race start");
+                try {
+                    if (!raceStart.await(30, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting for concurrent race start");
+                    }
+                    assertTrue(capturesArmed.await(30, TimeUnit.SECONDS),
+                            "Concurrent capture workers must enter the spin loop before publication proceeds");
+                    publishMayProceed.countDown();
+                    assertTrue(prePublishGenerationObserved.await(30, TimeUnit.SECONDS),
+                            "Publication must not proceed until a concurrent capture observes the pre-publish generation");
+                    RuntimePluginRegistryGeneration.Publication.Attempt attempt =
+                            publication.tryPublish(composed, bindings);
+                    assertTrue(attempt.accepted());
+                    newGenerationId.set(attempt.active().getSnapshot().generationId());
+                    assertGenerationTupleCoherent(attempt.active());
+                    return null;
+                } finally {
+                    releasePublicationBarrier(publishMayProceed);
+                    publishFinished.set(true);
+                    publishComplete.countDown();
                 }
-                assertTrue(capturesArmed.await(30, TimeUnit.SECONDS),
-                        "Concurrent capture workers must enter the spin loop before publication proceeds");
-                publishMayProceed.countDown();
-                assertTrue(prePublishGenerationObserved.await(30, TimeUnit.SECONDS),
-                        "Publication must not proceed until a concurrent capture observes the pre-publish generation");
-                RuntimePluginRegistryGeneration.Publication.Attempt attempt =
-                        publication.tryPublish(composed, bindings);
-                assertTrue(attempt.accepted());
-                newGenerationId.set(attempt.active().getSnapshot().generationId());
-                assertGenerationTupleCoherent(attempt.active());
-                publishFinished.set(true);
-                publishComplete.countDown();
-                return null;
             });
 
             List<Future<List<RuntimePluginRegistryGeneration>>> concurrentCaptureFutures = new ArrayList<>();
@@ -176,18 +180,12 @@ public class RuntimePluginRegistryGenerationTest {
                         throw new IllegalStateException("Timed out waiting for publication start");
                     }
                     List<RuntimePluginRegistryGeneration> observations = new ArrayList<>();
-                    while (!publishFinished.get()) {
-                        RuntimePluginRegistryGeneration observed = publication.captureCurrent();
-                        observations.add(observed);
-                        if (oldGenerationId.equals(observed.getSnapshot().generationId())) {
-                            prePublishGenerationObserved.countDown();
-                        }
-                    }
-                    RuntimePluginRegistryGeneration afterPublish = publication.captureCurrent();
-                    observations.add(afterPublish);
-                    if (oldGenerationId.equals(afterPublish.getSnapshot().generationId())) {
-                        prePublishGenerationObserved.countDown();
-                    }
+                    spinCapturesUntilPublicationCompletes(
+                            publication,
+                            publishFinished,
+                            oldGenerationId,
+                            prePublishGenerationObserved,
+                            observations);
                     return observations;
                 }));
             }
@@ -238,6 +236,121 @@ public class RuntimePluginRegistryGenerationTest {
         } finally {
             executor.shutdownNow();
             assertTrue(executor.awaitTermination(30, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    public void concurrentCaptureWorkersTerminateWhenPublicationRejects() throws Exception {
+        RuntimePluginRegistryGeneration.Publication publication =
+                RuntimePluginRegistryGeneration.Publication.forRuntime("runtime-fail");
+        String oldGenerationId = publication.captureCurrent().getSnapshot().generationId();
+
+        PluginDescriptorRegistryComposer.CompositionResult composed =
+                PluginDescriptorRegistryComposer.composeWithExternal(
+                        null, List.of(externalCsv()), List.of(), null);
+
+        CountDownLatch workersReady = new CountDownLatch(21);
+        CountDownLatch raceStart = new CountDownLatch(1);
+        CountDownLatch capturesArmed = new CountDownLatch(20);
+        CountDownLatch publishMayProceed = new CountDownLatch(1);
+        CountDownLatch publishComplete = new CountDownLatch(1);
+        AtomicBoolean publishFinished = new AtomicBoolean();
+
+        ExecutorService executor = Executors.newFixedThreadPool(21);
+        try {
+            Map<String, Class<? extends Plugin>> incompleteBindings =
+                    CoreBuiltinPluginClassBindings.classesByPluginId();
+
+            Future<?> publishFuture = executor.submit(() -> {
+                workersReady.countDown();
+                try {
+                    if (!raceStart.await(30, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting for concurrent race start");
+                    }
+                    assertTrue(capturesArmed.await(30, TimeUnit.SECONDS),
+                            "Concurrent capture workers must enter the spin loop before publication proceeds");
+                    publishMayProceed.countDown();
+                    RuntimePluginRegistryGeneration.Publication.Attempt attempt =
+                            publication.tryPublish(composed, incompleteBindings);
+                    assertFalse(attempt.accepted());
+                    assertEquals(attempt.active().getSnapshot().generationId(), oldGenerationId);
+                    return null;
+                } finally {
+                    releasePublicationBarrier(publishMayProceed);
+                    publishFinished.set(true);
+                    publishComplete.countDown();
+                }
+            });
+
+            List<Future<List<RuntimePluginRegistryGeneration>>> concurrentCaptureFutures = new ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                concurrentCaptureFutures.add(executor.submit(() -> {
+                    workersReady.countDown();
+                    if (!raceStart.await(30, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting for concurrent race start");
+                    }
+                    capturesArmed.countDown();
+                    if (!publishMayProceed.await(30, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting for publication start");
+                    }
+                    List<RuntimePluginRegistryGeneration> observations = new ArrayList<>();
+                    spinCapturesUntilPublicationCompletes(
+                            publication,
+                            publishFinished,
+                            oldGenerationId,
+                            null,
+                            observations);
+                    return observations;
+                }));
+            }
+
+            assertTrue(workersReady.await(30, TimeUnit.SECONDS));
+            raceStart.countDown();
+            publishFuture.get(30, TimeUnit.SECONDS);
+            assertTrue(publishComplete.await(30, TimeUnit.SECONDS));
+
+            for (Future<List<RuntimePluginRegistryGeneration>> captureFuture : concurrentCaptureFutures) {
+                for (RuntimePluginRegistryGeneration captured : captureFuture.get(30, TimeUnit.SECONDS)) {
+                    assertGenerationTupleCoherent(captured);
+                    assertEquals(captured.getSnapshot().generationId(), oldGenerationId);
+                }
+            }
+            assertEquals(publication.captureCurrent().getSnapshot().generationId(), oldGenerationId);
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(30, TimeUnit.SECONDS));
+        }
+    }
+
+    private static void spinCapturesUntilPublicationCompletes(
+            RuntimePluginRegistryGeneration.Publication publication,
+            AtomicBoolean publishFinished,
+            String oldGenerationId,
+            CountDownLatch prePublishGenerationObserved,
+            List<RuntimePluginRegistryGeneration> observations) throws InterruptedException {
+        while (!publishFinished.get()) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException(
+                        "Capture worker interrupted while awaiting publication completion");
+            }
+            RuntimePluginRegistryGeneration observed = publication.captureCurrent();
+            observations.add(observed);
+            if (prePublishGenerationObserved != null
+                    && oldGenerationId.equals(observed.getSnapshot().generationId())) {
+                prePublishGenerationObserved.countDown();
+            }
+        }
+        RuntimePluginRegistryGeneration afterPublication = publication.captureCurrent();
+        observations.add(afterPublication);
+        if (prePublishGenerationObserved != null
+                && oldGenerationId.equals(afterPublication.getSnapshot().generationId())) {
+            prePublishGenerationObserved.countDown();
+        }
+    }
+
+    private static void releasePublicationBarrier(CountDownLatch publishMayProceed) {
+        if (publishMayProceed.getCount() > 0) {
+            publishMayProceed.countDown();
         }
     }
 
