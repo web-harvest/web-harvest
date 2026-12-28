@@ -13,13 +13,17 @@ import org.webharvest.plugin.spi.PluginRegistryMetadataCatalog;
 import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -117,42 +121,98 @@ public class RuntimePluginRegistryGenerationTest {
     public void concurrentCaptureObservesStablePublishedReference() throws Exception {
         RuntimePluginRegistryGeneration.Publication publication =
                 RuntimePluginRegistryGeneration.Publication.forRuntime("runtime-e");
-        CountDownLatch publishStarted = new CountDownLatch(1);
-        CountDownLatch releasePublish = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(4);
-        try {
-            Map<String, Class<? extends Plugin>> bindings =
-                    new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
-            bindings.put("csv.read", SetVarPlugin.class);
-            PluginDescriptorRegistryComposer.CompositionResult composed =
-                    PluginDescriptorRegistryComposer.composeWithExternal(
-                            null, List.of(externalCsv()), List.of(), null);
+        RuntimePluginRegistryGeneration generationBeforePublish = publication.captureCurrent();
+        String oldGenerationId = generationBeforePublish.getSnapshot().generationId();
+        assertGenerationTupleCoherent(generationBeforePublish);
 
-            executor.submit(() -> {
-                publishStarted.countDown();
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("csv.read", SetVarPlugin.class);
+        PluginDescriptorRegistryComposer.CompositionResult composed =
+                PluginDescriptorRegistryComposer.composeWithExternal(
+                        null, List.of(externalCsv()), List.of(), null);
+
+        CountDownLatch publishComplete = new CountDownLatch(1);
+        AtomicReference<String> newGenerationId = new AtomicReference<>();
+        // One publisher plus twenty concurrent capture workers start together.
+        CyclicBarrier concurrentStart = new CyclicBarrier(21);
+
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            Future<?> publishFuture = executor.submit(() -> {
                 try {
-                    releasePublish.await(5, TimeUnit.SECONDS);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
+                    concurrentStart.await(10, TimeUnit.SECONDS);
+                    RuntimePluginRegistryGeneration.Publication.Attempt attempt =
+                            publication.tryPublish(composed, bindings);
+                    assertTrue(attempt.accepted());
+                    newGenerationId.set(attempt.active().getSnapshot().generationId());
+                    assertGenerationTupleCoherent(attempt.active());
+                    publishComplete.countDown();
+                    return null;
+                } catch (Exception failure) {
+                    publishComplete.countDown();
+                    throw new RuntimeException(failure);
                 }
-                publication.tryPublish(composed, bindings);
             });
 
-            assertTrue(publishStarted.await(5, TimeUnit.SECONDS));
-            AtomicReference<RuntimePluginRegistryGeneration> observed = new AtomicReference<>();
+            List<Future<RuntimePluginRegistryGeneration>> concurrentCaptureFutures = new ArrayList<>();
             for (int i = 0; i < 20; i++) {
-                executor.submit(() -> observed.set(publication.captureCurrent()));
+                concurrentCaptureFutures.add(executor.submit(() -> {
+                    concurrentStart.await(10, TimeUnit.SECONDS);
+                    return publication.captureCurrent();
+                }));
             }
-            releasePublish.countDown();
-            executor.shutdown();
-            assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
-            RuntimePluginRegistryGeneration first = observed.get();
-            assertNotNull(first);
-            assertEquals(publication.captureCurrent().getSnapshot().generationId(),
-                    first.getSnapshot().generationId());
+
+            publishFuture.get(15, TimeUnit.SECONDS);
+            assertTrue(publishComplete.await(15, TimeUnit.SECONDS));
+            String publishedGenerationId = newGenerationId.get();
+            assertFalse(publishedGenerationId.equals(oldGenerationId));
+
+            Set<String> observedDuringPublication = new HashSet<>();
+            for (Future<RuntimePluginRegistryGeneration> captureFuture : concurrentCaptureFutures) {
+                RuntimePluginRegistryGeneration captured = captureFuture.get(15, TimeUnit.SECONDS);
+                assertGenerationTupleCoherent(captured);
+                String capturedId = captured.getSnapshot().generationId();
+                assertTrue(
+                        capturedId.equals(oldGenerationId) || capturedId.equals(publishedGenerationId),
+                        "Captured generation must be exactly the pre-publish or post-publish immutable value");
+                observedDuringPublication.add(capturedId);
+            }
+            assertTrue(observedDuringPublication.contains(oldGenerationId),
+                    "At least one concurrent capture must observe the pre-publish generation");
+            assertTrue(observedDuringPublication.contains(publishedGenerationId),
+                    "At least one concurrent capture must observe the post-publish generation");
+
+            CountDownLatch postPublicationCaptureAllowed = new CountDownLatch(1);
+            List<Future<RuntimePluginRegistryGeneration>> postPublicationFutures = new ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                postPublicationFutures.add(executor.submit(() -> {
+                    postPublicationCaptureAllowed.await(15, TimeUnit.SECONDS);
+                    return publication.captureCurrent();
+                }));
+            }
+            postPublicationCaptureAllowed.countDown();
+
+            for (Future<RuntimePluginRegistryGeneration> postFuture : postPublicationFutures) {
+                RuntimePluginRegistryGeneration postCapture = postFuture.get(15, TimeUnit.SECONDS);
+                assertGenerationTupleCoherent(postCapture);
+                assertEquals(postCapture.getSnapshot().generationId(), publishedGenerationId);
+            }
+
+            RuntimePluginRegistryGeneration current = publication.captureCurrent();
+            assertGenerationTupleCoherent(current);
+            assertEquals(current.getSnapshot().generationId(), publishedGenerationId);
         } finally {
             executor.shutdownNow();
+            assertTrue(executor.awaitTermination(15, TimeUnit.SECONDS));
         }
+    }
+
+    private static void assertGenerationTupleCoherent(RuntimePluginRegistryGeneration generation) {
+        assertEquals(
+                generation.getMetadataCatalog().generationId(),
+                generation.getSnapshot().generationId());
+        assertNotNull(generation.getDispatchGeneration());
     }
 
     @Test
