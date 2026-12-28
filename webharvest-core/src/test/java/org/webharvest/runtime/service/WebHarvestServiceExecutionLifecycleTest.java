@@ -177,8 +177,10 @@ public class WebHarvestServiceExecutionLifecycleTest {
                 "The first session should finish while the second remains blocked");
             assertTrue(((ExecutionTrackedSession) firstSession.get())
                 .awaitExecutionCompletion(5000));
-            assertSame(firstContext.get().getPluginFactory(), sharedRuntime.getPluginFactory(),
-                "The first session must use the service's shared RuntimePluginFactory");
+            assertEquals(
+                firstContext.get().getPluginFactory().getGeneration(),
+                sharedRuntime.getPluginFactory().getGeneration(),
+                "The first session factory must be pinned to the service dispatch generation");
             assertFalse(secondSession.get().awaitCompletion(100),
                 "The second session must still be active");
             assertTrue(sharedRuntime.isOpen(),
@@ -193,8 +195,10 @@ public class WebHarvestServiceExecutionLifecycleTest {
             assertTrue(secondSession.get().awaitCompletion(5000));
             assertTrue(((ExecutionTrackedSession) secondSession.get())
                 .awaitExecutionCompletion(5000));
-            assertSame(secondContext.get().getPluginFactory(), sharedRuntime.getPluginFactory(),
-                "The second session must use the same service RuntimePluginFactory");
+            assertEquals(
+                secondContext.get().getPluginFactory().getGeneration(),
+                sharedRuntime.getPluginFactory().getGeneration(),
+                "The second session factory must be pinned to the service dispatch generation");
             service.shutdown();
 
             assertFalse(sharedRuntime.isOpen(),

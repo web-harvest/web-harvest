@@ -6,6 +6,7 @@ package org.webharvest.definition;
 
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.webharvest.plugin.Plugin;
@@ -39,8 +40,22 @@ public final class CoreBuiltinSnapshotDispatch {
         ImmutablePluginDescriptorRegistry.Snapshot snapshot =
                 CoreBuiltinShadowXmlNameResolver.fromBuiltInCatalog().snapshot();
         CoreBuiltinPluginClassBindings.verifyMatchesCatalog();
-        Map<String, Class<? extends Plugin>> classesByPluginId =
-                CoreBuiltinPluginClassBindings.classesByPluginId();
+        return dispatchBuilderFromSnapshot(
+                snapshot, CoreBuiltinPluginClassBindings.classesByPluginId());
+    }
+
+    /**
+     * Builds dispatch mappings from one exact descriptor snapshot and verified class bindings.
+     *
+     * @param snapshot authoritative descriptor snapshot generation
+     * @param classesByPluginId plugin id to implementation class map
+     * @return builder containing every snapshot XML name and alias
+     */
+    public static ImmutablePluginDispatchGeneration.Builder dispatchBuilderFromSnapshot(
+            ImmutablePluginDescriptorRegistry.Snapshot snapshot,
+            Map<String, Class<? extends Plugin>> classesByPluginId) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(classesByPluginId, "classesByPluginId");
         ImmutablePluginDispatchGeneration.Builder builder =
                 ImmutablePluginDispatchGeneration.builder();
         Set<String> registeredNames = new LinkedHashSet<>();
@@ -51,7 +66,7 @@ public final class CoreBuiltinSnapshotDispatch {
             Class<? extends Plugin> pluginClass = classesByPluginId.get(component.pluginId());
             if (pluginClass == null) {
                 throw new IllegalStateException(
-                        "No built-in class binding for snapshot plugin " + component.pluginId());
+                        "No class binding for snapshot plugin " + component.pluginId());
             }
             boundPluginIds.add(component.pluginId());
             putName(builder, registeredNames, component.xmlName(), pluginClass);
@@ -62,9 +77,12 @@ public final class CoreBuiltinSnapshotDispatch {
 
         if (!boundPluginIds.equals(classesByPluginId.keySet())) {
             throw new IllegalStateException(
-                    "Built-in class bindings do not match snapshot plugin identities");
+                    "Class bindings do not match snapshot plugin identities");
         }
-        if (registeredNames.size() != CoreBuiltinDescriptorCatalog.DISPATCH_NAME_COUNT) {
+        if (registeredNames.size() != CoreBuiltinDescriptorCatalog.DISPATCH_NAME_COUNT
+                && snapshot.providers().size() == 1
+                && CoreBuiltinDescriptorCatalog.PROVIDER_ID.equals(
+                        snapshot.providers().get(0).providerId())) {
             throw new IllegalStateException(
                     "Snapshot dispatch registered " + registeredNames.size()
                             + " names; expected "
