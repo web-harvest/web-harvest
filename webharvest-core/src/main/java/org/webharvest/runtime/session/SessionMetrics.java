@@ -10,7 +10,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * Thread-safe accumulator for session timing and explicitly recorded counters.
  * 
  * <p>The built-in service records session start/end timing and increments
- * {@link #getProcessedElements()} when {@link SessionOptions#getMaxElements()} is
+ * {@link #getProcessedElements()} when
+ * {@link org.webharvest.runtime.service.SessionOptions#getMaxElements()} is
  * enforced (including the unlimited default). HTTP-request and plugin-duration counters
  * still require explicit recording. See
  * <a href="https://github.com/web-harvest/web-harvest/issues/168">issue #168</a>.</p>
@@ -153,7 +154,8 @@ public class SessionMetrics {
     /**
      * Returns the explicitly recorded processed-element count.
      * 
-     * <p>When {@link SessionOptions#getMaxElements()} enforcement is active, each admitted
+     * <p>When {@link org.webharvest.runtime.service.SessionOptions#getMaxElements()} enforcement
+     * is active, each admitted
      * plugin invocation increments this counter once.</p>
      *
      * @return the recorded count

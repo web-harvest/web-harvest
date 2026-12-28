@@ -161,7 +161,7 @@ public final class SessionPluginInvocationBudget {
      * Returns whether {@code context} allows another plugin invocation to start.
      *
      * <p>When a child plugin was already admitted before construction, call
-     * {@link PluginInvocationPreAdmission#consume()} from {@code execute()} instead of this method.</p>
+     * pre-admission charged before construction from {@code execute()} instead of this method.</p>
      */
     public static boolean admitForExecution(DynamicScopeContext context) {
         if (PluginInvocationPreAdmission.consume()) {
