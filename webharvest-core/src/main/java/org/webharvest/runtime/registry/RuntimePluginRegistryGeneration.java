@@ -34,7 +34,7 @@ public final class RuntimePluginRegistryGeneration {
         this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
         this.metadataCatalog = Objects.requireNonNull(metadataCatalog, "metadataCatalog");
         this.dispatchGeneration = Objects.requireNonNull(dispatchGeneration, "dispatchGeneration");
-        if (!snapshot.generationId().equals(metadataCatalog.getGenerationId())) {
+        if (!snapshot.generationId().equals(metadataCatalog.generationId())) {
             throw new IllegalStateException(
                     "Metadata catalog generation does not match descriptor snapshot");
         }

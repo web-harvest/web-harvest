@@ -38,7 +38,7 @@ public class RuntimePluginRegistryGenerationTest {
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("runtime-a");
         assertNotNull(generation.getSnapshot());
         assertEquals(
-                generation.getMetadataCatalog().getGenerationId(),
+                generation.getMetadataCatalog().generationId(),
                 generation.getSnapshot().generationId());
         assertNotNull(generation.getDispatchGeneration().getPluginClass("set-var"));
     }
@@ -91,7 +91,7 @@ public class RuntimePluginRegistryGenerationTest {
                 attempt.active().getSnapshot().generationId(),
                 initial.getSnapshot().generationId());
         assertEquals(
-                attempt.active().getMetadataCatalog().getGenerationId(),
+                attempt.active().getMetadataCatalog().generationId(),
                 attempt.active().getSnapshot().generationId());
         assertTrue(attempt.active().getDispatchGeneration().contains("csv"));
     }
