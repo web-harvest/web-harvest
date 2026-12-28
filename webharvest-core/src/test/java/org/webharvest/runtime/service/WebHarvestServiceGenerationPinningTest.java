@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
 /** Service-level registry generation capture and session pinning. */
@@ -64,9 +64,8 @@ public class WebHarvestServiceGenerationPinningTest {
         publishExternalCsv(publication);
 
         ScraperSession second = service.executeAsync(config, null, null);
-        assertNotEquals(
-                service.pinnedRegistryGenerationIdForTest(second.getSessionId()),
-                firstPinned);
+        assertFalse(service.pinnedRegistryGenerationIdForTest(second.getSessionId())
+                .equals(firstPinned));
         assertEquals(service.pinnedRegistryGenerationIdForTest(first.getSessionId()), firstPinned);
 
         releaseWorker.countDown();

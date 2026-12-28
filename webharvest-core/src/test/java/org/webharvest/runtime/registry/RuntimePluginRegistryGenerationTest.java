@@ -25,7 +25,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -87,9 +86,8 @@ public class RuntimePluginRegistryGenerationTest {
                 publication.tryPublish(composed, bindings);
 
         assertTrue(attempt.accepted());
-        assertNotEquals(
-                attempt.active().getSnapshot().generationId(),
-                initial.getSnapshot().generationId());
+        assertFalse(attempt.active().getSnapshot().generationId()
+                .equals(initial.getSnapshot().generationId()));
         assertEquals(
                 attempt.active().getMetadataCatalog().generationId(),
                 attempt.active().getSnapshot().generationId());
@@ -111,8 +109,8 @@ public class RuntimePluginRegistryGenerationTest {
         assertTrue(publication.tryPublish(composed, bindings).accepted());
 
         RuntimePluginRegistryGeneration capturedAfter = publication.captureCurrent();
-        assertNotEquals(capturedAfter.getSnapshot().generationId(),
-                capturedBefore.getSnapshot().generationId());
+        assertFalse(capturedAfter.getSnapshot().generationId()
+                .equals(capturedBefore.getSnapshot().generationId()));
     }
 
     @Test
@@ -174,14 +172,12 @@ public class RuntimePluginRegistryGenerationTest {
             publication.tryPublish(composed, bindings);
 
             RuntimePluginRegistryGeneration published = publication.captureCurrent();
-            assertNotEquals(
-                    published.getDispatchGeneration().getGenerationId(),
-                    generation.getDispatchGeneration().getGenerationId());
+            assertFalse(published.getDispatchGeneration().getGenerationId()
+                    .equals(generation.getDispatchGeneration().getGenerationId()));
 
             RuntimePluginFactory secondFactory = published.createPluginFactory(runtime);
-            assertNotEquals(
-                    firstFactory.getGeneration().getGenerationId(),
-                    secondFactory.getGeneration().getGenerationId());
+            assertFalse(firstFactory.getGeneration().getGenerationId()
+                    .equals(secondFactory.getGeneration().getGenerationId()));
             assertFalse(secondFactory.getGeneration().contains("csv")
                     && firstFactory.getGeneration().contains("csv")
                     && firstFactory.getGeneration().getGenerationId()
