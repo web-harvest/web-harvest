@@ -45,6 +45,7 @@ public final class RuntimePluginRegistryGeneration {
      *
      * @param runtimeId owning service/runtime identity
      * @return validated built-in generation tuple
+     * @throws IllegalStateException when built-in composition or binding validation fails
      */
     public static RuntimePluginRegistryGeneration bootstrapBuiltIn(String runtimeId) {
         Objects.requireNonNull(runtimeId, "runtimeId");
@@ -118,6 +119,7 @@ public final class RuntimePluginRegistryGeneration {
      *
      * @param runtime open Core runtime supplying lease ownership
      * @return factory pinned to this generation
+     * @throws IllegalStateException when generation runtime id does not match {@code runtime}
      */
     public RuntimePluginFactory createPluginFactory(CoreRuntime runtime) {
         Objects.requireNonNull(runtime, "runtime");

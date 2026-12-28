@@ -50,6 +50,7 @@ public final class CoreBuiltinSnapshotDispatch {
      * @param snapshot authoritative descriptor snapshot generation
      * @param classesByPluginId plugin id to implementation class map
      * @return builder containing every snapshot XML name and alias
+     * @throws IllegalStateException when bindings are incomplete, collide or invalid for the snapshot
      */
     public static ImmutablePluginDispatchGeneration.Builder dispatchBuilderFromSnapshot(
             ImmutablePluginDescriptorRegistry.Snapshot snapshot,
