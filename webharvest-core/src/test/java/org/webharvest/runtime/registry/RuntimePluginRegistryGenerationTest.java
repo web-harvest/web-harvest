@@ -136,6 +136,7 @@ public class RuntimePluginRegistryGenerationTest {
         CountDownLatch raceStart = new CountDownLatch(1);
         CountDownLatch capturesArmed = new CountDownLatch(20);
         CountDownLatch publishMayProceed = new CountDownLatch(1);
+        CountDownLatch prePublishGenerationObserved = new CountDownLatch(1);
         CountDownLatch publishComplete = new CountDownLatch(1);
         AtomicBoolean publishFinished = new AtomicBoolean();
         AtomicReference<String> newGenerationId = new AtomicReference<>();
@@ -151,6 +152,8 @@ public class RuntimePluginRegistryGenerationTest {
                 assertTrue(capturesArmed.await(30, TimeUnit.SECONDS),
                         "Concurrent capture workers must enter the spin loop before publication proceeds");
                 publishMayProceed.countDown();
+                assertTrue(prePublishGenerationObserved.await(30, TimeUnit.SECONDS),
+                        "Publication must not proceed until a concurrent capture observes the pre-publish generation");
                 RuntimePluginRegistryGeneration.Publication.Attempt attempt =
                         publication.tryPublish(composed, bindings);
                 assertTrue(attempt.accepted());
@@ -174,9 +177,17 @@ public class RuntimePluginRegistryGenerationTest {
                     }
                     List<RuntimePluginRegistryGeneration> observations = new ArrayList<>();
                     while (!publishFinished.get()) {
-                        observations.add(publication.captureCurrent());
+                        RuntimePluginRegistryGeneration observed = publication.captureCurrent();
+                        observations.add(observed);
+                        if (oldGenerationId.equals(observed.getSnapshot().generationId())) {
+                            prePublishGenerationObserved.countDown();
+                        }
                     }
-                    observations.add(publication.captureCurrent());
+                    RuntimePluginRegistryGeneration afterPublish = publication.captureCurrent();
+                    observations.add(afterPublish);
+                    if (oldGenerationId.equals(afterPublish.getSnapshot().generationId())) {
+                        prePublishGenerationObserved.countDown();
+                    }
                     return observations;
                 }));
             }
