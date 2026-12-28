@@ -16,7 +16,15 @@ public final class PluginDescriptorRegistryComposer {
     private PluginDescriptorRegistryComposer() {
     }
 
-  public static CompositionResult composeBuiltInOnly(
+    /**
+     * Publishes a candidate generation containing only the authoritative built-in catalog.
+     *
+     * @param lastKnownGood previously published snapshot, or {@code null} when none exists
+     * @param capabilities semantic capability declarations to attach
+     * @param hostCompatibility optional explicit host compatibility policy; {@code null} skips version evaluation
+     * @return composition result with the active snapshot and ordered diagnostics
+     */
+    public static CompositionResult composeBuiltInOnly(
             ImmutablePluginDescriptorRegistry.Snapshot lastKnownGood,
             Collection<PluginCapabilityDescriptor> capabilities,
             ImmutablePluginDescriptorRegistry.HostCompatibility hostCompatibility) {
@@ -28,6 +36,15 @@ public final class PluginDescriptorRegistryComposer {
                 hostCompatibility));
     }
 
+    /**
+     * Publishes a candidate generation combining the built-in catalog with explicit external descriptors.
+     *
+     * @param lastKnownGood previously published snapshot, or {@code null} when none exists
+     * @param externalDescriptors validated external provider descriptors
+     * @param capabilities semantic capability declarations to attach
+     * @param hostCompatibility optional explicit host compatibility policy; {@code null} skips version evaluation
+     * @return composition result with the active snapshot and ordered diagnostics
+     */
     public static CompositionResult composeWithExternal(
             ImmutablePluginDescriptorRegistry.Snapshot lastKnownGood,
             Collection<PluginProviderDescriptor> externalDescriptors,
@@ -51,10 +68,22 @@ public final class PluginDescriptorRegistryComposer {
                 publication.accepted(), publication.snapshot(), publication.diagnostics());
     }
 
+    /**
+     * Result of one candidate registry composition.
+     *
+     * @param accepted whether the candidate snapshot was published
+     * @param snapshot active snapshot after this attempt; may be the last-known-good value
+     * @param diagnostics ordered diagnostics; empty when {@code accepted} is true
+     */
     public record CompositionResult(
             boolean accepted,
             ImmutablePluginDescriptorRegistry.Snapshot snapshot,
             List<ImmutablePluginDescriptorRegistry.Diagnostic> diagnostics) {
+        /**
+         * Creates an immutable composition result.
+         *
+         * @throws IllegalArgumentException if the accepted flag and diagnostics disagree
+         */
         public CompositionResult {
             diagnostics = List.copyOf(Objects.requireNonNull(diagnostics, "diagnostics"));
             if (accepted && !diagnostics.isEmpty()) {
