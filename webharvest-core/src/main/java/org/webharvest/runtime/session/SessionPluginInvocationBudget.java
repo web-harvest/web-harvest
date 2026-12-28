@@ -88,6 +88,8 @@ public final class SessionPluginInvocationBudget {
 
     /**
      * Returns the configured positive limit, or {@code 0} when unlimited.
+     *
+     * @return configured limit, or zero when unlimited
      */
     public long getLimit() {
         return limit;
@@ -95,6 +97,8 @@ public final class SessionPluginInvocationBudget {
 
     /**
      * Returns whether the session exhausted its positive invocation limit.
+     *
+     * @return {@code true} when a positive limit was reached
      */
     public boolean isInvocationLimitReached() {
         return limit > 0 && limitReachedFlag.get();
@@ -102,6 +106,8 @@ public final class SessionPluginInvocationBudget {
 
     /**
      * Returns accepted invocation count for this session (includes unlimited sessions).
+     *
+     * @return number of admitted invocations
      */
     public long getAcceptedInvocationCount() {
         return acceptedInvocations.get();
@@ -109,6 +115,8 @@ public final class SessionPluginInvocationBudget {
 
     /**
      * Attempts to admit one plugin invocation against this session budget.
+     *
+     * @return admission decision for this attempt
      */
     public Admission tryAdmit() {
         if (limit == 0) {
@@ -152,6 +160,9 @@ public final class SessionPluginInvocationBudget {
 
     /**
      * Resolves the budget bound on {@code context}, when present.
+     *
+     * @param context active execution context
+     * @return bound budget, or {@code null} when unavailable
      */
     public static SessionPluginInvocationBudget get(DynamicScopeContext context) {
         return context != null ? context.getPluginInvocationBudget() : null;
@@ -162,6 +173,9 @@ public final class SessionPluginInvocationBudget {
      *
      * <p>When a child plugin was already admitted before construction, call
      * pre-admission charged before construction from {@code execute()} instead of this method.</p>
+     *
+     * @param context active execution context
+     * @return {@code false} when the budget rejects the next invocation
      */
     public static boolean admitForExecution(DynamicScopeContext context) {
         if (PluginInvocationPreAdmission.consume()) {
@@ -177,6 +191,7 @@ public final class SessionPluginInvocationBudget {
     /**
      * Admits one invocation before plugin construction on child or direct-root paths.
      *
+     * @param context active execution context
      * @return {@code false} when the budget rejects the next invocation
      */
     public static boolean admitBeforeConstruction(DynamicScopeContext context) {

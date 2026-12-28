@@ -390,6 +390,8 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
      * Binds the invocation budget for a service-managed session before scrape entry.
      *
      * @param budget budget instance, or {@code null} to leave unbound
+     * @throws UnsupportedOperationException when the compatibility implementation receives a
+     *         non-null budget
      */
     default void setPluginInvocationBudget(SessionPluginInvocationBudget budget) {
         if (budget != null) {

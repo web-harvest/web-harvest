@@ -240,6 +240,11 @@ public class SessionMetrics {
         return (double) elements / seconds;
     }
     
+    /**
+     * Returns a concise diagnostic summary of timing and processed-element counters.
+     *
+     * @return human-readable metrics snapshot
+     */
     @Override
     public String toString() {
         return "SessionMetrics{" +
