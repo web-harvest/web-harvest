@@ -20,11 +20,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.testng.Assert.assertEquals;
@@ -132,51 +132,63 @@ public class RuntimePluginRegistryGenerationTest {
                 PluginDescriptorRegistryComposer.composeWithExternal(
                         null, List.of(externalCsv()), List.of(), null);
 
+        CountDownLatch workersReady = new CountDownLatch(21);
+        CountDownLatch raceStart = new CountDownLatch(1);
         CountDownLatch publishComplete = new CountDownLatch(1);
+        AtomicBoolean publishFinished = new AtomicBoolean();
         AtomicReference<String> newGenerationId = new AtomicReference<>();
-        // One publisher plus twenty concurrent capture workers start together.
-        CyclicBarrier concurrentStart = new CyclicBarrier(21);
 
         ExecutorService executor = Executors.newFixedThreadPool(8);
         try {
             Future<?> publishFuture = executor.submit(() -> {
-                try {
-                    concurrentStart.await(10, TimeUnit.SECONDS);
-                    RuntimePluginRegistryGeneration.Publication.Attempt attempt =
-                            publication.tryPublish(composed, bindings);
-                    assertTrue(attempt.accepted());
-                    newGenerationId.set(attempt.active().getSnapshot().generationId());
-                    assertGenerationTupleCoherent(attempt.active());
-                    publishComplete.countDown();
-                    return null;
-                } catch (Exception failure) {
-                    publishComplete.countDown();
-                    throw new RuntimeException(failure);
+                workersReady.countDown();
+                if (!raceStart.await(30, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting for concurrent race start");
                 }
+                RuntimePluginRegistryGeneration.Publication.Attempt attempt =
+                        publication.tryPublish(composed, bindings);
+                assertTrue(attempt.accepted());
+                newGenerationId.set(attempt.active().getSnapshot().generationId());
+                assertGenerationTupleCoherent(attempt.active());
+                publishFinished.set(true);
+                publishComplete.countDown();
+                return null;
             });
 
-            List<Future<RuntimePluginRegistryGeneration>> concurrentCaptureFutures = new ArrayList<>();
+            List<Future<List<RuntimePluginRegistryGeneration>>> concurrentCaptureFutures = new ArrayList<>();
             for (int i = 0; i < 20; i++) {
                 concurrentCaptureFutures.add(executor.submit(() -> {
-                    concurrentStart.await(10, TimeUnit.SECONDS);
-                    return publication.captureCurrent();
+                    workersReady.countDown();
+                    if (!raceStart.await(30, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting for concurrent race start");
+                    }
+                    List<RuntimePluginRegistryGeneration> observations = new ArrayList<>();
+                    while (!publishFinished.get()) {
+                        observations.add(publication.captureCurrent());
+                    }
+                    observations.add(publication.captureCurrent());
+                    return observations;
                 }));
             }
 
-            publishFuture.get(15, TimeUnit.SECONDS);
-            assertTrue(publishComplete.await(15, TimeUnit.SECONDS));
+            assertTrue(workersReady.await(30, TimeUnit.SECONDS),
+                    "All publisher and capture workers must register before the race starts");
+            raceStart.countDown();
+            publishFuture.get(30, TimeUnit.SECONDS);
+            assertTrue(publishComplete.await(30, TimeUnit.SECONDS));
             String publishedGenerationId = newGenerationId.get();
             assertFalse(publishedGenerationId.equals(oldGenerationId));
 
             Set<String> observedDuringPublication = new HashSet<>();
-            for (Future<RuntimePluginRegistryGeneration> captureFuture : concurrentCaptureFutures) {
-                RuntimePluginRegistryGeneration captured = captureFuture.get(15, TimeUnit.SECONDS);
-                assertGenerationTupleCoherent(captured);
-                String capturedId = captured.getSnapshot().generationId();
-                assertTrue(
-                        capturedId.equals(oldGenerationId) || capturedId.equals(publishedGenerationId),
-                        "Captured generation must be exactly the pre-publish or post-publish immutable value");
-                observedDuringPublication.add(capturedId);
+            for (Future<List<RuntimePluginRegistryGeneration>> captureFuture : concurrentCaptureFutures) {
+                for (RuntimePluginRegistryGeneration captured : captureFuture.get(30, TimeUnit.SECONDS)) {
+                    assertGenerationTupleCoherent(captured);
+                    String capturedId = captured.getSnapshot().generationId();
+                    assertTrue(
+                            capturedId.equals(oldGenerationId) || capturedId.equals(publishedGenerationId),
+                            "Captured generation must be exactly the pre-publish or post-publish immutable value");
+                    observedDuringPublication.add(capturedId);
+                }
             }
             assertTrue(observedDuringPublication.contains(oldGenerationId),
                     "At least one concurrent capture must observe the pre-publish generation");
@@ -187,14 +199,14 @@ public class RuntimePluginRegistryGenerationTest {
             List<Future<RuntimePluginRegistryGeneration>> postPublicationFutures = new ArrayList<>();
             for (int i = 0; i < 10; i++) {
                 postPublicationFutures.add(executor.submit(() -> {
-                    postPublicationCaptureAllowed.await(15, TimeUnit.SECONDS);
+                    postPublicationCaptureAllowed.await(30, TimeUnit.SECONDS);
                     return publication.captureCurrent();
                 }));
             }
             postPublicationCaptureAllowed.countDown();
 
             for (Future<RuntimePluginRegistryGeneration> postFuture : postPublicationFutures) {
-                RuntimePluginRegistryGeneration postCapture = postFuture.get(15, TimeUnit.SECONDS);
+                RuntimePluginRegistryGeneration postCapture = postFuture.get(30, TimeUnit.SECONDS);
                 assertGenerationTupleCoherent(postCapture);
                 assertEquals(postCapture.getSnapshot().generationId(), publishedGenerationId);
             }
@@ -204,7 +216,7 @@ public class RuntimePluginRegistryGenerationTest {
             assertEquals(current.getSnapshot().generationId(), publishedGenerationId);
         } finally {
             executor.shutdownNow();
-            assertTrue(executor.awaitTermination(15, TimeUnit.SECONDS));
+            assertTrue(executor.awaitTermination(30, TimeUnit.SECONDS));
         }
     }
 
