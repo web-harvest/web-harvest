@@ -56,6 +56,8 @@ import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
 import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ScraperSession;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
@@ -95,6 +97,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     private final RuntimeRegistrationLifecycle registrationLifecycle;
     private final RuntimeResourceManager runtimeResourceManager;
     private final CoreRuntime coreRuntime;
+    private final RuntimePluginRegistryGeneration.Publication registryPublication;
     private final AtomicBoolean coreRuntimeCloseStarted = new AtomicBoolean();
     private final ScheduledThreadPoolExecutor timeoutScheduler;
     private final ConcurrentMap<String, SessionTask> executionTasks = new ConcurrentHashMap<>();
@@ -261,9 +264,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this.sessionRegistry = sessionRegistry;
         this.registrationLifecycle = registrationLifecycle;
         this.runtimeResourceManager = runtimeResourceManager;
+        this.registryPublication = RuntimePluginRegistryGeneration.Publication.forRuntime(runtimeId);
 
         CoreRuntime.Builder runtimeBuilder = CoreRuntime.builder()
             .runtimeId(runtimeId)
+            .dispatchGeneration(registryPublication.captureCurrent().getDispatchGeneration())
             .resourceManager(runtimeResourceManager);
         if (eventPort != null) {
             runtimeBuilder.eventPort(eventPort);
@@ -323,6 +328,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     "Session ID is already registered: " + sessionId);
             } else {
                 try {
+                    task.pinRegistryGeneration(registryPublication.captureCurrent());
                     session.markExecutionQueued();
                     sessionRegistry.register(session);
                     registered = true;
@@ -401,6 +407,29 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      */
     void beforeResourceDrain() {
         // No-op in production.
+    }
+
+    /**
+     * Returns the registry publication boundary for deterministic generation-pinning tests.
+     *
+     * @return service publication handle
+     */
+    RuntimePluginRegistryGeneration.Publication registryPublicationForTest() {
+        return registryPublication;
+    }
+
+    /**
+     * Returns the descriptor generation id pinned at admission for {@code sessionId}.
+     *
+     * @param sessionId accepted session id
+     * @return pinned snapshot generation id
+     */
+    String pinnedRegistryGenerationIdForTest(String sessionId) {
+        SessionTask task = executionTasks.get(sessionId);
+        if (task == null) {
+            throw new IllegalArgumentException("Unknown session: " + sessionId);
+        }
+        return task.getRegistryGeneration().getSnapshot().generationId();
     }
 
     /**
@@ -488,7 +517,9 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 throw new InterruptedException("Session cancellation or deadline reached before scraper entry");
             }
 
-            context.setPluginFactory(coreRuntime.getPluginFactory());
+            RuntimePluginFactory sessionFactory =
+                task.getRegistryGeneration().createPluginFactory(coreRuntime);
+            context.setPluginFactory(sessionFactory);
             try (ActiveExecutionCapture captureBinding = ActiveExecutionCapture.install(
                     owner,
                     deadline,
@@ -497,8 +528,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     session.getConfig(),
                     eventPort,
                     session,
-                    coreRuntime.getPluginFactory())) {
-                Scraper scraper = new Scraper(coreRuntime);
+                    sessionFactory)) {
+                Scraper scraper = new Scraper(sessionFactory);
                 scraper.execute(context);
             }
             // The execution engine has stopped using mutable context state. Release
@@ -1232,6 +1263,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         private final SessionOptions options;
         private final LedgerExecutionResourceCoordinator resourceCoordinator;
         private final ChildExecutionAdmission childExecutionAdmission;
+        private volatile RuntimePluginRegistryGeneration registryGeneration;
         private final AtomicBoolean submissionResolved = new AtomicBoolean();
         private final CountDownLatch taskCompletion = new CountDownLatch(1);
         private final CountDownLatch workerInvocationExited = new CountDownLatch(1);
@@ -1257,6 +1289,25 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             this.options = options;
             this.resourceCoordinator = resourceCoordinator;
             this.childExecutionAdmission = childExecutionAdmission;
+        }
+
+        private void pinRegistryGeneration(RuntimePluginRegistryGeneration registryGeneration) {
+            if (registryGeneration == null) {
+                throw new IllegalArgumentException("Registry generation cannot be null");
+            }
+            if (this.registryGeneration != null) {
+                throw new IllegalStateException("Registry generation already pinned for session");
+            }
+            this.registryGeneration = registryGeneration;
+        }
+
+        private RuntimePluginRegistryGeneration getRegistryGeneration() {
+            RuntimePluginRegistryGeneration pinned = registryGeneration;
+            if (pinned == null) {
+                throw new IllegalStateException(
+                    "Registry generation was not captured at session admission");
+            }
+            return pinned;
         }
 
         @Override

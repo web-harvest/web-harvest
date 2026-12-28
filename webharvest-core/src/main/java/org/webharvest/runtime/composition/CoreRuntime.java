@@ -83,6 +83,7 @@ public final class CoreRuntime implements AutoCloseable {
     private final RuntimePluginFactory pluginFactory;
     private final RuntimeResourceManager resourceManager;
     private final RuntimeBuiltInServices builtInServices;
+    private final PluginConstructionPort constructionPort;
     private final boolean ownsEventPort;
     private final boolean ownsResourceManager;
 
@@ -98,12 +99,20 @@ public final class CoreRuntime implements AutoCloseable {
         this.runtimeId = runtimeId;
         this.dispatchGeneration = dispatchGeneration;
         this.eventPort = eventPort;
+        this.constructionPort = resolvedConstructionPort(constructionPort);
         this.pluginFactory = new RuntimePluginFactory(
-            dispatchGeneration, builtInServices.decorate(constructionPort), leaseOwner);
+            dispatchGeneration, builtInServices.decorate(this.constructionPort), leaseOwner);
         this.resourceManager = resourceManager;
         this.builtInServices = builtInServices;
         this.ownsEventPort = ownsEventPort;
         this.ownsResourceManager = ownsResourceManager;
+    }
+
+    private static PluginConstructionPort resolvedConstructionPort(
+            PluginConstructionPort constructionPort) {
+        return constructionPort == null
+            ? new ReflectivePluginConstructionPort()
+            : constructionPort;
     }
 
     /**
@@ -149,6 +158,29 @@ public final class CoreRuntime implements AutoCloseable {
      */
     public RuntimePluginFactory getPluginFactory() {
         return pluginFactory;
+    }
+
+    /**
+     * Creates a plugin factory pinned to {@code generation} while sharing this runtime's lease
+     * owner and decorated construction port.
+     *
+     * @param generation dispatch generation whose runtime id matches this runtime
+     * @return factory using the supplied generation
+     * @throws IllegalStateException when generation runtime id does not match this runtime
+     */
+    public RuntimePluginFactory createPluginFactory(ImmutablePluginDispatchGeneration generation) {
+        Objects.requireNonNull(generation, "Generation cannot be null");
+        String generationRuntimeId = generation.getGenerationId().getRuntimeId();
+        if (!runtimeId.equals(generationRuntimeId)) {
+            throw new IllegalStateException(
+                "Dispatch generation runtime id '" + generationRuntimeId
+                    + "' does not match CoreRuntime id '" + runtimeId + "'");
+        }
+        ensureOpen();
+        return new RuntimePluginFactory(
+            generation,
+            builtInServices.decorate(constructionPort),
+            leaseOwner);
     }
 
     /**
@@ -548,15 +580,11 @@ public final class CoreRuntime implements AutoCloseable {
                 scriptEngineFactory,
                 runtimeDefaultScriptEngineFactory,
                 resolvedWorkingDirectory);
-            PluginConstructionPort resolvedConstructionPort =
-                constructionPort == null
-                    ? new ReflectivePluginConstructionPort()
-                    : constructionPort;
             return new CoreRuntime(
                 resolvedRuntimeId,
                 resolvedGeneration,
                 resolvedEventPort,
-                resolvedConstructionPort,
+                constructionPort,
                 resolvedResourceManager,
                 resolvedBuiltInServices,
                 ownsEventPort,

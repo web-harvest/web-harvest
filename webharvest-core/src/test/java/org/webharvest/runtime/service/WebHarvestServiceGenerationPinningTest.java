@@ -1,0 +1,130 @@
+package org.webharvest.runtime.service;
+
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.Test;
+import org.webharvest.definition.Config;
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.SetVarPlugin;
+import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
+import org.webharvest.plugin.spi.PluginDescriptorProvenance;
+import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
+import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
+import org.webharvest.runtime.session.ScraperSession;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.mockito.Mockito.mock;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
+
+/** Service-level registry generation capture and session pinning. */
+public class WebHarvestServiceGenerationPinningTest {
+
+    private WebHarvestServiceImpl service;
+    private ExecutorService executor;
+
+    @AfterMethod
+    public void tearDown() throws InterruptedException {
+        if (service != null && !service.isShutdown()) {
+            service.shutdown();
+        }
+        if (executor != null) {
+            executor.shutdownNow();
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    public void admissionPinsGenerationBeforeWorkerStarts() throws Exception {
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
+            try {
+                releaseWorker.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            runnable.run();
+        }));
+        service = new WebHarvestServiceImpl(executor);
+        Config config = mock(Config.class);
+
+        ScraperSession first = service.executeAsync(config, null, null);
+        String firstPinned = service.pinnedRegistryGenerationIdForTest(first.getSessionId());
+
+        RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
+        publishExternalCsv(publication);
+
+        ScraperSession second = service.executeAsync(config, null, null);
+        assertFalse(service.pinnedRegistryGenerationIdForTest(second.getSessionId())
+                .equals(firstPinned));
+        assertEquals(service.pinnedRegistryGenerationIdForTest(first.getSessionId()), firstPinned);
+
+        releaseWorker.countDown();
+        service.shutdown();
+    }
+
+    @Test
+    public void queuedWorkerKeepsAdmissionPinAfterLaterPublication() throws Exception {
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
+            try {
+                releaseWorker.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            runnable.run();
+        }));
+        service = new WebHarvestServiceImpl(executor);
+        Config config = mock(Config.class);
+
+        ScraperSession first = service.executeAsync(config, null, null);
+        String pinnedAtAdmission = service.pinnedRegistryGenerationIdForTest(first.getSessionId());
+        publishExternalCsv(service.registryPublicationForTest());
+        assertEquals(service.pinnedRegistryGenerationIdForTest(first.getSessionId()), pinnedAtAdmission);
+
+        releaseWorker.countDown();
+        service.shutdown();
+    }
+
+    private static void publishExternalCsv(RuntimePluginRegistryGeneration.Publication publication) {
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("csv.read", SetVarPlugin.class);
+        assertTrue(publication.tryPublish(
+                PluginDescriptorRegistryComposer.composeWithExternal(
+                        null, List.of(externalCsv()), List.of(), null),
+                bindings).accepted());
+    }
+
+    private static PluginProviderDescriptor externalCsv() {
+        return new PluginProviderDescriptor(
+                "com.example.csv",
+                "1.0.0",
+                "1",
+                "1.0.0-preview",
+                new PluginProviderDescriptor.VersionRange("2.3.1", ""),
+                "example-csv",
+                "sha256:csv",
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.EXTERNAL, "example-csv"),
+                null,
+                List.of(new PluginProviderDescriptor.Component(
+                        "csv.read",
+                        "csv.read.factory",
+                        new PluginProviderDescriptor.XmlName("urn:example:csv", "csv"),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        Set.of(),
+                        PluginProviderDescriptor.InvocationMode.SERIALIZED)));
+    }
+}

@@ -1,0 +1,300 @@
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ */
+
+package org.webharvest.runtime.registry;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.webharvest.definition.CoreBuiltinSnapshotDispatch;
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
+import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
+import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
+import org.webharvest.plugin.spi.PluginRegistryMetadataCatalog;
+import org.webharvest.runtime.composition.CoreRuntime;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+
+/**
+ * Immutable runtime registry generation binding one descriptor {@link ImmutablePluginDescriptorRegistry.Snapshot}
+ * to its metadata catalog projection and runtime {@link ImmutablePluginDispatchGeneration}.
+ */
+public final class RuntimePluginRegistryGeneration {
+
+    private final ImmutablePluginDescriptorRegistry.Snapshot snapshot;
+    private final PluginRegistryMetadataCatalog metadataCatalog;
+    private final ImmutablePluginDispatchGeneration dispatchGeneration;
+
+    private RuntimePluginRegistryGeneration(
+            ImmutablePluginDescriptorRegistry.Snapshot snapshot,
+            PluginRegistryMetadataCatalog metadataCatalog,
+            ImmutablePluginDispatchGeneration dispatchGeneration) {
+        this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
+        this.metadataCatalog = Objects.requireNonNull(metadataCatalog, "metadataCatalog");
+        this.dispatchGeneration = Objects.requireNonNull(dispatchGeneration, "dispatchGeneration");
+        if (!snapshot.generationId().equals(metadataCatalog.generationId())) {
+            throw new IllegalStateException(
+                    "Metadata catalog generation does not match descriptor snapshot");
+        }
+    }
+
+    /**
+     * Bootstraps the authoritative built-in registry generation for {@code runtimeId}.
+     *
+     * @param runtimeId owning service/runtime identity
+     * @return validated built-in generation tuple
+     * @throws IllegalStateException when built-in composition or binding validation fails
+     */
+    public static RuntimePluginRegistryGeneration bootstrapBuiltIn(String runtimeId) {
+        Objects.requireNonNull(runtimeId, "runtimeId");
+        PluginDescriptorRegistryComposer.CompositionResult composed =
+                PluginDescriptorRegistryComposer.composeBuiltInOnly(null, List.of(), null);
+        if (!composed.accepted()) {
+            throw new IllegalStateException(
+                    "Built-in descriptor composition failed: " + composed.diagnostics());
+        }
+        CoreBuiltinPluginClassBindings.verifyMatchesCatalog();
+        return fromSnapshot(
+                runtimeId,
+                composed.snapshot(),
+                CoreBuiltinPluginClassBindings.classesByPluginId());
+    }
+
+    /**
+     * Validates and materializes one generation tuple from a published snapshot and class bindings.
+     *
+     * @param runtimeId owning runtime identity used for dispatch generation scoping
+     * @param snapshot published descriptor snapshot
+     * @param classesByPluginId descriptor plugin id to implementation class bindings
+     * @return immutable runtime generation
+     * @throws IllegalStateException when bindings are incomplete, collide or otherwise invalid
+     */
+    public static RuntimePluginRegistryGeneration fromSnapshot(
+            String runtimeId,
+            ImmutablePluginDescriptorRegistry.Snapshot snapshot,
+            Map<String, Class<? extends Plugin>> classesByPluginId) {
+        Objects.requireNonNull(runtimeId, "runtimeId");
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(classesByPluginId, "classesByPluginId");
+        PluginRegistryMetadataCatalog metadataCatalog =
+                PluginRegistryMetadataCatalog.fromSnapshot(snapshot);
+        ImmutablePluginDispatchGeneration dispatchGeneration =
+                CoreBuiltinSnapshotDispatch.dispatchBuilderFromSnapshot(snapshot, classesByPluginId)
+                        .buildForRuntime(runtimeId.trim());
+        return new RuntimePluginRegistryGeneration(snapshot, metadataCatalog, dispatchGeneration);
+    }
+
+    /**
+     * Returns the exact descriptor snapshot for this generation.
+     *
+     * @return immutable descriptor snapshot
+     */
+    public ImmutablePluginDescriptorRegistry.Snapshot getSnapshot() {
+        return snapshot;
+    }
+
+    /**
+     * Returns the metadata catalog projected from {@link #getSnapshot()}.
+     *
+     * @return metadata catalog
+     */
+    public PluginRegistryMetadataCatalog getMetadataCatalog() {
+        return metadataCatalog;
+    }
+
+    /**
+     * Returns the runtime dispatch generation derived from {@link #getSnapshot()}.
+     *
+     * @return dispatch generation scoped to the owning runtime id
+     */
+    public ImmutablePluginDispatchGeneration getDispatchGeneration() {
+        return dispatchGeneration;
+    }
+
+    /**
+     * Creates a session-scoped plugin factory that shares {@code runtime}'s lease owner and
+     * construction ports while pinning dispatch to this generation.
+     *
+     * @param runtime open Core runtime supplying lease ownership
+     * @return factory pinned to this generation
+     * @throws IllegalStateException when generation runtime id does not match {@code runtime}
+     */
+    public RuntimePluginFactory createPluginFactory(CoreRuntime runtime) {
+        Objects.requireNonNull(runtime, "runtime");
+        String expectedRuntimeId = dispatchGeneration.getGenerationId().getRuntimeId();
+        if (!expectedRuntimeId.equals(runtime.getRuntimeId())) {
+            throw new IllegalStateException(
+                    "Dispatch generation runtime id '" + expectedRuntimeId
+                            + "' does not match CoreRuntime id '" + runtime.getRuntimeId() + "'");
+        }
+        return runtime.createPluginFactory(dispatchGeneration);
+    }
+
+    /**
+     * Atomic publication and capture boundary for the service-managed runtime registry generation.
+     */
+    public static final class Publication {
+
+        private final String runtimeId;
+        private final Object publishLock = new Object();
+        private volatile RuntimePluginRegistryGeneration current;
+
+        private Publication(String runtimeId) {
+            this.runtimeId = Objects.requireNonNull(runtimeId, "runtimeId");
+            this.current = bootstrapBuiltIn(runtimeId);
+        }
+
+        /**
+         * Creates a publication boundary bootstrapped from the built-in catalog.
+         *
+         * @param runtimeId owning runtime identity
+         * @return publication handle
+         */
+        public static Publication forRuntime(String runtimeId) {
+            return new Publication(runtimeId);
+        }
+
+        /**
+         * Captures the currently published generation without participating in publication.
+         *
+         * @return active generation reference
+         */
+        public RuntimePluginRegistryGeneration captureCurrent() {
+            return current;
+        }
+
+        /**
+         * Returns the runtime id bound to this publication boundary.
+         *
+         * @return runtime id
+         */
+        public String getRuntimeId() {
+            return runtimeId;
+        }
+
+        /**
+         * Attempts to publish a candidate generation built from {@code snapshot} and bindings.
+         * Rejection preserves the previously captured generation.
+         *
+         * @param snapshot candidate descriptor snapshot
+         * @param classesByPluginId candidate class bindings
+         * @return publication outcome
+         */
+        public Attempt tryPublish(
+                ImmutablePluginDescriptorRegistry.Snapshot snapshot,
+                Map<String, Class<? extends Plugin>> classesByPluginId) {
+            Objects.requireNonNull(snapshot, "snapshot");
+            Objects.requireNonNull(classesByPluginId, "classesByPluginId");
+            synchronized (publishLock) {
+                RuntimePluginRegistryGeneration previous = current;
+                try {
+                    RuntimePluginRegistryGeneration next =
+                            fromSnapshot(runtimeId, snapshot, classesByPluginId);
+                    current = next;
+                    return Attempt.accepted(previous, next);
+                } catch (RuntimeException failure) {
+                    return Attempt.rejected(previous, failure);
+                }
+            }
+        }
+
+        /**
+         * Attempts to publish after a descriptor composition attempt.
+         *
+         * @param composition composition outcome
+         * @param classesByPluginId class bindings for dispatch materialization
+         * @return publication outcome
+         */
+        public Attempt tryPublish(
+                PluginDescriptorRegistryComposer.CompositionResult composition,
+                Map<String, Class<? extends Plugin>> classesByPluginId) {
+            Objects.requireNonNull(composition, "composition");
+            synchronized (publishLock) {
+                RuntimePluginRegistryGeneration previous = current;
+                if (!composition.accepted()) {
+                    return Attempt.rejectedComposition(previous, composition.snapshot());
+                }
+                try {
+                    RuntimePluginRegistryGeneration next =
+                            fromSnapshot(runtimeId, composition.snapshot(), classesByPluginId);
+                    current = next;
+                    return Attempt.accepted(previous, next);
+                } catch (RuntimeException failure) {
+                    return Attempt.rejected(previous, failure);
+                }
+            }
+        }
+
+        /**
+         * Outcome of one publication attempt.
+         */
+        public static final class Attempt {
+            private final boolean accepted;
+            private final RuntimePluginRegistryGeneration previous;
+            private final RuntimePluginRegistryGeneration active;
+            private final RuntimeException failure;
+
+            private Attempt(
+                    boolean accepted,
+                    RuntimePluginRegistryGeneration previous,
+                    RuntimePluginRegistryGeneration active,
+                    RuntimeException failure) {
+                this.accepted = accepted;
+                this.previous = previous;
+                this.active = active;
+                this.failure = failure;
+            }
+
+            static Attempt accepted(
+                    RuntimePluginRegistryGeneration previous,
+                    RuntimePluginRegistryGeneration active) {
+                return new Attempt(true, previous, active, null);
+            }
+
+            static Attempt rejected(
+                    RuntimePluginRegistryGeneration previous,
+                    RuntimeException failure) {
+                return new Attempt(false, previous, previous, failure);
+            }
+
+            static Attempt rejectedComposition(
+                    RuntimePluginRegistryGeneration previous,
+                    ImmutablePluginDescriptorRegistry.Snapshot compositionSnapshot) {
+                RuntimeException failure = new IllegalStateException(
+                        "Descriptor composition rejected; generation id "
+                                + compositionSnapshot.generationId());
+                return new Attempt(false, previous, previous, failure);
+            }
+
+            /**
+             * @return {@code true} when publication replaced the active generation
+             */
+            public boolean accepted() {
+                return accepted;
+            }
+
+            /**
+             * @return generation active immediately before this attempt
+             */
+            public RuntimePluginRegistryGeneration previous() {
+                return previous;
+            }
+
+            /**
+             * @return generation active after this attempt
+             */
+            public RuntimePluginRegistryGeneration active() {
+                return active;
+            }
+
+            /**
+             * @return rejection cause when {@link #accepted()} is {@code false}
+             */
+            public RuntimeException failure() {
+                return failure;
+            }
+        }
+    }
+}

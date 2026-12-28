@@ -35,6 +35,7 @@ package org.webharvest.runtime.composition;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
@@ -89,6 +90,18 @@ public class CoreRuntimeCompositionTest {
             PluginInstanceLease directLease = runtime.createPlugin("set-var", config);
             assertEquals(directLease.getMetadata().getElementName(), "set-var");
             assertEquals(constructions.get(), 1);
+        }
+    }
+
+    @Test
+    public void alternateGenerationFactorySharesRuntimeLeaseOwner() throws Exception {
+        try (CoreRuntime runtime = CoreRuntime.builder().runtimeId("dual-gen").build()) {
+            ImmutablePluginDispatchGeneration bootstrap = runtime.getDispatchGeneration();
+            ImmutablePluginDispatchGeneration sameMappings =
+                ImmutablePluginDispatchGeneration.builderFrom(bootstrap).buildForRuntime("dual-gen");
+            RuntimePluginFactory alternate = runtime.createPluginFactory(sameMappings);
+            assertNotSame(alternate, runtime.getPluginFactory());
+            assertEquals(alternate.getGeneration(), sameMappings);
         }
     }
 
