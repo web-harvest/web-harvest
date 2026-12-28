@@ -134,6 +134,8 @@ public class RuntimePluginRegistryGenerationTest {
 
         CountDownLatch workersReady = new CountDownLatch(21);
         CountDownLatch raceStart = new CountDownLatch(1);
+        CountDownLatch capturesArmed = new CountDownLatch(20);
+        CountDownLatch publishMayProceed = new CountDownLatch(1);
         CountDownLatch publishComplete = new CountDownLatch(1);
         AtomicBoolean publishFinished = new AtomicBoolean();
         AtomicReference<String> newGenerationId = new AtomicReference<>();
@@ -146,6 +148,9 @@ public class RuntimePluginRegistryGenerationTest {
                 if (!raceStart.await(30, TimeUnit.SECONDS)) {
                     throw new IllegalStateException("Timed out waiting for concurrent race start");
                 }
+                assertTrue(capturesArmed.await(30, TimeUnit.SECONDS),
+                        "Concurrent capture workers must enter the spin loop before publication proceeds");
+                publishMayProceed.countDown();
                 RuntimePluginRegistryGeneration.Publication.Attempt attempt =
                         publication.tryPublish(composed, bindings);
                 assertTrue(attempt.accepted());
@@ -162,6 +167,10 @@ public class RuntimePluginRegistryGenerationTest {
                     workersReady.countDown();
                     if (!raceStart.await(30, TimeUnit.SECONDS)) {
                         throw new IllegalStateException("Timed out waiting for concurrent race start");
+                    }
+                    capturesArmed.countDown();
+                    if (!publishMayProceed.await(30, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting for publication start");
                     }
                     List<RuntimePluginRegistryGeneration> observations = new ArrayList<>();
                     while (!publishFinished.get()) {
