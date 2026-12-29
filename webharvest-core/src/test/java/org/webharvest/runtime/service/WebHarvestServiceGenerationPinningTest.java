@@ -114,6 +114,68 @@ public class WebHarvestServiceGenerationPinningTest {
     }
 
     @Test
+    public void identicalSnapshotRepublicationIssuesNewDispatchLifetimeAtService()
+            throws Exception {
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
+            try {
+                releaseWorker.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            runnable.run();
+        }));
+        service = new WebHarvestServiceImpl(executor);
+        Config config = mock(Config.class);
+
+        ScraperSession first = service.executeAsync(config, null, null);
+        RegistryGenerationId firstDispatch =
+                service.pinnedDispatchRegistryGenerationIdForTest(first.getSessionId());
+        String firstDigest = service.registryPublicationForTest()
+                .captureCurrent()
+                .getDispatchGeneration()
+                .getDispatchMappingDigest();
+        assertEquals(service.activeRegistryGenerationPinCountForTest(firstDispatch), 1);
+
+        RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
+        RuntimePluginRegistryGeneration active = publication.captureCurrent();
+        assertTrue(publication.tryPublish(
+                active.getSnapshot(),
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId())).accepted());
+
+        RegistryGenerationId secondDispatch = publication.captureCurrent()
+                .getDispatchGeneration()
+                .getGenerationId();
+        assertEquals(publication.captureCurrent().getDispatchGeneration()
+                .getDispatchMappingDigest(), firstDigest);
+        assertFalse(firstDispatch.equals(secondDispatch));
+
+        ExecutionOwner strayOwner =
+                new ExecutionOwner(service.runtimeIdForTest(), "stray-session", 99);
+        try {
+            service.pinRegistryGenerationForTest(strayOwner, firstDispatch);
+            fail("Expected pin admission to fail for retired generation");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("no longer admits pins"));
+        }
+
+        ScraperSession second = service.executeAsync(config, null, null);
+        RegistryGenerationId pinnedSecond =
+                service.pinnedDispatchRegistryGenerationIdForTest(second.getSessionId());
+        assertFalse(pinnedSecond.equals(firstDispatch));
+        assertEquals(pinnedSecond, secondDispatch);
+        assertEquals(service.activeRegistryGenerationPinCountForTest(firstDispatch), 1);
+        assertEquals(service.activeRegistryGenerationPinCountForTest(secondDispatch), 1);
+        assertEquals(service.pinnedDispatchRegistryGenerationIdForTest(first.getSessionId()),
+                firstDispatch);
+
+        releaseWorker.countDown();
+        service.shutdown();
+        assertEquals(service.activeRegistryGenerationPinCountForTest(firstDispatch), 0);
+        assertEquals(service.activeRegistryGenerationPinCountForTest(secondDispatch), 0);
+    }
+
+    @Test
     public void queuedWorkerKeepsAdmissionPinAfterLaterPublication() throws Exception {
         CountDownLatch releaseWorker = new CountDownLatch(1);
         executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
