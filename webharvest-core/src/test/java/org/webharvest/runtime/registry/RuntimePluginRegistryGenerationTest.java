@@ -12,6 +12,8 @@ import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.plugin.spi.PluginRegistryMetadataCatalog;
 import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.resource.ResourceLedger;
+import org.webharvest.runtime.session.ExecutionOwner;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,6 +34,7 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.fail;
 
 public class RuntimePluginRegistryGenerationTest {
 
@@ -492,6 +495,75 @@ public class RuntimePluginRegistryGenerationTest {
     }
 
     @Test
+    public void republicationWithIdenticalSnapshotAllocatesDistinctLifetimeIds() {
+        String runtimeId = "runtime-lifetime-identity";
+        RuntimePluginRegistryGeneration.Publication publication =
+                RuntimePluginRegistryGeneration.Publication.forRuntime(runtimeId);
+        RuntimePluginRegistryGeneration firstGeneration = publication.captureCurrent();
+        RegistryGenerationId firstLifetimeId =
+                firstGeneration.getDispatchGeneration().getGenerationId();
+        String firstDigest = firstGeneration.getDispatchGeneration().getDispatchMappingDigest();
+        ImmutablePluginDescriptorRegistry.Snapshot snapshot = firstGeneration.getSnapshot();
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+
+        ResourceLedger ledger = new ResourceLedger(runtimeId);
+        AtomicReference<RegistryGenerationId> notifiedRetiredId = new AtomicReference<>();
+        publication.setGenerationRetirementNotifier(generationId -> {
+            notifiedRetiredId.set(generationId);
+            ledger.beginGenerationRetirement(generationId);
+        });
+
+        ExecutionOwner ownerOne = new ExecutionOwner(runtimeId, "session-one", 1);
+        ResourceLedger.GenerationPin pinOne = ledger.pinGeneration(ownerOne, firstLifetimeId);
+        assertEquals(ledger.getActiveGenerationPinCount(firstLifetimeId), 1);
+
+        RuntimePluginRegistryGeneration.Publication.Attempt republication =
+                publication.tryPublish(snapshot, bindings);
+        assertTrue(republication.accepted());
+
+        RuntimePluginRegistryGeneration secondGeneration = republication.active();
+        RegistryGenerationId secondLifetimeId =
+                secondGeneration.getDispatchGeneration().getGenerationId();
+        assertEquals(
+                secondGeneration.getDispatchGeneration().getDispatchMappingDigest(),
+                firstDigest);
+        assertFalse(firstLifetimeId.equals(secondLifetimeId));
+        assertEquals(notifiedRetiredId.get(), firstLifetimeId);
+        assertEquals(ledger.getActiveGenerationPinCount(firstLifetimeId), 1);
+
+        ExecutionOwner ownerLate = new ExecutionOwner(runtimeId, "session-late", 2);
+        expectThrows(IllegalStateException.class,
+                () -> ledger.pinGeneration(ownerLate, firstLifetimeId));
+
+        ExecutionOwner ownerTwo = new ExecutionOwner(runtimeId, "session-two", 3);
+        ResourceLedger.GenerationPin pinTwo = ledger.pinGeneration(ownerTwo, secondLifetimeId);
+        assertEquals(ledger.getActiveGenerationPinCount(secondLifetimeId), 1);
+
+        pinOne.close();
+        assertEquals(ledger.getActiveGenerationPinCount(firstLifetimeId), 0);
+        pinTwo.close();
+        assertEquals(ledger.getActiveGenerationPinCount(secondLifetimeId), 0);
+    }
+
+    @Test
+    public void runtimePublicationLifetimeIdsAreIsolatedPerRuntime() {
+        RuntimePluginRegistryGeneration.Publication publicationAlpha =
+                RuntimePluginRegistryGeneration.Publication.forRuntime("runtime-alpha");
+        RuntimePluginRegistryGeneration.Publication publicationBeta =
+                RuntimePluginRegistryGeneration.Publication.forRuntime("runtime-beta");
+
+        RegistryGenerationId alphaId =
+                publicationAlpha.captureCurrent().getDispatchGeneration().getGenerationId();
+        RegistryGenerationId betaId =
+                publicationBeta.captureCurrent().getDispatchGeneration().getGenerationId();
+
+        assertEquals(alphaId.getRuntimeId(), "runtime-alpha");
+        assertEquals(betaId.getRuntimeId(), "runtime-beta");
+        assertFalse(alphaId.equals(betaId));
+    }
+
+    @Test
     public void sessionFactoryUsesPinnedGenerationOnSharedCoreRuntime() throws Exception {
         try (CoreRuntime runtime = CoreRuntime.builder().runtimeId("runtime-f").build()) {
             RuntimePluginRegistryGeneration generation =
@@ -519,6 +591,20 @@ public class RuntimePluginRegistryGenerationTest {
                     && firstFactory.getGeneration().getGenerationId()
                             .equals(secondFactory.getGeneration().getGenerationId()));
         }
+    }
+
+    private static <T extends Throwable> void expectThrows(Class<T> expectedType, Runnable action) {
+        Throwable actual = null;
+        try {
+            action.run();
+        } catch (Throwable thrown) {
+            actual = thrown;
+        }
+        if (actual == null) {
+            fail("Expected " + expectedType.getName() + " to be thrown");
+        }
+        assertTrue(expectedType.isInstance(actual),
+                "Expected " + expectedType.getName() + " but caught " + actual.getClass().getName());
     }
 
     private static PluginProviderDescriptor externalCsv() {
