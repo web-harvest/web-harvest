@@ -15,11 +15,13 @@ Built-in and third-party plugins use the same provider, descriptor, validation, 
 
 A one-shot ServiceLoader scan is not this architecture. ServiceLoader or a similar provider mechanism may be used to enumerate providers within an artifact/classloader, but the platform must also own dynamic artifact-source management, change detection, reconciliation, classloader lifecycle and safe publication of changed capabilities.
 
-## 2. JVM boundary and dynamic extension source
+## 2. Managed extension source and execution backends
 
-A running JVM's ordinary application classpath is not generally mutable. Copying a JAR into a directory does not make its classes visible to an already-running application classloader.
+Java Core is the foundation of WebHarvest, not the technology boundary of its extension ecosystem. The product invariant is a **host-controlled provider and execution-backend seam**: language-neutral identities, descriptors, compatibility, policy and registry generations sit above concrete runtimes. The first shipping execution backend is **in-process JVM** (JAR loading and generation-owned `ClassLoader` graphs). A future **managed-process** backend may host Python, Node.js, Rust or other languages behind the same backend-neutral generation and semantic contracts; IPC transport (gRPC, HTTP, MCP or another mechanism) remains **OPEN** and is out of scope for the current documentation slice.
 
-Therefore WebHarvest must provide a supported **managed extension source**, such as a plugin directory or repository, and own the corresponding plugin classloader/module lifecycle. The exact storage and deployment mechanism is an implementation decision; the externally observable behavior is not:
+On the JVM backend, the ordinary application classpath is not generally mutable. Copying a JAR into a directory does not make its classes visible to an already-running application classloader.
+
+Therefore WebHarvest must provide a supported **managed extension source**, such as a plugin directory or repository, and own the corresponding **backend lifecycle** for whatever execution model implements a provider. For the JVM backend that includes classloader/module lifecycle; for a future managed-process backend it would include process/worker lifecycle instead. The exact storage and deployment mechanism is an implementation decision; the externally observable behavior is not:
 
 - detect supported artifact additions, replacements and removals while the host is running;
 - discover providers without editing Core source or package lists;
@@ -51,8 +53,9 @@ semantics:
 - Symlinks, path traversal, duplicate artifact identity, unsupported archive
   formats, oversized archives and malformed metadata are rejected before
   provider classes are loaded.
-- Removal from the source changes desired state; it does not immediately close a
-  ClassLoader still referenced by a published generation or active execution.
+- Removal from the source changes desired state; it does not immediately close
+  backend-owned resources (for example a JVM `ClassLoader` or a managed process
+  handle) still referenced by a published generation or active execution.
 - Diagnostics retain source identity, content digest, detection time and the
   reconciliation result. Secrets and credential-bearing source URLs are redacted.
 
@@ -94,7 +97,7 @@ A failed reconciliation must not partially mutate the active registry. The last-
 
 Duplicate IDs, QNames, namespace bindings or aliases are errors, never last-write-wins map updates. Broken or incompatible providers must not silently disappear while bootstrap/reconciliation reports success.
 
-Each generation exposes one immutable `RegistryGenerationId(runtimeId, generationLifetimeId)` and provider/artifact provenance. The generation-lifetime value must be unique among generations that may coexist in one runtime. A deterministic snapshot digest is useful provenance/input identity, but it is not by itself a safe owner identity when identical content can be published with distinct provider instances or ClassLoader lifetimes. The registry-generation manager assigns the lifetime ID and propagates that exact value through the immutable snapshot, validation/inspection results, Execution Plan and session pin. Registry output and snapshot digests must be deterministic regardless of artifact enumeration or JAR ordering.
+Each generation exposes one immutable `RegistryGenerationId(runtimeId, generationLifetimeId)` and provider/artifact provenance. The generation-lifetime value must be unique among generations that may coexist in one runtime. A deterministic snapshot digest is useful provenance/input identity, but it is not by itself a safe owner identity when identical content can be published with distinct provider instances or distinct backend-owned execution resources (JVM `ClassLoader` lifetimes on the current backend; process handles on a future managed-process backend). The registry-generation manager assigns the lifetime ID and propagates that exact value through the immutable snapshot, validation/inspection results, Execution Plan and session pin. Registry output and snapshot digests must be deterministic regardless of artifact enumeration or package ordering (JAR enumeration order on the JVM backend).
 
 ### 4.1 Reconciliation transaction and lifecycle phases
 
@@ -416,7 +419,9 @@ deployment. Do not describe permission metadata or a custom ClassLoader as a
 sandbox. This trust decision is a release architecture requirement, not an
 optional implementation detail.
 
-## 7. Update, removal and classloader lifecycle
+## 7. Update, removal and provider-backend lifecycle
+
+The retirement rules below are **backend-neutral**; JVM `ClassLoader` steps in §7.1 apply only to the in-process Java backend.
 
 Dynamic update/removal must be safe while the host is serving work:
 
@@ -425,7 +430,7 @@ Dynamic update/removal must be safe while the host is serving work:
 - Removal stops admitting new work for the provider.
 - The host applies a defined drain, timeout or cancellation policy to sessions using the retiring provider.
 - Provider resources are closed on success, failure, cancellation, update, removal and host shutdown.
-- A classloader is closed/released only after all sessions, threads, callbacks and resources referencing it are safely retired.
+- Backend-owned execution resources (JVM classloaders today; managed processes in a future backend) are closed/released only after all sessions, threads, callbacks and resources referencing them are safely retired.
 - Failed initialization rolls back candidate resources and leaves the last-known-good generation active.
 - Repeated add/update/remove cycles must not leak classloaders, threads, file handles or static state.
 
@@ -1913,9 +1918,256 @@ Every scenario uses latches/barriers and bounded waits; no correctness assertion
 
 This integration is derived from the current open issue contracts #347 and #354–#358 and the source audits already recorded in sections 7.22–7.28 and 8.1–8.6. It identifies cross-issue invariants and ordering; it does not claim these mechanisms exist in runtime code. #93 (inventory/boundary approval) and #346 (versioned SPI/descriptor approval) remain prerequisites. No runtime implementation or tests were changed or run.
 
-## 12. Implementation status delta — 2026-11-30
+## 12. Authoritative extension lifecycle management contract — 2026-12-29
 
-This document remains the target architecture and conformance contract. The source-backed observations in sections 7.13 and 7.21–7.28 were made against the explicitly recorded 2026-11-23 source baseline; several runtime-lifecycle findings have since been implemented. Do not treat those historical observations as a description of current `main`.
+This section is the **authoritative, dated** contract for managing extension artifacts and provider registry generations through add, update, removal, drain, quarantine and re-add. It consolidates normative target behavior for [#347](https://github.com/web-harvest/web-harvest/issues/347) and coordinates with [#349](https://github.com/web-harvest/web-harvest/issues/349) (activation/policy), [#348](https://github.com/web-harvest/web-harvest/issues/348) (semantic parity) and [#350](https://github.com/web-harvest/web-harvest/issues/350) (conformance). Earlier sections remain historical and explanatory context; where they conflict with this section on lifecycle ownership, **this section wins**.
+
+Statements are classified as **FACT** (verified against current `main` or published contracts), **TARGET CONTRACT** (required product behavior not yet fully implemented), **PROPOSAL** (direction recorded without implementation commitment) or **UNKNOWN**.
+
+### 12.1 Language-neutral platform seam vs execution backends
+
+**TARGET CONTRACT.** Separate these concerns and keep them distinct in descriptors, semantic contracts, registry generations and policy:
+
+| Layer | Owns | Must remain language-neutral |
+|---|---|---|
+| Provider and capability identity | Stable provider ID/version; logical capability IDs; XML QName/alias bindings | Yes — no Java `Class`, package names or loader types in shared contracts |
+| Descriptor and semantic contract | Data-only manifests, compatibility ranges, dependencies, policy declarations, schema/semantic projections | Yes — see [PLUGIN_SPI_DESCRIPTOR_CONTRACT.md](PLUGIN_SPI_DESCRIPTOR_CONTRACT.md) |
+| Artifact identity | Immutable content digest, artifact ID/version, provenance metadata | Yes — JAR is one package format, not the universal artifact type |
+| Execution backend | How an authorized provider is prepared, invoked and torn down | Backend-specific adapters only |
+| Registry generation | Atomic publication, session pinning, retirement, drain and quarantine | Yes — generations own backend-neutral provider handles and resources |
+
+**FACT.** The preview Java SPI (`PluginProviderDescriptor` and related types) is a **JDK-only JVM provider API** — the first JVM path — not the universal semantic or wire contract. **FACT.** Current `main` does not provide a generic multi-language execution backend, managed-process runner, IPC protocol, or polyglot SDK.
+
+**TARGET CONTRACT.** The minimal seam is host-controlled **provider / execution-backend** boundaries: JVM specifics (JAR resolution, pinned dependency graphs, `ServiceLoader` factory binding, generation-owned `ClassLoader`s) stay inside the JVM adapter; registry generations and semantic contracts stay backend-neutral.
+
+### 12.2 Three independent state machines
+
+**TARGET CONTRACT.** Do not collapse artifact, provider and generation state into one enabled flag.
+
+**Artifact states**
+
+| State | Meaning |
+|---|---|
+| `STAGED` | Bytes received under a temporary name; not yet promoted |
+| `VERIFIED` | Integrity, archive/path/symlink/size checks and digest recorded |
+| `RETAINED` | Immutably stored and referenced by at least one generation or reconciliation candidate |
+| `REMOVED_FROM_SOURCE` | Absent from desired artifact source; retirement of backend resources is separate |
+
+**Provider states** (orthogonal to artifact bytes)
+
+| State | Meaning |
+|---|---|
+| `DISCOVERED` | Descriptor metadata read from a verified artifact |
+| `COMPATIBLE` | Descriptor, dependencies and SPI/Core compatibility validated |
+| `ENABLED` | Host policy selects the provider for the effective registry |
+| `AUTHORIZED` | Trust, permissions and resource policy grant construction/activation |
+| `PREPARED` | Backend prepared a reversible handle without irreversible business effects |
+| `ACTIVE` | Published generation exposes the provider for admitted executions |
+| `FAILED` | Preparation, activation or health classification failed; diagnostics recorded |
+
+**Generation states**
+
+| State | Meaning |
+|---|---|
+| `PREPARING` | Candidate snapshot built off the active generation |
+| `PUBLISHED` | Atomically visible to new session admission |
+| `RETIRING` | No new pins; existing pins drain |
+| `DRAINING` | Resource leases, callbacks and provider-owned async work are draining |
+| `CLOSED` | No session, lease or backend resource may reference this generation |
+| `QUARANTINED` | Drain deadline missed or provider non-cooperative; resources retained |
+| `FAILED` | Candidate preparation/publication failed; active generation unchanged |
+
+**TARGET CONTRACT.** Discovery is not trust. Compatibility is not authorization. Enablement is not activation. Source removal is not proof that backend resources can close.
+
+### 12.3 Identity model
+
+**TARGET CONTRACT.** Keep these identities separate:
+
+- **Provider identity** — stable provider ID and provider version.
+- **Artifact identity** — artifact ID/version plus immutable content digest (SHA-256 of exact bytes).
+- **Descriptor snapshot identity** — digest of the normalized descriptor set used to build a generation.
+- **Registry generation identity** — `RegistryGenerationId(runtimeId, generationLifetimeId)`; unique per publication even when artifact/descriptor digests repeat.
+
+**TARGET CONTRACT.** A content digest identifies bytes; it is not proof of trust and is not sufficient as the owner identity of a live provider generation. Every runtime generation receives a unique runtime-scoped lifetime ID. The same bytes may be instantiated in a different generation with distinct provider instances, dependency graphs and backend-owned resources.
+
+**FACT.** `RegistryGenerationId` exists in Core ([`RegistryGenerationId.java`](https://github.com/web-harvest/web-harvest/blob/main/webharvest-core/src/main/java/org/webharvest/runtime/registry/RegistryGenerationId.java)). **FACT.** `ResourceLedger` defines generation-pin types exercised by Core tests (`ResourceLedgerTest`, `WebHarvestServiceGenerationPinningTest`). **TARGET CONTRACT.** One `RegistryGenerationManager` is the sole authority for publication, pin capture and retirement coordination.
+
+**FACT.** `CoreRuntime` maintains runtime-level **plugin instance lease** ownership (`PluginInstanceLease`, `CoreRuntimeLeaseOwner`); generation-scoped `RuntimePluginFactory` instances share that lease owner rather than inventing a second disposal authority ([`CoreRuntime.java`](https://github.com/web-harvest/web-harvest/blob/main/webharvest-core/src/main/java/org/webharvest/runtime/composition/CoreRuntime.java), [`PluginInstanceLease.java`](https://github.com/web-harvest/web-harvest/blob/main/webharvest-core/src/main/java/org/webharvest/runtime/composition/PluginInstanceLease.java)). **TARGET CONTRACT.** Registry-generation retirement wraps this existing lease model; do not duplicate per-plugin shutdown coordinators.
+
+### 12.4 Managed artifact source (initial scope)
+
+**TARGET CONTRACT.** Initial implementation scope is a host-owned local managed directory/store, not a marketplace or remote repository manager. Required semantics (see also §2.1):
+
+- Stage under temporary names; promote only after complete write and archive integrity validation.
+- Run safe archive, path, symlink and size checks before any backend loads implementation code.
+- Compute SHA-256; store immutably; never mutate artifacts already referenced by a retained generation.
+- Treat watcher events as hints; debounce/coalesce and perform deterministic full rescans.
+- Maintain desired-state revision/fingerprint; delete physical artifact bytes only when no retained generation references them.
+- Evaluate trust/provenance separately from integrity; digests do not authorize execution.
+
+**FACT.** No managed artifact source with live add/update/remove/re-add reconciler has been verified on current `main` (see §13).
+
+### 12.5 Descriptor-only discovery
+
+**TARGET CONTRACT.**
+
+- Read immutable, data-only provider descriptor metadata without constructing implementation classes.
+- Validate descriptor/SPI/Core compatibility, identity, XML QName/namespace/aliases, dependencies (including cycles), version ranges, factory declarations and policy requirements.
+- Reject duplicate, colliding or invalid inputs deterministically; never apply last-write-wins.
+- Use `ServiceLoader` (or equivalent) only as a **host-controlled factory-binding mechanism** on the JVM backend **after** validation and authorization — not as the whole discovery/update/removal lifecycle.
+
+**FACT.** `PluginProviderDescriptor` is documented as data-only in [PLUGIN_SPI_DESCRIPTOR_CONTRACT.md](PLUGIN_SPI_DESCRIPTOR_CONTRACT.md). **FACT.** Descriptor validation types exist (for example `PluginProviderDescriptorValidator` per that document). **TARGET CONTRACT.** Descriptor discovery and semantic projection remain side-effect-free (§3).
+
+### 12.6 Host policy and provider lifecycle phases
+
+**TARGET CONTRACT.** Keep trust, enablement, authorization and activation separate (§6). Unknown third-party providers are disabled and unauthorized by default. Only authorized providers may be prepared on any backend.
+
+Explicit provider lifecycle phases:
+
+1. **Describe** — parse and validate descriptors only.
+2. **Validate** — compatibility, dependencies, collisions, policy metadata.
+3. **Authorize** — trust, permissions, resource policy ([#349](https://github.com/web-harvest/web-harvest/issues/349)).
+4. **Create/prepare** — backend allocates reversible handles; no mail, remote mutation or unowned background work.
+5. **Commit/publish** — atomically publish one immutable generation (§12.8).
+6. **Rollback** — dispose candidate-only resources; preserve last-known-good.
+7. **Retire/close** — generation drain and backend teardown (§12.9).
+
+**TARGET CONTRACT.** Distinguish **provider lifecycle** (generation-scoped, host-controlled) from **per-execution Plugin instance lifecycle** (session/execution-scoped business work).
+
+### 12.7 JVM backend (current foundation)
+
+**TARGET CONTRACT** for the **JVM execution backend** (today's shipping path):
+
+- Never mutate the running JVM application classpath for extension dependencies.
+- Resolve host/platform and WebHarvest public SPI/API types from the host classloader.
+- Pin private extension dependencies in an immutable, version-pinned candidate graph per generation.
+- Reject duplicate API/SPI classes, split packages and ambiguous ownership.
+- A dependency update creates a new graph/generation; it must not mutate types visible to an existing generation.
+- Account for provider threads, `ThreadLocal`s, context classloader references, shutdown hooks, MBeans, JDBC driver registrations and static references — each with an explicit owner and retirement path.
+- `ClassLoader.close()` releases loader-managed streams/native libraries but does not unload already-defined classes and is not proof of collectability.
+
+**TARGET CONTRACT.** ClassLoader isolation is **not** a security sandbox (§6.1). Truly untrusted providers require a separate process/OS boundary and explicit host-controlled IPC/capability policy coordinated with [#349](https://github.com/web-harvest/web-harvest/issues/349). Process placement and programming language are not trust decisions.
+
+Section §7.1 remains the detailed JVM dependency-graph rules; interpret all `ClassLoader` language there as **JVM-backend-specific**.
+
+### 12.8 Atomic publication and generation pinning
+
+**TARGET CONTRACT.** One runtime-scoped registry-generation manager owns publication and retirement. Conceptual atomic admission boundary:
+
+1. Read the current generation snapshot.
+2. Acquire that generation's generation pin (or equivalent linearizable pin) under the same protocol that stops new pins on a retiring generation.
+3. Return the exact immutable generation plus pin to the admitting session.
+
+**TARGET CONTRACT.** Session admission must not capture a generation reference and then race with retirement before acquiring its pin. Publication and admission share one lock/CAS protocol or an equivalent linearizable design.
+
+Publication must:
+
+- verify expected current generation;
+- verify the candidate desired-state revision is still current;
+- publish complete descriptor, metadata, semantic/schema and dispatch projections as **one** generation;
+- stop new pins on the previous generation and mark it `RETIRING`;
+- allow already-pinned sessions to finish on the retired generation.
+
+**TARGET CONTRACT.** Existing sessions (including nested work) stay on their captured generation. New sessions use the new generation. No mid-session lookup of a global "current registry" for execution truth.
+
+**TARGET CONTRACT.** Failed candidate preparation or publication leaves last-known-good active. A failed stale candidate must never overwrite a newer successful generation.
+
+**FACT.** Generation pinning behavior is covered by Core tests around `ResourceLedger` generation pins; full production `RegistryGenerationManager` integration remains **TARGET CONTRACT**.
+
+### 12.9 Retirement, drain, quarantine and physical artifact cleanup
+
+**TARGET CONTRACT.** Use the existing **ResourceLedger** as the resource ownership authority. Do not invent a parallel generation resource ledger or per-plugin shutdown coordinator (see also §8.7).
+
+Normative retirement order:
+
+1. Stop new generation pins and admissions for the retiring generation.
+2. Keep already-pinned sessions operational on their immutable generation snapshot.
+3. Observe actual worker and child-task exit (not merely `Future.cancel()` or terminal status enums).
+4. Drain generation resource leases and in-flight callbacks/subscribers for that owner.
+5. Confirm provider-owned asynchronous work has finished or is quarantined.
+6. Close provider resources in reverse dependency order.
+7. Close generation-owned **backend resources** last (JVM `ClassLoader` on the current backend; process tree on a future backend).
+8. Release strong references from factories, caches and registries.
+9. Mark the generation `CLOSED`; make artifact bytes eligible for physical deletion only when no retained generation references them.
+
+Release the session generation pin only after actual worker exit and the owner resource-drain contract is satisfied.
+
+**TARGET CONTRACT.** If the drain deadline expires or a provider remains non-cooperative: mark `QUARANTINED`; retain every backend resource that may still be in use; preserve diagnostics; do not claim `CLOSED` or force-close; keep the newly active generation available; permit later safe retry only when ownership proofs allow.
+
+**TARGET CONTRACT.** Failure to retire old G1 after publishing G2 must not silently roll back G2. A candidate that fails before publication must not replace the previous generation.
+
+### 12.10 Add / update / remove / re-add scenario
+
+**TARGET CONTRACT.** Minimum conformance narrative (expanded in §9.2):
+
+1. Start with empty managed source — generation G0.
+2. Add artifact → discover descriptor → publish G1 without host restart.
+3. Enable and authorize → construct provider through host factory → execute on G1.
+4. Replace artifact → publish G2; new sessions on G2; G1 sessions remain consistent.
+5. Remove artifact from source → publish G3, stop new admissions, drain, close backend resources when safe.
+6. Re-add same or new bytes → clean discovery without stale descriptors or duplicate registrations.
+
+**TARGET CONTRACT — worked example.** Provider `com.example.crm` at v1.0 is active in published generation **G1**; session **A** pins G1 (generation pin acquired under the atomic admission protocol in §12.8). Artifact v2.0 is staged, verified, validated and authorized; candidate **G2** is prepared and atomically published. Session A and its nested calls remain on G1; session **B** starts on G2. A failed candidate **G3** must not displace G2. Removal of the CRM artifact from the managed source publishes a generation that no longer offers the provider: new sessions cannot use it; pinned sessions may finish on their generation. After worker exit and resource drain, G1 retires safely or enters `QUARANTINED` if the deadline is exceeded. **Re-add** of v3.0 (even when a content or descriptor digest repeats an earlier artifact) allocates a **new** `generationLifetimeId`; digests are provenance, not generation ownership. Physical artifact bytes are deleted only when no retained generation references them.
+
+**TARGET CONTRACT — dependency updates and removal.** A dependency update always creates a new immutable dependency graph and generation; it must not mutate types or provider handles visible to an existing generation. **Recommended default:** reject removal of a required provider while an enabled dependent remains, unless the dependent is updated or removed in the **same** candidate reconciliation transaction or an explicit host policy records a safe alternative. Do not publish silent partial dependency graphs.
+
+**TARGET CONTRACT — conformance expectations** (evidence via [#350](https://github.com/web-harvest/web-harvest/issues/350)) include: repeated add/update/remove/re-add without duplicate registrations, thread leaks or stale backend references; runtime shutdown that drains all current and retiring generations; and an independent external fixture exercising add → discover → authorize → prepare → publish → execute → update → remove → drain → re-add.
+
+**FACT.** This live scenario is **not** implemented end-to-end on current `main`; it remains a [#350](https://github.com/web-harvest/web-harvest/issues/350) release gate.
+
+### 12.11 Future managed-process backend and invocation contract
+
+**PROPOSAL.** A future managed-process execution backend may implement providers in Python, Node.js, Rust or other languages. The host would own process/worker lifecycle, IPC channels and process-scoped resources. **OPEN:** IPC transport selection (gRPC, HTTP, MCP or another mechanism). This documentation task does **not** implement a process manager, external runtime, language SDK or polyglot conformance fixture.
+
+**TARGET CONTRACT** for a future **transport-neutral process invocation contract** (requirements only):
+
+- compatibility and capability negotiation;
+- typed bounded inputs and outputs (including streaming/event capabilities where needed — not request/response only);
+- invocation correlation and generation identity propagation;
+- cancellation, deadlines and worker-exit/quiescence semantics;
+- concurrency, backpressure and resource budgets;
+- structured failures and **external-effect disposition** (including `UNKNOWN`);
+- health/readiness probes and orderly shutdown.
+
+Coordinate enforcement of untrusted providers with [#349](https://github.com/web-harvest/web-harvest/issues/349). **TARGET CONTRACT.** Preserve the existing Java out-of-tree fixture as the first [#350](https://github.com/web-harvest/web-harvest/issues/350) conformance gate; add a polyglot fixture only in a later conformance phase.
+
+### 12.12 Immediate design stop-signs
+
+Do **not**:
+
+- define every provider as a Java implementation class loaded from a JAR;
+- use `ClassLoader` as the generic owner/lifecycle abstraction for all providers;
+- put Java-specific types or implementation class names in language-neutral descriptors or semantic contracts;
+- make generic artifact identity, staging or registry generations JAR/`ClassLoader`-only;
+- make a registry generation own only class loaders instead of backend-neutral provider handles and resources;
+- select an IPC protocol, SDK or process manager prematurely.
+
+### 12.13 Current implementation facts vs target architecture
+
+| Topic | FACT (current `main`) | TARGET CONTRACT |
+|---|---|---|
+| Preview Java SPI | JDK-only JVM provider API; first backend path | Language-neutral descriptors and semantics above the SPI |
+| Descriptor snapshots | Work in progress under #347/#346 (composition, metadata projection) | Immutable descriptor-only discovery before backend prepare |
+| Registry generations / pins | `RegistryGenerationId`; `ResourceLedger` generation pins in tests | Production `RegistryGenerationManager` + atomic publication |
+| Managed artifact source | Not verified live on `main` | Host-owned store with staging, digest, reconcile, re-add |
+| JVM classloader graph | Partial design and audits; not full autonomous hot-plug | Generation-owned graphs per §12.7 |
+| Managed-process / IPC | Not implemented | Future backend behind same generation seam |
+| Resource retirement | `ResourceLedger` integration merged ([#448](https://github.com/web-harvest/web-harvest/issues/448)) | Extended to generation/provider retirement under #347 |
+| Conformance | Java out-of-tree fixture path planned | Full live lifecycle scenario §12.10 via #350 |
+
+**FACT.** Hot-plug, safe loader retirement, and autonomous artifact reconciliation are **not** claimed as implemented. **TARGET CONTRACT.** Phased adoption: keep the JVM loader as the first backend; make shared descriptor/artifact/generation contracts backend-neutral now; defer process runtime, transport and SDK work to separately scoped design and conformance phases without blocking current Java SPI and registry work.
+
+### 12.14 Observability and failure behavior
+
+**TARGET CONTRACT.** Lifecycle diagnostics must be actionable and scoped: artifact detection and promotion, descriptor parsing, compatibility and dependency resolution, policy/authorization decisions, candidate preparation, atomic publication, generation retirement/quarantine and physical artifact eligibility. Each report identifies generation ID, provider ID/version, artifact provenance (source identity and content digest) and a stable error category. Sensitive values stay out of logs. A malformed provider or failed reconciliation isolates the failure; unaffected providers and the last-known-good generation remain usable (see also §8).
+
+### 12.15 Relationship to earlier sections
+
+Sections 1–11 and 7.x audit material remain valuable evidence and history. For lifecycle ownership, pinning, retirement and backend neutrality, **§12 overrides conflicting summaries**. JVM-only examples elsewhere in this document should be read as illustrations of the current backend unless explicitly marked as universal.
+
+## 13. Implementation status delta — 2026-11-30
+
+This document remains the target architecture and conformance contract. **Authoritative extension lifecycle behavior is defined in §12 (2026-12-29);** this section records merged runtime slices and remaining gaps only. The source-backed observations in sections 7.13 and 7.21–7.28 were made against the explicitly recorded 2026-11-23 source baseline; several runtime-lifecycle findings have since been implemented. Do not treat those historical observations as a description of current `main`.
 
 ### Runtime lifecycle work merged after the audit
 
@@ -1938,7 +2190,7 @@ The following bounded implementation slices are now in `main`:
 ### Remaining target gaps — do not infer completion
 
 - Guice remains a production Core dependency. The full host-IoC-neutral construction and public runtime SPI migration is not complete; the deprecated no-argument interceptor constructor remains a compatibility path and is not the supported module binding.
-- Autonomous extension-source management, live artifact add/update/remove/re-add, immutable registry-generation publication, classloader retirement and rollback are not implemented by the runtime-lifecycle PRs above.
+- Autonomous extension-source management, live artifact add/update/remove/re-add, immutable registry-generation publication, backend retirement and rollback remain **TARGET CONTRACT** (§12); they are not implemented by the runtime-lifecycle PRs above.
 - Runtime semantic/catalog/schema parity, provider trust/authorization policy, activation isolation and independent out-of-tree provider conformance remain release gates.
 - The merged lifecycle tests are deterministic repository tests; they do not replace external-provider conformance, production network interoperability, or host-specific integration evidence.
 
