@@ -234,6 +234,66 @@ public class WebHarvestServiceGenerationPinningTest {
     }
 
     @Test
+    public void ledgerPinsDispatchLifetimeSeparateFromDescriptorSnapshotGenerationId()
+            throws Exception {
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
+            try {
+                releaseWorker.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            runnable.run();
+        }));
+        service = new WebHarvestServiceImpl(executor);
+        Config config = mock(Config.class);
+
+        ScraperSession first = service.executeAsync(config, null, null);
+        String firstSnapshotGeneration =
+                service.pinnedRegistryGenerationIdForTest(first.getSessionId());
+        RegistryGenerationId firstDispatch =
+                service.pinnedDispatchRegistryGenerationIdForTest(first.getSessionId());
+        assertFalse(firstSnapshotGeneration.equals(firstDispatch.getValue()),
+                "Descriptor snapshot generation id and dispatch lifetime id must stay distinct");
+        assertEquals(service.activeRegistryGenerationPinCountForTest(firstDispatch), 1);
+
+        publishExternalCsv(service.registryPublicationForTest());
+
+        ScraperSession second = service.executeAsync(config, null, null);
+        String secondSnapshotGeneration =
+                service.pinnedRegistryGenerationIdForTest(second.getSessionId());
+        RegistryGenerationId secondDispatch =
+                service.pinnedDispatchRegistryGenerationIdForTest(second.getSessionId());
+        assertFalse(secondSnapshotGeneration.equals(firstSnapshotGeneration));
+        assertFalse(secondDispatch.equals(firstDispatch));
+        assertEquals(service.pinnedRegistryGenerationIdForTest(first.getSessionId()),
+                firstSnapshotGeneration);
+        assertEquals(service.pinnedDispatchRegistryGenerationIdForTest(first.getSessionId()),
+                firstDispatch);
+
+        RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
+        RuntimePluginRegistryGeneration active = publication.captureCurrent();
+        String snapshotBeforeIdenticalRepublish = active.getSnapshot().generationId();
+        assertTrue(publication.tryPublish(
+                active.getSnapshot(),
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId())).accepted());
+
+        ScraperSession third = service.executeAsync(config, null, null);
+        String thirdSnapshotGeneration =
+                service.pinnedRegistryGenerationIdForTest(third.getSessionId());
+        RegistryGenerationId thirdDispatch =
+                service.pinnedDispatchRegistryGenerationIdForTest(third.getSessionId());
+        assertEquals(thirdSnapshotGeneration, snapshotBeforeIdenticalRepublish,
+                "Unchanged descriptor snapshot keeps the same generation id");
+        assertFalse(thirdDispatch.equals(secondDispatch));
+        assertFalse(thirdSnapshotGeneration.equals(thirdDispatch.getValue()));
+        assertEquals(service.activeRegistryGenerationPinCountForTest(thirdDispatch), 1);
+
+        releaseWorker.countDown();
+        service.shutdown();
+    }
+
+    @Test
     public void queuedWorkerKeepsAdmissionPinAfterLaterPublication() throws Exception {
         CountDownLatch releaseWorker = new CountDownLatch(1);
         executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
