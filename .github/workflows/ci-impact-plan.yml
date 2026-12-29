@@ -127,6 +127,9 @@ jobs:
       existing: ${{ steps.find.outputs.existing }}
       to_call: ${{ steps.find.outputs.to_call }}
     steps:
+      - name: Allow path-filtered standalone workflows to enqueue first
+        run: sleep 15
+
       - name: Match selected checks to exact-head standalone workflow runs
         id: find
         env:
