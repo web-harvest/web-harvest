@@ -11,6 +11,7 @@ import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.registry.RegistryGenerationId;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
+import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ScraperSession;
 
 import java.util.HashMap;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.fail;
 
 /** Service-level registry generation capture and session pinning. */
 public class WebHarvestServiceGenerationPinningTest {
@@ -86,6 +88,29 @@ public class WebHarvestServiceGenerationPinningTest {
 
         service.shutdown();
         assertEquals(service.activeRegistryGenerationPinCountForTest(generationId), 0);
+    }
+
+    @Test
+    public void successfulPublicationRetiresPreviousGenerationForNewPins() throws Exception {
+        executor = Executors.newSingleThreadExecutor();
+        service = new WebHarvestServiceImpl(executor);
+        Config config = mock(Config.class);
+
+        ScraperSession session = service.executeAsync(config, null, null);
+        RegistryGenerationId retiredGeneration =
+                service.pinnedDispatchRegistryGenerationIdForTest(session.getSessionId());
+        publishExternalCsv(service.registryPublicationForTest());
+
+        ExecutionOwner strayOwner =
+                new ExecutionOwner(service.runtimeIdForTest(), "stray-session", 99);
+        try {
+            service.pinRegistryGenerationForTest(strayOwner, retiredGeneration);
+            fail("Expected pin admission to fail for retired generation");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("no longer admits pins"));
+        }
+
+        service.shutdown();
     }
 
     @Test

@@ -266,6 +266,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this.registrationLifecycle = registrationLifecycle;
         this.runtimeResourceManager = runtimeResourceManager;
         this.registryPublication = RuntimePluginRegistryGeneration.Publication.forRuntime(runtimeId);
+        this.registryPublication.setGenerationRetirementNotifier(
+            resourceLedger::beginGenerationRetirement);
 
         CoreRuntime.Builder runtimeBuilder = CoreRuntime.builder()
             .runtimeId(runtimeId)
@@ -460,6 +462,24 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             throw new IllegalArgumentException("Unknown session: " + sessionId);
         }
         return task.getRegistryGeneration().getDispatchGeneration().getGenerationId();
+    }
+
+    /** Deterministic tests only. */
+    String runtimeIdForTest() {
+        return runtimeId;
+    }
+
+    /**
+     * Exposes ledger pin admission for deterministic generation-retirement tests only.
+     *
+     * @param owner execution owner
+     * @param generationId dispatch registry generation id
+     * @return generation pin
+     */
+    ResourceLedger.GenerationPin pinRegistryGenerationForTest(
+            ExecutionOwner owner,
+            org.webharvest.runtime.registry.RegistryGenerationId generationId) {
+        return resourceLedger.pinGeneration(owner, generationId);
     }
 
     /**
