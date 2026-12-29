@@ -7,6 +7,7 @@ package org.webharvest.runtime.registry;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import org.webharvest.definition.CoreBuiltinSnapshotDispatch;
 import org.webharvest.plugin.Plugin;
@@ -140,6 +141,7 @@ public final class RuntimePluginRegistryGeneration {
         private final String runtimeId;
         private final Object publishLock = new Object();
         private volatile RuntimePluginRegistryGeneration current;
+        private volatile Consumer<RegistryGenerationId> generationRetirementNotifier;
 
         private Publication(String runtimeId) {
             this.runtimeId = Objects.requireNonNull(runtimeId, "runtimeId");
@@ -187,6 +189,27 @@ public final class RuntimePluginRegistryGeneration {
         }
 
         /**
+         * Registers a callback invoked inside {@link #publishLock} after a successful publication,
+         * receiving the replaced dispatch {@link RegistryGenerationId}.
+         *
+         * @param generationRetirementNotifier callback or {@code null} to clear
+         */
+        public void setGenerationRetirementNotifier(
+                Consumer<RegistryGenerationId> generationRetirementNotifier) {
+            this.generationRetirementNotifier = generationRetirementNotifier;
+        }
+
+        private void notifyGenerationReplaced(RuntimePluginRegistryGeneration previous) {
+            if (previous == null) {
+                return;
+            }
+            Consumer<RegistryGenerationId> notifier = generationRetirementNotifier;
+            if (notifier != null) {
+                notifier.accept(previous.getDispatchGeneration().getGenerationId());
+            }
+        }
+
+        /**
          * Attempts to publish a candidate generation built from {@code snapshot} and bindings.
          * Rejection preserves the previously captured generation.
          *
@@ -205,6 +228,7 @@ public final class RuntimePluginRegistryGeneration {
                     RuntimePluginRegistryGeneration next =
                             fromSnapshot(runtimeId, snapshot, classesByPluginId);
                     current = next;
+                    notifyGenerationReplaced(previous);
                     return Attempt.accepted(previous, next);
                 } catch (RuntimeException failure) {
                     return Attempt.rejected(previous, failure);
@@ -232,6 +256,7 @@ public final class RuntimePluginRegistryGeneration {
                     RuntimePluginRegistryGeneration next =
                             fromSnapshot(runtimeId, composition.snapshot(), classesByPluginId);
                     current = next;
+                    notifyGenerationReplaced(previous);
                     return Attempt.accepted(previous, next);
                 } catch (RuntimeException failure) {
                     return Attempt.rejected(previous, failure);
