@@ -331,8 +331,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     "Session ID is already registered: " + sessionId);
             } else {
                 try {
-                    task.pinRegistryGeneration(
-                        registryPublication.captureCurrentForAdmission());
+                    registryPublication.whilePublishedForAdmission(
+                        task::pinRegistryGeneration);
                     session.markExecutionQueued();
                     sessionRegistry.register(session);
                     registered = true;
