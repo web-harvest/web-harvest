@@ -34,7 +34,7 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
+import static org.testng.Assert.fail;
 
 public class RuntimePluginRegistryGenerationTest {
 
@@ -591,6 +591,20 @@ public class RuntimePluginRegistryGenerationTest {
                     && firstFactory.getGeneration().getGenerationId()
                             .equals(secondFactory.getGeneration().getGenerationId()));
         }
+    }
+
+    private static <T extends Throwable> void expectThrows(Class<T> expectedType, Runnable action) {
+        Throwable actual = null;
+        try {
+            action.run();
+        } catch (Throwable thrown) {
+            actual = thrown;
+        }
+        if (actual == null) {
+            fail("Expected " + expectedType.getName() + " to be thrown");
+        }
+        assertTrue(expectedType.isInstance(actual),
+                "Expected " + expectedType.getName() + " but caught " + actual.getClass().getName());
     }
 
     private static PluginProviderDescriptor externalCsv() {
