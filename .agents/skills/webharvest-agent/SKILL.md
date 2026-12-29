@@ -5,6 +5,10 @@ description: Mandatory workflow for starting, resuming, coordinating, implementi
 
 # WebHarvest agent operating skill
 
+## Local autonomous sessions (Cursor / Grok Build)
+
+For **single-chat** autonomous **Coordinator ↔ Worker** role switching, **roadmap-defined iterations** (often **multiple PRs**, each branched from current `main` and merged to `main`), and **GitHub-first** truth, also read [.agents/skills/webharvest-local-autonomous-session/SKILL.md](../webharvest-local-autonomous-session/SKILL.md) when `SESSION_MODE=local-autonomous-executor` or the Maintainer asks to continue autonomously without re-dispatching prompts each turn.
+
 ## Purpose
 
 Work autonomously while preserving a single, evidence-backed source of truth and preventing duplicate issues, branches, PRs, commits, CI runs, and conflicting edits.
