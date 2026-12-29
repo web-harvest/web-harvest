@@ -29,11 +29,17 @@ public final class ImmutablePluginDispatchGeneration {
     private static final String BOOTSTRAP_RUNTIME_ID = "core-dispatch";
 
     private final RegistryGenerationId generationId;
+    private final String dispatchMappingDigest;
     private final Map<String, Class<? extends Plugin>> mappings;
 
     private ImmutablePluginDispatchGeneration(RegistryGenerationId generationId,
+                                              String dispatchMappingDigest,
                                               Map<String, Class<? extends Plugin>> mappings) {
         this.generationId = Objects.requireNonNull(generationId, "Generation id cannot be null");
+        if (dispatchMappingDigest == null || dispatchMappingDigest.trim().isEmpty()) {
+            throw new IllegalArgumentException("Dispatch mapping digest cannot be null or empty");
+        }
+        this.dispatchMappingDigest = dispatchMappingDigest;
         this.mappings = Collections.unmodifiableMap(
             new LinkedHashMap<String, Class<? extends Plugin>>(
                 Objects.requireNonNull(mappings, "Mappings cannot be null")));
@@ -47,6 +53,7 @@ public final class ImmutablePluginDispatchGeneration {
     public static ImmutablePluginDispatchGeneration empty() {
         return new ImmutablePluginDispatchGeneration(
             new RegistryGenerationId(BOOTSTRAP_RUNTIME_ID, "empty"),
+            "empty",
             Collections.<String, Class<? extends Plugin>>emptyMap());
     }
 
@@ -82,6 +89,18 @@ public final class ImmutablePluginDispatchGeneration {
      */
     public RegistryGenerationId getGenerationId() {
         return generationId;
+    }
+
+    /**
+     * Returns the stable content digest of the sorted XML element-name to plugin-class map.
+     *
+     * <p>Independent of the runtime-scoped generation lifetime id when publication uses
+     * {@link Builder#buildForRuntimeWithLifetime(String, String)}.</p>
+     *
+     * @return dispatch mapping content fingerprint
+     */
+    public String getDispatchMappingDigest() {
+        return dispatchMappingDigest;
     }
 
     /**
@@ -161,8 +180,8 @@ public final class ImmutablePluginDispatchGeneration {
         }
 
         /**
-         * Builds an immutable generation whose id digests the sorted mapping set
-         * under the legacy bootstrap runtime identity {@code core-dispatch}.
+         * Builds an immutable generation whose lifetime id equals the mapping content
+         * digest under the legacy bootstrap runtime identity {@code core-dispatch}.
          *
          * @return immutable dispatch generation
          */
@@ -173,10 +192,11 @@ public final class ImmutablePluginDispatchGeneration {
         /**
          * Builds an immutable generation owned by the supplied runtime identity.
          *
-         * <p>Two runtimes with identical mapping content receive distinct
-         * {@link RegistryGenerationId} values because the runtime id participates
-         * in generation identity. This supports multi-runtime isolation without
-         * sharing a process-global dispatch facade.</p>
+         * <p>Legacy path: the {@link RegistryGenerationId} value is the mapping content digest.
+         * Two publications with identical mappings therefore share the same generation id value
+         * and must not be used for runtime registry publication when generations can be retired
+         * and republished. Prefer {@link #buildForRuntimeWithLifetime(String, String)} for the
+         * authoritative runtime registry materialization path.</p>
          *
          * @param runtimeId non-blank owning runtime identifier
          * @return immutable dispatch generation
@@ -191,6 +211,33 @@ public final class ImmutablePluginDispatchGeneration {
             String digest = digestMappings(snapshot);
             return new ImmutablePluginDispatchGeneration(
                 new RegistryGenerationId(runtimeId.trim(), digest),
+                digest,
+                snapshot);
+        }
+
+        /**
+         * Builds an immutable generation with an opaque runtime-scoped lifetime id separate
+         * from the mapping content digest.
+         *
+         * @param runtimeId non-blank owning runtime identifier
+         * @param lifetimeValue non-blank lifetime token (for example from
+         *     {@link RegistryGenerationId#allocateNextLifetimeValue(String)})
+         * @return immutable dispatch generation
+         */
+        public ImmutablePluginDispatchGeneration buildForRuntimeWithLifetime(
+                String runtimeId, String lifetimeValue) {
+            if (runtimeId == null || runtimeId.trim().isEmpty()) {
+                throw new IllegalArgumentException("Runtime ID cannot be null or empty");
+            }
+            if (lifetimeValue == null || lifetimeValue.trim().isEmpty()) {
+                throw new IllegalArgumentException("Lifetime value cannot be null or empty");
+            }
+            Map<String, Class<? extends Plugin>> snapshot =
+                new LinkedHashMap<String, Class<? extends Plugin>>(mappings);
+            String digest = digestMappings(snapshot);
+            return new ImmutablePluginDispatchGeneration(
+                new RegistryGenerationId(runtimeId.trim(), lifetimeValue.trim()),
+                digest,
                 snapshot);
         }
     }

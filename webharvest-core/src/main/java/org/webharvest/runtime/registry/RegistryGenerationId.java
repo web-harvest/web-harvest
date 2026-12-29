@@ -34,6 +34,8 @@
 package org.webharvest.runtime.registry;
 
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Stable identity of one immutable registry generation within one runtime.
@@ -45,6 +47,9 @@ import java.util.Objects;
  * distinct from an execution generation, which identifies one session/task owner.</p>
  */
 public final class RegistryGenerationId {
+
+    private static final ConcurrentHashMap<String, AtomicLong> NEXT_LIFETIME_SEQUENCE =
+            new ConcurrentHashMap<String, AtomicLong>();
 
     private final String runtimeId;
     private final String value;
@@ -66,6 +71,25 @@ public final class RegistryGenerationId {
 
     public String getValue() {
         return value;
+    }
+
+    /**
+     * Allocates the next opaque lifetime value for one runtime-scoped registry generation.
+     *
+     * <p>Distinct from dispatch mapping or descriptor content digests; monotonic within
+     * {@code runtimeId} for the life of the JVM.</p>
+     *
+     * @param runtimeId owning runtime identity
+     * @return non-empty lifetime token
+     */
+    public static String allocateNextLifetimeValue(String runtimeId) {
+        if (runtimeId == null || runtimeId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Runtime ID cannot be null or empty");
+        }
+        String normalized = runtimeId.trim();
+        AtomicLong sequence = NEXT_LIFETIME_SEQUENCE.computeIfAbsent(
+                normalized, ignored -> new AtomicLong(0L));
+        return "lifetime:" + sequence.incrementAndGet();
     }
 
     @Override

@@ -82,9 +82,10 @@ public final class RuntimePluginRegistryGeneration {
         Objects.requireNonNull(classesByPluginId, "classesByPluginId");
         PluginRegistryMetadataCatalog metadataCatalog =
                 PluginRegistryMetadataCatalog.fromSnapshot(snapshot);
+        String lifetimeValue = RegistryGenerationId.allocateNextLifetimeValue(runtimeId.trim());
         ImmutablePluginDispatchGeneration dispatchGeneration =
                 CoreBuiltinSnapshotDispatch.dispatchBuilderFromSnapshot(snapshot, classesByPluginId)
-                        .buildForRuntime(runtimeId.trim());
+                        .buildForRuntimeWithLifetime(runtimeId.trim(), lifetimeValue);
         return new RuntimePluginRegistryGeneration(snapshot, metadataCatalog, dispatchGeneration);
     }
 
