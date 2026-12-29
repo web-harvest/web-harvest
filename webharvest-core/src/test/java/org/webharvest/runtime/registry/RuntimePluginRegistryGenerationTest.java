@@ -431,6 +431,67 @@ public class RuntimePluginRegistryGenerationTest {
     }
 
     @Test
+    public void generationRetirementNotifierDoesNotRunDuringAdmissionHold() throws Exception {
+        RuntimePluginRegistryGeneration.Publication publication =
+                RuntimePluginRegistryGeneration.Publication.forRuntime("runtime-retire-notify");
+        RegistryGenerationId retiringGenerationId =
+                publication.captureCurrent().getDispatchGeneration().getGenerationId();
+        AtomicReference<RegistryGenerationId> notifiedGenerationId = new AtomicReference<>();
+
+        publication.setGenerationRetirementNotifier(notifiedGenerationId::set);
+
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("csv.read", SetVarPlugin.class);
+        PluginDescriptorRegistryComposer.CompositionResult composed =
+                PluginDescriptorRegistryComposer.composeWithExternal(
+                        null, List.of(externalCsv()), List.of(), null);
+
+        CountDownLatch admissionEntered = new CountDownLatch(1);
+        CountDownLatch releaseAdmission = new CountDownLatch(1);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> admissionFuture = executor.submit(() -> publication.whilePublishedForAdmission(
+                    ignored -> {
+                        admissionEntered.countDown();
+                        try {
+                            if (!releaseAdmission.await(30, TimeUnit.SECONDS)) {
+                                throw new IllegalStateException(
+                                        "Timed out waiting to release admission callback");
+                            }
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(interrupted);
+                        }
+                    }));
+
+            assertTrue(admissionEntered.await(30, TimeUnit.SECONDS));
+
+            CountDownLatch publishRunnableStarted = new CountDownLatch(1);
+            Future<RuntimePluginRegistryGeneration.Publication.Attempt> publishFuture =
+                    executor.submit(() -> {
+                        publishRunnableStarted.countDown();
+                        return publication.tryPublish(composed, bindings);
+                    });
+
+            assertTrue(publishRunnableStarted.await(30, TimeUnit.SECONDS));
+            assertEquals(notifiedGenerationId.get(), null,
+                    "Retirement notifier must not run until tryPublish acquires publishLock");
+            assertFalse(publishFuture.isDone());
+
+            releaseAdmission.countDown();
+            admissionFuture.get(30, TimeUnit.SECONDS);
+            assertTrue(publishFuture.get(30, TimeUnit.SECONDS).accepted());
+
+            assertEquals(notifiedGenerationId.get(), retiringGenerationId);
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(30, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
     public void sessionFactoryUsesPinnedGenerationOnSharedCoreRuntime() throws Exception {
         try (CoreRuntime runtime = CoreRuntime.builder().runtimeId("runtime-f").build()) {
             RuntimePluginRegistryGeneration generation =
