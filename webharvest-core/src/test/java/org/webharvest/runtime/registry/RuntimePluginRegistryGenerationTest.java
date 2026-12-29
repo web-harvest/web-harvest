@@ -362,6 +362,75 @@ public class RuntimePluginRegistryGenerationTest {
     }
 
     @Test
+    public void whilePublishedForAdmissionBlocksTryPublishUntilCallbackReturns() throws Exception {
+        RuntimePluginRegistryGeneration.Publication publication =
+                RuntimePluginRegistryGeneration.Publication.forRuntime("runtime-admission-lock");
+        String initialGenerationId = publication.captureCurrent().getSnapshot().generationId();
+
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("csv.read", SetVarPlugin.class);
+        PluginDescriptorRegistryComposer.CompositionResult composed =
+                PluginDescriptorRegistryComposer.composeWithExternal(
+                        null, List.of(externalCsv()), List.of(), null);
+
+        CountDownLatch admissionEntered = new CountDownLatch(1);
+        CountDownLatch releaseAdmission = new CountDownLatch(1);
+        AtomicBoolean publishCompleted = new AtomicBoolean();
+        AtomicReference<String> generationSeenInAdmission = new AtomicReference<>();
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> admissionFuture = executor.submit(() -> publication.whilePublishedForAdmission(
+                    generation -> {
+                        generationSeenInAdmission.set(generation.getSnapshot().generationId());
+                        admissionEntered.countDown();
+                        try {
+                            if (!releaseAdmission.await(30, TimeUnit.SECONDS)) {
+                                throw new IllegalStateException(
+                                        "Timed out waiting to release admission callback");
+                            }
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(interrupted);
+                        }
+                    }));
+
+            assertTrue(admissionEntered.await(30, TimeUnit.SECONDS),
+                    "Admission callback must enter while holding publish lock");
+
+            CountDownLatch publishRunnableStarted = new CountDownLatch(1);
+            Future<?> publishFuture = executor.submit(() -> {
+                publishRunnableStarted.countDown();
+                try {
+                    RuntimePluginRegistryGeneration.Publication.Attempt attempt =
+                            publication.tryPublish(composed, bindings);
+                    assertTrue(attempt.accepted());
+                } finally {
+                    publishCompleted.set(true);
+                }
+            });
+
+            assertTrue(publishRunnableStarted.await(30, TimeUnit.SECONDS),
+                    "Publication attempt must start while admission holds publishLock");
+            assertFalse(publishCompleted.get(),
+                    "tryPublish must not complete while admission holds publishLock");
+            assertFalse(publishFuture.isDone());
+
+            releaseAdmission.countDown();
+            admissionFuture.get(30, TimeUnit.SECONDS);
+            publishFuture.get(30, TimeUnit.SECONDS);
+
+            assertEquals(generationSeenInAdmission.get(), initialGenerationId);
+            assertFalse(publication.captureCurrent().getSnapshot().generationId()
+                    .equals(initialGenerationId));
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(30, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
     public void sessionFactoryUsesPinnedGenerationOnSharedCoreRuntime() throws Exception {
         try (CoreRuntime runtime = CoreRuntime.builder().runtimeId("runtime-f").build()) {
             RuntimePluginRegistryGeneration generation =
