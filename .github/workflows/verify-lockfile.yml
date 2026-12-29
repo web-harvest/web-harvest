@@ -17,10 +17,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: verify-actions-lockfile-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.number || github.ref_name }}-${{ inputs.gate_invocation && 'gate' || 'standalone' }}
-  cancel-in-progress: true
-
 jobs:
   verify:
     runs-on: ubuntu-latest

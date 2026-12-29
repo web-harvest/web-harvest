@@ -37,8 +37,6 @@ DEPENDENCY_NAMES = {
 WORKFLOW_PREFIXES = (".github/workflows/", ".github/actions/")
 DOC_PREFIXES = ("docs/", ".agent/", ".agents/", ".cursor/")
 ROOT_DOC_FILES = {"README.md", "CHANGELOG.md", "LICENSE", "AGENTS.md", "NOTICE"}
-# Classifier and its unit tests do not change Maven bytecode; avoid a full reactor for CI-only edits.
-CI_PLANNER_FILES = frozenset({"tools/ci/ci_impact.py", "tools/ci/test_ci_impact.py"})
 
 
 def _is_docs_path(path: str) -> bool:
@@ -72,19 +70,13 @@ def classify_paths(paths: list[str]) -> Plan:
 
     modules: set[str] = set()
     unknown: list[str] = []
-    docs_change = workflow_change = build_change = dependency_change = shared_contract = False
-    ci_planner_change = ide_frontend_change = False
+    docs_change = workflow_change = build_change = dependency_change = shared_contract = ide_frontend_change = False
 
     for path in normalized:
         pure = PurePosixPath(path)
         parts = pure.parts
-        if path in BUILD_FILES or path.startswith(".mvn/"):
+        if path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/")):
             build_change = True
-        elif path.startswith("tools/ci/"):
-            if path in CI_PLANNER_FILES:
-                ci_planner_change = True
-            else:
-                build_change = True
         if pure.name in DEPENDENCY_NAMES or (pure.name.endswith(".lock") and path != ".github/workflows/actions.lock") or path.endswith(".versions"):
             dependency_change = True
         if path.startswith(WORKFLOW_PREFIXES) or path in {".github/dependabot.yml", ".github/pull_request_template.md"}:
@@ -173,9 +165,6 @@ def classify_paths(paths: list[str]) -> Plan:
     if workflow_change:
         return Plan("workflow-integrity", (), _ordered_checks(checks),
                     "Workflow/action configuration changes require workflow validation, lockfile verification and OSV.")
-    if ci_planner_change:
-        return Plan("ci-planner", (), _ordered_checks(checks),
-                    "CI path classifier changes are covered by planner unit tests and baseline integrity gates.")
     if docs_change:
         return Plan("docs-only", (), _ordered_checks(checks),
                     "Documentation-only changes require the documentation build and baseline security/integrity gates.")
