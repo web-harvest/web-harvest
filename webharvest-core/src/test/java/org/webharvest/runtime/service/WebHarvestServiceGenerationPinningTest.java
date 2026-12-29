@@ -11,6 +11,7 @@ import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.registry.RegistryGenerationId;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
+import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ScraperSession;
 
@@ -26,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
@@ -110,6 +112,62 @@ public class WebHarvestServiceGenerationPinningTest {
             assertTrue(expected.getMessage().contains("no longer admits pins"));
         }
 
+        service.shutdown();
+    }
+
+    @Test
+    public void rejectedPublicationPreservesActiveDispatchLifetimeAndAdmissionPin()
+            throws Exception {
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
+            try {
+                releaseWorker.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            runnable.run();
+        }));
+        service = new WebHarvestServiceImpl(executor);
+        Config config = mock(Config.class);
+
+        ScraperSession session = service.executeAsync(config, null, null);
+        RegistryGenerationId pinnedDispatch =
+                service.pinnedDispatchRegistryGenerationIdForTest(session.getSessionId());
+        String pinnedSnapshotGeneration =
+                service.pinnedRegistryGenerationIdForTest(session.getSessionId());
+
+        RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
+        RegistryGenerationId activeBefore =
+                publication.captureCurrent().getDispatchGeneration().getGenerationId();
+
+        PluginDescriptorRegistryComposer.CompositionResult composed =
+                PluginDescriptorRegistryComposer.composeWithExternal(
+                        null, List.of(externalCsv()), List.of(), null);
+        assertTrue(composed.accepted());
+        RuntimePluginRegistryGeneration.Publication.Attempt attempt = publication.tryPublish(
+                composed, CoreBuiltinPluginClassBindings.classesByPluginId());
+        assertFalse(attempt.accepted());
+        assertSame(attempt.active(), publication.captureCurrent());
+
+        assertEquals(
+                publication.captureCurrent().getDispatchGeneration().getGenerationId(),
+                activeBefore);
+        assertEquals(
+                service.pinnedDispatchRegistryGenerationIdForTest(session.getSessionId()),
+                pinnedDispatch);
+        assertEquals(service.pinnedRegistryGenerationIdForTest(session.getSessionId()),
+                pinnedSnapshotGeneration);
+        assertEquals(service.activeRegistryGenerationPinCountForTest(pinnedDispatch), 1);
+
+        ExecutionOwner anotherOwner =
+                new ExecutionOwner(service.runtimeIdForTest(), "another-admission", 2);
+        ResourceLedger.GenerationPin extraPin =
+                service.pinRegistryGenerationForTest(anotherOwner, pinnedDispatch);
+        assertEquals(service.activeRegistryGenerationPinCountForTest(pinnedDispatch), 2);
+        extraPin.close();
+        assertEquals(service.activeRegistryGenerationPinCountForTest(pinnedDispatch), 1);
+
+        releaseWorker.countDown();
         service.shutdown();
     }
 
