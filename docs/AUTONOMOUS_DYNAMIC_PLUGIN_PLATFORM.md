@@ -1990,7 +1990,9 @@ Statements are classified as **FACT** (verified against current `main` or publis
 
 **TARGET CONTRACT.** A content digest identifies bytes; it is not proof of trust and is not sufficient as the owner identity of a live provider generation. Every runtime generation receives a unique runtime-scoped lifetime ID. The same bytes may be instantiated in a different generation with distinct provider instances, dependency graphs and backend-owned resources.
 
-**FACT.** `RegistryGenerationId` exists in Core (`webharvest-core/.../RegistryGenerationId.java`). **FACT.** `ResourceLedger` defines generation-pin types exercised by Core tests (`ResourceLedgerTest`, `WebHarvestServiceGenerationPinningTest`). **TARGET CONTRACT.** One `RegistryGenerationManager` is the sole authority for publication, pin capture and retirement coordination.
+**FACT.** `RegistryGenerationId` exists in Core ([`RegistryGenerationId.java`](https://github.com/web-harvest/web-harvest/blob/main/webharvest-core/src/main/java/org/webharvest/runtime/registry/RegistryGenerationId.java)). **FACT.** `ResourceLedger` defines generation-pin types exercised by Core tests (`ResourceLedgerTest`, `WebHarvestServiceGenerationPinningTest`). **TARGET CONTRACT.** One `RegistryGenerationManager` is the sole authority for publication, pin capture and retirement coordination.
+
+**FACT.** `CoreRuntime` maintains runtime-level **plugin instance lease** ownership (`PluginInstanceLease`, `CoreRuntimeLeaseOwner`); generation-scoped `RuntimePluginFactory` instances share that lease owner rather than inventing a second disposal authority ([`CoreRuntime.java`](https://github.com/web-harvest/web-harvest/blob/main/webharvest-core/src/main/java/org/webharvest/runtime/composition/CoreRuntime.java), [`PluginInstanceLease.java`](https://github.com/web-harvest/web-harvest/blob/main/webharvest-core/src/main/java/org/webharvest/runtime/composition/PluginInstanceLease.java)). **TARGET CONTRACT.** Registry-generation retirement wraps this existing lease model; do not duplicate per-plugin shutdown coordinators.
 
 ### 12.4 Managed artifact source (initial scope)
 
@@ -2105,6 +2107,12 @@ Release the session generation pin only after actual worker exit and the owner r
 5. Remove artifact from source → publish G3, stop new admissions, drain, close backend resources when safe.
 6. Re-add same or new bytes → clean discovery without stale descriptors or duplicate registrations.
 
+**TARGET CONTRACT — worked example.** Provider `com.example.crm` at v1.0 is active in published generation **G1**; session **A** pins G1 (generation pin acquired under the atomic admission protocol in §12.8). Artifact v2.0 is staged, verified, validated and authorized; candidate **G2** is prepared and atomically published. Session A and its nested calls remain on G1; session **B** starts on G2. A failed candidate **G3** must not displace G2. Removal of the CRM artifact from the managed source publishes a generation that no longer offers the provider: new sessions cannot use it; pinned sessions may finish on their generation. After worker exit and resource drain, G1 retires safely or enters `QUARANTINED` if the deadline is exceeded. **Re-add** of v3.0 (even when a content or descriptor digest repeats an earlier artifact) allocates a **new** `generationLifetimeId`; digests are provenance, not generation ownership. Physical artifact bytes are deleted only when no retained generation references them.
+
+**TARGET CONTRACT — dependency updates and removal.** A dependency update always creates a new immutable dependency graph and generation; it must not mutate types or provider handles visible to an existing generation. **Recommended default:** reject removal of a required provider while an enabled dependent remains, unless the dependent is updated or removed in the **same** candidate reconciliation transaction or an explicit host policy records a safe alternative. Do not publish silent partial dependency graphs.
+
+**TARGET CONTRACT — conformance expectations** (evidence via [#350](https://github.com/web-harvest/web-harvest/issues/350)) include: repeated add/update/remove/re-add without duplicate registrations, thread leaks or stale backend references; runtime shutdown that drains all current and retiring generations; and an independent external fixture exercising add → discover → authorize → prepare → publish → execute → update → remove → drain → re-add.
+
 **FACT.** This live scenario is **not** implemented end-to-end on current `main`; it remains a [#350](https://github.com/web-harvest/web-harvest/issues/350) release gate.
 
 ### 12.11 Future managed-process backend and invocation contract
@@ -2149,13 +2157,17 @@ Do **not**:
 
 **FACT.** Hot-plug, safe loader retirement, and autonomous artifact reconciliation are **not** claimed as implemented. **TARGET CONTRACT.** Phased adoption: keep the JVM loader as the first backend; make shared descriptor/artifact/generation contracts backend-neutral now; defer process runtime, transport and SDK work to separately scoped design and conformance phases without blocking current Java SPI and registry work.
 
-### 12.14 Relationship to earlier sections
+### 12.14 Observability and failure behavior
+
+**TARGET CONTRACT.** Lifecycle diagnostics must be actionable and scoped: artifact detection and promotion, descriptor parsing, compatibility and dependency resolution, policy/authorization decisions, candidate preparation, atomic publication, generation retirement/quarantine and physical artifact eligibility. Each report identifies generation ID, provider ID/version, artifact provenance (source identity and content digest) and a stable error category. Sensitive values stay out of logs. A malformed provider or failed reconciliation isolates the failure; unaffected providers and the last-known-good generation remain usable (see also §8).
+
+### 12.15 Relationship to earlier sections
 
 Sections 1–11 and 7.x audit material remain valuable evidence and history. For lifecycle ownership, pinning, retirement and backend neutrality, **§12 overrides conflicting summaries**. JVM-only examples elsewhere in this document should be read as illustrations of the current backend unless explicitly marked as universal.
 
 ## 13. Implementation status delta — 2026-11-30
 
-This document remains the target architecture and conformance contract. The source-backed observations in sections 7.13 and 7.21–7.28 were made against the explicitly recorded 2026-11-23 source baseline; several runtime-lifecycle findings have since been implemented. Do not treat those historical observations as a description of current `main`.
+This document remains the target architecture and conformance contract. **Authoritative extension lifecycle behavior is defined in §12 (2026-12-29);** this section records merged runtime slices and remaining gaps only. The source-backed observations in sections 7.13 and 7.21–7.28 were made against the explicitly recorded 2026-11-23 source baseline; several runtime-lifecycle findings have since been implemented. Do not treat those historical observations as a description of current `main`.
 
 ### Runtime lifecycle work merged after the audit
 
@@ -2178,7 +2190,7 @@ The following bounded implementation slices are now in `main`:
 ### Remaining target gaps — do not infer completion
 
 - Guice remains a production Core dependency. The full host-IoC-neutral construction and public runtime SPI migration is not complete; the deprecated no-argument interceptor constructor remains a compatibility path and is not the supported module binding.
-- Autonomous extension-source management, live artifact add/update/remove/re-add, immutable registry-generation publication, classloader retirement and rollback are not implemented by the runtime-lifecycle PRs above.
+- Autonomous extension-source management, live artifact add/update/remove/re-add, immutable registry-generation publication, backend retirement and rollback remain **TARGET CONTRACT** (§12); they are not implemented by the runtime-lifecycle PRs above.
 - Runtime semantic/catalog/schema parity, provider trust/authorization policy, activation isolation and independent out-of-tree provider conformance remain release gates.
 - The merged lifecycle tests are deterministic repository tests; they do not replace external-provider conformance, production network interoperability, or host-specific integration evidence.
 
