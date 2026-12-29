@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.webharvest.definition.CoreBuiltinSnapshotDispatch;
 import org.webharvest.plugin.Plugin;
@@ -176,6 +177,35 @@ public final class RuntimePluginRegistryGeneration {
         public RuntimePluginRegistryGeneration captureCurrentForAdmission() {
             synchronized (publishLock) {
                 return current;
+            }
+        }
+
+        /**
+         * Runs {@code action} while holding {@link #publishLock} against the active generation,
+         * so {@link #tryPublish} cannot retire a generation between capture and ledger pin.
+         *
+         * @param action admission pin callback receiving active generation
+         */
+        public void whilePublishedForAdmission(
+                Consumer<RuntimePluginRegistryGeneration> action) {
+            Objects.requireNonNull(action, "action");
+            synchronized (publishLock) {
+                action.accept(current);
+            }
+        }
+
+        /**
+         * Returns a value from {@code action} while holding {@link #publishLock}.
+         *
+         * @param action callback receiving active generation
+         * @param <T> result type
+         * @return action result
+         */
+        public <T> T withPublishedForAdmission(
+                Function<RuntimePluginRegistryGeneration, T> action) {
+            Objects.requireNonNull(action, "action");
+            synchronized (publishLock) {
+                return action.apply(current);
             }
         }
 
