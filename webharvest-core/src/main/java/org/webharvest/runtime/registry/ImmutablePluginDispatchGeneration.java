@@ -223,6 +223,8 @@ public final class ImmutablePluginDispatchGeneration {
          * @param lifetimeValue non-blank lifetime token (for example from
          *     {@link RegistryGenerationId#allocateNextLifetimeValue(String)})
          * @return immutable dispatch generation
+         * @throws IllegalArgumentException when {@code runtimeId} or {@code lifetimeValue}
+         *     is null or blank
          */
         public ImmutablePluginDispatchGeneration buildForRuntimeWithLifetime(
                 String runtimeId, String lifetimeValue) {
