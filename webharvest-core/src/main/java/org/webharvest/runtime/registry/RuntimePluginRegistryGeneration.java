@@ -166,6 +166,18 @@ public final class RuntimePluginRegistryGeneration {
         }
 
         /**
+         * Captures the active generation while holding the publication lock so admission
+         * cannot interleave with {@link #tryPublish} between read and session pin.
+         *
+         * @return active generation reference
+         */
+        public RuntimePluginRegistryGeneration captureCurrentForAdmission() {
+            synchronized (publishLock) {
+                return current;
+            }
+        }
+
+        /**
          * Returns the runtime id bound to this publication boundary.
          *
          * @return runtime id
