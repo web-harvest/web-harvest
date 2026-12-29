@@ -1,0 +1,33 @@
+{
+  "terminalAllowlist": [
+    "gh pr view",
+    "gh pr checks",
+    "gh pr diff",
+    "gh pr merge",
+    "gh pr create",
+    "gh pr edit",
+    "gh issue comment",
+    "gh issue view",
+    "gh api",
+    "gh run view",
+    "git status",
+    "git diff",
+    "git log",
+    "git fetch",
+    "git checkout",
+    "git add",
+    "git commit",
+    "git push",
+    "git rev-parse",
+    "git merge-base",
+    "mvn "
+  ],
+  "autoRun": {
+    "allow_instructions": [
+      "Routine WebHarvest agent coordination on github.com/web-harvest/web-harvest: read issues/PRs/checks, post protocol comments on Issues #347 and #680, merge documentation or bounded Core PRs when Maintainer has authorized autonomous Coordinator completion in chat and CI on exact HEAD is green."
+    ],
+    "block_instructions": [
+      "Never auto-run commands that delete remote branches with force, change repository settings, publish releases or Maven artifacts, or access unrelated hosts outside GitHub/git for this repository without explicit Maintainer instruction in the current task."
+    ]
+  }
+}
