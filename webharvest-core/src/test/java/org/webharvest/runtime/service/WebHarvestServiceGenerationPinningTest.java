@@ -274,9 +274,12 @@ public class WebHarvestServiceGenerationPinningTest {
         RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
         RuntimePluginRegistryGeneration active = publication.captureCurrent();
         String snapshotBeforeIdenticalRepublish = active.getSnapshot().generationId();
+        Map<String, Class<? extends Plugin>> bindingsMatchingActiveGeneration =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindingsMatchingActiveGeneration.put("csv.read", SetVarPlugin.class);
         assertTrue(publication.tryPublish(
                 active.getSnapshot(),
-                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId())).accepted());
+                bindingsMatchingActiveGeneration).accepted());
 
         ScraperSession third = service.executeAsync(config, null, null);
         String thirdSnapshotGeneration =
