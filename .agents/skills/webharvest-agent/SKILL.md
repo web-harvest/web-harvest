@@ -7,7 +7,7 @@ description: Mandatory workflow for starting, resuming, coordinating, implementi
 
 ## Local autonomous sessions (Cursor / Grok Build)
 
-For **single-chat** autonomous **Coordinator ↔ Worker** role switching, iteration closure (merge on `main` or Worker fix loop until merge-ready), and **GitHub-first** truth, also read [.agents/skills/webharvest-local-autonomous-session/SKILL.md](../webharvest-local-autonomous-session/SKILL.md) when `SESSION_MODE=local-autonomous-executor` or the Maintainer asks to continue autonomously without re-dispatching prompts each turn.
+For **single-chat** autonomous **Coordinator ↔ Worker** role switching, **roadmap-defined iterations** (often **multiple PRs**, each branched from current `main` and merged to `main`), and **GitHub-first** truth, also read [.agents/skills/webharvest-local-autonomous-session/SKILL.md](../webharvest-local-autonomous-session/SKILL.md) when `SESSION_MODE=local-autonomous-executor` or the Maintainer asks to continue autonomously without re-dispatching prompts each turn.
 
 ## Purpose
 

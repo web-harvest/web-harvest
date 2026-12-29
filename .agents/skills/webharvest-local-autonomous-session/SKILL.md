@@ -40,17 +40,28 @@ If tracker text and a local file disagree, **GitHub item + cited doc win**; reco
 
 ## What counts as one iteration
 
-One iteration = **one bounded Dispatch / Task Card** (or explicit Maintainer continuation of the same card):
+**Iterations are defined by the roadmap**, not by a single PR. Start from [Issue #1](https://github.com/web-harvest/web-harvest/issues/1) (Core-first dependency order) and the canonical umbrella Issues it points to (for example #347, #346, #349). An **iteration** is a **bounded roadmap slice** — one milestone or coherent delivery tranche toward that slice — and normally requires **more than one PR**.
 
-| Phase | Role | Outcomes |
-|--------|------|----------|
-| Reconstruct | Coordinator or Worker | Live `main`, ledger chain, collisions, allowlist |
-| Authorize & claim | Worker | SESSION STARTED, derived auth, claim, §3.8 VALID |
-| Deliver | Worker | Branch, commits, PR, exact-head CI, self-review, merge-ready HANDOFF |
-| Integrate | Coordinator | Review diff + CI, merge or Worker rework loop |
-| Close | Both | WORKER CLOSEOUT / Coordinator disposition; issue closure only when authorized |
+| Rule | Requirement |
+|------|-------------|
+| Branch base | Every **new** PR branches from **current `main`** after prior PRs in the same iteration are merged (rebase or fresh branch from `origin/main`; do not stack long-lived divergent bases). |
+| Merge target | Each PR merges to **`main`** when review + exact-head CI are OK and merge authority is valid. |
+| PR scope | **One bounded PR per deliverable** (docs-only, one Core slice, etc.); the **iteration** closes only when the **roadmap slice acceptance** for that tranche is met or explicitly deferred. |
+| Sequencing | Prefer **merge PR₁ → update local `main` → branch PR₂ from `main` → …** inside the same iteration; do not leave merged work only on stale branches. |
 
-Splitting oversized work into **multiple iterations** requires a **new Task Card** and Dispatch; do not expand scope silently.
+Typical flow **within one iteration** (may repeat many times):
+
+| Step | Role | Outcomes |
+|------|------|----------|
+| Plan slice | Coordinator | Map roadmap #1 → umbrella Issue → next tranche; optional Task Card / Dispatch per PR |
+| Deliver | Worker | Branch from **`main`** → implement → one PR → exact-head CI → HANDOFF |
+| Integrate | Coordinator | Review → **merge to `main`** or Worker fix loop |
+| Next PR | Worker/Coordinator | Fetch **`main`**, start next PR for same iteration until slice acceptance |
+| End iteration | Coordinator | Disposition on #680 / umbrella Issue; close Issues only when all acceptance criteria evidenced |
+
+A **new iteration** (new roadmap slice or dependency tranche) needs explicit Coordinator queueing — new Task Card/Dispatch as required by protocol — not silent scope expansion.
+
+**Dispatch / Task Card** usually maps to **one PR**, not the whole iteration. Multiple Dispatches may belong to **one iteration** when the roadmap slice requires multiple merged PRs.
 
 ## Role switching rules (same chat)
 
@@ -67,12 +78,12 @@ Coordinator and Worker share one Maintainer standing grant path (see `docs/AGENT
 ## Autonomous loop (default)
 
 ```text
-READ roadmap #1 + ledger #680 + task Issue/PR
-→ ROUTE role (Coordinator vs Worker)
-→ [Worker] protocol entry → implement → PR → exact-head CI → HANDOFF
-→ [Coordinator] review → merge OR delegate fixes → Worker continues
-→ DISPOSITION on #680 / task Issue
-→ STOP (iteration done) OR dispatch next bounded card (new iteration)
+READ roadmap #1 → pick iteration slice (umbrella Issue)
+→ REPEAT until slice acceptance:
+    branch from current main → Worker: PR → CI → HANDOFF
+    → Coordinator: review → merge to main (if OK)
+→ DISPOSITION on #680 / umbrella Issue
+→ STOP iteration OR select next roadmap slice (new iteration)
 ```
 
 **Continue across turns** when the user says continue autonomously (e.g. “działaj dalej”, maintainer consent for merge/coordination): resume from **last GitHub evidence**, not from chat narrative.
@@ -81,7 +92,7 @@ READ roadmap #1 + ledger #680 + task Issue/PR
 
 Stop autonomous work only when:
 
-- Iteration **DONE**: merged (if write task) + closeout/disposition recorded, or read-only audit delivered; **or**
+- Iteration **DONE**: roadmap slice acceptance evidenced (often **multiple PRs** already merged to `main`) + disposition recorded, or read-only audit delivered; **or**
 - **BLOCKED**: documented on GitHub with owner and next action; **or**
 - **WAITING**: requires explicit Maintainer product/architecture decision not covered by standing grant; **or**
 - **Scope exhausted**: Task Card acceptance met — do not gold-plate.
