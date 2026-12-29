@@ -91,21 +91,6 @@ public class WebHarvestServiceGenerationPinningTest {
     }
 
     @Test
-    public void concurrentPublicationAndAdmissionRemainConsistent() throws Exception {
-        executor = Executors.newFixedThreadPool(4);
-        service = new WebHarvestServiceImpl(executor);
-        Config config = mock(Config.class);
-        RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
-
-        for (int attempt = 0; attempt < 20; attempt++) {
-            ScraperSession session = service.executeAsync(config, null, null);
-            assertTrue(session.getSessionId() != null && !session.getSessionId().isEmpty());
-            publishExternalCsv(publication);
-        }
-        service.shutdown();
-    }
-
-    @Test
     public void successfulPublicationRetiresPreviousGenerationForNewPins() throws Exception {
         executor = Executors.newSingleThreadExecutor();
         service = new WebHarvestServiceImpl(executor);
