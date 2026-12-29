@@ -9,6 +9,7 @@ import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
 import org.webharvest.plugin.spi.PluginDescriptorProvenance;
 import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.runtime.registry.RegistryGenerationId;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.session.ScraperSession;
 
@@ -70,6 +71,21 @@ public class WebHarvestServiceGenerationPinningTest {
 
         releaseWorker.countDown();
         service.shutdown();
+    }
+
+    @Test
+    public void admissionRegistersAndReleasesResourceLedgerGenerationPin() throws Exception {
+        executor = Executors.newSingleThreadExecutor();
+        service = new WebHarvestServiceImpl(executor);
+        Config config = mock(Config.class);
+
+        ScraperSession session = service.executeAsync(config, null, null);
+        RegistryGenerationId generationId =
+                service.pinnedDispatchRegistryGenerationIdForTest(session.getSessionId());
+        assertEquals(service.activeRegistryGenerationPinCountForTest(generationId), 1);
+
+        service.shutdown();
+        assertEquals(service.activeRegistryGenerationPinCountForTest(generationId), 0);
     }
 
     @Test

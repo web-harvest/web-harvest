@@ -329,7 +329,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     "Session ID is already registered: " + sessionId);
             } else {
                 try {
-                    task.pinRegistryGeneration(registryPublication.captureCurrent());
+                    task.pinRegistryGeneration(
+                        registryPublication.captureCurrentForAdmission());
                     session.markExecutionQueued();
                     sessionRegistry.register(session);
                     registered = true;
@@ -431,6 +432,34 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             throw new IllegalArgumentException("Unknown session: " + sessionId);
         }
         return task.getRegistryGeneration().getSnapshot().generationId();
+    }
+
+    /**
+     * Returns active {@link ResourceLedger} generation pins for {@code generationId}.
+     * Deterministic service pinning tests only.
+     *
+     * @param generationId dispatch registry generation id
+     * @return active pin count
+     */
+    int activeRegistryGenerationPinCountForTest(
+            org.webharvest.runtime.registry.RegistryGenerationId generationId) {
+        return resourceLedger.getActiveGenerationPinCount(generationId);
+    }
+
+    /**
+     * Returns the dispatch {@link org.webharvest.runtime.registry.RegistryGenerationId}
+     * pinned at admission for {@code sessionId}.
+     *
+     * @param sessionId accepted session id
+     * @return pinned dispatch generation id
+     */
+    org.webharvest.runtime.registry.RegistryGenerationId pinnedDispatchRegistryGenerationIdForTest(
+            String sessionId) {
+        SessionTask task = executionTasks.get(sessionId);
+        if (task == null) {
+            throw new IllegalArgumentException("Unknown session: " + sessionId);
+        }
+        return task.getRegistryGeneration().getDispatchGeneration().getGenerationId();
     }
 
     /**
@@ -1268,6 +1297,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         private final LedgerExecutionResourceCoordinator resourceCoordinator;
         private final ChildExecutionAdmission childExecutionAdmission;
         private volatile RuntimePluginRegistryGeneration registryGeneration;
+        private ResourceLedger.GenerationPin registryGenerationLedgerPin;
         private final AtomicBoolean submissionResolved = new AtomicBoolean();
         private final CountDownLatch taskCompletion = new CountDownLatch(1);
         private final CountDownLatch workerInvocationExited = new CountDownLatch(1);
@@ -1302,7 +1332,18 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             if (this.registryGeneration != null) {
                 throw new IllegalStateException("Registry generation already pinned for session");
             }
+            this.registryGenerationLedgerPin = resourceLedger.pinGeneration(
+                session.getExecutionOwner(),
+                registryGeneration.getDispatchGeneration().getGenerationId());
             this.registryGeneration = registryGeneration;
+        }
+
+        private void releaseRegistryGenerationLedgerPin() {
+            ResourceLedger.GenerationPin pin = registryGenerationLedgerPin;
+            registryGenerationLedgerPin = null;
+            if (pin != null) {
+                pin.close();
+            }
         }
 
         private RuntimePluginRegistryGeneration getRegistryGeneration() {
@@ -1387,6 +1428,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 } catch (RuntimeException | Error failure) {
                     drainFailure = failure;
                 } finally {
+                    releaseRegistryGenerationLedgerPin();
                     if (interrupted) {
                         Thread.currentThread().interrupt();
                     }
@@ -1739,6 +1781,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 session.markExecutionExited();
                 drainResources(Duration.ZERO);
             } finally {
+                releaseRegistryGenerationLedgerPin();
                 completeTaskRun();
             }
         }
