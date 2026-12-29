@@ -144,6 +144,7 @@ jobs:
 
           workflow_paths = {
               "semantic-core": ".github/workflows/semantic-core-ci.yml",
+              "plugin-spi": ".github/workflows/plugin-spi-api-ci.yml",
               "java17": ".github/workflows/java17-reactor-compatibility.yml",
               "ftp": ".github/workflows/ftp-coverage.yml",
               "database": ".github/workflows/optional-database-ci.yml",
@@ -165,7 +166,7 @@ jobs:
           existing = {}
           if event in {"pull_request", "merge_group"} and len(head) == 40:
               query = f"repos/{repo}/actions/runs?head_sha={head}&event={event}&per_page=100"
-              for attempt in range(4):
+              for attempt in range(10):
                   raw = subprocess.check_output(["gh", "api", query], text=True)
                   runs = json.loads(raw).get("workflow_runs", [])
                   for check in selected:
@@ -180,9 +181,9 @@ jobs:
                       if candidates:
                           latest = max(candidates, key=lambda run: run.get("created_at", ""))
                           existing[check] = latest["id"]
-                  if len(existing) == len(selected) or attempt == 3:
+                  if len(existing) == len(selected) or attempt == 9:
                       break
-                  time.sleep(5)
+                  time.sleep(8)
 
           to_call = [check for check in selected if check not in existing]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
@@ -257,6 +258,16 @@ jobs:
     needs: [plan, detect_existing]
     if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'semantic-core')
     uses: ./.github/workflows/semantic-core-ci.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
+  validate_plugin_spi:
+    name: Plugin SPI standalone verify
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'plugin-spi')
+    uses: ./.github/workflows/plugin-spi-api-ci.yml
     with:
       gate_invocation: true
     permissions:
@@ -374,6 +385,7 @@ jobs:
       - detect_existing
       - wait_existing
       - validate_semantic_core
+      - validate_plugin_spi
       - validate_java17
       - validate_ftp
       - validate_database
@@ -397,6 +409,7 @@ jobs:
           EXISTING_CHECKS: ${{ needs.detect_existing.outputs.existing }}
           CALL_CHECKS: ${{ needs.detect_existing.outputs.to_call }}
           SEMANTIC_CORE_RESULT: ${{ needs.validate_semantic_core.result }}
+          PLUGIN_SPI_RESULT: ${{ needs.validate_plugin_spi.result }}
           JAVA17_RESULT: ${{ needs.validate_java17.result }}
           FTP_RESULT: ${{ needs.validate_ftp.result }}
           DATABASE_RESULT: ${{ needs.validate_database.result }}
@@ -416,6 +429,7 @@ jobs:
 
           jobs = {
               "semantic-core": "SEMANTIC_CORE_RESULT",
+              "plugin-spi": "PLUGIN_SPI_RESULT",
               "java17": "JAVA17_RESULT",
               "ftp": "FTP_RESULT",
               "database": "DATABASE_RESULT",

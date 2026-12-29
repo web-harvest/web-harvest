@@ -11,14 +11,16 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 CHECK_ORDER = (
-    "semantic-core", "java17", "ftp", "database", "ide", "docs",
+    "semantic-core", "plugin-spi", "java17", "ftp", "database", "ide", "docs",
     "dependency-inventory", "logging-audit", "osv",
     "workflow-validation", "lockfile",
 )
 BASE_CHECKS = ("osv", "lockfile")
 FULL_CHECKS = CHECK_ORDER
 MODULE_PATHS = {
-    "webharvest-core": "core", "webharvest-ftp": "ftp",
+    "webharvest-core": "core",
+    "webharvest-plugin-spi": "plugin-spi",
+    "webharvest-ftp": "ftp",
     "webharvest-database": "database", "webharvest-ide": "ide",
     "webharvest-webbrowser": "webbrowser", "webharvest-zip": "zip",
     "webharvest-cli": "cli", "webharvest-mail": "mail",
@@ -94,7 +96,9 @@ def classify_paths(paths: list[str]) -> Plan:
                 modules.add(module)
                 matched = True
                 lowered = path.lower()
-                if module == "core" and any(token in lowered for token in ("/api/", "/spi/", "/runtime/", "/plugin/")):
+                if module in {"core", "plugin-spi"} and any(
+                    token in lowered for token in ("/api/", "/spi/", "/runtime/", "/plugin/")
+                ):
                     shared_contract = True
                 if module == "ide" and path.startswith((
                     "webharvest-ide/frontend/",
@@ -126,6 +130,8 @@ def classify_paths(paths: list[str]) -> Plan:
         checks.add("java17")
         if "core" in modules:
             checks.update(("semantic-core", "ftp"))
+        if "plugin-spi" in modules:
+            checks.add("plugin-spi")
         if "ftp" in modules:
             checks.add("ftp")
         if "database" in modules or "ide" in modules:
@@ -142,6 +148,9 @@ def classify_paths(paths: list[str]) -> Plan:
         if module == "core":
             checks.update(("semantic-core", "java17", "ftp"))
             tier = "core-quality"
+        elif module == "plugin-spi":
+            checks.update(("plugin-spi", "java17"))
+            tier = "module-quality"
         elif module == "ftp":
             checks.update(("ftp", "java17"))
             tier = "module-quality"

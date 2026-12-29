@@ -1,30 +1,27 @@
 name: Core Network Tests
 
+# Live-network TestNG suites are excluded from Semantic Core CI for deterministic PR feedback.
+# Run on a schedule and on demand; the change-impact gate does not require this check on ordinary PRs.
 on:
   workflow_dispatch:
-  # Branch-scoped push trigger validates the new workflow before it is merged.
+  schedule:
+    - cron: "0 5 * * 1"
   push:
-    branches:
-      - ci/core-network-test-path
-  pull_request:
     branches:
       - main
     paths:
       - "webharvest-core/pom.xml"
-      - "CONTRIBUTING.md"
+      - ".github/workflows/core-network-tests.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  # Use one key for push and pull_request events from the same head branch.
-  group: core-network-tests-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: core-network-tests-${{ github.workflow }}-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   network-tests:
-    # Run automatically for this implementation PR only; after merge, use workflow_dispatch.
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'ci/core-network-test-path'
     name: Core TestNG network group (Java 17)
     runs-on: ubuntu-latest
     timeout-minutes: 60
