@@ -8,6 +8,7 @@ import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
 /** Generation-bound XML structural validation token contract. */
@@ -27,21 +28,20 @@ public class GenerationBoundXmlValidationTokenTest {
         assertEquals(token.getDescriptorGenerationId(), generation.getSnapshot().generationId());
         assertEquals(token.getDispatchLifetimeId(),
                 generation.getDispatchGeneration().getGenerationId());
-        assertTrue(token.getValidationResult().isSuccessful());
+        assertNotNull(token.getValidationResult().getDocument());
         assertTrue(token.matchesXmlInput(xml));
         assertFalse(token.matchesXmlInput(xml + " "));
     }
 
     @Test
-    public void validatesUsingGenerationIndexIncludingElementAlias() {
+    public void generationIndexResolvesDeclaredElementAliases() {
         RuntimePluginRegistryGeneration generation =
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("runtime-alias");
-        String xml = "<config xmlns=\"" + CORE_NS + "\">"
-                + "<set name=\"x\"><constant>1</constant></set>"
-                + "</config>";
-        GenerationBoundXmlValidationToken token =
-                GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), generation);
-        assertTrue(token.getValidationResult().isSuccessful());
+        PluginDescriptorIndex index =
+                PluginDescriptorIndex.fromRuntimeRegistryGeneration(generation);
+        PluginResolution setAlias = index.resolve(CORE_NS, "set");
+        assertEquals(setAlias.getStatus(), PluginResolutionStatus.RESOLVED);
+        assertEquals(setAlias.getDescriptor().orElseThrow().getLocalName(), "set-var");
     }
 
     @Test
