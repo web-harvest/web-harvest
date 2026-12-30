@@ -39,7 +39,7 @@ public class GenerationBoundXmlValidationTokenTest {
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("runtime-alias");
         PluginDescriptorIndex index =
                 PluginDescriptorIndex.fromRuntimeRegistryGeneration(generation);
-        PluginResolution setAlias = index.resolve(CORE_NS, "set");
+        PluginResolution setAlias = index.resolve("", "set");
         assertEquals(setAlias.getStatus(), PluginResolutionStatus.RESOLVED);
         assertEquals(setAlias.getDescriptor().orElseThrow().getLocalName(), "set-var");
     }
