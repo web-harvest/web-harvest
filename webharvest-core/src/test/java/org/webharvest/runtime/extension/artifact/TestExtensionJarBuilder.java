@@ -56,7 +56,8 @@ final class TestExtensionJarBuilder {
         return writeJar(
                 directory,
                 jarName,
-                providersJsonWithDigest("sha256:csv-declared-digest-placeholder"));
+                providersJsonWithDigest(
+                        "sha256:0000000000000000000000000000000000000000000000000000000000000000"));
     }
 
     private static void writeEntry(JarOutputStream jar, String name, byte[] bytes) throws IOException {
