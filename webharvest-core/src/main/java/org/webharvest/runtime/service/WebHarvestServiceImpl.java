@@ -35,7 +35,10 @@ package org.webharvest.runtime.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.webharvest.definition.BufferConfigSource;
 import org.webharvest.definition.Config;
+import org.webharvest.definition.StreamingXmlParser;
+import org.webharvest.definition.XMLConfig;
 import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
@@ -303,37 +306,69 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     }
 
     /**
-     * Opt-in admission that requires a current {@link GenerationBoundXmlValidationToken}
-     * for the same XML input and published registry dispatch lifetime.
+     * Package-private internal entry for generation-bound validation and admission.
      *
-     * <p>Not part of {@link WebHarvestService}; for internal callers that validate XML
-     * against a captured generation before execution.</p>
+     * @return accessor bound to this service instance
+     */
+    GenerationBoundServiceAccess generationBoundAccess() {
+        return new GenerationBoundServiceAccess(this);
+    }
+
+    /**
+     * Validates {@code xml} against the currently published registry generation.
      *
-     * @param config scraper configuration
-     * @param xmlInput exact XML bound to {@code validationToken}
-     * @param validationToken generation-bound structural validation outcome
+     * @param xml configuration XML
+     * @return validation token for admission via {@link #executeWithGenerationBoundValidation}
+     */
+    GenerationBoundXmlValidationToken validateGenerationBoundXml(String xml) {
+        Objects.requireNonNull(xml, "xml");
+        return GenerationBoundXmlValidationToken.create(
+                xml, org.webharvest.semantic.SourceOrigin.unknown(),
+                registryPublication.captureCurrent());
+    }
+
+    /**
+     * Builds {@link Config} from {@code xml} and admits execution when {@code token} matches
+     * the active dispatch lifetime under {@code publishLock}.
+     *
+     * @param validationToken token from {@link #validateGenerationBoundXml(String)}
+     * @param xml exact XML used to build configuration and verify token binding
      * @param client optional client association
      * @param options session options
      * @return admitted session
      */
-    public ScraperSession executeAsyncWithGenerationBoundValidation(
-            Config config,
-            String xmlInput,
+    ScraperSession executeWithGenerationBoundValidation(
             GenerationBoundXmlValidationToken validationToken,
+            String xml,
             ClientContext client,
             SessionOptions options) {
         GenerationBoundXmlValidationToken token =
                 Objects.requireNonNull(validationToken, "validationToken");
-        Objects.requireNonNull(xmlInput, "xmlInput");
+        Objects.requireNonNull(xml, "xml");
+        if (!token.matchesXmlInput(xml)) {
+            throw new IllegalArgumentException(
+                    "XML input does not match validation token document");
+        }
+        Config config = configFromValidatedXml(xml);
         return admitAndExecuteAsync(
                 config,
                 client,
                 options,
                 task -> registryPublication.whilePublishedForAdmission(active -> {
                     GenerationBoundValidationAdmission.requireAdmissible(
-                            token, xmlInput, active, runtimeId);
+                            token, xml, active, runtimeId);
                     task.pinRegistryGeneration(active);
                 }));
+    }
+
+    private static Config configFromValidatedXml(String xml) {
+        try {
+            XMLConfig config = new XMLConfig(new BufferConfigSource(xml), new StreamingXmlParser());
+            config.reload();
+            return config;
+        } catch (RuntimeException failure) {
+            throw new IllegalArgumentException("Failed to load validated XML configuration", failure);
+        }
     }
 
     private ScraperSession admitAndExecuteAsync(

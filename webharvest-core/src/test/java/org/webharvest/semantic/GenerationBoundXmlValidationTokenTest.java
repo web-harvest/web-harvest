@@ -29,6 +29,8 @@ public class GenerationBoundXmlValidationTokenTest {
         assertEquals(token.getDispatchLifetimeId(),
                 generation.getDispatchGeneration().getGenerationId());
         assertNotNull(token.getValidationResult().getDocument());
+        assertTrue(token.getValidationResult().isSuccessful(),
+                token.getValidationResult().getDiagnostics().toString());
         assertTrue(token.matchesXmlInput(xml));
         assertFalse(token.matchesXmlInput(xml + " "));
     }
@@ -39,7 +41,7 @@ public class GenerationBoundXmlValidationTokenTest {
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("runtime-alias");
         PluginDescriptorIndex index =
                 PluginDescriptorIndex.fromRuntimeRegistryGeneration(generation);
-        PluginResolution setAlias = index.resolve("", "set");
+        PluginResolution setAlias = index.resolve(CORE_NS, "set");
         assertEquals(setAlias.getStatus(), PluginResolutionStatus.RESOLVED);
         assertEquals(setAlias.getDescriptor().orElseThrow().getLocalName(), "set-var");
     }

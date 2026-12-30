@@ -34,6 +34,10 @@ final class GenerationBoundValidationAdmission {
         Objects.requireNonNull(activeGeneration, "activeGeneration");
         Objects.requireNonNull(serviceRuntimeId, "serviceRuntimeId");
 
+        if (!token.getValidationResult().isSuccessful()) {
+            throw new IllegalArgumentException(
+                    "Validation token carries failed structural validation");
+        }
         if (!serviceRuntimeId.equals(token.getRuntimeId())) {
             throw new IllegalArgumentException(
                     "Validation token runtime does not match this service instance");
