@@ -3,7 +3,6 @@ package org.webharvest.runtime.extension.artifact;
 import org.testng.annotations.Test;
 
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.expectThrows;
 
 public class ArtifactContentDigestTest {
 
@@ -13,9 +12,9 @@ public class ArtifactContentDigestTest {
         assertEquals(ArtifactContentDigest.parse(value).value(), value);
     }
 
-    @Test
+    @Test(expectedExceptions = IllegalArgumentException.class)
     public void parseRejectsMalformedDigest() {
-        expectThrows(IllegalArgumentException.class, () -> ArtifactContentDigest.parse("sha256:short"));
+        ArtifactContentDigest.parse("sha256:short");
     }
 
     @Test

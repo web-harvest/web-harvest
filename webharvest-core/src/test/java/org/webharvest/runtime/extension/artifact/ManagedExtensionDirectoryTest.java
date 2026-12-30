@@ -8,7 +8,6 @@ import java.nio.file.Path;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 public class ManagedExtensionDirectoryTest {
 
@@ -52,14 +51,12 @@ public class ManagedExtensionDirectoryTest {
                 .count());
     }
 
-    @Test
+    @Test(expectedExceptions = IOException.class)
     public void promoteIncoming_rejectsPathOutsideIncomingDirectory() throws Exception {
         Path root = Files.createTempDirectory("managed-ext-traversal");
         ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
         Path outside = Files.createTempFile(root, "outside", ".jar");
-        expectThrows(
-                IOException.class,
-                () -> directory.promoteIncoming(outside, "outside.jar"));
+        directory.promoteIncoming(outside, "outside.jar");
     }
 
     @Test
