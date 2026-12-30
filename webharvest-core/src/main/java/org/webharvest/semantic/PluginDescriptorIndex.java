@@ -10,6 +10,7 @@ import java.util.Optional;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.plugin.metadata.PluginDescriptor;
 import org.webharvest.plugin.metadata.PluginMetadataCatalog;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 /**
  * Read-only index of Stage-1 plugin descriptors keyed by canonical
@@ -91,6 +92,42 @@ public final class PluginDescriptorIndex {
                 .elementAliases(ElementAliasTable.empty())
                 .optionalProfile(OptionalPluginProfile.knownExtensions())
                 .runtimeAvailability(runtimeAvailability)
+                .build();
+    }
+
+    /**
+     * Builds an index from one published {@link RuntimePluginRegistryGeneration}.
+     *
+     * <p>Descriptors and element aliases are projected solely from the generation snapshot
+     * and metadata catalog. Runtime availability uses dispatch generation name membership
+     * and does not load plugin implementation classes.
+     *
+     * @param generation captured registry generation
+     * @return immutable index for that generation
+     * @throws NullPointerException if {@code generation} is {@code null}
+     */
+    public static PluginDescriptorIndex fromRuntimeRegistryGeneration(
+            RuntimePluginRegistryGeneration generation) {
+        Objects.requireNonNull(generation, "generation");
+        var snapshot = generation.getSnapshot();
+        List<Stage1PluginDescriptor> descriptors = new ArrayList<>();
+        for (var component : snapshot.projection().components()) {
+            descriptors.add(Stage1PluginDescriptor.fromProjectedComponent(component));
+        }
+        Map<String, String> aliasMap = new LinkedHashMap<>();
+        for (var component : snapshot.projection().components()) {
+            String canonical = component.xmlName().localName();
+            for (var alias : component.aliases()) {
+                aliasMap.putIfAbsent(alias.localName(), canonical);
+            }
+        }
+        var dispatch = generation.getDispatchGeneration();
+        return builder()
+                .descriptors(descriptors)
+                .namespaceAliases(NamespaceAliasTable.coreDefaults())
+                .elementAliases(new ElementAliasTable(aliasMap))
+                .optionalProfile(OptionalPluginProfile.empty())
+                .runtimeAvailability(dispatch::contains)
                 .build();
     }
 

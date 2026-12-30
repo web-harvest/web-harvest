@@ -3,6 +3,7 @@ package org.webharvest.semantic;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.semantic.internal.SemanticXmlAnalyzer;
 
 /**
@@ -20,6 +21,9 @@ public final class SemanticModel {
     private final PluginDescriptorIndex providedIndex;
     private volatile PluginDescriptorIndex lazyIndex;
 
+    /**
+     * Creates a model that lazily builds its descriptor index from the catalog.
+     */
     public SemanticModel() {
         this(new SemanticXmlAnalyzer(SemanticXmlAnalyzer.Limits.defaults()), null);
     }
@@ -27,11 +31,18 @@ public final class SemanticModel {
     /**
      * Uses the given descriptor index; catalog is not loaded unless the caller
      * already built the index from it.
+     *
+     * @param index explicit descriptor index, or {@code null} for lazy catalog indexing
      */
     public SemanticModel(PluginDescriptorIndex index) {
         this(new SemanticXmlAnalyzer(SemanticXmlAnalyzer.Limits.defaults()), index);
     }
 
+    /**
+     * Package/test hook using a custom analyzer and lazy catalog indexing.
+     *
+     * @param analyzer XML analyzer implementation
+     */
     SemanticModel(SemanticXmlAnalyzer analyzer) {
         this(analyzer, null);
     }
@@ -45,6 +56,13 @@ public final class SemanticModel {
         this.providedIndex = index;
     }
 
+    /**
+     * Parses {@code xml} into a semantic document without mutating the source.
+     *
+     * @param xml source XML
+     * @param origin document provenance
+     * @return load outcome including diagnostics on failure
+     */
     public SemanticLoadResult load(String xml, SourceOrigin origin) {
         return analyzer.load(xml, origin == null ? SourceOrigin.unknown() : origin);
     }
@@ -54,6 +72,8 @@ public final class SemanticModel {
      *
      * <p>When constructed without an explicit index, builds
      * {@link PluginDescriptorIndex#fromCatalog()} once on first access (lazy).
+     *
+     * @return descriptor index used for structural validation
      */
     public PluginDescriptorIndex getPluginDescriptorIndex() {
         if (providedIndex != null) {
@@ -78,6 +98,9 @@ public final class SemanticModel {
      * in the entire document graph, including document-level text outside the root
      * element when present in {@link SemanticDocument#getContent()}. CDATA counts as
      * text; comments and processing instructions do not.</p>
+     *
+     * @param document parsed semantic document
+     * @return read-only inspection counters over {@code document}
      */
     public InspectionView inspect(SemanticDocument document) {
         Objects.requireNonNull(document, "document");
@@ -109,10 +132,27 @@ public final class SemanticModel {
      * (suitable for {@code assertSame} with {@link #inspect}). Does not mutate the
      * document, invoke runtime dispatch, or consult the IDE schema validator.
      *
+     * @param document parsed semantic document
+     * @return structural validation outcome for {@code document}
      * @throws NullPointerException if {@code document} is null
      */
     public StructuralValidationResult validateStructural(SemanticDocument document) {
         Objects.requireNonNull(document, "document");
         return StructuralValidator.validate(document, getPluginDescriptorIndex());
+    }
+
+    /**
+     * Loads and validates {@code xml} against one captured registry generation and
+     * returns a token bound to the exact input and generation identities.
+     *
+     * @param xml source XML
+     * @param origin document provenance
+     * @param generation captured registry generation
+     * @return immutable generation-bound validation token
+     * @see GenerationBoundXmlValidationToken#create(String, SourceOrigin, RuntimePluginRegistryGeneration)
+     */
+    public GenerationBoundXmlValidationToken validateStructuralBoundToRegistryGeneration(
+            String xml, SourceOrigin origin, RuntimePluginRegistryGeneration generation) {
+        return GenerationBoundXmlValidationToken.create(xml, origin, generation);
     }
 }
