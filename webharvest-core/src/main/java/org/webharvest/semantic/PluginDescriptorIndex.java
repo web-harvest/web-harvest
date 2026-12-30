@@ -12,6 +12,8 @@ import java.util.Set;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.plugin.metadata.PluginDescriptor;
 import org.webharvest.plugin.metadata.PluginMetadataCatalog;
+import org.webharvest.plugin.spi.PluginDescriptorProjection;
+import org.webharvest.plugin.spi.PluginRegistryMetadataCatalog;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 /**
@@ -100,10 +102,9 @@ public final class PluginDescriptorIndex {
     /**
      * Builds an index from one published {@link RuntimePluginRegistryGeneration}.
      *
-     * <p>Built-in metadata and the {@code config} root come from {@link PluginMetadataCatalog}
-     * for elements present in the dispatch generation; external providers fall back to
-     * projected snapshot components. Runtime availability uses dispatch generation name
-     * membership and does not load plugin implementation classes.
+     * <p>Descriptors come exclusively from {@link RuntimePluginRegistryGeneration#getMetadataCatalog()}
+     * for components admitted by the dispatch generation. Runtime availability uses dispatch
+     * generation name membership and does not load plugin implementation classes.
      *
      * @param generation captured registry generation
      * @return immutable index for that generation
@@ -112,34 +113,29 @@ public final class PluginDescriptorIndex {
     public static PluginDescriptorIndex fromRuntimeRegistryGeneration(
             RuntimePluginRegistryGeneration generation) {
         Objects.requireNonNull(generation, "generation");
-        var snapshot = generation.getSnapshot();
         var dispatch = generation.getDispatchGeneration();
+        PluginRegistryMetadataCatalog metadataCatalog = generation.getMetadataCatalog();
 
         List<Stage1PluginDescriptor> descriptors = new ArrayList<>();
-        Set<String> catalogElementsAdded = new HashSet<>();
+        Map<String, String> aliasMap = new LinkedHashMap<>();
 
-        for (PluginDescriptor catalogDescriptor : PluginMetadataCatalog.getAllDescriptors()) {
-            String elementName = catalogDescriptor.getElementName();
-            boolean includeConfigRoot = "config".equals(elementName);
-            if (includeConfigRoot || dispatch.contains(elementName)) {
-                descriptors.add(Stage1PluginDescriptor.fromCatalog(catalogDescriptor));
-                catalogElementsAdded.add(elementName);
-            }
-        }
-
-        for (var component : snapshot.projection().components()) {
-            String localName = component.xmlName().localName();
-            if (!dispatch.contains(localName) || catalogElementsAdded.contains(localName)) {
+        for (PluginDescriptorProjection.ProjectedComponent component : metadataCatalog.components()) {
+            if (!componentAdmittedByDispatch(component, dispatch)) {
                 continue;
             }
             descriptors.add(Stage1PluginDescriptor.fromProjectedComponent(component));
-        }
-
-        Map<String, String> aliasMap = new LinkedHashMap<>();
-        for (var component : snapshot.projection().components()) {
             String canonical = component.xmlName().localName();
             for (var alias : component.aliases()) {
                 aliasMap.putIfAbsent(alias.localName(), canonical);
+            }
+        }
+
+        // <config> is a structural document root handled by RootConfigurationExecutor; it is not
+        // part of the SPI builtin projection but remains in PluginMetadataCatalog for validation.
+        for (PluginDescriptor catalogDescriptor : PluginMetadataCatalog.getAllDescriptors()) {
+            if ("config".equals(catalogDescriptor.getElementName())) {
+                descriptors.add(Stage1PluginDescriptor.fromCatalog(catalogDescriptor));
+                break;
             }
         }
         return builder()
@@ -149,6 +145,21 @@ public final class PluginDescriptorIndex {
                 .optionalProfile(OptionalPluginProfile.empty())
                 .runtimeAvailability(dispatch::contains)
                 .build();
+    }
+
+    private static boolean componentAdmittedByDispatch(
+            PluginDescriptorProjection.ProjectedComponent component,
+            org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration dispatch) {
+        String localName = component.xmlName().localName();
+        if ("config".equals(localName) || dispatch.contains(localName)) {
+            return true;
+        }
+        for (var alias : component.aliases()) {
+            if (dispatch.contains(alias.localName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
