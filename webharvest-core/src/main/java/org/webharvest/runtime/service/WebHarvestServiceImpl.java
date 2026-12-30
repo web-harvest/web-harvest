@@ -315,6 +315,23 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     }
 
     /**
+     * Runs on the admission thread immediately before {@code publishLock} is taken for
+     * generation-bound validation admission. Tests only; cleared after each case.
+     */
+    @FunctionalInterface
+    interface GenerationBoundAdmissionBeforePublishLockHook {
+        /**
+         * Blocks or coordinates the admission thread before publication lock acquisition.
+         *
+         * @throws Exception when coordination fails
+         */
+        void run() throws Exception;
+    }
+
+    private volatile GenerationBoundAdmissionBeforePublishLockHook
+            generationBoundAdmissionBeforePublishLockHook;
+
+    /**
      * Validates {@code xml} against the currently published registry generation.
      *
      * @param xml configuration XML
@@ -348,6 +365,15 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         if (!token.matchesXmlInput(xml)) {
             throw new IllegalArgumentException(
                     "XML input does not match validation token document");
+        }
+        GenerationBoundAdmissionBeforePublishLockHook hook =
+                generationBoundAdmissionBeforePublishLockHook;
+        if (hook != null) {
+            try {
+                hook.run();
+            } catch (Exception failure) {
+                throw new IllegalStateException("Generation-bound admission test hook failed", failure);
+            }
         }
         Config config = configFromValidatedXml(xml);
         return admitAndExecuteAsync(
@@ -504,6 +530,23 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      */
     RuntimePluginRegistryGeneration.Publication registryPublicationForTest() {
         return registryPublication;
+    }
+
+    /**
+     * Installs a one-shot coordination hook for generation-bound admission race tests.
+     *
+     * @param hook hook or {@code null} to clear
+     */
+    void setGenerationBoundAdmissionBeforePublishLockHookForTest(
+            GenerationBoundAdmissionBeforePublishLockHook hook) {
+        generationBoundAdmissionBeforePublishLockHook = hook;
+    }
+
+    /**
+     * Clears generation-bound admission test hooks.
+     */
+    void clearGenerationBoundAdmissionTestHooksForTest() {
+        generationBoundAdmissionBeforePublishLockHook = null;
     }
 
     /**
