@@ -82,19 +82,6 @@ public final class Stage1PluginDescriptor {
     }
 
     /**
-     * Builds a Stage-1 view from a catalog {@link PluginDescriptor}.
-     *
-     * <p>Namespace comes from {@code extensions.namespace} when it is a string;
-     * otherwise the empty namespace is used. Structural fields are read from
-     * {@code extensions.schema} when it is a map. Catalog semantics are applied
-     * independently, including root-placement and child-policy information.
-     *
-     * @param catalog source catalog descriptor; must not be {@code null}
-     * @return immutable Stage-1 descriptor snapshot
-     * @throws NullPointerException if {@code catalog} is {@code null}, or required
-     *         descriptor identity fields are absent
-     */
-    /**
      * Projects one registry-generation component into a Stage-1 descriptor.
      *
      * <p>Does not load plugin implementation classes. The class name is a stable
@@ -201,6 +188,19 @@ public final class Stage1PluginDescriptor {
         return valueType == null ? "STRING" : valueType.name();
     }
 
+    /**
+     * Builds a Stage-1 view from a catalog {@link PluginDescriptor}.
+     *
+     * <p>Namespace comes from {@code extensions.namespace} when it is a string;
+     * otherwise the empty namespace is used. Structural fields are read from
+     * {@code extensions.schema} when it is a map. Catalog semantics are applied
+     * independently, including root-placement and child-policy information.
+     *
+     * @param catalog source catalog descriptor; must not be {@code null}
+     * @return immutable Stage-1 descriptor snapshot
+     * @throws NullPointerException if {@code catalog} is {@code null}, or required
+     *         descriptor identity fields are absent
+     */
     @SuppressWarnings("unchecked")
     public static Stage1PluginDescriptor fromCatalog(PluginDescriptor catalog) {
         Objects.requireNonNull(catalog, "catalog");
