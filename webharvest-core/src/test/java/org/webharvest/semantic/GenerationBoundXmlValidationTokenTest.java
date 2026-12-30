@@ -29,6 +29,8 @@ public class GenerationBoundXmlValidationTokenTest {
         assertEquals(token.getDispatchLifetimeId(),
                 generation.getDispatchGeneration().getGenerationId());
         assertNotNull(token.getValidationResult().getDocument());
+        assertTrue(token.getValidationResult().isSuccessful(),
+                token.getValidationResult().getDiagnostics().toString());
         assertTrue(token.matchesXmlInput(xml));
         assertFalse(token.matchesXmlInput(xml + " "));
     }

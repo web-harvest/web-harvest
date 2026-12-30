@@ -1,6 +1,5 @@
 package org.webharvest.runtime.service;
 
-import static org.mockito.Mockito.mock;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
@@ -11,13 +10,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
-import org.webharvest.definition.Config;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
@@ -27,40 +26,38 @@ import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.registry.RegistryGenerationId;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.session.ScraperSession;
+import org.webharvest.runtime.session.SessionStatus;
 import org.webharvest.semantic.GenerationBoundXmlValidationToken;
 import org.webharvest.semantic.SourceOrigin;
+
 /** Generation-bound XML validation token admission on {@link WebHarvestServiceImpl}. */
 public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
 
     private static final String CORE_NS = "http://org.webharvest/schema/2.1/core";
 
     private WebHarvestServiceImpl service;
-    private ExecutorService executor;
+    private ExecutorService workerExecutor;
+    private ExecutorService auxiliaryExecutor;
 
     @AfterMethod
     public void tearDown() throws InterruptedException {
         if (service != null && !service.isShutdown()) {
             service.shutdown();
         }
-        if (executor != null) {
-            executor.shutdownNow();
-            executor.awaitTermination(5, TimeUnit.SECONDS);
-        }
+        shutdownExecutor(workerExecutor);
+        shutdownExecutor(auxiliaryExecutor);
+        workerExecutor = null;
+        auxiliaryExecutor = null;
+        service = null;
     }
 
     @Test
     public void currentTokenAdmitsAndPinsValidationGeneration() throws Exception {
-        executor = Executors.newSingleThreadExecutor();
-        service = new WebHarvestServiceImpl(executor);
+        startService();
         String xml = validConfigXml();
-        RuntimePluginRegistryGeneration active =
-                service.registryPublicationForTest().captureCurrent();
-        GenerationBoundXmlValidationToken token =
-                GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), active);
-        Config config = mock(Config.class);
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
 
-        ScraperSession session = service.executeAsyncWithGenerationBoundValidation(
-                config, xml, token, null, null);
+        ScraperSession session = access().execute(token, xml, null, null);
 
         assertEquals(
                 service.pinnedDispatchRegistryGenerationIdForTest(session.getSessionId()),
@@ -73,12 +70,22 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     }
 
     @Test
+    public void executesRealConfigurationEndToEnd() throws Exception {
+        startService();
+        String xml = executableConfigXml("generation-bound-e2e");
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
+
+        ScraperSession session = access().execute(token, xml, null, null);
+        assertTrue(session.awaitCompletion(10_000L));
+        assertEquals(session.getStatus(), SessionStatus.COMPLETED);
+        assertEquals(session.getContext().getVar("result").toString(), "generation-bound-e2e");
+    }
+
+    @Test
     public void staleTokenAfterRegistryChangeRejectedWithoutPin() throws Exception {
-        executor = Executors.newSingleThreadExecutor();
-        service = new WebHarvestServiceImpl(executor);
+        startService();
         String xml = validConfigXml();
-        GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
-        Config config = mock(Config.class);
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
         RegistryGenerationId tokenDispatch = token.getDispatchLifetimeId();
         assertEquals(service.activeRegistryGenerationPinCountForTest(tokenDispatch), 0);
 
@@ -89,7 +96,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
                 .getGenerationId();
 
         try {
-            service.executeAsyncWithGenerationBoundValidation(config, xml, token, null, null);
+            access().execute(token, xml, null, null);
             fail("Expected stale validation token rejection");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("stale"));
@@ -100,11 +107,9 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
 
     @Test
     public void identicalRepublicationMakesTokenStale() throws Exception {
-        executor = Executors.newSingleThreadExecutor();
-        service = new WebHarvestServiceImpl(executor);
+        startService();
         String xml = validConfigXml();
-        GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
-        Config config = mock(Config.class);
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
 
         RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
         RuntimePluginRegistryGeneration active = publication.captureCurrent();
@@ -113,7 +118,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
                 new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId())).accepted());
 
         try {
-            service.executeAsyncWithGenerationBoundValidation(config, xml, token, null, null);
+            access().execute(token, xml, null, null);
             fail("Expected stale token after identical republication");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("dispatch lifetime"));
@@ -124,17 +129,15 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
 
     @Test
     public void foreignRuntimeTokenRejected() throws Exception {
-        executor = Executors.newSingleThreadExecutor();
-        service = new WebHarvestServiceImpl(executor);
+        startService();
         String xml = validConfigXml();
         RuntimePluginRegistryGeneration foreign =
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("foreign-runtime-instance");
         GenerationBoundXmlValidationToken token =
                 GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), foreign);
-        Config config = mock(Config.class);
 
         try {
-            service.executeAsyncWithGenerationBoundValidation(config, xml, token, null, null);
+            access().execute(token, xml, null, null);
             fail("Expected foreign runtime rejection");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("runtime"));
@@ -143,15 +146,12 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
 
     @Test
     public void documentMismatchRejected() throws Exception {
-        executor = Executors.newSingleThreadExecutor();
-        service = new WebHarvestServiceImpl(executor);
+        startService();
         String xml = validConfigXml();
-        GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
-        Config config = mock(Config.class);
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
 
         try {
-            service.executeAsyncWithGenerationBoundValidation(
-                    config, xml + " ", token, null, null);
+            access().execute(token, xml + " ", null, null);
             fail("Expected document mismatch rejection");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("document"));
@@ -160,12 +160,9 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
 
     @Test
     public void missingTokenRejected() {
-        executor = Executors.newSingleThreadExecutor();
-        service = new WebHarvestServiceImpl(executor);
-        Config config = mock(Config.class);
+        startService();
         try {
-            service.executeAsyncWithGenerationBoundValidation(
-                    config, validConfigXml(), null, null, null);
+            service.executeWithGenerationBoundValidation(null, validConfigXml(), null, null);
             fail("Expected null token rejection");
         } catch (NullPointerException expected) {
             assertTrue(expected.getMessage().contains("validationToken"));
@@ -173,9 +170,24 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     }
 
     @Test
+    public void failedStructuralValidationRejected() throws Exception {
+        startService();
+        String invalidXml = "<config xmlns=\"" + CORE_NS + "\"><unknown-element/></config>";
+        GenerationBoundXmlValidationToken token = access().validateXml(invalidXml);
+        assertFalse(token.getValidationResult().isSuccessful());
+
+        try {
+            access().execute(token, invalidXml, null, null);
+            fail("Expected failed validation rejection");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("failed structural"));
+        }
+    }
+
+    @Test
     public void rejectedPublicationDoesNotInvalidateToken() throws Exception {
         CountDownLatch releaseWorker = new CountDownLatch(1);
-        executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
+        workerExecutor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
             try {
                 releaseWorker.await(30, TimeUnit.SECONDS);
             } catch (InterruptedException interrupted) {
@@ -183,10 +195,9 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
             }
             runnable.run();
         }));
-        service = new WebHarvestServiceImpl(executor);
+        service = new WebHarvestServiceImpl(workerExecutor);
         String xml = validConfigXml();
-        GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
-        Config config = mock(Config.class);
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
 
         RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
         PluginDescriptorRegistryComposer.CompositionResult composed =
@@ -196,8 +207,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
                 composed, CoreBuiltinPluginClassBindings.classesByPluginId());
         assertFalse(attempt.accepted());
 
-        ScraperSession session = service.executeAsyncWithGenerationBoundValidation(
-                config, xml, token, null, null);
+        ScraperSession session = access().execute(token, xml, null, null);
         assertEquals(
                 service.pinnedDispatchRegistryGenerationIdForTest(session.getSessionId()),
                 token.getDispatchLifetimeId());
@@ -206,22 +216,24 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     }
 
     @Test
-    public void tokenAdmissionBlocksConcurrentPublication() throws Exception {
-        executor = Executors.newFixedThreadPool(3);
-        service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor());
+    public void publicationCompletingBeforeAdmissionRejectsStaleTokenWithoutPin() throws Exception {
+        auxiliaryExecutor = Executors.newFixedThreadPool(2);
+        workerExecutor = Executors.newSingleThreadExecutor();
+        service = new WebHarvestServiceImpl(workerExecutor);
         String xml = validConfigXml();
-        GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
-        Config config = mock(Config.class);
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
+        RegistryGenerationId staleDispatch = token.getDispatchLifetimeId();
 
-        CountDownLatch admissionEntered = new CountDownLatch(1);
-        CountDownLatch releaseAdmission = new CountDownLatch(1);
+        CountDownLatch holdEntered = new CountDownLatch(1);
+        CountDownLatch releaseHold = new CountDownLatch(1);
+        RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
 
-        Future<?> holdPublicationLock = executor.submit(() ->
-                service.registryPublicationForTest().whilePublishedForAdmission(ignored -> {
-                    admissionEntered.countDown();
+        Future<?> holdPublicationLock = auxiliaryExecutor.submit(() ->
+                publication.whilePublishedForAdmission(ignored -> {
+                    holdEntered.countDown();
                     try {
-                        if (!releaseAdmission.await(30, TimeUnit.SECONDS)) {
-                            throw new IllegalStateException("Timed out holding admission lock");
+                        if (!releaseHold.await(30, TimeUnit.SECONDS)) {
+                            throw new IllegalStateException("Timed out holding publish lock");
                         }
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
@@ -229,22 +241,32 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
                     }
                 }));
 
-        assertTrue(admissionEntered.await(30, TimeUnit.SECONDS));
-        Future<?> tokenAdmission = executor.submit(() ->
-                service.executeAsyncWithGenerationBoundValidation(
-                        config, xml, token, null, null));
-        Thread.sleep(200);
-        assertFalse(tokenAdmission.isDone());
+        assertTrue(holdEntered.await(30, TimeUnit.SECONDS));
+        Future<?> publishFuture = auxiliaryExecutor.submit(
+                () -> publishExternalCsv(publication));
+        Future<?> admissionFuture = auxiliaryExecutor.submit(
+                () -> access().execute(token, xml, null, null));
+        assertFalse(publishFuture.isDone());
+        assertFalse(admissionFuture.isDone());
 
-        releaseAdmission.countDown();
+        releaseHold.countDown();
+        publishFuture.get(30, TimeUnit.SECONDS);
         holdPublicationLock.get(30, TimeUnit.SECONDS);
-        tokenAdmission.get(30, TimeUnit.SECONDS);
+
+        try {
+            admissionFuture.get(30, TimeUnit.SECONDS);
+            fail("Expected stale token after publication won the admission race");
+        } catch (ExecutionException expected) {
+            assertTrue(expected.getCause() instanceof IllegalStateException);
+            assertTrue(expected.getCause().getMessage().contains("stale"));
+        }
+        assertEquals(service.activeRegistryGenerationPinCountForTest(staleDispatch), 0);
     }
 
     @Test
     public void admittedSessionKeepsPinnedGenerationAfterLaterPublication() throws Exception {
         CountDownLatch releaseWorker = new CountDownLatch(1);
-        executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
+        workerExecutor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
             try {
                 releaseWorker.await(30, TimeUnit.SECONDS);
             } catch (InterruptedException interrupted) {
@@ -252,13 +274,11 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
             }
             runnable.run();
         }));
-        service = new WebHarvestServiceImpl(executor);
+        service = new WebHarvestServiceImpl(workerExecutor);
         String xml = validConfigXml();
-        GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
-        Config config = mock(Config.class);
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
 
-        ScraperSession first = service.executeAsyncWithGenerationBoundValidation(
-                config, xml, token, null, null);
+        ScraperSession first = access().execute(token, xml, null, null);
         RegistryGenerationId pinned =
                 service.pinnedDispatchRegistryGenerationIdForTest(first.getSessionId());
 
@@ -270,14 +290,31 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
         releaseWorker.countDown();
     }
 
-    private GenerationBoundXmlValidationToken tokenForCurrentGeneration(String xml) {
-        RuntimePluginRegistryGeneration active =
-                service.registryPublicationForTest().captureCurrent();
-        return GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), active);
+    private GenerationBoundServiceAccess access() {
+        return service.generationBoundAccess();
+    }
+
+    private void startService() {
+        workerExecutor = Executors.newSingleThreadExecutor();
+        service = new WebHarvestServiceImpl(workerExecutor);
+    }
+
+    private static void shutdownExecutor(ExecutorService executor) throws InterruptedException {
+        if (executor == null) {
+            return;
+        }
+        executor.shutdownNow();
+        executor.awaitTermination(5, TimeUnit.SECONDS);
     }
 
     private static String validConfigXml() {
         return "<config xmlns=\"" + CORE_NS + "\"/>";
+    }
+
+    private static String executableConfigXml(String resultValue) {
+        return "<config xmlns=\"" + CORE_NS + "\">"
+                + "<def var=\"result\" value=\"" + resultValue + "\"/>"
+                + "</config>";
     }
 
     private static void publishExternalCsv(RuntimePluginRegistryGeneration.Publication publication) {
