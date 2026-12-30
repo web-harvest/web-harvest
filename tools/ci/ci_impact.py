@@ -11,14 +11,16 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 CHECK_ORDER = (
-    "semantic-core", "java17", "ftp", "database", "ide", "docs",
+    "semantic-core", "plugin-spi", "java17", "ftp", "database", "ide", "docs",
     "dependency-inventory", "logging-audit", "osv",
     "workflow-validation", "lockfile",
 )
 BASE_CHECKS = ("osv", "lockfile")
 FULL_CHECKS = CHECK_ORDER
 MODULE_PATHS = {
-    "webharvest-core": "core", "webharvest-ftp": "ftp",
+    "webharvest-core": "core",
+    "webharvest-plugin-spi": "plugin-spi",
+    "webharvest-ftp": "ftp",
     "webharvest-database": "database", "webharvest-ide": "ide",
     "webharvest-webbrowser": "webbrowser", "webharvest-zip": "zip",
     "webharvest-cli": "cli", "webharvest-mail": "mail",
@@ -37,6 +39,8 @@ DEPENDENCY_NAMES = {
 WORKFLOW_PREFIXES = (".github/workflows/", ".github/actions/")
 DOC_PREFIXES = ("docs/", ".agent/", ".agents/", ".cursor/")
 ROOT_DOC_FILES = {"README.md", "CHANGELOG.md", "LICENSE", "AGENTS.md", "NOTICE"}
+# Classifier and its unit tests do not change Maven bytecode; avoid a full reactor for CI-only edits.
+CI_PLANNER_FILES = frozenset({"tools/ci/ci_impact.py", "tools/ci/test_ci_impact.py"})
 
 
 def _is_docs_path(path: str) -> bool:
@@ -70,13 +74,19 @@ def classify_paths(paths: list[str]) -> Plan:
 
     modules: set[str] = set()
     unknown: list[str] = []
-    docs_change = workflow_change = build_change = dependency_change = shared_contract = ide_frontend_change = False
+    docs_change = workflow_change = build_change = dependency_change = shared_contract = False
+    ci_planner_change = ide_frontend_change = False
 
     for path in normalized:
         pure = PurePosixPath(path)
         parts = pure.parts
-        if path in BUILD_FILES or path.startswith((".mvn/", "tools/ci/")):
+        if path in BUILD_FILES or path.startswith(".mvn/"):
             build_change = True
+        elif path.startswith("tools/ci/"):
+            if path in CI_PLANNER_FILES:
+                ci_planner_change = True
+            else:
+                build_change = True
         if pure.name in DEPENDENCY_NAMES or (pure.name.endswith(".lock") and path != ".github/workflows/actions.lock") or path.endswith(".versions"):
             dependency_change = True
         if path.startswith(WORKFLOW_PREFIXES) or path in {".github/dependabot.yml", ".github/pull_request_template.md"}:
@@ -94,7 +104,9 @@ def classify_paths(paths: list[str]) -> Plan:
                 modules.add(module)
                 matched = True
                 lowered = path.lower()
-                if module == "core" and any(token in lowered for token in ("/api/", "/spi/", "/runtime/", "/plugin/")):
+                if module in {"core", "plugin-spi"} and any(
+                    token in lowered for token in ("/api/", "/spi/", "/runtime/", "/plugin/")
+                ):
                     shared_contract = True
                 if module == "ide" and path.startswith((
                     "webharvest-ide/frontend/",
@@ -126,6 +138,8 @@ def classify_paths(paths: list[str]) -> Plan:
         checks.add("java17")
         if "core" in modules:
             checks.update(("semantic-core", "ftp"))
+        if "plugin-spi" in modules:
+            checks.add("plugin-spi")
         if "ftp" in modules:
             checks.add("ftp")
         if "database" in modules or "ide" in modules:
@@ -142,6 +156,9 @@ def classify_paths(paths: list[str]) -> Plan:
         if module == "core":
             checks.update(("semantic-core", "java17", "ftp"))
             tier = "core-quality"
+        elif module == "plugin-spi":
+            checks.update(("plugin-spi", "java17"))
+            tier = "module-quality"
         elif module == "ftp":
             checks.update(("ftp", "java17"))
             tier = "module-quality"
@@ -165,6 +182,9 @@ def classify_paths(paths: list[str]) -> Plan:
     if workflow_change:
         return Plan("workflow-integrity", (), _ordered_checks(checks),
                     "Workflow/action configuration changes require workflow validation, lockfile verification and OSV.")
+    if ci_planner_change:
+        return Plan("ci-planner", (), _ordered_checks(checks),
+                    "CI path classifier changes are covered by planner unit tests and baseline integrity gates.")
     if docs_change:
         return Plan("docs-only", (), _ordered_checks(checks),
                     "Documentation-only changes require the documentation build and baseline security/integrity gates.")

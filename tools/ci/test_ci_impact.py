@@ -76,6 +76,22 @@ class ChangeImpactPlannerTest(unittest.TestCase):
         self.assertChecks(plan, "workflow-validation", "lockfile", "osv")
         self.assertNotIn("java17", plan.checks)
 
+    def test_workflow_and_ci_planner_changes_skip_full_reactor(self):
+        plan = classify_paths([
+            ".github/workflows/ci-impact-plan.yml",
+            "tools/ci/ci_impact.py",
+            "tools/ci/test_ci_impact.py",
+        ])
+        self.assertEqual("workflow-integrity", plan.tier)
+        self.assertChecks(plan, "workflow-validation", "lockfile", "osv")
+        self.assertNotIn("java17", plan.checks)
+        self.assertNotIn("plugin-spi", plan.checks)
+
+    def test_ci_maven_helper_scripts_still_fail_safe_to_full_reactor(self):
+        plan = classify_paths(["tools/ci/check_javadoc_changes.sh"])
+        self.assertEqual("full-reactor", plan.tier)
+        self.assertEqual(CHECK_ORDER, plan.checks)
+
     def test_actions_lock_is_workflow_integrity_not_maven_dependency_change(self):
         plan = classify_paths([".github/workflows/actions.lock"])
         self.assertEqual("workflow-integrity", plan.tier)
@@ -117,6 +133,16 @@ class ChangeImpactPlannerTest(unittest.TestCase):
     def test_webbrowser_and_zip_are_covered_by_full_java17_reactor(self):
         self.assertChecks(classify_paths(["webharvest-webbrowser/src/main/java/Browser.java"]), "java17")
         self.assertChecks(classify_paths(["webharvest-zip/src/main/java/Zip.java"]), "java17")
+
+    def test_plugin_spi_module_selects_standalone_spi_and_reactor(self):
+        plan = classify_paths(["webharvest-plugin-spi/src/main/java/example/SpiType.java"])
+        self.assertEqual("module-quality", plan.tier)
+        self.assertChecks(plan, "plugin-spi", "java17")
+
+    def test_plugin_spi_api_contract_change_fails_safe_to_full_reactor(self):
+        plan = classify_paths(["webharvest-plugin-spi/src/main/java/org/example/spi/PluginFactory.java"])
+        self.assertEqual("full-reactor", plan.tier)
+        self.assertEqual(CHECK_ORDER, plan.checks)
 
     def test_missing_paths_fails_safe(self):
         plan = classify_paths([])
