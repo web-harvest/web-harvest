@@ -878,6 +878,24 @@ public class ResourceLedgerTest {
     }
 
     @Test(groups = {"unit", "runtime"})
+    public void testGenerationResourceRejectsStalePinTokenForDifferentRegistrationGeneration() {
+        ResourceLedger ledger = new ResourceLedger("runtime-a");
+        RegistryGenerationId resourceGeneration =
+            new RegistryGenerationId("runtime-a", "lifetime-1");
+        RegistryGenerationId stalePinToken =
+            new RegistryGenerationId("runtime-a", "lifetime-2");
+        ExecutionOwner owner = new ExecutionOwner("runtime-a", "session-a", 1);
+        ResourceLedger.Registration registration = ledger.registerGeneration(
+            "provider-loader", resourceGeneration, null, null);
+        ledger.pinGeneration(owner, stalePinToken);
+
+        IllegalArgumentException mismatch = expectThrows(IllegalArgumentException.class,
+            () -> registration.acquire(owner, stalePinToken));
+        assertTrue(mismatch.getMessage().contains("pinned to a different registry generation"),
+            "Stale pin token must not acquire a generation resource registered under another id");
+    }
+
+    @Test(groups = {"unit", "runtime"})
     public void testPinnedGenerationCanAcquireAfterResourceCloseRequestAndQuarantine()
         throws InterruptedException {
         ResourceLedger ledger = new ResourceLedger("runtime-a");

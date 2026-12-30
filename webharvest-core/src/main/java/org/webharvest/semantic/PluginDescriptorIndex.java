@@ -2,14 +2,17 @@ package org.webharvest.semantic;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.plugin.metadata.PluginDescriptor;
 import org.webharvest.plugin.metadata.PluginMetadataCatalog;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 /**
  * Read-only index of Stage-1 plugin descriptors keyed by canonical
@@ -91,6 +94,60 @@ public final class PluginDescriptorIndex {
                 .elementAliases(ElementAliasTable.empty())
                 .optionalProfile(OptionalPluginProfile.knownExtensions())
                 .runtimeAvailability(runtimeAvailability)
+                .build();
+    }
+
+    /**
+     * Builds an index from one published {@link RuntimePluginRegistryGeneration}.
+     *
+     * <p>Built-in metadata and the {@code config} root come from {@link PluginMetadataCatalog}
+     * for elements present in the dispatch generation; external providers fall back to
+     * projected snapshot components. Runtime availability uses dispatch generation name
+     * membership and does not load plugin implementation classes.
+     *
+     * @param generation captured registry generation
+     * @return immutable index for that generation
+     * @throws NullPointerException if {@code generation} is {@code null}
+     */
+    public static PluginDescriptorIndex fromRuntimeRegistryGeneration(
+            RuntimePluginRegistryGeneration generation) {
+        Objects.requireNonNull(generation, "generation");
+        var snapshot = generation.getSnapshot();
+        var dispatch = generation.getDispatchGeneration();
+
+        List<Stage1PluginDescriptor> descriptors = new ArrayList<>();
+        Set<String> catalogElementsAdded = new HashSet<>();
+
+        for (PluginDescriptor catalogDescriptor : PluginMetadataCatalog.getAllDescriptors()) {
+            String elementName = catalogDescriptor.getElementName();
+            boolean includeConfigRoot = "config".equals(elementName);
+            if (includeConfigRoot || dispatch.contains(elementName)) {
+                descriptors.add(Stage1PluginDescriptor.fromCatalog(catalogDescriptor));
+                catalogElementsAdded.add(elementName);
+            }
+        }
+
+        for (var component : snapshot.projection().components()) {
+            String localName = component.xmlName().localName();
+            if (!dispatch.contains(localName) || catalogElementsAdded.contains(localName)) {
+                continue;
+            }
+            descriptors.add(Stage1PluginDescriptor.fromProjectedComponent(component));
+        }
+
+        Map<String, String> aliasMap = new LinkedHashMap<>();
+        for (var component : snapshot.projection().components()) {
+            String canonical = component.xmlName().localName();
+            for (var alias : component.aliases()) {
+                aliasMap.putIfAbsent(alias.localName(), canonical);
+            }
+        }
+        return builder()
+                .descriptors(descriptors)
+                .namespaceAliases(NamespaceAliasTable.coreDefaults())
+                .elementAliases(new ElementAliasTable(aliasMap))
+                .optionalProfile(OptionalPluginProfile.empty())
+                .runtimeAvailability(dispatch::contains)
                 .build();
     }
 
