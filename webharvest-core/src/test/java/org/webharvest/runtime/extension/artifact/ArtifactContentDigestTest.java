@@ -2,9 +2,26 @@ package org.webharvest.runtime.extension.artifact;
 
 import org.testng.annotations.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static org.testng.Assert.assertEquals;
 
 public class ArtifactContentDigestTest {
+
+    @Test
+    public void copyFileWithSha256_enforcesSizeLimit() throws Exception {
+        Path root = Files.createTempDirectory("digest-limit");
+        Path source = root.resolve("source.bin");
+        Files.write(source, new byte[32]);
+        Path target = root.resolve("target.bin");
+        try {
+            ArtifactContentDigest.copyFileWithSha256(source, target, 16);
+            throw new AssertionError("expected size limit violation");
+        } catch (IllegalArgumentException expected) {
+            // expected
+        }
+    }
 
     @Test
     public void parseAcceptsCanonicalSha256Hex() {

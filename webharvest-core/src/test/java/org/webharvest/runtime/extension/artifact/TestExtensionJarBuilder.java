@@ -9,7 +9,7 @@ import java.util.Base64;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
-final class TestExtensionJarBuilder {
+public final class TestExtensionJarBuilder {
 
     static final String SENTINEL_CLASS_ENTRY = "sentinel/internal/JarOnlySentinel.class";
 
@@ -19,7 +19,7 @@ final class TestExtensionJarBuilder {
     private TestExtensionJarBuilder() {
     }
 
-    static Path writeJar(Path directory, String jarName, String providersJson) throws IOException {
+    public static Path writeJar(Path directory, String jarName, String providersJson) throws IOException {
         Path jarPath = directory.resolve(jarName);
         try (OutputStream fileOutput = Files.newOutputStream(jarPath);
              JarOutputStream jar = new JarOutputStream(fileOutput)) {
@@ -52,7 +52,7 @@ final class TestExtensionJarBuilder {
                 + "}";
     }
 
-    static Path writeCsvFixtureJar(Path directory, String jarName) throws IOException {
+    public static Path writeCsvFixtureJar(Path directory, String jarName) throws IOException {
         return writeJar(
                 directory,
                 jarName,

@@ -6,8 +6,10 @@ package org.webharvest.runtime.extension.artifact;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
@@ -65,15 +67,62 @@ public final class ArtifactContentDigest {
      */
     public static ArtifactContentDigest sha256OfFile(Path file) throws IOException {
         Objects.requireNonNull(file, "file");
+        rejectSymbolicLink(file);
         MessageDigest digest = newMessageDigest();
         try (InputStream input = Files.newInputStream(file)) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = input.read(buffer)) >= 0) {
-                digest.update(buffer, 0, read);
-            }
+            hashStreaming(digest, input, Long.MAX_VALUE);
         }
         return fromDigestBytes(digest.digest());
+    }
+
+    /**
+     * Copies a regular file while computing SHA-256 and enforcing a byte ceiling.
+     *
+     * @param source complete artifact file
+     * @param target destination path (created exclusively)
+     * @param maxBytes inclusive maximum accepted size
+     * @return digest and byte length of copied content
+     * @throws IOException when the source cannot be read or is a symbolic link
+     * @throws IllegalArgumentException when the source exceeds {@code maxBytes}
+     */
+    public static LimitedCopyResult copyFileWithSha256(Path source, Path target, long maxBytes)
+            throws IOException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(target, "target");
+        rejectSymbolicLink(source);
+        if (!Files.isRegularFile(source)) {
+            throw new IOException("artifact file must be a regular file");
+        }
+        MessageDigest digest = newMessageDigest();
+        long byteCount;
+        try (InputStream input = Files.newInputStream(source);
+                OutputStream output = Files.newOutputStream(
+                        target,
+                        StandardOpenOption.CREATE_NEW,
+                        StandardOpenOption.WRITE)) {
+            byteCount = copyWhileHashing(digest, input, output, maxBytes);
+        }
+        return new LimitedCopyResult(fromDigestBytes(digest.digest()), byteCount);
+    }
+
+    /**
+     * Result of a bounded copy with a content digest.
+     *
+     * @param digest digest of copied bytes
+     * @param byteCount number of bytes copied
+     */
+    public record LimitedCopyResult(ArtifactContentDigest digest, long byteCount) {
+        /**
+         * Validates copy result fields.
+         *
+         * @throws IllegalArgumentException when {@code byteCount} is negative
+         */
+        public LimitedCopyResult {
+            digest = Objects.requireNonNull(digest, "digest");
+            if (byteCount < 0) {
+                throw new IllegalArgumentException("byteCount must not be negative");
+            }
+        }
     }
 
     /**
@@ -136,6 +185,48 @@ public final class ArtifactContentDigest {
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 not available", exception);
         }
+    }
+
+    private static void rejectSymbolicLink(Path path) throws IOException {
+        if (Files.isSymbolicLink(path)) {
+            throw new IOException("symbolic links are not accepted");
+        }
+    }
+
+    private static long hashStreaming(MessageDigest digest, InputStream input, long maxBytes)
+            throws IOException {
+        byte[] buffer = new byte[8192];
+        long byteCount = 0;
+        int read;
+        while ((read = input.read(buffer)) >= 0) {
+            byteCount += read;
+            if (byteCount > maxBytes) {
+                throw new IllegalArgumentException(
+                        "artifact exceeds maximum size of " + maxBytes + " bytes");
+            }
+            digest.update(buffer, 0, read);
+        }
+        return byteCount;
+    }
+
+    private static long copyWhileHashing(
+            MessageDigest digest,
+            InputStream input,
+            OutputStream output,
+            long maxBytes) throws IOException {
+        byte[] buffer = new byte[8192];
+        long byteCount = 0;
+        int read;
+        while ((read = input.read(buffer)) >= 0) {
+            byteCount += read;
+            if (byteCount > maxBytes) {
+                throw new IllegalArgumentException(
+                        "artifact exceeds maximum size of " + maxBytes + " bytes");
+            }
+            digest.update(buffer, 0, read);
+            output.write(buffer, 0, read);
+        }
+        return byteCount;
     }
 
     private static boolean isLowerHex(String hex) {
