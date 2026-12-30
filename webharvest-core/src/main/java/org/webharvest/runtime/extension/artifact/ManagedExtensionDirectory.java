@@ -1,0 +1,235 @@
+/*
+ * Copyright (c) 2006-2026 the original author or authors.
+ */
+
+package org.webharvest.runtime.extension.artifact;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Host-local managed extension directory with staging, promotion and content-addressed storage.
+ *
+ * <p>Incoming artifacts are promoted only after a complete write is visible as a regular file.
+ * Stored bytes are immutable and keyed by content digest.</p>
+ */
+public final class ManagedExtensionDirectory {
+
+    /** Maximum accepted artifact size for promotion. */
+    public static final long MAX_ARTIFACT_BYTES = 32L * 1024L * 1024L;
+
+    private final Path root;
+    private final Path incomingDir;
+    private final Path stagingDir;
+    private final Path storeDir;
+
+    private ManagedExtensionDirectory(Path root) throws IOException {
+        this.root = root.normalize().toAbsolutePath();
+        this.incomingDir = ensureChildDirectory("incoming");
+        this.stagingDir = ensureChildDirectory(".staging");
+        this.storeDir = ensureChildDirectory("store");
+    }
+
+    /**
+     * Opens or creates a managed directory rooted at {@code root}.
+     *
+     * @param root host-owned directory
+     * @return managed directory handle
+     * @throws IOException when directories cannot be created
+     */
+    public static ManagedExtensionDirectory open(Path root) throws IOException {
+        Objects.requireNonNull(root, "root");
+        return new ManagedExtensionDirectory(root);
+    }
+
+    /**
+     * Returns the operator drop directory for complete artifacts.
+     *
+     * @return incoming path
+     */
+    public Path incomingDir() {
+        return incomingDir;
+    }
+
+    /**
+     * Returns the content-addressed store root.
+     *
+     * @return store path
+     */
+    public Path storeDir() {
+        return storeDir;
+    }
+
+    /**
+     * Promotes a complete incoming artifact into the immutable store.
+     *
+     * @param incomingFile file under {@link #incomingDir()}
+     * @param logicalArtifactId stable logical identity for diagnostics and desired state
+     * @return promoted immutable artifact reference
+     * @throws IOException when promotion fails
+     */
+    public PromotedArtifact promoteIncoming(Path incomingFile, String logicalArtifactId) throws IOException {
+        Objects.requireNonNull(incomingFile, "incomingFile");
+        Path normalizedIncoming = incomingFile.normalize().toAbsolutePath();
+        requireUnderDirectory(
+                normalizedIncoming,
+                incomingDir,
+                PATH_TRAVERSAL("incoming file escapes incoming directory"));
+        return promoteCompleteFile(normalizedIncoming, logicalArtifactId);
+    }
+
+    private PromotedArtifact promoteCompleteFile(Path completeFile, String logicalArtifactId) throws IOException {
+        if (!Files.isRegularFile(completeFile)) {
+            throw new IllegalArgumentException("artifact file must be a regular file");
+        }
+        long size = Files.size(completeFile);
+        if (size > MAX_ARTIFACT_BYTES) {
+            throw new IllegalArgumentException("artifact exceeds maximum size of " + MAX_ARTIFACT_BYTES + " bytes");
+        }
+        ArtifactContentDigest digest = ArtifactContentDigest.sha256OfFile(completeFile);
+        Path storedPath = storedPathForDigest(digest);
+        if (!Files.exists(storedPath)) {
+            Path promotionStaging = stagingDir.resolve(UUID.randomUUID() + ".partial");
+            Files.copy(completeFile, promotionStaging, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.createDirectories(storedPath.getParent());
+                try {
+                    Files.move(promotionStaging, storedPath, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException exception) {
+                    Files.move(promotionStaging, storedPath, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (FileAlreadyExistsException ignored) {
+                Files.deleteIfExists(promotionStaging);
+            } finally {
+                Files.deleteIfExists(promotionStaging);
+            }
+        }
+        return new PromotedArtifact(logicalArtifactId, digest, storedPath, size);
+    }
+
+    /**
+     * Writes staged bytes and atomically promotes them after the stream closes successfully.
+     *
+     * @param logicalArtifactId logical identity assigned on promotion
+     * @return output stream writing to a staging file; close to promote
+     * @throws IOException when staging cannot begin
+     */
+    public StagingSession beginStaging(String logicalArtifactId) throws IOException {
+        Objects.requireNonNull(logicalArtifactId, "logicalArtifactId");
+        String trimmed = logicalArtifactId.trim();
+        if (trimmed.isEmpty()) {
+            throw new IllegalArgumentException("logicalArtifactId must not be blank");
+        }
+        Path stagingFile = stagingDir.resolve(UUID.randomUUID() + ".staging");
+        OutputStream output = Files.newOutputStream(
+                stagingFile,
+                StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE);
+        return new StagingSession(trimmed, stagingFile, output);
+    }
+
+    /**
+     * Returns immutable stored bytes for a promoted artifact.
+     *
+     * @param artifact promoted artifact
+     * @return input stream over store bytes
+     * @throws IOException when the store file cannot be opened
+     */
+    public InputStream openStored(PromotedArtifact artifact) throws IOException {
+        Objects.requireNonNull(artifact, "artifact");
+        requireUnderDirectory(artifact.storedPath().normalize().toAbsolutePath(), storeDir, new IOException("stored path escapes store"));
+        return Files.newInputStream(artifact.storedPath());
+    }
+
+    private Path storedPathForDigest(ArtifactContentDigest digest) {
+        String hex = digest.value().substring("sha256:".length());
+        return storeDir.resolve("sha256").resolve(hex.substring(0, 2)).resolve(hex).resolve("artifact.bin");
+    }
+
+    private Path ensureChildDirectory(String name) throws IOException {
+        Path directory = root.resolve(name);
+        Files.createDirectories(directory);
+        return directory;
+    }
+
+    private static IOException PATH_TRAVERSAL(String message) {
+        return new IOException(message);
+    }
+
+    private static void requireUnderDirectory(Path candidate, Path directory, IOException failure) throws IOException {
+        if (!candidate.startsWith(directory.normalize().toAbsolutePath())) {
+            throw failure;
+        }
+    }
+
+    /**
+     * Staging handle that promotes on successful {@link #commit()}.
+     */
+    public final class StagingSession implements AutoCloseable {
+
+        private final String logicalArtifactId;
+        private final Path stagingFile;
+        private final OutputStream output;
+        private boolean committed;
+        private boolean closed;
+
+        private StagingSession(String logicalArtifactId, Path stagingFile, OutputStream output) {
+            this.logicalArtifactId = logicalArtifactId;
+            this.stagingFile = stagingFile;
+            this.output = output;
+        }
+
+        /**
+         * Returns the staging output stream.
+         *
+         * @return stream
+         */
+        public OutputStream output() {
+            return output;
+        }
+
+        /**
+         * Finishes the staged write and promotes it into the immutable store.
+         *
+         * @return promoted artifact
+         * @throws IOException when promotion fails
+         */
+        public PromotedArtifact commit() throws IOException {
+            if (closed) {
+                throw new IllegalStateException("staging session is closed");
+            }
+            output.close();
+            committed = true;
+            closed = true;
+            requireUnderDirectory(
+                    stagingFile.normalize().toAbsolutePath(),
+                    stagingDir,
+                    PATH_TRAVERSAL("staging file escapes staging directory"));
+            return promoteCompleteFile(stagingFile, logicalArtifactId);
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (closed) {
+                return;
+            }
+            try {
+                output.close();
+            } finally {
+                closed = true;
+                if (!committed) {
+                    Files.deleteIfExists(stagingFile);
+                }
+            }
+        }
+    }
+}

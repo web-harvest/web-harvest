@@ -1,0 +1,45 @@
+package org.webharvest.runtime.extension.artifact;
+
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
+
+public class JarPluginDescriptorReaderTest {
+
+    private String previousMarkerProperty;
+
+    @AfterMethod
+    public void tearDown() {
+        if (previousMarkerProperty == null) {
+            System.clearProperty("wh.sentinel.marker");
+        } else {
+            System.setProperty("wh.sentinel.marker", previousMarkerProperty);
+        }
+    }
+
+    @Test
+    public void descriptorScanDoesNotLoadProviderImplementationClass() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan");
+        Path marker = Files.createTempFile(root, "sentinel", ".marker");
+        Files.delete(marker);
+        previousMarkerProperty = System.getProperty("wh.sentinel.marker");
+        System.setProperty("wh.sentinel.marker", marker.toString());
+
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "plugin.jar");
+        PromotedArtifact artifact = directory.promoteIncoming(
+                directory.incomingDir().resolve("plugin.jar"),
+                "plugin.jar");
+
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, artifact);
+
+        assertTrue(scan.accepted(), scan.diagnostics().toString());
+        assertFalse(Files.exists(marker), "fixture sentinel must not initialize during descriptor scan");
+    }
+}
