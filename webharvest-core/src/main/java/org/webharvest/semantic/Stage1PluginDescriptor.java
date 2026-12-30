@@ -143,7 +143,7 @@ public final class Stage1PluginDescriptor {
     private static List<QualifiedName> qualifiedNames(List<PluginProviderDescriptor.XmlName> names) {
         List<QualifiedName> qualified = new ArrayList<>();
         for (PluginProviderDescriptor.XmlName name : names) {
-            qualified.add(new QualifiedName(name.namespaceUri(), name.localName()));
+            qualified.add(new QualifiedName(name.namespaceUri(), name.localName(), ""));
         }
         return qualified;
     }
