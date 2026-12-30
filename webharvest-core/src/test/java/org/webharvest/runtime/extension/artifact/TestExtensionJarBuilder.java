@@ -29,7 +29,7 @@ public final class TestExtensionJarBuilder {
         return jarPath;
     }
 
-    static String providersJsonWithDigest(String artifactDigest) {
+    public static String providersJsonWithDigest(String artifactDigest) {
         return ""
                 + "{"
                 + "\"providers\":[{"
