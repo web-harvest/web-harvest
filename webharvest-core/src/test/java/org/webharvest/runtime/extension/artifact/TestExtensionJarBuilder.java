@@ -53,21 +53,10 @@ final class TestExtensionJarBuilder {
     }
 
     static Path writeCsvFixtureJar(Path directory, String jarName) throws IOException {
-        Path scratch = Files.createTempFile(directory, "scratch-", ".jar");
-        try {
-            String placeholder = providersJsonWithDigest(
-                    "sha256:0000000000000000000000000000000000000000000000000000000000000000");
-            writeJar(directory, "scratch-temp.jar", placeholder);
-            Files.move(
-                    directory.resolve("scratch-temp.jar"),
-                    scratch,
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            ArtifactContentDigest digest = ArtifactContentDigest.sha256OfFile(scratch);
-            Files.deleteIfExists(scratch);
-            return writeJar(directory, jarName, providersJsonWithDigest(digest.value()));
-        } finally {
-            Files.deleteIfExists(scratch);
-        }
+        return writeJar(
+                directory,
+                jarName,
+                providersJsonWithDigest("sha256:csv-declared-digest-placeholder"));
     }
 
     private static void writeEntry(JarOutputStream jar, String name, byte[] bytes) throws IOException {

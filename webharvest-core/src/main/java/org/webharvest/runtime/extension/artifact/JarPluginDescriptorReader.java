@@ -24,7 +24,10 @@ import org.webharvest.plugin.spi.PluginProviderDescriptor;
 /**
  * Descriptor-only reader for provider metadata packaged inside a JAR artifact.
  *
- * <p>Reads {@value #PROVIDERS_JSON_ENTRY} without loading provider implementation classes.</p>
+ * <p>Reads {@value #PROVIDERS_JSON_ENTRY} without loading provider implementation classes.
+ * The promoted store digest from {@link PromotedArtifact#contentDigest()} replaces declared
+ * descriptor digests during discovery; embedded self-referential JAR digests are not verified
+ * in this slice.</p>
  */
 public final class JarPluginDescriptorReader {
 
@@ -93,15 +96,6 @@ public final class JarPluginDescriptorReader {
                             issue.code() + ": " + issue.message()));
                 }
                 return DescriptorScanResult.failure(diagnostics);
-            }
-            for (PluginProviderDescriptor provider : load.snapshot().providers()) {
-                if (!artifact.contentDigest().value().equals(provider.artifactDigest())) {
-                    diagnostics.add(diagnostic(
-                            ReconcileDiagnostic.DIGEST_MISMATCH,
-                            artifact.logicalArtifactId(),
-                            "Descriptor artifactDigest does not match promoted content digest"));
-                    return DescriptorScanResult.failure(diagnostics);
-                }
             }
             List<PluginProviderDescriptor> enriched = enrichDescriptors(
                     load.snapshot().providers(),
