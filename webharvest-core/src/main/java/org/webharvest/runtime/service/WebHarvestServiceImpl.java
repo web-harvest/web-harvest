@@ -63,10 +63,13 @@ import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.SessionResourceDiagnostic;
+import org.webharvest.semantic.GenerationBoundXmlValidationToken;
 
 import java.time.Duration;
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -292,9 +295,56 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      */
     @Override
     public ScraperSession executeAsync(Config config, ClientContext client, SessionOptions options) {
+        return admitAndExecuteAsync(
+                config,
+                client,
+                options,
+                task -> registryPublication.whilePublishedForAdmission(task::pinRegistryGeneration));
+    }
+
+    /**
+     * Opt-in admission that requires a current {@link GenerationBoundXmlValidationToken}
+     * for the same XML input and published registry dispatch lifetime.
+     *
+     * <p>Not part of {@link WebHarvestService}; for internal callers that validate XML
+     * against a captured generation before execution.</p>
+     *
+     * @param config scraper configuration
+     * @param xmlInput exact XML bound to {@code validationToken}
+     * @param validationToken generation-bound structural validation outcome
+     * @param client optional client association
+     * @param options session options
+     * @return admitted session
+     */
+    public ScraperSession executeAsyncWithGenerationBoundValidation(
+            Config config,
+            String xmlInput,
+            GenerationBoundXmlValidationToken validationToken,
+            ClientContext client,
+            SessionOptions options) {
+        GenerationBoundXmlValidationToken token =
+                Objects.requireNonNull(validationToken, "validationToken");
+        Objects.requireNonNull(xmlInput, "xmlInput");
+        return admitAndExecuteAsync(
+                config,
+                client,
+                options,
+                task -> registryPublication.whilePublishedForAdmission(active -> {
+                    GenerationBoundValidationAdmission.requireAdmissible(
+                            token, xmlInput, active, runtimeId);
+                    task.pinRegistryGeneration(active);
+                }));
+    }
+
+    private ScraperSession admitAndExecuteAsync(
+            Config config,
+            ClientContext client,
+            SessionOptions options,
+            Consumer<SessionTask> pinUnderPublication) {
         if (config == null) {
             throw new IllegalArgumentException("Config cannot be null");
         }
+        Objects.requireNonNull(pinUnderPublication, "pinUnderPublication");
 
         SessionOptions opts = options != null ? options : SessionOptions.DEFAULT;
         String clientId = client != null ? client.getClientId() : null;
@@ -331,8 +381,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                     "Session ID is already registered: " + sessionId);
             } else {
                 try {
-                    registryPublication.whilePublishedForAdmission(
-                        task::pinRegistryGeneration);
+                    pinUnderPublication.accept(task);
                     session.markExecutionQueued();
                     sessionRegistry.register(session);
                     registered = true;
