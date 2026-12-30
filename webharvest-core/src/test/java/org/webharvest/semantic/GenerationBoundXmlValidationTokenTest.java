@@ -8,7 +8,6 @@ import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertTrue;
 
 /** Generation-bound XML structural validation token contract. */
@@ -63,7 +62,7 @@ public class GenerationBoundXmlValidationTokenTest {
                 GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), secondGen);
 
         assertEquals(firstToken.getDescriptorGenerationId(), secondToken.getDescriptorGenerationId());
-        assertNotEquals(firstToken.getDispatchLifetimeId(), secondToken.getDispatchLifetimeId());
+        assertFalse(firstToken.getDispatchLifetimeId().equals(secondToken.getDispatchLifetimeId()));
         RegistryGenerationId firstLifetime = firstToken.getDispatchLifetimeId();
         RegistryGenerationId secondLifetime = secondToken.getDispatchLifetimeId();
         assertEquals(firstLifetime.getRuntimeId(), secondLifetime.getRuntimeId());
