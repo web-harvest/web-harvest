@@ -3,6 +3,7 @@ package org.webharvest.semantic;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.semantic.internal.SemanticXmlAnalyzer;
 
 /**
@@ -114,5 +115,20 @@ public final class SemanticModel {
     public StructuralValidationResult validateStructural(SemanticDocument document) {
         Objects.requireNonNull(document, "document");
         return StructuralValidator.validate(document, getPluginDescriptorIndex());
+    }
+
+    /**
+     * Loads and validates {@code xml} against one captured registry generation and
+     * returns a token bound to the exact input and generation identities.
+     *
+     * @param xml source XML
+     * @param origin document provenance
+     * @param generation captured registry generation
+     * @return immutable generation-bound validation token
+     * @see GenerationBoundXmlValidationToken#create(String, SourceOrigin, RuntimePluginRegistryGeneration)
+     */
+    public GenerationBoundXmlValidationToken validateStructuralBoundToRegistryGeneration(
+            String xml, SourceOrigin origin, RuntimePluginRegistryGeneration generation) {
+        return GenerationBoundXmlValidationToken.create(xml, origin, generation);
     }
 }

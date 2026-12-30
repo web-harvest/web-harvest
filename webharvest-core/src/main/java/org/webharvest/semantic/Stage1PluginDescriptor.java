@@ -9,6 +9,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.webharvest.plugin.metadata.PluginDescriptor;
+import org.webharvest.plugin.spi.PluginDescriptorConfigurationSchema;
+import org.webharvest.plugin.spi.PluginDescriptorProjection;
+import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.plugin.spi.PluginXmlCompositionConstraints;
 
 /**
  * Immutable Stage-1 view of a catalog plugin descriptor, including the structural
@@ -90,6 +94,113 @@ public final class Stage1PluginDescriptor {
      * @throws NullPointerException if {@code catalog} is {@code null}, or required
      *         descriptor identity fields are absent
      */
+    /**
+     * Projects one registry-generation component into a Stage-1 descriptor.
+     *
+     * <p>Does not load plugin implementation classes. The class name is a stable
+     * descriptor-only placeholder for identity and indexing.
+     *
+     * @param component descriptor snapshot component
+     * @return immutable Stage-1 descriptor
+     * @throws NullPointerException if {@code component} is {@code null}
+     */
+    public static Stage1PluginDescriptor fromProjectedComponent(
+            PluginDescriptorProjection.ProjectedComponent component) {
+        Objects.requireNonNull(component, "component");
+        PluginProviderDescriptor.XmlName xmlName = component.xmlName();
+        Builder builder = builder()
+                .id(component.pluginId())
+                .namespaceUri(xmlName.namespaceUri())
+                .localName(xmlName.localName())
+                .className("descriptor-only:" + component.pluginId());
+
+        PluginXmlCompositionConstraints constraints = component.xmlConstraints();
+        builder.requiredParents(localNames(constraints.requiredParents()));
+        builder.allowedSubElements(localNames(constraints.allowedChildren()));
+        builder.requiredSubElements(localNames(constraints.requiredChildren()));
+        builder.allowedChildNames(qualifiedNames(constraints.allowedChildren()));
+        builder.requiredChildNames(qualifiedNames(constraints.requiredChildren()));
+        builder.requiredParentNames(qualifiedNames(constraints.requiredParents()));
+        applyProjectedChildPolicy(builder, constraints.childPolicy());
+        applyProjectedBodyPolicy(builder, constraints.bodyPolicy());
+
+        PluginDescriptorConfigurationSchema configurationSchema = component.configurationSchema();
+        List<PluginDescriptorConfigurationSchema.Property> properties = configurationSchema.properties();
+        boolean hasConfigurationSchema = !properties.isEmpty();
+        builder.reliableSchema(hasConfigurationSchema);
+        if (hasConfigurationSchema) {
+            List<AttributeDefinition> attributeDefinitions = new ArrayList<>();
+            for (PluginDescriptorConfigurationSchema.Property property : properties) {
+                attributeDefinitions.add(new AttributeDefinition(
+                        property.name(),
+                        mapValueType(property.valueType()),
+                        property.required(),
+                        List.of(),
+                        null,
+                        null,
+                        null));
+            }
+            builder.attributeDefinitions(attributeDefinitions);
+        }
+        return builder.build();
+    }
+
+    private static List<String> localNames(List<PluginProviderDescriptor.XmlName> names) {
+        List<String> localNames = new ArrayList<>();
+        for (PluginProviderDescriptor.XmlName name : names) {
+            localNames.add(name.localName());
+        }
+        return localNames;
+    }
+
+    private static List<QualifiedName> qualifiedNames(List<PluginProviderDescriptor.XmlName> names) {
+        List<QualifiedName> qualified = new ArrayList<>();
+        for (PluginProviderDescriptor.XmlName name : names) {
+            qualified.add(new QualifiedName(name.namespaceUri(), name.localName()));
+        }
+        return qualified;
+    }
+
+    private static void applyProjectedChildPolicy(
+            Builder builder, PluginXmlCompositionConstraints.ChildPolicy policy) {
+        switch (policy) {
+            case ALLOW_LIST:
+                builder.childPolicy(ChildPolicy.ALLOW_LIST, ChildPolicyProvenance.SCHEMA_ALLOW_LIST);
+                break;
+            case FORBID_CHILDREN:
+                builder.childPolicy(ChildPolicy.FORBID_CHILDREN, ChildPolicyProvenance.EXPLICIT_CLOSED_POLICY);
+                break;
+            case ANY_CHILD:
+                builder.childPolicy(ChildPolicy.ANY_CHILD, ChildPolicyProvenance.EXPLICIT_VISUAL_METADATA);
+                break;
+            case UNKNOWN:
+            default:
+                builder.childPolicy(ChildPolicy.UNKNOWN, ChildPolicyProvenance.MISSING_METADATA);
+                break;
+        }
+    }
+
+    private static void applyProjectedBodyPolicy(
+            Builder builder, PluginXmlCompositionConstraints.BodyPolicy policy) {
+        switch (policy) {
+            case FORBID_BODY:
+                builder.allowsBody(false);
+                break;
+            case TEXT_ONLY:
+            case ELEMENTS_ONLY:
+            case MIXED:
+                builder.allowsBody(true);
+                break;
+            case UNKNOWN:
+            default:
+                break;
+        }
+    }
+
+    private static String mapValueType(PluginDescriptorConfigurationSchema.ValueType valueType) {
+        return valueType == null ? "STRING" : valueType.name();
+    }
+
     @SuppressWarnings("unchecked")
     public static Stage1PluginDescriptor fromCatalog(PluginDescriptor catalog) {
         Objects.requireNonNull(catalog, "catalog");
