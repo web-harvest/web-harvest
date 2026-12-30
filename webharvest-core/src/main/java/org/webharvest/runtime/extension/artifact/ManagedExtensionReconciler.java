@@ -63,6 +63,15 @@ public final class ManagedExtensionReconciler {
                         ReconcileDiagnostic.STAGING_INVALID,
                         logicalId,
                         failure.getMessage() == null ? "Promotion failed" : failure.getMessage()));
+                scanResults.put(
+                        logicalId,
+                        JarPluginDescriptorReader.DescriptorScanResult.failure(List.of(
+                                new ReconcileDiagnostic(
+                                        ReconcileDiagnostic.STAGING_INVALID,
+                                        logicalId,
+                                        failure.getMessage() == null
+                                                ? "Promotion failed"
+                                                : failure.getMessage()))));
             }
         }
 

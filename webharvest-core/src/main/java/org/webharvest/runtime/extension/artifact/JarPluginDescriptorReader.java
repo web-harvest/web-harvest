@@ -16,6 +16,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.zip.ZipException;
 
+import org.webharvest.plugin.spi.CoreBuiltinDescriptorCatalog;
 import org.webharvest.plugin.spi.ExternalPluginDescriptorLoader;
 import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
 import org.webharvest.plugin.spi.PluginDescriptorProvenance;
@@ -84,7 +85,7 @@ public final class JarPluginDescriptorReader {
             byte[] document = readBoundedEntry(jarFile, entry);
             ExternalPluginDescriptorLoader.LoadResult load = ExternalPluginDescriptorLoader.load(
                     null,
-                    List.of(),
+                    List.of(CoreBuiltinDescriptorCatalog.descriptor()),
                     new ByteArrayInputStream(document),
                     List.of(),
                     null);
@@ -97,8 +98,19 @@ public final class JarPluginDescriptorReader {
                 }
                 return DescriptorScanResult.failure(diagnostics);
             }
+            List<PluginProviderDescriptor> externalProviders = load.snapshot().providers().stream()
+                    .filter(provider -> provider.provenance().sourceKind()
+                            == PluginDescriptorProvenance.SourceKind.EXTERNAL)
+                    .toList();
+            if (externalProviders.isEmpty()) {
+                diagnostics.add(diagnostic(
+                        ReconcileDiagnostic.DESCRIPTOR_PARSE_ERROR,
+                        artifact.logicalArtifactId(),
+                        "No external providers declared in " + PROVIDERS_JSON_ENTRY));
+                return DescriptorScanResult.failure(diagnostics);
+            }
             List<PluginProviderDescriptor> enriched = enrichDescriptors(
-                    load.snapshot().providers(),
+                    externalProviders,
                     artifact);
             return DescriptorScanResult.success(enriched);
         } catch (ZipException exception) {
