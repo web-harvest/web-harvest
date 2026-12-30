@@ -43,6 +43,17 @@ public class GenerationBoundConfigLoaderTest {
     }
 
     @Test
+    public void load_setVarWithTemplateChild_succeedsForBuiltInGeneration() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("config-loader-setvar");
+        String xml = "<config xmlns=\"" + CORE_NS + "\">"
+                + "<set-var name=\"x\"><template>1</template></set-var>"
+                + "</config>";
+        Config config = GenerationBoundConfigLoader.load(xml, generation);
+        assertTrue(config.getConfigurationTree().getChildren().size() >= 1);
+    }
+
+    @Test
     public void load_defChild_succeedsForBuiltInGeneration() {
         RuntimePluginRegistryGeneration generation =
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("config-loader-def");
@@ -52,6 +63,14 @@ public class GenerationBoundConfigLoaderTest {
         Config config = GenerationBoundConfigLoader.load(xml, generation);
         assertNotNull(config.getConfigurationTree().getChildren());
         assertTrue(config.getConfigurationTree().getChildren().size() >= 1);
+    }
+
+    @Test
+    public void load_malformedXml_wrapsSemanticFailure() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("config-loader-malformed");
+        expectThrows(IllegalArgumentException.class,
+                () -> GenerationBoundConfigLoader.load("<config>", generation));
     }
 
     @Test

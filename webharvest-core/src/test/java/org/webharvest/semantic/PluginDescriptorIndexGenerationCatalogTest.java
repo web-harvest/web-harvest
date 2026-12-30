@@ -62,6 +62,20 @@ public class PluginDescriptorIndexGenerationCatalogTest {
     }
 
     @Test
+    public void fromRuntimeRegistryGeneration_resolvesConfigRootAndRejectsUnknownExternal() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("generation-catalog-config");
+        PluginDescriptorIndex index =
+                PluginDescriptorIndex.fromRuntimeRegistryGeneration(generation);
+
+        assertEquals(
+                index.resolve(CORE_NS, "config").getStatus(), PluginResolutionStatus.RESOLVED);
+        assertEquals(
+                index.resolve("urn:example:csv", "csv").getStatus(),
+                PluginResolutionStatus.UNKNOWN_ELEMENT);
+    }
+
+    @Test
     public void fromRuntimeRegistryGeneration_resolvesBuiltinDefAndSetVarAlias() {
         RuntimePluginRegistryGeneration generation =
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("generation-catalog-builtin");
@@ -74,6 +88,12 @@ public class PluginDescriptorIndexGenerationCatalogTest {
         PluginResolution setVar = index.resolve(CORE_NS, "set-var");
         assertEquals(setVar.getStatus(), PluginResolutionStatus.RESOLVED);
         assertEquals(setVar.getDescriptor().orElseThrow().getId(), "core.set-var");
+
+        PluginResolution setAlias = index.resolve(CORE_NS, "set");
+        assertEquals(setAlias.getStatus(), PluginResolutionStatus.RESOLVED);
+
+        PluginResolution defAlias = index.resolve(CORE_NS, "var-def");
+        assertEquals(defAlias.getStatus(), PluginResolutionStatus.RESOLVED);
     }
 
     private static final String CORE_NS = "http://org.webharvest/schema/2.1/core";
