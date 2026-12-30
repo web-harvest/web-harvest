@@ -144,7 +144,7 @@ public final class JarPluginDescriptorReader {
                     new PluginDescriptorProvenance(
                             PluginDescriptorProvenance.SourceKind.EXTERNAL,
                             artifact.logicalArtifactId()),
-                    provider.schemaDigest(),
+                    null,
                     provider.components()));
         }
         return List.copyOf(enriched);
