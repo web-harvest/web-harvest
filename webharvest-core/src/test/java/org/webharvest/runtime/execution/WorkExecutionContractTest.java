@@ -402,7 +402,7 @@ public class WorkExecutionContractTest {
         assertEquals(write.getWriteTransactionBoundary(), WorkSemantics.WriteTransactionBoundary.PER_PARTITION);
     }
 
-    @Test(groups = {"unit", "execution"}, expectedExceptions = IllegalArgumentException.class)
+    @Test(groups = {"unit", "execution"}, expectedExceptions = NullPointerException.class)
     public void testWorkExecutionPolicyRejectsNullSemantics() {
         new WorkExecutionPolicy(1, WorkFailurePolicy.CONTINUE, null);
     }
