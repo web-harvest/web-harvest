@@ -19,6 +19,15 @@ public final class WorkAdmissionLimits {
     private final int maxOutstandingPartitionsPerSession;
     private final int maxActiveConcurrentPartitions;
 
+    /**
+     * Creates immutable admission ceilings for one runtime coordinator.
+     *
+     * @param maxPartitionsPerPlan maximum partitions retained per admitted plan
+     * @param maxOutstandingPartitionsPerRuntime runtime-wide outstanding partition cap
+     * @param maxOutstandingPartitionsPerSession per-session outstanding partition cap
+     * @param maxActiveConcurrentPartitions runtime-wide active concurrency ceiling
+     * @throws IllegalArgumentException when any limit is not positive
+     */
     public WorkAdmissionLimits(int maxPartitionsPerPlan,
                                int maxOutstandingPartitionsPerRuntime,
                                int maxOutstandingPartitionsPerSession,
@@ -41,18 +50,38 @@ public final class WorkAdmissionLimits {
         this.maxActiveConcurrentPartitions = maxActiveConcurrentPartitions;
     }
 
+    /**
+     * Returns the maximum partitions one plan may contain.
+     *
+     * @return per-plan partition ceiling
+     */
     public int getMaxPartitionsPerPlan() {
         return maxPartitionsPerPlan;
     }
 
+    /**
+     * Returns the runtime-wide outstanding admitted-partition ceiling.
+     *
+     * @return runtime outstanding partition ceiling
+     */
     public int getMaxOutstandingPartitionsPerRuntime() {
         return maxOutstandingPartitionsPerRuntime;
     }
 
+    /**
+     * Returns the per-session outstanding admitted-partition ceiling.
+     *
+     * @return session outstanding partition ceiling
+     */
     public int getMaxOutstandingPartitionsPerSession() {
         return maxOutstandingPartitionsPerSession;
     }
 
+    /**
+     * Returns the runtime-wide active concurrency ceiling.
+     *
+     * @return active concurrent partition ceiling
+     */
     public int getMaxActiveConcurrentPartitions() {
         return maxActiveConcurrentPartitions;
     }
@@ -66,6 +95,7 @@ public final class WorkAdmissionLimits {
      * @param sessionOutstandingPartitions session-local partitions already admitted but not complete
      * @param requestedMaxConcurrentPartitions caller-requested concurrency from the policy
      * @return effective admitted concurrency ceiling after runtime and policy limits
+     * @throws IllegalArgumentException when counters or requested concurrency are invalid
      * @throws WorkAdmissionException when any admission ceiling would be exceeded
      */
     public int validateAndEffectiveConcurrency(int planPartitionCount,

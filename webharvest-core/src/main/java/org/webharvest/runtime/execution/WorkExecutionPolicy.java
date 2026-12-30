@@ -19,6 +19,15 @@ public final class WorkExecutionPolicy {
     private final WorkFailurePolicy failurePolicy;
     private final WorkSemantics semantics;
 
+    /**
+     * Creates a caller-requested execution policy.
+     *
+     * @param maxConcurrentPartitions requested active partition ceiling
+     * @param failurePolicy scheduling behavior after partition failure
+     * @param semantics read or write semantics for adapters
+     * @throws IllegalArgumentException when concurrency is not positive
+     * @throws NullPointerException when {@code failurePolicy} or {@code semantics} is null
+     */
     public WorkExecutionPolicy(int maxConcurrentPartitions,
                                WorkFailurePolicy failurePolicy,
                                WorkSemantics semantics) {
@@ -30,14 +39,29 @@ public final class WorkExecutionPolicy {
         this.semantics = Objects.requireNonNull(semantics, "Work semantics cannot be null");
     }
 
+    /**
+     * Returns the caller-requested maximum number of concurrently active partitions.
+     *
+     * @return requested concurrency ceiling
+     */
     public int getMaxConcurrentPartitions() {
         return maxConcurrentPartitions;
     }
 
+    /**
+     * Returns how not-yet-started partitions are scheduled after a failure.
+     *
+     * @return failure policy
+     */
     public WorkFailurePolicy getFailurePolicy() {
         return failurePolicy;
     }
 
+    /**
+     * Returns read or write semantics for this plan.
+     *
+     * @return work semantics
+     */
     public WorkSemantics getSemantics() {
         return semantics;
     }

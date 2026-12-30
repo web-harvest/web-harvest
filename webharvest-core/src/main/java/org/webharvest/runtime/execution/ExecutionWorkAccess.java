@@ -12,7 +12,11 @@ import org.webharvest.runtime.session.ExecutionOwner;
  */
 public interface ExecutionWorkAccess {
 
-    /** Returns the immutable session owner to which all submitted child work belongs. */
+    /**
+     * Returns the immutable session owner to which all submitted child work belongs.
+     *
+     * @return execution owner for submitted plans
+     */
     ExecutionOwner getOwner();
 
     /**
@@ -20,14 +24,20 @@ public interface ExecutionWorkAccess {
      *
      * <p>Plan admission is all-or-nothing; after admission, the scheduler may start
      * partitions incrementally within the effective concurrency limit. The
-     * {@link WorkFailurePolicy} controls scheduling after admission: FAIL_FAST stops
+     * {@link WorkFailurePolicy} controls scheduling after admission: {@code FAIL_FAST} stops
      * starting not-yet-started partitions after the first failure, and those partitions
-     * are reported as NOT_STARTED.</p>
+     * are reported as {@link PartitionOutcome.Status#NOT_STARTED}.</p>
      *
      * <p>Implementations must enforce {@link WorkAdmissionLimits} atomically before any
      * partition starts and must install an isolated worker context per partition; they must
      * not share the parent mutable {@code DynamicScopeContext}.</p>
      *
+     * @param <P> adapter-owned partition payload type
+     * @param <R> partition result type
+     * @param plan immutable finite work plan
+     * @param policy caller-requested execution constraints
+     * @param task adapter callback for each partition
+     * @return handle for observing completion and requesting cancellation
      * @throws WorkAdmissionException when runtime, session or plan admission limits are reached
      */
     <P, R> WorkExecution<R> submit(
@@ -43,8 +53,16 @@ public interface ExecutionWorkAccess {
      * fails the emitting partition and is reflected in its terminal outcome; the selected
      * failure policy then controls scheduling of not-yet-started partitions. The callback
      * must not wait for this work execution to complete. Plan admission is all-or-nothing;
-     * FAIL_FAST controls scheduling after admission, not plan admission.</p>
+     * {@code FAIL_FAST} controls scheduling after admission, not plan admission.</p>
      *
+     * @param <P> adapter-owned partition payload type
+     * @param <T> streamed output item type
+     * @param <R> partition result type
+     * @param plan immutable finite work plan
+     * @param policy caller-requested execution constraints
+     * @param task adapter callback that emits partition output
+     * @param outputHandler synchronous consumer for streamed items
+     * @return handle for observing completion and requesting cancellation
      * @throws WorkAdmissionException when runtime, session or plan admission limits are reached
      */
     <P, T, R> WorkExecution<R> submitStreaming(

@@ -11,9 +11,17 @@ package org.webharvest.runtime.execution;
  * until the handler has processed the item. Implementations must preserve the
  * order emitted by one partition. Ordering between different partitions is
  * unspecified.</p>
+ *
+ * @param <T> streamed output item type
  */
 @FunctionalInterface
 public interface PartitionEmitter<T> {
 
+    /**
+     * Emits one output item with synchronous backpressure.
+     *
+     * @param item output item for the configured handler
+     * @throws Exception when the handler fails
+     */
     void emit(T item) throws Exception;
 }

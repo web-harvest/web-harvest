@@ -14,14 +14,21 @@ import java.util.Objects;
  */
 public final class WorkSemantics {
 
-    /** Read-side snapshot/consistency expectation passed to adapters. */
+    /**
+     * Read-side snapshot/consistency expectation passed to adapters.
+     */
     public enum ReadConsistency {
+        /** Adapter must execute under one consistent snapshot when possible. */
         SNAPSHOT_REQUIRED,
+        /** Adapter should prefer a snapshot but may degrade when unavailable. */
         SNAPSHOT_PREFERRED,
+        /** Adapter may use best-effort consistency. */
         BEST_EFFORT
     }
 
-    /** Write-side transaction boundary expectation passed to adapters. */
+    /**
+     * Write-side transaction boundary expectation passed to adapters.
+     */
     public enum WriteTransactionBoundary {
         /** Each partition commits independently unless the adapter states otherwise. */
         NONE,
@@ -29,8 +36,13 @@ public final class WorkSemantics {
         PER_PARTITION
     }
 
+    /**
+     * Workload kind for a partitioned plan.
+     */
     public enum Kind {
+        /** Partitioned read semantics apply. */
         READ,
+        /** Parallel write semantics apply. */
         WRITE
     }
 
@@ -61,22 +73,49 @@ public final class WorkSemantics {
         }
     }
 
+    /**
+     * Creates read semantics with an explicit consistency requirement.
+     *
+     * @param consistency read consistency requirement for adapters
+     * @return read semantics value
+     */
     public static WorkSemantics read(ReadConsistency consistency) {
         return new WorkSemantics(Kind.READ, Objects.requireNonNull(consistency), null);
     }
 
+    /**
+     * Creates write semantics with an explicit transaction boundary requirement.
+     *
+     * @param transactionBoundary write transaction boundary requirement for adapters
+     * @return write semantics value
+     */
     public static WorkSemantics write(WriteTransactionBoundary transactionBoundary) {
         return new WorkSemantics(Kind.WRITE, null, Objects.requireNonNull(transactionBoundary));
     }
 
+    /**
+     * Returns whether this policy describes read or write work.
+     *
+     * @return workload kind
+     */
     public Kind getKind() {
         return kind;
     }
 
+    /**
+     * Returns read consistency when {@link #getKind()} is {@link Kind#READ}.
+     *
+     * @return read consistency, or {@code null} for write semantics
+     */
     public ReadConsistency getReadConsistency() {
         return readConsistency;
     }
 
+    /**
+     * Returns write boundary when {@link #getKind()} is {@link Kind#WRITE}.
+     *
+     * @return write transaction boundary, or {@code null} for read semantics
+     */
     public WriteTransactionBoundary getWriteTransactionBoundary() {
         return writeTransactionBoundary;
     }

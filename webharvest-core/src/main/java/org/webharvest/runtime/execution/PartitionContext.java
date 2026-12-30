@@ -16,13 +16,25 @@ import org.webharvest.runtime.session.ImmutableExecutionInputs;
  */
 public interface PartitionContext {
 
-    /** Returns the stable plan identifier. */
+    /**
+     * Returns the stable plan identifier.
+     *
+     * @return plan identifier
+     */
     String getPlanId();
 
-    /** Returns the stable partition identifier, distinct from the session owner. */
+    /**
+     * Returns the stable partition identifier, distinct from the session owner.
+     *
+     * @return partition identifier
+     */
     String getPartitionId();
 
-    /** Returns the canonical session owner shared by all partitions of this plan. */
+    /**
+     * Returns the canonical session owner shared by all partitions of this plan.
+     *
+     * @return immutable execution owner
+     */
     ExecutionOwner getOwner();
 
     /**
@@ -33,6 +45,8 @@ public interface PartitionContext {
      * resource IDs. Use operation resources for partition-local lifetimes. Session
      * resources are owner-scoped and may be shared across partitions; an individual
      * partition must not treat them as partition-local or close them on its own exit.</p>
+     *
+     * @return owner-bound resource access facade
      */
     ExecutionResourceAccess getResourceAccess();
 
@@ -43,7 +57,11 @@ public interface PartitionContext {
      */
     ImmutableExecutionInputs getInputs();
 
-    /** Returns whether cancellation or fail-fast termination has been requested. */
+    /**
+     * Returns whether cancellation or fail-fast termination has been requested.
+     *
+     * @return {@code true} when cooperative cancellation should be observed
+     */
     boolean isCancellationRequested();
 
     /**

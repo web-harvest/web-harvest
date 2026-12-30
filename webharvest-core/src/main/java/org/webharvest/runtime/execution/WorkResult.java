@@ -13,13 +13,22 @@ import java.util.Objects;
  * <p>Aggregate outcomes always follow plan order. Streaming output within a partition preserves
  * emission order; cross-partition streaming order is unspecified. The aggregate status does not
  * imply a transaction spanning multiple partitions.</p>
+ *
+ * @param <R> partition result type
  */
 public final class WorkResult<R> {
 
+    /**
+     * Aggregate status across all partition outcomes.
+     */
     public enum Status {
+        /** Every partition succeeded. */
         SUCCEEDED,
+        /** At least one partition succeeded and at least one did not. */
         PARTIALLY_SUCCEEDED,
+        /** Every unsuccessful partition failed or is unknown. */
         FAILED,
+        /** No partition succeeded; aggregate represents cancellation or not-started work. */
         CANCELLED
     }
 
@@ -32,6 +41,8 @@ public final class WorkResult<R> {
      *
      * @param plan the immutable plan that was admitted
      * @param outcomes exactly one terminal outcome for each plan partition, in plan order
+     * @throws IllegalArgumentException when cardinality, membership or order does not match
+     * @throws NullPointerException when {@code plan} or {@code outcomes} is null
      */
     public WorkResult(WorkPlan<?> plan, List<PartitionOutcome<R>> outcomes) {
         Objects.requireNonNull(plan, "Work plan cannot be null");
@@ -74,14 +85,29 @@ public final class WorkResult<R> {
         this.outcomes = snapshot;
     }
 
+    /**
+     * Returns the stable plan identifier.
+     *
+     * @return plan identifier
+     */
     public String getPlanId() {
         return planId;
     }
 
+    /**
+     * Returns the aggregate status derived from per-partition outcomes.
+     *
+     * @return aggregate work status
+     */
     public Status getStatus() {
         return status;
     }
 
+    /**
+     * Returns immutable partition outcomes in original plan order.
+     *
+     * @return unmodifiable outcome list
+     */
     public List<PartitionOutcome<R>> getOutcomes() {
         return outcomes;
     }
