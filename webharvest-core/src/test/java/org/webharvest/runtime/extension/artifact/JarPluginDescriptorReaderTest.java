@@ -45,6 +45,38 @@ public class JarPluginDescriptorReaderTest {
     }
 
     @Test
+    public void scanRejectsStoredPathOutsideStore() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-outside");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path incoming = TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "plugin.jar");
+        PromotedArtifact promoted = directory.promoteIncoming(incoming, "plugin.jar");
+        Path outside = Files.createTempFile(root, "outside", ".bin");
+        Files.copy(promoted.storedPath(), outside, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        PromotedArtifact forged = new PromotedArtifact(
+                promoted.logicalArtifactId(),
+                promoted.contentDigest(),
+                outside,
+                promoted.byteLength());
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, forged);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.DIGEST_MISMATCH);
+    }
+
+    @Test
+    public void scanRejectsTamperedStoredBytes() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-tamper");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path incoming = TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "plugin.jar");
+        PromotedArtifact promoted = directory.promoteIncoming(incoming, "plugin.jar");
+        Files.write(promoted.storedPath(), new byte[] {0});
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, promoted);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.DIGEST_MISMATCH);
+    }
+
+    @Test
     public void scanRejectsNonJarBytes() throws Exception {
         Path root = Files.createTempDirectory("jar-scan-invalid");
         ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);

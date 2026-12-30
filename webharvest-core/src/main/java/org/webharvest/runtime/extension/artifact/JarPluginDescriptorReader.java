@@ -66,6 +66,15 @@ public final class JarPluginDescriptorReader {
                     "JAR exceeds maximum scan size"));
             return DescriptorScanResult.failure(diagnostics);
         }
+        try {
+            directory.verifyStoredArtifact(artifact);
+        } catch (IOException integrityFailure) {
+            diagnostics.add(diagnostic(
+                    ReconcileDiagnostic.DIGEST_MISMATCH,
+                    artifact.logicalArtifactId(),
+                    "Stored artifact failed integrity verification"));
+            return DescriptorScanResult.failure(diagnostics);
+        }
         try (JarFile jarFile = new JarFile(artifact.storedPath().toFile(), false)) {
             JarEntry entry = jarFile.getJarEntry(PROVIDERS_JSON_ENTRY);
             if (entry == null) {

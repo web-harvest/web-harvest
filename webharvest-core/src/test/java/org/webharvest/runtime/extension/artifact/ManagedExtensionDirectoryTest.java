@@ -5,6 +5,7 @@ import org.testng.annotations.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
@@ -57,6 +58,34 @@ public class ManagedExtensionDirectoryTest {
         ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
         Path outside = Files.createTempFile(root, "outside", ".jar");
         directory.promoteIncoming(outside, "outside.jar");
+    }
+
+    @Test(expectedExceptions = IOException.class)
+    public void promoteIncoming_rejectsSymbolicLink() throws Exception {
+        Path root = Files.createTempDirectory("managed-ext-symlink");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path realJar = TestExtensionJarBuilder.writeCsvFixtureJar(root, "real.jar");
+        Path link = directory.incomingDir().resolve("link.jar");
+        Files.createSymbolicLink(link, realJar);
+        directory.promoteIncoming(link, "link.jar");
+    }
+
+    @Test
+    public void verifyStoredArtifact_rejectsTamperedStoreBytes() throws Exception {
+        Path root = Files.createTempDirectory("managed-ext-tamper");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path incoming = TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "plugin.jar");
+        PromotedArtifact promoted = directory.promoteIncoming(incoming, "plugin.jar");
+        Files.write(
+                promoted.storedPath(),
+                new byte[] {1, 2, 3, 4},
+                StandardOpenOption.TRUNCATE_EXISTING);
+        try {
+            directory.verifyStoredArtifact(promoted);
+            throw new AssertionError("expected tampered bytes to fail verification");
+        } catch (IOException expected) {
+            // expected
+        }
     }
 
     @Test

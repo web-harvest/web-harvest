@@ -88,18 +88,21 @@ public final class ManagedExtensionDirectory {
     }
 
     private PromotedArtifact promoteCompleteFile(Path completeFile, String logicalArtifactId) throws IOException {
+        if (Files.isSymbolicLink(completeFile)) {
+            throw new IOException("symbolic links are not accepted");
+        }
         if (!Files.isRegularFile(completeFile)) {
             throw new IllegalArgumentException("artifact file must be a regular file");
         }
-        long size = Files.size(completeFile);
-        if (size > MAX_ARTIFACT_BYTES) {
-            throw new IllegalArgumentException("artifact exceeds maximum size of " + MAX_ARTIFACT_BYTES + " bytes");
-        }
-        ArtifactContentDigest digest = ArtifactContentDigest.sha256OfFile(completeFile);
+        Path promotionStaging = stagingDir.resolve(UUID.randomUUID() + ".partial");
+        ArtifactContentDigest.LimitedCopyResult copied = ArtifactContentDigest.copyFileWithSha256(
+                completeFile,
+                promotionStaging,
+                MAX_ARTIFACT_BYTES);
+        ArtifactContentDigest digest = copied.digest();
+        long size = copied.byteCount();
         Path storedPath = storedPathForDigest(digest);
         if (!Files.exists(storedPath)) {
-            Path promotionStaging = stagingDir.resolve(UUID.randomUUID() + ".partial");
-            Files.copy(completeFile, promotionStaging, StandardCopyOption.REPLACE_EXISTING);
             try {
                 Files.createDirectories(storedPath.getParent());
                 try {
@@ -112,8 +115,24 @@ public final class ManagedExtensionDirectory {
             } finally {
                 Files.deleteIfExists(promotionStaging);
             }
+        } else {
+            Files.deleteIfExists(promotionStaging);
         }
+        verifyStoredBytes(storedPath, digest, size);
         return new PromotedArtifact(logicalArtifactId, digest, storedPath, size);
+    }
+
+    /**
+     * Verifies that a promoted artifact still references immutable store bytes.
+     *
+     * @param artifact promoted artifact metadata
+     * @throws IOException when the stored file is missing, escapes the store, or disagrees with metadata
+     */
+    public void verifyStoredArtifact(PromotedArtifact artifact) throws IOException {
+        Objects.requireNonNull(artifact, "artifact");
+        Path storedPath = artifact.storedPath().normalize().toAbsolutePath();
+        requireUnderDirectory(storedPath, storeDir, new IOException("stored path escapes store"));
+        verifyStoredBytes(storedPath, artifact.contentDigest(), artifact.byteLength());
     }
 
     /**
@@ -146,9 +165,28 @@ public final class ManagedExtensionDirectory {
      * @throws IOException when the store file cannot be opened
      */
     public InputStream openStored(PromotedArtifact artifact) throws IOException {
-        Objects.requireNonNull(artifact, "artifact");
-        requireUnderDirectory(artifact.storedPath().normalize().toAbsolutePath(), storeDir, new IOException("stored path escapes store"));
+        verifyStoredArtifact(artifact);
         return Files.newInputStream(artifact.storedPath());
+    }
+
+    private static void verifyStoredBytes(
+            Path storedPath,
+            ArtifactContentDigest expectedDigest,
+            long expectedSize) throws IOException {
+        if (Files.isSymbolicLink(storedPath)) {
+            throw new IOException("symbolic links are not accepted");
+        }
+        if (!Files.isRegularFile(storedPath)) {
+            throw new IOException("stored artifact must be a regular file");
+        }
+        long size = Files.size(storedPath);
+        if (size != expectedSize) {
+            throw new IOException("stored artifact size does not match promoted metadata");
+        }
+        ArtifactContentDigest actual = ArtifactContentDigest.sha256OfFile(storedPath);
+        if (!actual.equals(expectedDigest)) {
+            throw new IOException("stored artifact digest does not match promoted metadata");
+        }
     }
 
     private Path storedPathForDigest(ArtifactContentDigest digest) {
