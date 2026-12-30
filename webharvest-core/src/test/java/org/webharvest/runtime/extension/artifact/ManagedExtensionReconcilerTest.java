@@ -22,6 +22,7 @@ public class ManagedExtensionReconcilerTest {
         assertEquals(first.changeKind().get("a.jar"), ManagedExtensionReconcileResult.ChangeKind.ADDED);
         assertTrue(first.scanResults().get("a.jar").accepted());
         assertEquals(first.descriptors().size(), 1);
+        reconciler.commitBaseline(first);
 
         ManagedExtensionReconcileResult unchangedPass = reconciler.reconcile(directory);
         assertEquals(
@@ -32,16 +33,29 @@ public class ManagedExtensionReconcilerTest {
         Files.delete(directory.incomingDir().resolve("a.jar"));
         TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "a.jar");
         Files.writeString(directory.incomingDir().resolve("a.jar"), "updated-bytes");
+        ManagedExtensionReconcileResult corruptOnDisk = reconciler.reconcile(directory);
+        assertEquals(
+                corruptOnDisk.changeKind().get("a.jar"),
+                ManagedExtensionReconcileResult.ChangeKind.UNCHANGED);
+        assertEquals(
+                first.desiredStateFingerprint(),
+                corruptOnDisk.desiredStateFingerprint());
+
+        TestExtensionJarBuilder.writeJar(
+                directory.incomingDir(),
+                "a.jar",
+                TestExtensionJarBuilder.providersJsonWithDigest(
+                        "sha256:1111111111111111111111111111111111111111111111111111111111111111")
+                        .replace("\"1.0.0\"", "\"2.0.0\""));
         ManagedExtensionReconcileResult updated = reconciler.reconcile(directory);
         assertEquals(updated.changeKind().get("a.jar"), ManagedExtensionReconcileResult.ChangeKind.UPDATED);
-        assertFalse(
-                first.desiredStateFingerprint().equals(updated.desiredStateFingerprint()),
-                "content change must change desired-state fingerprint");
+        assertFalse(first.desiredStateFingerprint().equals(updated.desiredStateFingerprint()));
 
         Files.delete(directory.incomingDir().resolve("a.jar"));
         ManagedExtensionReconcileResult removed = reconciler.reconcile(directory);
         assertEquals(removed.changeKind().get("a.jar"), ManagedExtensionReconcileResult.ChangeKind.REMOVED);
         assertTrue(removed.artifacts().isEmpty());
+        reconciler.commitBaseline(removed);
 
         TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "a.jar");
         ManagedExtensionReconcileResult readded = reconciler.reconcile(directory);

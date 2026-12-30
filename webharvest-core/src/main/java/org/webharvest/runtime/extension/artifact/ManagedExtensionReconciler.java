@@ -49,29 +49,41 @@ public final class ManagedExtensionReconciler {
             Path incomingFile = directory.incomingDir().resolve(logicalId);
             try {
                 PromotedArtifact promoted = directory.promoteIncoming(incomingFile, logicalId);
-                current.put(logicalId, promoted);
-                ManagedExtensionReconcileResult.ChangeKind change = classifyChange(logicalId, promoted);
-                changes.put(logicalId, change);
                 JarPluginDescriptorReader.DescriptorScanResult scan =
                         JarPluginDescriptorReader.scan(directory, promoted);
                 scanResults.put(logicalId, scan);
                 if (!scan.accepted()) {
                     diagnostics.addAll(scan.diagnostics());
+                    PromotedArtifact retained = previous.get(logicalId);
+                    if (retained != null) {
+                        current.put(logicalId, retained);
+                        changes.put(logicalId, ManagedExtensionReconcileResult.ChangeKind.UNCHANGED);
+                    } else {
+                        current.put(logicalId, promoted);
+                        changes.put(logicalId, classifyChange(logicalId, promoted));
+                    }
+                } else {
+                    current.put(logicalId, promoted);
+                    changes.put(logicalId, classifyChange(logicalId, promoted));
                 }
             } catch (IOException | RuntimeException failure) {
+                String message = failure.getMessage() == null ? "Promotion failed" : failure.getMessage();
                 diagnostics.add(new ReconcileDiagnostic(
                         ReconcileDiagnostic.STAGING_INVALID,
                         logicalId,
-                        failure.getMessage() == null ? "Promotion failed" : failure.getMessage()));
+                        message));
                 scanResults.put(
                         logicalId,
                         JarPluginDescriptorReader.DescriptorScanResult.failure(List.of(
                                 new ReconcileDiagnostic(
                                         ReconcileDiagnostic.STAGING_INVALID,
                                         logicalId,
-                                        failure.getMessage() == null
-                                                ? "Promotion failed"
-                                                : failure.getMessage()))));
+                                        message))));
+                PromotedArtifact retained = previous.get(logicalId);
+                if (retained != null) {
+                    current.put(logicalId, retained);
+                    changes.put(logicalId, ManagedExtensionReconcileResult.ChangeKind.UNCHANGED);
+                }
             }
         }
 
@@ -89,16 +101,24 @@ public final class ManagedExtensionReconciler {
         }
 
         ArtifactContentDigest fingerprint = fingerprint(current);
-        ManagedExtensionReconcileResult result = new ManagedExtensionReconcileResult(
+        return new ManagedExtensionReconcileResult(
                 fingerprint,
                 current,
                 changes,
                 List.copyOf(descriptors),
                 scanResults,
                 List.copyOf(diagnostics));
+    }
+
+    /**
+     * Commits the artifact baseline after a successful managed-extension publication.
+     *
+     * @param result reconciliation outcome to persist as the last published desired state
+     */
+    public void commitBaseline(ManagedExtensionReconcileResult result) {
+        Objects.requireNonNull(result, "result");
         previous.clear();
-        previous.putAll(current);
-        return result;
+        previous.putAll(result.artifacts());
     }
 
     /**
