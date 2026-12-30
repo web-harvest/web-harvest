@@ -112,7 +112,11 @@ public final class ArtifactContentDigest {
         return value.hashCode();
     }
 
-    /** Returns the canonical digest text. */
+    /**
+     * Returns the canonical digest text.
+     *
+     * @return digest string
+     */
     @Override
     public String toString() {
         return value;

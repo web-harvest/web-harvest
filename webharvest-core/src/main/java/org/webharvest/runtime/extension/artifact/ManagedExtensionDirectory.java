@@ -219,7 +219,11 @@ public final class ManagedExtensionDirectory {
             return promoteCompleteFile(stagingFile, logicalArtifactId);
         }
 
-        /** Abandons or finalizes staging; deletes partial bytes unless {@link #commit()} succeeded. */
+        /**
+         * Abandons or finalizes staging; deletes partial bytes unless {@link #commit()} succeeded.
+         *
+         * @throws IOException when staged bytes cannot be deleted
+         */
         @Override
         public void close() throws IOException {
             if (closed) {
