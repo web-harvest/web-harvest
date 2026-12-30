@@ -1,7 +1,6 @@
 package org.webharvest.runtime.service;
 
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
@@ -30,8 +29,6 @@ import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.semantic.GenerationBoundXmlValidationToken;
 import org.webharvest.semantic.SourceOrigin;
-import org.webharvest.semantic.StructuralValidationResult;
-
 /** Generation-bound XML validation token admission on {@link WebHarvestServiceImpl}. */
 public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
 
@@ -55,7 +52,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     public void currentTokenAdmitsAndPinsValidationGeneration() throws Exception {
         executor = Executors.newSingleThreadExecutor();
         service = new WebHarvestServiceImpl(executor);
-        String xml = minimalConfigXml();
+        String xml = validConfigXml();
         RuntimePluginRegistryGeneration active =
                 service.registryPublicationForTest().captureCurrent();
         GenerationBoundXmlValidationToken token =
@@ -79,7 +76,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     public void staleTokenAfterRegistryChangeRejectedWithoutPin() throws Exception {
         executor = Executors.newSingleThreadExecutor();
         service = new WebHarvestServiceImpl(executor);
-        String xml = minimalConfigXml();
+        String xml = validConfigXml();
         GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
         Config config = mock(Config.class);
         RegistryGenerationId tokenDispatch = token.getDispatchLifetimeId();
@@ -105,7 +102,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     public void identicalRepublicationMakesTokenStale() throws Exception {
         executor = Executors.newSingleThreadExecutor();
         service = new WebHarvestServiceImpl(executor);
-        String xml = minimalConfigXml();
+        String xml = validConfigXml();
         GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
         Config config = mock(Config.class);
 
@@ -129,7 +126,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     public void foreignRuntimeTokenRejected() throws Exception {
         executor = Executors.newSingleThreadExecutor();
         service = new WebHarvestServiceImpl(executor);
-        String xml = minimalConfigXml();
+        String xml = validConfigXml();
         RuntimePluginRegistryGeneration foreign =
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("foreign-runtime-instance");
         GenerationBoundXmlValidationToken token =
@@ -148,13 +145,13 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     public void documentMismatchRejected() throws Exception {
         executor = Executors.newSingleThreadExecutor();
         service = new WebHarvestServiceImpl(executor);
-        GenerationBoundXmlValidationToken token =
-                tokenForCurrentGeneration(minimalConfigXml());
+        String xml = validConfigXml();
+        GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
         Config config = mock(Config.class);
 
         try {
             service.executeAsyncWithGenerationBoundValidation(
-                    config, minimalConfigXml() + " ", token, null, null);
+                    config, xml + " ", token, null, null);
             fail("Expected document mismatch rejection");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("document"));
@@ -168,7 +165,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
         Config config = mock(Config.class);
         try {
             service.executeAsyncWithGenerationBoundValidation(
-                    config, minimalConfigXml(), null, null, null);
+                    config, validConfigXml(), null, null, null);
             fail("Expected null token rejection");
         } catch (NullPointerException expected) {
             assertTrue(expected.getMessage().contains("validationToken"));
@@ -179,15 +176,18 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     public void failedStructuralValidationRejected() throws Exception {
         executor = Executors.newSingleThreadExecutor();
         service = new WebHarvestServiceImpl(executor);
-        GenerationBoundXmlValidationToken token = mock(GenerationBoundXmlValidationToken.class);
-        StructuralValidationResult failedValidation = mock(StructuralValidationResult.class);
-        when(failedValidation.isSuccessful()).thenReturn(false);
-        when(token.getValidationResult()).thenReturn(failedValidation);
+        String invalidXml = "<config xmlns=\"" + CORE_NS + "\"><unknown-element/></config>";
+        RuntimePluginRegistryGeneration active =
+                service.registryPublicationForTest().captureCurrent();
+        GenerationBoundXmlValidationToken token =
+                GenerationBoundXmlValidationToken.create(
+                        invalidXml, SourceOrigin.unknown(), active);
+        assertFalse(token.getValidationResult().isSuccessful());
         Config config = mock(Config.class);
 
         try {
             service.executeAsyncWithGenerationBoundValidation(
-                    config, minimalConfigXml(), token, null, null);
+                    config, invalidXml, token, null, null);
             fail("Expected failed validation rejection");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("failed structural"));
@@ -206,7 +206,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
             runnable.run();
         }));
         service = new WebHarvestServiceImpl(executor);
-        String xml = minimalConfigXml();
+        String xml = validConfigXml();
         GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
         Config config = mock(Config.class);
 
@@ -231,7 +231,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     public void tokenAdmissionBlocksConcurrentPublication() throws Exception {
         executor = Executors.newFixedThreadPool(3);
         service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor());
-        String xml = minimalConfigXml();
+        String xml = validConfigXml();
         GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
         Config config = mock(Config.class);
 
@@ -275,7 +275,7 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
             runnable.run();
         }));
         service = new WebHarvestServiceImpl(executor);
-        String xml = minimalConfigXml();
+        String xml = validConfigXml();
         GenerationBoundXmlValidationToken token = tokenForCurrentGeneration(xml);
         Config config = mock(Config.class);
 
@@ -295,11 +295,17 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     private GenerationBoundXmlValidationToken tokenForCurrentGeneration(String xml) {
         RuntimePluginRegistryGeneration active =
                 service.registryPublicationForTest().captureCurrent();
-        return GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), active);
+        GenerationBoundXmlValidationToken token =
+                GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), active);
+        assertTrue(token.getValidationResult().isSuccessful(), token.getValidationResult()
+                .getDiagnostics().toString());
+        return token;
     }
 
-    private static String minimalConfigXml() {
-        return "<config xmlns=\"" + CORE_NS + "\"/>";
+    private static String validConfigXml() {
+        return "<config xmlns=\"" + CORE_NS + "\">"
+                + "<var-def name=\"x\"><constant>1</constant></var-def>"
+                + "</config>";
     }
 
     private static void publishExternalCsv(RuntimePluginRegistryGeneration.Publication publication) {
