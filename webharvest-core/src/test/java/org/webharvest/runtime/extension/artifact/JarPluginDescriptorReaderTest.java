@@ -6,6 +6,7 @@ import org.testng.annotations.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 
@@ -41,5 +42,21 @@ public class JarPluginDescriptorReaderTest {
 
         assertTrue(scan.accepted(), scan.diagnostics().toString());
         assertFalse(Files.exists(marker), "fixture sentinel must not initialize during descriptor scan");
+    }
+
+    @Test
+    public void scanRejectsNonJarBytes() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-invalid");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Files.writeString(directory.incomingDir().resolve("plugin.jar"), "not-a-jar");
+        PromotedArtifact artifact = directory.promoteIncoming(
+                directory.incomingDir().resolve("plugin.jar"),
+                "plugin.jar");
+
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, artifact);
+
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.ARCHIVE_INVALID);
     }
 }
