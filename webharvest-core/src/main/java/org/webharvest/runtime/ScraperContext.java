@@ -60,6 +60,7 @@ import org.webharvest.runtime.session.ExecutionDeadline;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.session.ExecutionTrackedSession;
 import org.webharvest.runtime.session.SessionPluginInvocationBudget;
+import org.webharvest.runtime.execution.ExecutionWorkAccess;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ScriptingVariable;
@@ -116,6 +117,7 @@ public class ScraperContext implements DynamicScopeContext {
     private volatile ExecutionOwner executionOwner;
     private volatile ExecutionDeadline executionDeadline;
     private volatile ExecutionResourceAccess resourceAccess;
+    private volatile ExecutionWorkAccess executionWorkAccess;
     private volatile RuntimePluginFactory pluginFactory;
     private volatile SessionPluginInvocationBudget pluginInvocationBudget;
 
@@ -628,6 +630,38 @@ public class ScraperContext implements DynamicScopeContext {
             throw new IllegalArgumentException("Resource access owner does not match context execution owner");
         }
         this.resourceAccess = resourceAccess;
+    }
+
+    /**
+     * Returns the bounded work capability bound to this execution, if any.
+     *
+     * @return work access facade, or {@code null} when unbound
+     */
+    @Override
+    public ExecutionWorkAccess getExecutionWorkAccess() {
+        return executionWorkAccess;
+    }
+
+    /**
+     * Binds one work capability whose immutable owner must match this context.
+     *
+     * @param workAccess host-owned work submission facade
+     * @throws IllegalArgumentException when {@code workAccess} is null or owned elsewhere
+     * @throws IllegalStateException when work access is already bound or bindings are frozen
+     */
+    @Override
+    public synchronized void setExecutionWorkAccess(ExecutionWorkAccess workAccess) {
+        ensureExecutionBindingsMutable();
+        if (workAccess == null) {
+            throw new IllegalArgumentException("Execution work access cannot be null");
+        }
+        if (this.executionWorkAccess != null) {
+            throw new IllegalStateException("Execution work access is already bound to this context");
+        }
+        if (executionOwner == null || !executionOwner.equals(workAccess.getOwner())) {
+            throw new IllegalArgumentException("Work access owner does not match context execution owner");
+        }
+        this.executionWorkAccess = workAccess;
     }
     
     /**
