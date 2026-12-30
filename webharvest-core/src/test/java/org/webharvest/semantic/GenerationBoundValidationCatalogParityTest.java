@@ -10,9 +10,8 @@ import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 /**
  * Compares catalog-based and generation-bound structural validation on representative fixtures.
  *
- * <p>Generation-bound indexes intentionally use {@link PluginMetadataCatalog} metadata for
- * built-in elements present in the dispatch generation plus the {@code config} root; external
- * snapshot-only providers retain thinner projected metadata until enriched elsewhere.</p>
+ * <p>Generation-bound indexes use the captured generation metadata catalog; for built-in-only
+ * generations this remains aligned with the global catalog snapshot.</p>
  */
 public class GenerationBoundValidationCatalogParityTest {
 

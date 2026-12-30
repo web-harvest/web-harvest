@@ -35,10 +35,7 @@ package org.webharvest.runtime.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.webharvest.definition.BufferConfigSource;
 import org.webharvest.definition.Config;
-import org.webharvest.definition.StreamingXmlParser;
-import org.webharvest.definition.XMLConfig;
 import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
@@ -66,6 +63,7 @@ import org.webharvest.runtime.session.ScraperSessionImpl;
 import org.webharvest.runtime.session.SessionRegistry;
 import org.webharvest.runtime.session.SessionRegistryImpl;
 import org.webharvest.runtime.session.SessionResourceDiagnostic;
+import org.webharvest.semantic.GenerationBoundConfigLoader;
 import org.webharvest.semantic.GenerationBoundXmlValidationToken;
 
 import java.time.Duration;
@@ -366,6 +364,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
             throw new IllegalArgumentException(
                     "XML input does not match validation token document");
         }
+        if (!token.getValidationResult().isSuccessful()) {
+            throw new IllegalArgumentException(
+                    "Validation token carries failed structural validation");
+        }
         GenerationBoundAdmissionBeforePublishLockHook hook =
                 generationBoundAdmissionBeforePublishLockHook;
         if (hook != null) {
@@ -375,7 +377,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 throw new IllegalStateException("Generation-bound admission test hook failed", failure);
             }
         }
-        Config config = configFromValidatedXml(xml);
+        Config config = GenerationBoundConfigLoader.load(xml, token.getValidatedGeneration());
         return admitAndExecuteAsync(
                 config,
                 client,
@@ -385,16 +387,6 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                             token, xml, active, runtimeId);
                     task.pinRegistryGeneration(active);
                 }));
-    }
-
-    private static Config configFromValidatedXml(String xml) {
-        try {
-            XMLConfig config = new XMLConfig(new BufferConfigSource(xml), new StreamingXmlParser());
-            config.reload();
-            return config;
-        } catch (RuntimeException failure) {
-            throw new IllegalArgumentException("Failed to load validated XML configuration", failure);
-        }
     }
 
     private ScraperSession admitAndExecuteAsync(

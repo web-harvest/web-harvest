@@ -95,9 +95,13 @@ public final class Stage1PluginDescriptor {
             PluginDescriptorProjection.ProjectedComponent component) {
         Objects.requireNonNull(component, "component");
         PluginProviderDescriptor.XmlName xmlName = component.xmlName();
+        String namespaceUri = xmlName.namespaceUri();
+        if (namespaceUri == null || namespaceUri.isEmpty()) {
+            namespaceUri = org.webharvest.WHConstants.XMLNS_CORE;
+        }
         Builder builder = builder()
                 .id(component.pluginId())
-                .namespaceUri(xmlName.namespaceUri())
+                .namespaceUri(namespaceUri)
                 .localName(xmlName.localName())
                 .className("descriptor-only:" + component.pluginId());
 
