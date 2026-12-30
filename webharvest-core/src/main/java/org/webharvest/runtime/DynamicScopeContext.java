@@ -52,6 +52,7 @@ import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.session.ExecutionOwner;
 import org.webharvest.runtime.session.ExecutionDeadline;
+import org.webharvest.runtime.execution.ExecutionWorkAccess;
 import org.webharvest.runtime.resource.ExecutionResourceAccess;
 import org.webharvest.runtime.variables.Variable;
 import org.webharvest.utils.KeyValuePair;
@@ -311,6 +312,29 @@ public interface DynamicScopeContext extends Iterable<KeyValuePair<Variable>> {
     default void setResourceAccess(ExecutionResourceAccess resourceAccess) {
         if (resourceAccess != null) {
             throw new UnsupportedOperationException("This context does not support resource access");
+        }
+    }
+
+    /**
+     * Returns the optional bounded partitioned-work capability for this managed execution.
+     *
+     * @return work access facade, or {@code null} when unavailable
+     */
+    default ExecutionWorkAccess getExecutionWorkAccess() {
+        return null;
+    }
+
+    /**
+     * Binds the service-owned bounded work capability before this context is published.
+     * The default compatibility implementation rejects non-null binding.
+     *
+     * @param workAccess execution-bound work submission capability
+     * @throws UnsupportedOperationException when the compatibility implementation does not
+     *         support a non-null work access facade
+     */
+    default void setExecutionWorkAccess(ExecutionWorkAccess workAccess) {
+        if (workAccess != null) {
+            throw new UnsupportedOperationException("This context does not support bounded work execution");
         }
     }
 
