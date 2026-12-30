@@ -60,4 +60,21 @@ public class PluginDescriptorIndexGenerationCatalogTest {
         assertEquals(csv.getStatus(), PluginResolutionStatus.RESOLVED);
         assertEquals(csv.getDescriptor().orElseThrow().getId(), "csv.read");
     }
+
+    @Test
+    public void fromRuntimeRegistryGeneration_resolvesBuiltinDefAndSetVarAlias() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("generation-catalog-builtin");
+        PluginDescriptorIndex index =
+                PluginDescriptorIndex.fromRuntimeRegistryGeneration(generation);
+
+        PluginResolution def = index.resolve(CORE_NS, "def");
+        assertEquals(def.getStatus(), PluginResolutionStatus.RESOLVED);
+
+        PluginResolution setVar = index.resolve(CORE_NS, "set-var");
+        assertEquals(setVar.getStatus(), PluginResolutionStatus.RESOLVED);
+        assertEquals(setVar.getDescriptor().orElseThrow().getId(), "core.set-var");
+    }
+
+    private static final String CORE_NS = "http://org.webharvest/schema/2.1/core";
 }

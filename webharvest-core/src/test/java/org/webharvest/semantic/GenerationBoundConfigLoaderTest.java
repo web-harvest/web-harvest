@@ -43,6 +43,18 @@ public class GenerationBoundConfigLoaderTest {
     }
 
     @Test
+    public void load_defChild_succeedsForBuiltInGeneration() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("config-loader-def");
+        String xml = "<config xmlns=\"" + CORE_NS + "\">"
+                + "<def var=\"x\" value=\"1\"/>"
+                + "</config>";
+        Config config = GenerationBoundConfigLoader.load(xml, generation);
+        assertNotNull(config.getConfigurationTree().getChildren());
+        assertTrue(config.getConfigurationTree().getChildren().size() >= 1);
+    }
+
+    @Test
     public void load_rejectsElementAbsentFromPinnedGeneration() {
         RuntimePluginRegistryGeneration generation =
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("config-loader-reject");
