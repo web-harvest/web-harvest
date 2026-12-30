@@ -68,7 +68,7 @@ public class GenerationBoundValidationCatalogParityTest {
 
     private static String setVarAliasConfigXml() {
         return "<config xmlns=\"" + CORE_NS + "\">"
-                + "<set varname=\"x\"><template>1</template></set>"
+                + "<set-var name=\"x\"><template>1</template></set-var>"
                 + "</config>";
     }
 }
