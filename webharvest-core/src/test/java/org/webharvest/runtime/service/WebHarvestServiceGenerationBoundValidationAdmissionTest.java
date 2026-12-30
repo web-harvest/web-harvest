@@ -41,6 +41,9 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
 
     @AfterMethod
     public void tearDown() throws InterruptedException {
+        if (service != null) {
+            service.clearGenerationBoundAdmissionTestHooksForTest();
+        }
         if (service != null && !service.isShutdown()) {
             service.shutdown();
         }
@@ -215,47 +218,34 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
         releaseWorker.countDown();
     }
 
-    @Test
+    @Test(invocationCount = 200)
     public void publicationCompletingBeforeAdmissionRejectsStaleTokenWithoutPin() throws Exception {
-        auxiliaryExecutor = Executors.newFixedThreadPool(2);
+        auxiliaryExecutor = Executors.newSingleThreadExecutor();
         workerExecutor = Executors.newSingleThreadExecutor();
         service = new WebHarvestServiceImpl(workerExecutor);
         String xml = validConfigXml();
         GenerationBoundXmlValidationToken token = access().validateXml(xml);
         RegistryGenerationId staleDispatch = token.getDispatchLifetimeId();
 
-        CountDownLatch holdEntered = new CountDownLatch(1);
-        CountDownLatch releaseHold = new CountDownLatch(1);
-        RuntimePluginRegistryGeneration.Publication publication = service.registryPublicationForTest();
+        CountDownLatch admissionReachedHook = new CountDownLatch(1);
+        CountDownLatch releaseAdmissionToPublishLock = new CountDownLatch(1);
+        service.setGenerationBoundAdmissionBeforePublishLockHookForTest(() -> {
+            admissionReachedHook.countDown();
+            if (!releaseAdmissionToPublishLock.await(30, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out before publish lock admission");
+            }
+        });
 
-        Future<?> holdPublicationLock = auxiliaryExecutor.submit(() ->
-                publication.whilePublishedForAdmission(ignored -> {
-                    holdEntered.countDown();
-                    try {
-                        if (!releaseHold.await(30, TimeUnit.SECONDS)) {
-                            throw new IllegalStateException("Timed out holding publish lock");
-                        }
-                    } catch (InterruptedException interrupted) {
-                        Thread.currentThread().interrupt();
-                        throw new IllegalStateException(interrupted);
-                    }
-                }));
-
-        assertTrue(holdEntered.await(30, TimeUnit.SECONDS));
-        Future<?> publishFuture = auxiliaryExecutor.submit(
-                () -> publishExternalCsv(publication));
         Future<?> admissionFuture = auxiliaryExecutor.submit(
                 () -> access().execute(token, xml, null, null));
-        assertFalse(publishFuture.isDone());
-        assertFalse(admissionFuture.isDone());
+        assertTrue(admissionReachedHook.await(30, TimeUnit.SECONDS));
 
-        releaseHold.countDown();
-        publishFuture.get(30, TimeUnit.SECONDS);
-        holdPublicationLock.get(30, TimeUnit.SECONDS);
+        publishExternalCsv(service.registryPublicationForTest());
+        releaseAdmissionToPublishLock.countDown();
 
         try {
             admissionFuture.get(30, TimeUnit.SECONDS);
-            fail("Expected stale token after publication won the admission race");
+            fail("Expected stale token after publication completed before admission pin");
         } catch (ExecutionException expected) {
             assertTrue(expected.getCause() instanceof IllegalStateException);
             assertTrue(expected.getCause().getMessage().contains("stale"));
