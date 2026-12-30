@@ -30,9 +30,13 @@ public record ManagedExtensionReconcileResult(
 
     /** Artifact change classification between reconciliation passes. */
     public enum ChangeKind {
+        /** Artifact appeared in desired state. */
         ADDED,
+        /** Same logical id with different content digest. */
         UPDATED,
+        /** Same logical id and digest as the previous pass. */
         UNCHANGED,
+        /** Artifact removed from desired state. */
         REMOVED
     }
 

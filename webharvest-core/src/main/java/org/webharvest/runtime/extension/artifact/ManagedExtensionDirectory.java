@@ -122,6 +122,7 @@ public final class ManagedExtensionDirectory {
      * @param logicalArtifactId logical identity assigned on promotion
      * @return output stream writing to a staging file; close to promote
      * @throws IOException when staging cannot begin
+     * @throws IllegalArgumentException when the logical id is blank
      */
     public StagingSession beginStaging(String logicalArtifactId) throws IOException {
         Objects.requireNonNull(logicalArtifactId, "logicalArtifactId");
@@ -202,6 +203,7 @@ public final class ManagedExtensionDirectory {
          *
          * @return promoted artifact
          * @throws IOException when promotion fails
+         * @throws IllegalStateException when the session is already closed
          */
         public PromotedArtifact commit() throws IOException {
             if (closed) {
@@ -217,6 +219,7 @@ public final class ManagedExtensionDirectory {
             return promoteCompleteFile(stagingFile, logicalArtifactId);
         }
 
+        /** Abandons or finalizes staging; deletes partial bytes unless {@link #commit()} succeeded. */
         @Override
         public void close() throws IOException {
             if (closed) {

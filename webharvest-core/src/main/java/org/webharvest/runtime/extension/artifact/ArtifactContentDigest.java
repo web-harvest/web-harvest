@@ -41,6 +41,7 @@ public final class ArtifactContentDigest {
      *
      * @param digest canonical digest string
      * @return digest value object
+     * @throws IllegalArgumentException when the digest format is invalid
      */
     public static ArtifactContentDigest parse(String digest) {
         Objects.requireNonNull(digest, "digest");
@@ -99,16 +100,19 @@ public final class ArtifactContentDigest {
         return logicalArtifactId.trim() + '=' + value;
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean equals(Object other) {
         return other instanceof ArtifactContentDigest that && value.equals(that.value);
     }
 
+    /** {@inheritDoc} */
     @Override
     public int hashCode() {
         return value.hashCode();
     }
 
+    /** Returns the canonical digest text. */
     @Override
     public String toString() {
         return value;

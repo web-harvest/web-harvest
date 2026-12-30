@@ -183,7 +183,11 @@ public final class JarPluginDescriptorReader {
             return new DescriptorScanResult(false, List.of(), List.copyOf(diagnostics));
         }
 
-        /** Validates scan result invariants. */
+        /**
+         * Validates scan result invariants.
+         *
+         * @throws IllegalArgumentException when accepted and diagnostics disagree
+         */
         public DescriptorScanResult {
             providers = List.copyOf(Objects.requireNonNull(providers, "providers"));
             diagnostics = List.copyOf(Objects.requireNonNull(diagnostics, "diagnostics"));
