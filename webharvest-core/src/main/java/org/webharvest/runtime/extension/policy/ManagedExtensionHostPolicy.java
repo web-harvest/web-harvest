@@ -32,6 +32,7 @@ public final class ManagedExtensionHostPolicy {
      *
      * @param knownPermissions permission identifiers the host understands; unknown required
      *        permissions are denied
+     * @throws IllegalArgumentException when {@code knownPermissions} contains blank values
      */
     public ManagedExtensionHostPolicy(Set<String> knownPermissions) {
         this.knownPermissions = Set.copyOf(Objects.requireNonNull(knownPermissions, "knownPermissions"));

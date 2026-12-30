@@ -110,6 +110,7 @@ public final class ArtifactContentDigest {
      *
      * @param digest digest of copied bytes
      * @param byteCount number of bytes copied
+     * @throws IllegalArgumentException when {@code byteCount} is negative
      */
     public record LimitedCopyResult(ArtifactContentDigest digest, long byteCount) {
         /** Validates copy result fields. */
