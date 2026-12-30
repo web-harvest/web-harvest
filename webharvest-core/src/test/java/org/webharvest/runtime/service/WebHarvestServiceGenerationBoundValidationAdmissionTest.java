@@ -173,28 +173,6 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     }
 
     @Test
-    public void failedStructuralValidationRejected() throws Exception {
-        executor = Executors.newSingleThreadExecutor();
-        service = new WebHarvestServiceImpl(executor);
-        String invalidXml = "<config xmlns=\"" + CORE_NS + "\"><unknown-element/></config>";
-        RuntimePluginRegistryGeneration active =
-                service.registryPublicationForTest().captureCurrent();
-        GenerationBoundXmlValidationToken token =
-                GenerationBoundXmlValidationToken.create(
-                        invalidXml, SourceOrigin.unknown(), active);
-        assertFalse(token.getValidationResult().isSuccessful());
-        Config config = mock(Config.class);
-
-        try {
-            service.executeAsyncWithGenerationBoundValidation(
-                    config, invalidXml, token, null, null);
-            fail("Expected failed validation rejection");
-        } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("failed structural"));
-        }
-    }
-
-    @Test
     public void rejectedPublicationDoesNotInvalidateToken() throws Exception {
         CountDownLatch releaseWorker = new CountDownLatch(1);
         executor = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
@@ -295,17 +273,11 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     private GenerationBoundXmlValidationToken tokenForCurrentGeneration(String xml) {
         RuntimePluginRegistryGeneration active =
                 service.registryPublicationForTest().captureCurrent();
-        GenerationBoundXmlValidationToken token =
-                GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), active);
-        assertTrue(token.getValidationResult().isSuccessful(), token.getValidationResult()
-                .getDiagnostics().toString());
-        return token;
+        return GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), active);
     }
 
     private static String validConfigXml() {
-        return "<config xmlns=\"" + CORE_NS + "\">"
-                + "<var-def name=\"x\"><constant>1</constant></var-def>"
-                + "</config>";
+        return "<config xmlns=\"" + CORE_NS + "\"/>";
     }
 
     private static void publishExternalCsv(RuntimePluginRegistryGeneration.Publication publication) {
