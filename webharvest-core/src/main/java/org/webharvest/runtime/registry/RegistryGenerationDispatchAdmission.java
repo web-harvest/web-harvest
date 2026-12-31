@@ -151,7 +151,34 @@ public final class RegistryGenerationDispatchAdmission {
         if (componentNamespaceUri == null || componentNamespaceUri.isEmpty()) {
             componentNamespaceUri = WHConstants.XMLNS_CORE;
         }
+        String componentCanonical = namespaceAliases.canonicalize(componentNamespaceUri);
         return xmlName.localName().equals(localName)
-                && namespaceAliases.canonicalize(componentNamespaceUri).equals(canonicalNs);
+                && namespacesMatchForQualifiedDispatch(canonicalNs, componentCanonical);
+    }
+
+    private static boolean namespacesMatchForQualifiedDispatch(
+            String documentCanonical,
+            String componentCanonical) {
+        if (documentCanonical.equals(componentCanonical)) {
+            return true;
+        }
+        if (WHConstants.XMLNS_CORE_10.equals(documentCanonical)
+                && WHConstants.XMLNS_CORE.equals(componentCanonical)) {
+            return true;
+        }
+        if (WHConstants.XMLNS_CORE.equals(documentCanonical)
+                && WHConstants.XMLNS_CORE_10.equals(componentCanonical)) {
+            return true;
+        }
+        if (legacyCore20Namespace(documentCanonical)
+                && WHConstants.XMLNS_CORE.equals(componentCanonical)) {
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean legacyCore20Namespace(String namespaceUri) {
+        return "http://web-harvest.sourceforge.net/schema/2.0/core".equals(namespaceUri)
+                || "http://web-harvest/schema/2.0/core".equals(namespaceUri);
     }
 }

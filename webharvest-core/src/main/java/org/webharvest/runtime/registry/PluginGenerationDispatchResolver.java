@@ -8,9 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
-import org.webharvest.semantic.GenerationBoundPluginAdmission;
-import org.webharvest.semantic.PluginDescriptorIndex;
-import org.webharvest.semantic.PluginResolution;
+import org.webharvest.semantic.NamespaceAliasTable;
 
 /**
  * Resolves executable plugin classes from namespace-qualified XML names against one
@@ -18,14 +16,17 @@ import org.webharvest.semantic.PluginResolution;
  */
 public final class PluginGenerationDispatchResolver {
 
-    private final PluginDescriptorIndex index;
-    private final Map<String, Class<? extends Plugin>> classesByPluginId;
+    private final RuntimePluginRegistryGeneration registryGeneration;
+    private final ImmutablePluginDispatchGeneration pinnedLocalDispatch;
+    private final boolean localDispatchOnly;
 
     private PluginGenerationDispatchResolver(
-            PluginDescriptorIndex index,
-            Map<String, Class<? extends Plugin>> classesByPluginId) {
-        this.index = Objects.requireNonNull(index, "index");
-        this.classesByPluginId = Objects.requireNonNull(classesByPluginId, "classesByPluginId");
+            RuntimePluginRegistryGeneration registryGeneration,
+            ImmutablePluginDispatchGeneration pinnedLocalDispatch,
+            boolean localDispatchOnly) {
+        this.registryGeneration = registryGeneration;
+        this.pinnedLocalDispatch = pinnedLocalDispatch;
+        this.localDispatchOnly = localDispatchOnly;
     }
 
     /**
@@ -37,19 +38,34 @@ public final class PluginGenerationDispatchResolver {
     public static PluginGenerationDispatchResolver fromRegistryGeneration(
             RuntimePluginRegistryGeneration generation) {
         Objects.requireNonNull(generation, "generation");
-        return new PluginGenerationDispatchResolver(
-                PluginDescriptorIndex.fromRuntimeRegistryGeneration(generation),
-                generation.getClassesByPluginId());
+        return new PluginGenerationDispatchResolver(generation, null, false);
     }
 
     /**
      * Builds a resolver for the authoritative built-in catalog snapshot.
      *
+     * @param runtimeId owning runtime identity used for generation scoping
      * @return qualified dispatch resolver for built-in plugins
      */
-    public static PluginGenerationDispatchResolver forBuiltInCatalog() {
+    public static PluginGenerationDispatchResolver forBuiltInCatalog(String runtimeId) {
+        Objects.requireNonNull(runtimeId, "runtimeId");
         return fromRegistryGeneration(
-                RuntimePluginRegistryGeneration.bootstrapBuiltIn("builtin-catalog-resolver"));
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn(runtimeId));
+    }
+
+    /**
+     * Builds a resolver that admits only the local-name bindings on one dispatch table.
+     *
+     * <p>For unit tests and minimal runtimes that publish a dispatch map without a full
+     * descriptor snapshot. Namespace URIs are not qualified in this mode.</p>
+     *
+     * @param dispatch pinned dispatch generation
+     * @return local-dispatch resolver
+     */
+    public static PluginGenerationDispatchResolver forPinnedLocalDispatch(
+            ImmutablePluginDispatchGeneration dispatch) {
+        Objects.requireNonNull(dispatch, "dispatch");
+        return new PluginGenerationDispatchResolver(null, dispatch, true);
     }
 
     /**
@@ -65,11 +81,22 @@ public final class PluginGenerationDispatchResolver {
             String localName,
             ImmutablePluginDispatchGeneration dispatch) {
         Objects.requireNonNull(dispatch, "dispatch");
-        PluginResolution resolution = index.resolve(namespaceUri, localName);
-        if (!GenerationBoundPluginAdmission.isRuntimeExecutable(resolution)) {
+        if (localName == null || localName.trim().isEmpty()) {
             return null;
         }
-        return classesByPluginId.get(
-                resolution.getDescriptor().orElseThrow().getId());
+        if (localDispatchOnly) {
+            if (!pinnedLocalDispatch.getGenerationId().equals(dispatch.getGenerationId())) {
+                return null;
+            }
+            return dispatch.getPluginClass(localName.trim());
+        }
+        Objects.requireNonNull(registryGeneration, "registryGeneration");
+        return RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                namespaceUri,
+                localName.trim(),
+                dispatch,
+                registryGeneration.getClassesByPluginId(),
+                registryGeneration.getSnapshot(),
+                NamespaceAliasTable.coreDefaults());
     }
 }

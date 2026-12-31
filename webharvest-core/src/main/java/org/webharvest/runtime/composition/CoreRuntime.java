@@ -80,6 +80,7 @@ public final class CoreRuntime implements AutoCloseable {
 
     private final String runtimeId;
     private final ImmutablePluginDispatchGeneration dispatchGeneration;
+    private final PluginGenerationDispatchResolver dispatchResolver;
     private final RuntimeEventPort eventPort;
     private final RuntimePluginFactory pluginFactory;
     private final RuntimeResourceManager resourceManager;
@@ -91,6 +92,7 @@ public final class CoreRuntime implements AutoCloseable {
 
     private CoreRuntime(String runtimeId,
                         ImmutablePluginDispatchGeneration dispatchGeneration,
+                        PluginGenerationDispatchResolver dispatchResolver,
                         RuntimeEventPort eventPort,
                         PluginConstructionPort constructionPort,
                         RuntimeResourceManager resourceManager,
@@ -99,13 +101,14 @@ public final class CoreRuntime implements AutoCloseable {
                         boolean ownsResourceManager) {
         this.runtimeId = runtimeId;
         this.dispatchGeneration = dispatchGeneration;
+        this.dispatchResolver = Objects.requireNonNull(dispatchResolver, "dispatchResolver");
         this.eventPort = eventPort;
         this.constructionPort = resolvedConstructionPort(constructionPort);
         this.pluginFactory = new RuntimePluginFactory(
             dispatchGeneration,
             builtInServices.decorate(this.constructionPort),
             leaseOwner,
-            PluginGenerationDispatchResolver.forBuiltInCatalog());
+            this.dispatchResolver);
         this.resourceManager = resourceManager;
         this.builtInServices = builtInServices;
         this.ownsEventPort = ownsEventPort;
@@ -185,7 +188,7 @@ public final class CoreRuntime implements AutoCloseable {
             generation,
             builtInServices.decorate(constructionPort),
             leaseOwner,
-            PluginGenerationDispatchResolver.forBuiltInCatalog());
+            dispatchResolver);
     }
 
     /**
@@ -612,9 +615,13 @@ public final class CoreRuntime implements AutoCloseable {
                 scriptEngineFactory,
                 runtimeDefaultScriptEngineFactory,
                 resolvedWorkingDirectory);
+            PluginGenerationDispatchResolver resolver = dispatchGeneration != null
+                    ? PluginGenerationDispatchResolver.forPinnedLocalDispatch(resolvedGeneration)
+                    : PluginGenerationDispatchResolver.forBuiltInCatalog(resolvedRuntimeId);
             return new CoreRuntime(
                 resolvedRuntimeId,
                 resolvedGeneration,
+                resolver,
                 resolvedEventPort,
                 constructionPort,
                 resolvedResourceManager,

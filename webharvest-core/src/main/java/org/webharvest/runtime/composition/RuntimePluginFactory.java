@@ -71,7 +71,7 @@ public final class RuntimePluginFactory {
                 generation,
                 constructionPort,
                 new StandaloneLeaseOwner(),
-                PluginGenerationDispatchResolver.forBuiltInCatalog());
+                PluginGenerationDispatchResolver.forPinnedLocalDispatch(generation));
     }
 
     /**
@@ -99,7 +99,7 @@ public final class RuntimePluginFactory {
                 generation,
                 constructionPort,
                 leaseOwner,
-                PluginGenerationDispatchResolver.forBuiltInCatalog());
+                PluginGenerationDispatchResolver.forPinnedLocalDispatch(generation));
     }
 
     RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,
