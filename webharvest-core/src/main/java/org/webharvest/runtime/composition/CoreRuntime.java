@@ -194,6 +194,7 @@ public final class CoreRuntime implements AutoCloseable {
      * @param generation dispatch generation whose runtime id matches this runtime
      * @param dispatchResolver qualified resolver for the same descriptor snapshot as {@code generation}
      * @return factory using the supplied generation and resolver
+     * @throws IllegalStateException when generation runtime id does not match this runtime
      */
     public RuntimePluginFactory createPluginFactory(
             ImmutablePluginDispatchGeneration generation,
