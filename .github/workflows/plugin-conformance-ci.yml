@@ -34,7 +34,6 @@ concurrency:
 env:
   MAVEN_HELP_PLUGIN: org.apache.maven.plugins:maven-help-plugin:3.5.1
   MAVEN_DEPENDENCY_PLUGIN: org.apache.maven.plugins:maven-dependency-plugin:3.8.1
-  CONFORMANCE_MAVEN_REPO: ${{ runner.temp }}/conformance-m2
 
 jobs:
   compile-out-of-tree-fixture:
@@ -55,7 +54,7 @@ jobs:
 
       - name: Prepare isolated Maven repository for SPI install
         shell: bash
-        run: mkdir -p "${CONFORMANCE_MAVEN_REPO}"
+        run: mkdir -p "${RUNNER_TEMP}/conformance-m2"
 
       - name: Record run and host Core coordinate
         shell: bash
@@ -69,7 +68,7 @@ jobs:
             echo "workflow=${GITHUB_WORKFLOW}"
             echo "run_id=${GITHUB_RUN_ID}"
             echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
-            echo "conformance_maven_repo=${CONFORMANCE_MAVEN_REPO}"
+            echo "conformance_maven_repo=${RUNNER_TEMP}/conformance-m2"
           } > "$artifact_dir/run-info.env"
           core_version="$(mvn --batch-mode --no-transfer-progress -q -f pom.xml -N \
             "${MAVEN_HELP_PLUGIN}:evaluate" -Dexpression=project.version -DforceStdout)"
@@ -86,13 +85,13 @@ jobs:
       - name: Install published SPI from this commit
         run: |
           mvn --batch-mode --no-transfer-progress \
-            -Dmaven.repo.local="${CONFORMANCE_MAVEN_REPO}" \
+            -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
             -f webharvest-plugin-spi/pom.xml install
 
       - name: Compile out-of-tree fixture (SPI dependency only)
         run: |
           mvn --batch-mode --no-transfer-progress \
-            -Dmaven.repo.local="${CONFORMANCE_MAVEN_REPO}" \
+            -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
             -f webharvest-plugin-conformance/pom.xml package
 
       - name: Assert fixture depends only on webharvest-plugin-spi
@@ -101,7 +100,7 @@ jobs:
           set -euo pipefail
           tree_file="${RUNNER_TEMP}/plugin-conformance-run/dependency-tree.txt"
           mvn --batch-mode --no-transfer-progress \
-            -Dmaven.repo.local="${CONFORMANCE_MAVEN_REPO}" \
+            -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
             -f webharvest-plugin-conformance/pom.xml \
             "${MAVEN_DEPENDENCY_PLUGIN}:tree" -DoutputFile="$tree_file"
           non_spi_webharvest="$(grep 'org\.webharvest:webharvest-' "$tree_file" | grep -v 'webharvest-plugin-spi' || true)"
