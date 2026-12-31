@@ -46,6 +46,19 @@ describe('manual connection port ID contract', () => {
         ).toBe('output-default');
     });
 
+    it('does not remap a real port ID that matches a legacy alias name', () => {
+        expect(
+            resolveLegacyManualPortId('output-conditional', {
+                availablePortIds: ['output-conditional', 'output-custom-branch']
+            })
+        ).toBe('output-conditional');
+        expect(
+            resolveLegacyManualPortId('output-sequential', {
+                availablePortIds: ['output-sequential', 'output-default-bottom-center']
+            })
+        ).toBe('output-sequential');
+    });
+
     it('migrates legacy output-conditional using the source node type', () => {
         expect(
             resolveLegacyManualPortId('output-conditional', { nodeType: 'if' })

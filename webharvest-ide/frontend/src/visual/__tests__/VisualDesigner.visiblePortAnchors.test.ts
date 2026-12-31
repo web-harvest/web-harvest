@@ -72,4 +72,24 @@ describe('VisualDesigner visible port anchors', () => {
 
         expect([...anchorElements.keys()].some(key => key.startsWith(`${nodeId}/`))).toBe(false);
     });
+
+    it('removes port anchor entries when deleting the node via keyboard', () => {
+        resetDom();
+        const designer = new VisualDesigner('canvas-area');
+        designer.setPluginManager(new PluginManager());
+        const nodeId = 'node-keyboard-delete';
+        designer.loadNodes([createNode(nodeId, 'if')]);
+        designer.selectNode(nodeId);
+
+        const modelManager = (designer as { modelManager?: VisualSemanticModelManager }).modelManager;
+        expect(modelManager).toBeTruthy();
+
+        const anchorElements = (modelManager as unknown as { anchorElements: Map<string, HTMLElement> })
+            .anchorElements;
+        expect([...anchorElements.keys()].some(key => key.startsWith(`${nodeId}/`))).toBe(true);
+
+        designer.handleKeyboard({ key: 'Delete' });
+
+        expect([...anchorElements.keys()].some(key => key.startsWith(`${nodeId}/`))).toBe(false);
+    });
 });

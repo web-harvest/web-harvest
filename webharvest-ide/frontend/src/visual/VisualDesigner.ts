@@ -489,15 +489,21 @@ export class VisualDesigner {
 
         this.markDirty();
         this.render();
-
-        const modelManager = (this as { modelManager?: VisualSemanticModelManager }).modelManager;
-        if (modelManager) {
-            affectedIds.forEach(id => modelManager.unregisterAnchorsForNode(id));
-        }
+        this.unregisterAnchorsForRemovedNodes(affectedIds);
         this.highlightSelectedNodes();
         this.emit('nodeRemoved', nodeId);
 
         return true;
+    }
+
+    private unregisterAnchorsForRemovedNodes(nodeIds: Iterable<string>): void {
+        const modelManager = (this as { modelManager?: VisualSemanticModelManager }).modelManager;
+        if (!modelManager) {
+            return;
+        }
+        for (const nodeId of nodeIds) {
+            modelManager.unregisterAnchorsForNode(nodeId);
+        }
     }
 
     /**
@@ -5052,6 +5058,7 @@ export class VisualDesigner {
 
         this.markDirty();
         this.render();
+        this.unregisterAnchorsForRemovedNodes(affectedIds);
         this.highlightSelectedNodes();
 
         affectedIds.forEach(id => this.emit('nodeRemoved', id));

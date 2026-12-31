@@ -43,11 +43,7 @@ import type { UnifiedOntologyModel, OntologyRepository, OntologyInferenceEngine 
 import { generateConnections, type Connection } from './VisualModelHelpers';
 import { planConnections } from './connections/ConnectionPlanner';
 import { VisualModelWebSocketManager } from '../core/VisualModelWebSocketManager';
-import {
-    getManualOutputPortIdsForNodeType,
-    MANUAL_INPUT_PORT_ID,
-    resolveLegacyManualPortId
-} from './manualConnectionPortIds';
+import { resolveLegacyManualPortId } from './manualConnectionPortIds';
 
 export class VisualSemanticModelManager {
     private model: VisualSemanticModel | null = null;
@@ -568,14 +564,14 @@ export class VisualSemanticModelManager {
             ? resolveLegacyManualPortId(fromPortIdRaw, {
                   nodeType: fromNode.pluginType,
                   direction: 'output',
-                  availablePortIds: getManualOutputPortIdsForNodeType(fromNode.pluginType)
+                  availablePortIds: fromNode.connectionPoints.outputs.map(point => point.id)
               })
             : undefined;
         const toPortId = toPortIdRaw !== undefined
             ? resolveLegacyManualPortId(toPortIdRaw, {
                   nodeType: toNode.pluginType,
                   direction: 'input',
-                  availablePortIds: [MANUAL_INPUT_PORT_ID]
+                  availablePortIds: toNode.connectionPoints.inputs.map(point => point.id)
               })
             : undefined;
         const fromPoint = fromPortId !== undefined
@@ -3090,8 +3086,8 @@ export class VisualSemanticModelManager {
         if (requestedPortId !== undefined) {
             const nodeForPort = type === 'output' ? fromNode : toNode;
             const availablePortIds = type === 'output'
-                ? getManualOutputPortIdsForNodeType(nodeForPort.pluginType)
-                : [MANUAL_INPUT_PORT_ID];
+                ? nodeForPort.connectionPoints.outputs.map(point => point.id)
+                : nodeForPort.connectionPoints.inputs.map(point => point.id);
             requestedPortId = resolveLegacyManualPortId(requestedPortId, {
                 nodeType: nodeForPort.pluginType,
                 direction: type,

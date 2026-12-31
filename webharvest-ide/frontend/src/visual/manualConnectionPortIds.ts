@@ -80,9 +80,6 @@ export function resolveLegacyManualPortId(
     if (context?.availablePortIds?.includes(portId)) {
         return portId;
     }
-    if (isCanonicalManualPortId(portId)) {
-        return portId;
-    }
 
     switch (portId) {
         case 'input-default-left':
