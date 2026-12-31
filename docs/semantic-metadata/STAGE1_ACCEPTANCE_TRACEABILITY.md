@@ -34,7 +34,7 @@ mvn -pl webharvest-core -Dtest='org.webharvest.semantic.*Test,org.webharvest.sem
 
 ### CI reference
 
-**Final head (security hardening):** `3bca9145518da8e0f989295409c0ebab4f75ec7c` — [workflow run 52996863753](https://github.com/web-harvest/web-harvest/actions/runs/52996863753) — **12 success, 14 skipped, 0 failed** (Semantic Core Contract CI / Core verify: TestNG suite, 0 failures). Prior head `507bb7cc`: run `52993531313` (4053 tests).
+**Final head:** `828ce94059bf16695f5cb167c3c0686fc3b3ad1f` — [workflow run 52999203176](https://github.com/web-harvest/web-harvest/actions/runs/52999203176) — **12 success, 14 skipped, 0 failed**. Security-hardening code: `3bca9145`. Initial traceability: `507bb7cc` / run `52993531313`.
 
 ---
 
