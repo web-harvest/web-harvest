@@ -41,6 +41,28 @@ public class PluginDescriptorIndexQualifiedDispatchTest {
     }
 
     @Test
+    public void qualifiedDispatch_rejectsWhenPluginBindingMissing() {
+        RuntimePluginRegistryGeneration generation = generationWith(csvExternal());
+        PluginDescriptorIndex index = PluginDescriptorIndex.builder()
+                .descriptors(List.of(Stage1PluginDescriptor.fromProjectedComponent(
+                        generation.getMetadataCatalog().components().stream()
+                                .filter(c -> "csv.read".equals(c.pluginId()))
+                                .findFirst()
+                                .orElseThrow())))
+                .runtimeAvailability(
+                        PluginDescriptorIndex.RuntimeAvailability.qualifiedDispatch(
+                                generation.getDispatchGeneration(),
+                                java.util.Map.of(),
+                                generation.getSnapshot()))
+                .build();
+        PluginResolution resolution = index.resolve(CSV_NS, "csv");
+        assertEquals(resolution.getStatus(), PluginResolutionStatus.RESOLVED);
+        assertEquals(
+                resolution.getRuntimeAvailabilityStatus(),
+                RuntimeAvailabilityStatus.QUALIFIED_DISPATCH_REJECTED);
+    }
+
+    @Test
     public void generationBoundIndex_admitsStructuralConfigRoot() {
         PluginDescriptorIndex index =
                 PluginDescriptorIndex.fromRuntimeRegistryGeneration(
