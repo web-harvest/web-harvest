@@ -115,13 +115,15 @@ public final class PluginDescriptorIndex {
             RuntimePluginRegistryGeneration generation) {
         Objects.requireNonNull(generation, "generation");
         var dispatch = generation.getDispatchGeneration();
+        var bindings = generation.getClassesByPluginId();
         PluginRegistryMetadataCatalog metadataCatalog = generation.getMetadataCatalog();
 
         List<Stage1PluginDescriptor> descriptors = new ArrayList<>();
         Map<String, String> aliasMap = new LinkedHashMap<>();
 
         for (PluginDescriptorProjection.ProjectedComponent component : metadataCatalog.components()) {
-            if (!RegistryGenerationDispatchAdmission.admitsProjectedComponent(component, dispatch)) {
+            if (!RegistryGenerationDispatchAdmission.admitsProjectedComponent(
+                    component, dispatch, bindings)) {
                 continue;
             }
             descriptors.add(Stage1PluginDescriptor.fromProjectedComponent(component));
@@ -137,7 +139,8 @@ public final class PluginDescriptorIndex {
                 .namespaceAliases(NamespaceAliasTable.coreDefaults())
                 .elementAliases(new ElementAliasTable(aliasMap))
                 .optionalProfile(OptionalPluginProfile.empty())
-                .runtimeAvailability(dispatch::contains)
+                .runtimeAvailability(
+                        RuntimeAvailability.qualifiedDispatch(dispatch, bindings))
                 .build();
     }
 
@@ -191,9 +194,16 @@ public final class PluginDescriptorIndex {
         if (uniqueHit != null) {
             RuntimeAvailabilityStatus availability;
             try {
-                availability = runtimeAvailability.isRegistered(aliasedLocal)
-                        ? RuntimeAvailabilityStatus.LEGACY_LOCAL_NAME_REGISTERED
-                        : RuntimeAvailabilityStatus.NOT_REGISTERED_IN_CORE_REGISTRY;
+                if (runtimeAvailability instanceof RuntimeAvailability.QualifiedDispatch qualified) {
+                    availability = qualified.isQualifiedAdmitted(
+                            canonicalNs, aliasedLocal, uniqueHit.getId())
+                            ? RuntimeAvailabilityStatus.QUALIFIED_DISPATCH_ADMITTED
+                            : RuntimeAvailabilityStatus.QUALIFIED_DISPATCH_REJECTED;
+                } else {
+                    availability = runtimeAvailability.isRegistered(aliasedLocal)
+                            ? RuntimeAvailabilityStatus.LEGACY_LOCAL_NAME_REGISTERED
+                            : RuntimeAvailabilityStatus.NOT_REGISTERED_IN_CORE_REGISTRY;
+                }
             } catch (RuntimeException ex) {
                 availability = RuntimeAvailabilityStatus.UNKNOWN;
             }
@@ -316,6 +326,55 @@ public final class PluginDescriptorIndex {
          */
         static RuntimeAvailability always(boolean value) {
             return localName -> value;
+        }
+
+        /**
+         * Availability from qualified dispatch binding for one captured generation.
+         *
+         * @param dispatch dispatch generation
+         * @param classesByPluginId plugin id to class bindings
+         * @return qualified availability predicate
+         */
+        static RuntimeAvailability qualifiedDispatch(
+                org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration dispatch,
+                java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classesByPluginId) {
+            return new QualifiedDispatch(dispatch, classesByPluginId);
+        }
+
+        /**
+         * Qualified dispatch probe for generation-bound indexes.
+         */
+        final class QualifiedDispatch implements RuntimeAvailability {
+
+            private final org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration dispatch;
+            private final java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classesByPluginId;
+
+            QualifiedDispatch(
+                    org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration dispatch,
+                    java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classesByPluginId) {
+                this.dispatch = java.util.Objects.requireNonNull(dispatch);
+                this.classesByPluginId = java.util.Objects.requireNonNull(classesByPluginId);
+            }
+
+            @Override
+            public boolean isRegistered(String localName) {
+                return dispatch.contains(localName);
+            }
+
+            /**
+             * @param namespaceUri canonical namespace URI
+             * @param localName canonical local name
+             * @param pluginId catalog plugin id
+             * @return whether dispatch binds this identity
+             */
+            boolean isQualifiedAdmitted(String namespaceUri, String localName, String pluginId) {
+                Class<? extends org.webharvest.plugin.Plugin> expected = classesByPluginId.get(pluginId);
+                if (expected == null) {
+                    return false;
+                }
+                Class<? extends org.webharvest.plugin.Plugin> bound = dispatch.getPluginClass(localName);
+                return expected.equals(bound);
+            }
         }
     }
 

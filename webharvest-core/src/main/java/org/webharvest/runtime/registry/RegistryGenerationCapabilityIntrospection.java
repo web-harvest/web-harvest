@@ -3,8 +3,10 @@ package org.webharvest.runtime.registry;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.spi.PluginCapabilityCatalog;
 import org.webharvest.plugin.spi.PluginCapabilityDescriptor;
 import org.webharvest.plugin.spi.PluginDescriptorProjection;
@@ -81,8 +83,10 @@ public final class RegistryGenerationCapabilityIntrospection {
         List<AdmittedPluginView> plugins = new ArrayList<>();
         List<PluginCapabilityDescriptor> capabilities = new ArrayList<>();
 
+        Map<String, Class<? extends Plugin>> bindings = generation.getClassesByPluginId();
         for (PluginDescriptorProjection.ProjectedComponent component : metadataCatalog.components()) {
-            if (!RegistryGenerationDispatchAdmission.admitsProjectedComponent(component, dispatch)) {
+            if (!RegistryGenerationDispatchAdmission.admitsProjectedComponent(
+                    component, dispatch, bindings)) {
                 continue;
             }
             String namespaceUri = component.xmlName().namespaceUri();

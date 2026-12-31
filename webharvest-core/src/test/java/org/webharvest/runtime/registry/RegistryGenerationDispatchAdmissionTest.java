@@ -1,0 +1,130 @@
+package org.webharvest.runtime.registry;
+
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.testng.annotations.Test;
+import org.webharvest.definition.CoreBuiltinSnapshotDispatch;
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.SetVarPlugin;
+import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
+import org.webharvest.plugin.spi.PluginDescriptorProvenance;
+import org.webharvest.plugin.spi.PluginDescriptorProjection;
+import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
+import org.webharvest.plugin.spi.PluginProviderDescriptor;
+
+public class RegistryGenerationDispatchAdmissionTest {
+
+    private static final String CSV_NS = "urn:example:csv";
+    private static final String ALT_NS = "urn:example:alt";
+
+    @Test
+    public void admitsComponentWhenDispatchBindsMatchingPluginClass() {
+        RuntimePluginRegistryGeneration generation = generationWithCsvExternal();
+        PluginDescriptorProjection.ProjectedComponent csv = generation.getMetadataCatalog()
+                .components()
+                .stream()
+                .filter(c -> "csv.read".equals(c.pluginId()))
+                .findFirst()
+                .orElseThrow();
+        assertTrue(RegistryGenerationDispatchAdmission.admitsProjectedComponent(
+                csv,
+                generation.getDispatchGeneration(),
+                generation.getClassesByPluginId()));
+    }
+
+    @Test
+    public void rejectsSameLocalNameWhenDispatchBindsDifferentPlugin() {
+        PluginProviderDescriptor alt = new PluginProviderDescriptor(
+                "com.example.alt",
+                "1.0.0",
+                "1",
+                "1.0.0-preview",
+                new PluginProviderDescriptor.VersionRange("2.3.1", ""),
+                "alt",
+                "sha256:alt",
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.EXTERNAL, "alt"),
+                null,
+                List.of(new PluginProviderDescriptor.Component(
+                        "alt.read",
+                        "alt.read.factory",
+                        new PluginProviderDescriptor.XmlName(ALT_NS, "csv"),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        Set.of(),
+                        PluginProviderDescriptor.InvocationMode.SERIALIZED)));
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("csv.read", SetVarPlugin.class);
+        ImmutablePluginDispatchGeneration dispatch =
+                CoreBuiltinSnapshotDispatch.dispatchBuilderFromSnapshot(
+                        PluginDescriptorRegistryComposer.composeWithExternal(
+                                null, List.of(externalCsv()), List.of(), null).snapshot(),
+                        bindings)
+                        .buildForRuntime("admission-qualified");
+        PluginDescriptorProjection.ProjectedComponent altComponent =
+                PluginDescriptorRegistryComposer.composeWithExternal(
+                        null, List.of(alt), List.of(), null)
+                        .snapshot()
+                        .projection()
+                        .components()
+                        .get(0);
+        assertFalse(RegistryGenerationDispatchAdmission.admitsProjectedComponent(
+                altComponent, dispatch, bindings));
+    }
+
+    @Test
+    public void admitsAliasWhenDispatchBindsAliasLocalName() {
+        RuntimePluginRegistryGeneration generation = generationWithCsvExternal();
+        PluginDescriptorProjection.ProjectedComponent component = generation.getMetadataCatalog()
+                .components()
+                .stream()
+                .filter(c -> "csv.read".equals(c.pluginId()))
+                .findFirst()
+                .orElseThrow();
+        assertTrue(RegistryGenerationDispatchAdmission.admitsProjectedComponent(
+                component,
+                generation.getDispatchGeneration(),
+                generation.getClassesByPluginId()));
+    }
+
+    private static RuntimePluginRegistryGeneration generationWithCsvExternal() {
+        var composed = PluginDescriptorRegistryComposer.composeWithExternal(
+                null, List.of(externalCsv()), List.of(), null);
+        assertTrue(composed.accepted());
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("csv.read", SetVarPlugin.class);
+        return RuntimePluginRegistryGeneration.fromSnapshot(
+                "admission-test", composed.snapshot(), bindings);
+    }
+
+    private static PluginProviderDescriptor externalCsv() {
+        return new PluginProviderDescriptor(
+                "com.example.csv",
+                "1.0.0",
+                "1",
+                "1.0.0-preview",
+                new PluginProviderDescriptor.VersionRange("2.3.1", ""),
+                "example-csv",
+                "sha256:csv",
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.EXTERNAL, "example-csv"),
+                null,
+                List.of(new PluginProviderDescriptor.Component(
+                        "csv.read",
+                        "csv.read.factory",
+                        new PluginProviderDescriptor.XmlName(CSV_NS, "csv"),
+                        List.of(new PluginProviderDescriptor.XmlName(CSV_NS, "read-csv")),
+                        List.of(),
+                        List.of(),
+                        Set.of(),
+                        PluginProviderDescriptor.InvocationMode.SERIALIZED)));
+    }
+}

@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.webharvest.plugin.spi.PluginDescriptorProvenance;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.extension.artifact.ArtifactContentDigest;
@@ -22,6 +25,8 @@ import org.webharvest.runtime.extension.artifact.ArtifactContentDigest;
  * are always executable when presented to this policy.</p>
  */
 public final class ManagedExtensionHostPolicy {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ManagedExtensionHostPolicy.class);
 
     private final Set<String> knownPermissions;
     private final Set<String> enabledExternalProviderIds = new HashSet<>();
@@ -103,6 +108,10 @@ public final class ManagedExtensionHostPolicy {
         for (PluginProviderDescriptor.Component component : descriptor.components()) {
             for (String required : component.requiredPermissions()) {
                 if (!knownPermissions.contains(required)) {
+                    LOG.warn(
+                            "Unknown permission '{}' required by provider '{}'; denying activation",
+                            required,
+                            providerId);
                     return ExtensionProviderAdmission.deny(new ExtensionPolicyDiagnostic(
                             ExtensionPolicyDiagnostic.UNKNOWN_PERMISSION,
                             providerId,

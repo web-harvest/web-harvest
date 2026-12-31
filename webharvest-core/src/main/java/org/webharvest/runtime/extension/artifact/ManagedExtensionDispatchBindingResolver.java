@@ -19,6 +19,15 @@ import org.webharvest.plugin.spi.PluginProviderDescriptor;
 public interface ManagedExtensionDispatchBindingResolver {
 
     /**
+     * Returns a resolver that supplies no external bindings (descriptor-only admission).
+     *
+     * @return resolver yielding an empty map
+     */
+    static ManagedExtensionDispatchBindingResolver noExternalBindings() {
+        return admitted -> Map.of();
+    }
+
+    /**
      * Resolves dispatch bindings for one admitted provider set.
      *
      * @param admittedProviders providers authorized for the candidate generation

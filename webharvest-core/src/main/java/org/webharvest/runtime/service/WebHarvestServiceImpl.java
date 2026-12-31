@@ -57,6 +57,8 @@ import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionPluginInvocationBudget;
+import org.webharvest.runtime.extension.artifact.ManagedExtensionServiceBootstrap;
+import org.webharvest.runtime.extension.policy.ExtensionPermissionHooks;
 import org.webharvest.runtime.registry.RegistryGenerationCapabilityIntrospection;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
@@ -67,6 +69,7 @@ import org.webharvest.runtime.session.SessionResourceDiagnostic;
 import org.webharvest.semantic.GenerationBoundConfigLoader;
 import org.webharvest.semantic.GenerationBoundXmlValidationToken;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.function.Consumer;
 import java.util.ArrayList;
@@ -274,6 +277,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this.registryPublication.setGenerationRetirementNotifier(
             resourceLedger::beginGenerationRetirement);
 
+        bootstrapManagedExtensions();
+
         CoreRuntime.Builder runtimeBuilder = CoreRuntime.builder()
             .runtimeId(runtimeId)
             .dispatchGeneration(registryPublication.captureCurrent().getDispatchGeneration())
@@ -302,6 +307,17 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
                 client,
                 options,
                 task -> registryPublication.whilePublishedForAdmission(task::pinRegistryGeneration));
+    }
+
+    private void bootstrapManagedExtensions() {
+        try {
+            new ManagedExtensionServiceBootstrap().bootstrapIfEnabled(
+                    registryPublication, ExtensionPermissionHooks.NO_OP);
+        } catch (IOException bootstrapFailure) {
+            LOG.warn(
+                    "Managed extension bootstrap failed; continuing with built-in registry only: {}",
+                    bootstrapFailure.toString());
+        }
     }
 
     /**

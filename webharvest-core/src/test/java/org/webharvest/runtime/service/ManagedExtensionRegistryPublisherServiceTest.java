@@ -7,6 +7,7 @@ import org.webharvest.runtime.extension.artifact.ManagedExtensionDirectory;
 import org.webharvest.runtime.extension.artifact.ManagedExtensionPublicationOutcome;
 import org.webharvest.runtime.extension.artifact.ManagedExtensionRegistryPublisher;
 import org.webharvest.runtime.extension.artifact.TestExtensionJarBuilder;
+import org.webharvest.runtime.extension.policy.CanonicalPluginPermissions;
 import org.webharvest.runtime.extension.policy.ExternalExtensionProviderGrant;
 import org.webharvest.runtime.extension.policy.ManagedExtensionHostPolicy;
 import org.webharvest.runtime.registry.RegistryGenerationId;
@@ -114,7 +115,7 @@ public class ManagedExtensionRegistryPublisherServiceTest {
                 "a.jar");
         var external = org.webharvest.runtime.extension.artifact.JarPluginDescriptorReader
                 .scan(directory, artifact).providers().get(0);
-        ManagedExtensionHostPolicy policy = new ManagedExtensionHostPolicy(Set.of());
+        ManagedExtensionHostPolicy policy = new ManagedExtensionHostPolicy(CanonicalPluginPermissions.all());
         policy.enableExternalProvider(external.providerId());
         policy.grantExternal(new ExternalExtensionProviderGrant(
                 external.providerId(),
