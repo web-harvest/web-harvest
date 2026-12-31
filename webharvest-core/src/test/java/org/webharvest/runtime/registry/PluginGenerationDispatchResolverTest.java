@@ -11,6 +11,16 @@ import org.webharvest.plugin.core.SetVarPlugin;
 public class PluginGenerationDispatchResolverTest {
 
     @Test
+    public void resolveClass_rejectsBlankLocalName() {
+        PluginGenerationDispatchResolver resolver =
+                PluginGenerationDispatchResolver.forBuiltInCatalog("blank-local-name");
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("blank-local-name");
+        assertNull(resolver.resolveClass(
+                WHConstants.XMLNS_CORE, "  ", generation.getDispatchGeneration()));
+    }
+
+    @Test
     public void forBuiltInCatalog_resolvesCore10AndCore20Namespaces() {
         PluginGenerationDispatchResolver resolver =
                 PluginGenerationDispatchResolver.forBuiltInCatalog("resolver-legacy-ns");
@@ -28,6 +38,21 @@ public class PluginGenerationDispatchResolverTest {
                         "http://web-harvest.sourceforge.net/schema/2.0/core",
                         "set-var",
                         generation.getDispatchGeneration()));
+    }
+
+    @Test
+    public void forPinnedLocalDispatch_rejectsMismatchedGenerationIdentity() {
+        ImmutablePluginDispatchGeneration pinned =
+                ImmutablePluginDispatchGeneration.builder()
+                        .put("probe", SetVarPlugin.class)
+                        .buildForRuntime("local-dispatch-a");
+        ImmutablePluginDispatchGeneration other =
+                ImmutablePluginDispatchGeneration.builder()
+                        .put("probe", SetVarPlugin.class)
+                        .buildForRuntime("local-dispatch-b");
+        PluginGenerationDispatchResolver resolver =
+                PluginGenerationDispatchResolver.forPinnedLocalDispatch(pinned);
+        assertNull(resolver.resolveClass("urn:foreign", "probe", other));
     }
 
     @Test

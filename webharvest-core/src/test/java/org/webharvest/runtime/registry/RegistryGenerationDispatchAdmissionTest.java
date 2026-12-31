@@ -131,6 +131,48 @@ public class RegistryGenerationDispatchAdmissionTest {
     }
 
     @Test
+    public void resolveExecutablePluginClass_matchesCore10DescriptorToCore21Document() {
+        PluginProviderDescriptor core10Only = new PluginProviderDescriptor(
+                "com.example.core10",
+                "1.0.0",
+                "1",
+                "1.0.0-preview",
+                new PluginProviderDescriptor.VersionRange("2.3.1", ""),
+                "core10-probe",
+                "sha256:core10",
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.EXTERNAL, "core10-probe"),
+                null,
+                List.of(new PluginProviderDescriptor.Component(
+                        "core10.probe",
+                        "core10.probe.factory",
+                        new PluginProviderDescriptor.XmlName(WHConstants.XMLNS_CORE_10, "probe"),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        Set.of(),
+                        PluginProviderDescriptor.InvocationMode.SERIALIZED)));
+        var composed = PluginDescriptorRegistryComposer.composeWithExternal(
+                null, List.of(core10Only), List.of(), null);
+        assertTrue(composed.accepted());
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("core10.probe", SetVarPlugin.class);
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.fromSnapshot(
+                        "core10-qualified-match", composed.snapshot(), bindings);
+        assertSame(
+                SetVarPlugin.class,
+                RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                        WHConstants.XMLNS_CORE,
+                        "probe",
+                        generation.getDispatchGeneration(),
+                        generation.getClassesByPluginId(),
+                        generation.getSnapshot(),
+                        org.webharvest.semantic.NamespaceAliasTable.coreDefaults()));
+    }
+
+    @Test
     public void resolveExecutablePluginClass_admitsLegacyCoreNamespacesForBuiltIns() {
         RuntimePluginRegistryGeneration generation =
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("legacy-core-admission");

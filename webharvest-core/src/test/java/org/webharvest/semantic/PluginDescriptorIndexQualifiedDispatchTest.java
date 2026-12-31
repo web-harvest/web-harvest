@@ -41,6 +41,19 @@ public class PluginDescriptorIndexQualifiedDispatchTest {
     }
 
     @Test
+    public void generationBoundIndex_admitsStructuralConfigRoot() {
+        PluginDescriptorIndex index =
+                PluginDescriptorIndex.fromRuntimeRegistryGeneration(
+                        RuntimePluginRegistryGeneration.bootstrapBuiltIn("config-root-qualified"));
+        PluginResolution resolution =
+                index.resolve("http://org.webharvest/schema/2.1/core", "config");
+        assertEquals(resolution.getStatus(), PluginResolutionStatus.RESOLVED);
+        assertEquals(
+                resolution.getRuntimeAvailabilityStatus(),
+                RuntimeAvailabilityStatus.QUALIFIED_DISPATCH_ADMITTED);
+    }
+
+    @Test
     public void admittedNamespace_reportsQualifiedDispatchAdmitted() {
         RuntimePluginRegistryGeneration generation = generationWith(csvExternal());
         PluginDescriptorIndex index =
