@@ -8,6 +8,9 @@ import org.testng.annotations.Test;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.ScraperContext;
+
+import java.security.cert.CertPathValidatorException;
+import javax.net.ssl.SSLHandshakeException;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
@@ -52,6 +55,15 @@ public class MailPluginSecurityPolicyTest {
     }
 
     @Test(expectedExceptions = PluginValidationException.class)
+    public void plainAuthRejectedForHostnameThatRequiresDns() throws Exception {
+        DefaultPluginConfiguration configuration = baseConfig();
+        configuration.setProperty("smtp-host", "my-loopback.example");
+        configuration.setProperty("smtp-auth", "true");
+        configuration.setProperty("smtp-credential-ref", "secret-ref");
+        SmtpMailSessionConfigurer.resolveAndValidate(configuration, "my-loopback.example");
+    }
+
+    @Test(expectedExceptions = PluginValidationException.class)
     public void plainAuthRejectedForRemoteHost() throws Exception {
         DefaultPluginConfiguration configuration = baseConfig();
         configuration.setProperty("smtp-host", "smtp.remote.example");
@@ -69,6 +81,11 @@ public class MailPluginSecurityPolicyTest {
                 SmtpMailSessionConfigurer.resolveAndValidate(configuration, "127.0.0.1");
         assertTrue(settings.smtpAuthRequested());
         assertEquals(settings.transportMode(), SmtpTransportMode.PLAIN);
+
+        configuration.setProperty("smtp-host", "::1");
+        SmtpMailSessionConfigurer.resolveAndValidate(configuration, "::1");
+        configuration.setProperty("smtp-host", "127.0.0.2");
+        SmtpMailSessionConfigurer.resolveAndValidate(configuration, "127.0.0.2");
     }
 
     @Test(expectedExceptions = PluginValidationException.class)
@@ -109,10 +126,9 @@ public class MailPluginSecurityPolicyTest {
                 plugin.execute(new ScraperContext());
                 fail("Expected TLS verification failure");
             } catch (Exception failure) {
-                String messages = collectMessages(failure).toLowerCase();
-                assertTrue(messages.contains("certificate") || messages.contains("handshake")
-                        || messages.contains("pkix") || messages.contains("ssl"),
-                        "unexpected failure: " + messages);
+                assertTrue(hasCauseInChain(failure, SSLHandshakeException.class)
+                        || hasCauseInChain(failure, CertPathValidatorException.class),
+                        "expected TLS handshake or cert path failure: " + collectMessages(failure));
             }
         } finally {
             try {
@@ -121,6 +137,17 @@ public class MailPluginSecurityPolicyTest {
                 // Server may record client handshake failure during negative TLS tests.
             }
         }
+    }
+
+    private static boolean hasCauseInChain(Throwable failure, Class<? extends Throwable> type) {
+        Throwable current = failure;
+        while (current != null) {
+            if (type.isInstance(current)) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private static String collectMessages(Throwable failure) {
