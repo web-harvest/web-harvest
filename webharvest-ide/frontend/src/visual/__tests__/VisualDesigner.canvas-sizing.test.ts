@@ -39,9 +39,10 @@ describe('VisualDesigner - Canvas Sizing', () => {
     it('should create canvas with proper flex properties', () => {
         const canvasShell = container.querySelector('.canvas-shell') as HTMLElement;
         expect(canvasShell).toBeTruthy();
-        expect(canvasShell.style.flex).toContain('1');
-        expect(canvasShell.style.minWidth).toBe('0');
-        expect(canvasShell.style.minHeight).toBe('0');
+        expect(canvasShell.style.display).toBe('flex');
+        expect(canvasShell.style.flexDirection).toBe('column');
+        expect(canvasShell.style.width).toBe('100%');
+        expect(canvasShell.style.height).toBe('100%');
     });
 
     it('should handle container resize', () => {

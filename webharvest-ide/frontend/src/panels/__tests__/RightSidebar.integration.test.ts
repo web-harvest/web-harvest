@@ -79,12 +79,12 @@ describe('RightSidebar Integration', () => {
 
     describe('visibility control', () => {
         it('should show sidebar', () => {
-            sidebar.show(true);
+            sidebar.show();
             expect(sidebar.isVisible()).toBe(true);
         });
 
         it('should hide sidebar', () => {
-            sidebar.show(false);
+            sidebar.hide();
             expect(sidebar.isVisible()).toBe(false);
         });
     });

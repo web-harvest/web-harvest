@@ -81,7 +81,7 @@ describe('RightSidebar', () => {
         it('should show sidebar', () => {
             // Set initial state to hidden
             container.style.display = 'none';
-            sidebar.show(true);
+            sidebar.show();
             expect(container.style.display).toBe('flex');
             expect(sidebar.isVisible()).toBe(true);
         });
@@ -89,7 +89,7 @@ describe('RightSidebar', () => {
         it('should hide sidebar', () => {
             // Set initial state to visible
             container.style.display = 'flex';
-            sidebar.show(false);
+            sidebar.hide();
             expect(container.style.display).toBe('none');
             expect(sidebar.isVisible()).toBe(false);
         });
