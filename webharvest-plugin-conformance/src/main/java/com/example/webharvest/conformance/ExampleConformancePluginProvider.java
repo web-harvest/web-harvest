@@ -23,11 +23,21 @@ public final class ExampleConformancePluginProvider implements PluginProvider {
     /** Documented provider identity; must match {@code META-INF/webharvest/providers.json}. */
     public static final String PROVIDER_ID = "com.example.webharvest.conformance";
 
+    /**
+     * {@inheritDoc}
+     *
+     * @return {@link #PROVIDER_ID}
+     */
     @Override
     public String providerId() {
         return PROVIDER_ID;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @param context narrow host context granted to this provider
+     */
     @Override
     public void prepare(PluginHostContext context) {
         context.diagnostics().report(new PluginDiagnostic(
@@ -36,11 +46,21 @@ public final class ExampleConformancePluginProvider implements PluginProvider {
                 "Out-of-tree conformance provider prepared"));
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @param componentId stable logical component identity from the descriptor
+     * @param context narrow host context granted to this provider
+     * @return a fresh echo instance for compile-only conformance
+     */
     @Override
     public PluginInstance create(String componentId, PluginHostContext context) {
         return new EchoInstance(context.diagnostics(), context.cancellation());
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void close() {
         // Provider-level resources would be released after all instances retire.
