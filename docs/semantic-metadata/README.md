@@ -68,6 +68,7 @@ Each descriptor contains a documentation summary. The current catalog constructs
 
 ## Related documentation
 
+- [Stage 1 acceptance traceability](./STAGE1_ACCEPTANCE_TRACEABILITY.md) — Issue #11 matrix → tests, commands, and GO evidence.
 - [Stage 1 semantic contract](./STAGE1_CONTRACT.md) — consumer-facing structural rules and limitations.
 - [Current plugin inventory status](./PLUGIN_INVENTORY.md) — where to obtain the runtime inventory.
 - [Legacy user documentation](../web/documentation/2.2.0/index.html) — preserved 2.2.0 documentation; it is not claimed to cover every 2.3.1 behavior.
