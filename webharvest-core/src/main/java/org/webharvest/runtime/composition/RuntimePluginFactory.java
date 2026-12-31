@@ -161,6 +161,8 @@ public final class RuntimePluginFactory {
      * @return guarded lease for the initialized plugin
      * @throws IllegalArgumentException when the element is unmapped or configuration is invalid
      * @throws IllegalStateException when construction or initialization fails
+     * @throws org.webharvest.runtime.registry.QualifiedDispatchRejectedException when namespace-qualified
+     *         admission rejects the element
      */
     public PluginInstanceLease create(String elementName, PluginConfiguration configuration) {
         if (elementName == null || elementName.trim().isEmpty()) {

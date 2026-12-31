@@ -32,6 +32,7 @@ public final class HostClasspathPluginContributorSupport {
      * @param requiredPermissions permissions declared on every component (may be empty)
      * @param pluginClasses concrete plugin implementation classes annotated with {@link CorePlugin}
      * @return contributor ready for {@link HostClasspathExtensionBootstrap}
+     * @throws IllegalArgumentException when {@code pluginClasses} is empty or any class lacks {@link CorePlugin}
      */
     public static HostClasspathPluginContributor module(
             String providerId,

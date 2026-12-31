@@ -1376,7 +1376,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         return new Scraper(factory);
     }
 
-  @Override
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public RegistryGenerationCapabilityIntrospection introspectPublishedRegistryGeneration() {
         return RegistryGenerationCapabilityIntrospection.fromGeneration(
                 registryPublication.captureCurrent());

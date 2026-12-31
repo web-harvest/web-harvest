@@ -76,12 +76,10 @@ public final class CorePluginRegistry {
     /**
      * Gets the singleton instance.
      *
-     * @return the registry instance
-     */
-    /**
      * @deprecated Process-global dispatch is retired for production execution. Tests and
      *         legacy compatibility facades only; use
      *         {@link org.webharvest.runtime.registry.RuntimePluginRegistryGeneration.Publication}.
+     * @return the registry instance
      */
     @Deprecated
     public static CorePluginRegistry getInstance() {
@@ -134,8 +132,6 @@ public final class CorePluginRegistry {
      * @param elementName the element name
      * @throws IllegalArgumentException when {@code elementName} is null/blank or
      *         {@code pluginClass} is {@code null}
-     */
-    /**
      * @deprecated Publishes by local name only; production registration uses generation
      *         publication with qualified XML names. Retained for tests and compatibility facades.
      */
@@ -189,8 +185,6 @@ public final class CorePluginRegistry {
      * @param namespaceUri document namespace URI
      * @param localName XML local name
      * @return implementation class when qualified admission succeeds, otherwise {@code null}
-     */
-    /**
      * @deprecated Production dispatch uses
      *         {@link org.webharvest.runtime.registry.PluginGenerationDispatchResolver}.
      */

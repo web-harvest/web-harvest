@@ -38,15 +38,6 @@ public final class PluginDescriptorRegistryComposer {
     }
 
     /**
-     * Publishes a candidate generation combining the built-in catalog with explicit external descriptors.
-     *
-     * @param lastKnownGood previously published snapshot, or {@code null} when none exists
-     * @param externalDescriptors validated external provider descriptors
-     * @param capabilities semantic capability declarations to attach
-     * @param hostCompatibility optional explicit host compatibility policy; {@code null} skips version evaluation
-     * @return composition result with the active snapshot and ordered diagnostics
-     */
-    /**
      * Publishes built-in catalog plus in-repo optional modules discovered on the host classpath.
      *
      * @param lastKnownGood previously published snapshot, or {@code null} when none exists
@@ -95,6 +86,12 @@ public final class PluginDescriptorRegistryComposer {
 
     /**
      * Publishes built-in catalog plus explicit external (managed) provider descriptors.
+     *
+     * @param lastKnownGood previously published snapshot, or {@code null} when none exists
+     * @param externalDescriptors validated external provider descriptors
+     * @param capabilities semantic capability declarations to attach
+     * @param hostCompatibility optional explicit host compatibility policy; {@code null} skips version evaluation
+     * @return composition result with the active snapshot and ordered diagnostics
      */
     public static CompositionResult composeWithExternal(
             ImmutablePluginDescriptorRegistry.Snapshot lastKnownGood,
