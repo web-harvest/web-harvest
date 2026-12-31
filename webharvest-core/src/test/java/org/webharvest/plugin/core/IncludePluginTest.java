@@ -19,8 +19,13 @@ import java.util.Map;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
-import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.ConfigFactory;
+import org.webharvest.ioc.GuicePluginConstructionPort;
+import org.webharvest.runtime.Scraper;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.registry.PluginGenerationDispatchResolver;
+import org.webharvest.runtime.service.WebHarvestService;
 import org.webharvest.definition.ConfigSourceFactory;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.ioc.ScraperScope;
@@ -148,20 +153,44 @@ public class IncludePluginTest {
 
     @Test
     public void shouldRestoreParentConfigWhenIncludedExecutionIsInterrupted() throws Exception {
-        CorePluginRegistry.getInstance().registerMapping(null, InterruptingPlugin.class, "interrupt-test");
         write("main.xml", config("<include path=\"included.xml\"/>"));
         write("included.xml", config("<interrupt-test/>"));
 
         Config main = load("main.xml");
         context.setConfig(main);
 
+        WebHarvestService webHarvestService = injector.getInstance(WebHarvestService.class);
+        GuicePluginConstructionPort constructionPort = new GuicePluginConstructionPort(injector);
+        RuntimePluginFactory baseFactory = webHarvestService.createScraper().getPluginFactory();
+        ImmutablePluginDispatchGeneration extended =
+                ImmutablePluginDispatchGeneration.builderFrom(baseFactory.getGeneration())
+                    .put("interrupt-test", InterruptingPlugin.class)
+                    .buildForRuntimeWithLifetime(
+                            baseFactory.getGeneration().getGenerationId().getRuntimeId(),
+                            java.util.UUID.randomUUID().toString());
+        RuntimePluginFactory extendedFactory = new RuntimePluginFactory(
+                extended,
+                constructionPort,
+                PluginGenerationDispatchResolver.forPinnedLocalDispatch(extended));
+        Scraper scraper = new Scraper(extendedFactory);
+
+        ScraperScope scraperScope = injector.getInstance(ScraperScope.class);
+        scraperScope.enter(new ScopeAttributeHolder());
         try {
-            execute(main);
-            fail("The included child must propagate interruption");
+            try {
+                execute(scraper, main);
+                fail("The included child must propagate interruption");
+            } catch (RuntimeException failure) {
+                if (failure.getCause() instanceof InterruptedException) {
+                    throw (InterruptedException) failure.getCause();
+                }
+                throw failure;
+            }
         } catch (InterruptedException expected) {
             assertSame(context.getConfig(), main, "Parent Config must be restored before interruption escapes");
             assertTrue(Thread.currentThread().isInterrupted(), "Interruption status must be preserved");
         } finally {
+            scraperScope.exit();
             Thread.interrupted();
         }
     }
@@ -282,7 +311,7 @@ public class IncludePluginTest {
         ScraperScope scraperScope = injector.getInstance(ScraperScope.class);
         scraperScope.enter(new ScopeAttributeHolder());
         try {
-            injector.getInstance(WebScraper.class).execute(context);
+            return execute(injector.getInstance(WebScraper.class), config);
         } catch (RuntimeException failure) {
             if (failure.getCause() instanceof InterruptedException) {
                 throw (InterruptedException) failure.getCause();
@@ -291,6 +320,10 @@ public class IncludePluginTest {
         } finally {
             scraperScope.exit();
         }
+    }
+
+    private Variable execute(WebScraper scraper, Config config) throws InterruptedException {
+        scraper.execute(context);
         return context.getVar("configResult");
     }
 

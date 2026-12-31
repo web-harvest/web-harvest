@@ -70,6 +70,71 @@ public class PluginDescriptorRegistryComposerTest {
                 .anyMatch(diagnostic -> "XML_NAME_COLLISION".equals(diagnostic.code())));
     }
 
+    @Test
+    public void hostClasspathCompositionAcceptsHostClasspathProvenance() {
+        PluginDescriptorRegistryComposer.CompositionResult result =
+                PluginDescriptorRegistryComposer.composeWithHostClasspath(
+                        null,
+                        List.of(hostClasspathModule()),
+                        List.of(),
+                        null);
+
+        assertTrue(result.accepted(), result.diagnostics().toString());
+        assertEquals(result.snapshot().providers().size(), 2);
+    }
+
+    @Test
+    public void hostClasspathCompositionRejectsNullDescriptor() {
+        PluginDescriptorRegistryComposer.CompositionResult result =
+                PluginDescriptorRegistryComposer.composeWithHostClasspath(
+                        null,
+                        java.util.Arrays.asList((PluginProviderDescriptor) null),
+                        List.of(),
+                        null);
+
+        assertFalse(result.accepted());
+        assertTrue(result.diagnostics().stream()
+                .anyMatch(diagnostic -> "NULL_DESCRIPTOR".equals(diagnostic.code())));
+    }
+
+    @Test
+    public void hostClasspathCompositionRejectsExternalProvenance() {
+        PluginDescriptorRegistryComposer.CompositionResult result =
+                PluginDescriptorRegistryComposer.composeWithHostClasspath(
+                        null,
+                        List.of(externalCsv()),
+                        List.of(),
+                        null);
+
+        assertFalse(result.accepted());
+        assertTrue(result.diagnostics().stream()
+                .anyMatch(diagnostic -> "HOST_CLASSPATH_PROVENANCE_REQUIRED"
+                        .equals(diagnostic.code())));
+    }
+
+    private static PluginProviderDescriptor hostClasspathModule() {
+        return new PluginProviderDescriptor(
+                "webharvest.tests.host",
+                "1.0.0",
+                "1",
+                "1.0.0",
+                new PluginProviderDescriptor.VersionRange("2.3.1", ""),
+                "webharvest-tests-host",
+                "sha256:host",
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.HOST_CLASSPATH, "webharvest-tests-host"),
+                null,
+                List.of(new PluginProviderDescriptor.Component(
+                        "host.echo",
+                        "host.echo.factory",
+                        new PluginProviderDescriptor.XmlName("urn:test:host", "echo"),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        Set.of(),
+                        PluginProviderDescriptor.InvocationMode.SERIALIZED)));
+    }
+
     private static PluginProviderDescriptor externalCsv() {
         return new PluginProviderDescriptor(
                 "com.example.csv",

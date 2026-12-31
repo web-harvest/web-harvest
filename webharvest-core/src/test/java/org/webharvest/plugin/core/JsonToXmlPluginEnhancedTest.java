@@ -6,6 +6,9 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.composition.ReflectivePluginConstructionPort;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.variables.Variable;
 
 import java.util.Collections;
@@ -20,6 +23,8 @@ public class JsonToXmlPluginEnhancedTest {
 
     private JsonToXmlPlugin plugin;
 
+    private RuntimePluginFactory pluginFactory;
+
     @Mock
     private PluginConfiguration configuration;
 
@@ -33,6 +38,15 @@ public class JsonToXmlPluginEnhancedTest {
         when(configuration.getProperty("tag")).thenReturn("json");
 
         plugin.initialize(configuration);
+        pluginFactory = RuntimePluginFactory.forRegistryGeneration(
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("json-to-xml-enhanced"),
+                new ReflectivePluginConstructionPort());
+    }
+
+    private ScraperContext contextWithFactory() {
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(pluginFactory);
+        return context;
     }
 
     private void stubJsonBody(String json) {
@@ -58,7 +72,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testSimpleJsonObject() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{\"name\":\"John\",\"age\":30}");
 
         Variable result = plugin.execute(context);
@@ -72,7 +86,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testJsonArray() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("[\"item1\",\"item2\",\"item3\"]");
 
         Variable result = plugin.execute(context);
@@ -85,7 +99,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testNestedJsonObject() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{\"person\":{\"name\":\"John\",\"address\":{\"city\":\"Warsaw\"}}}");
 
         Variable result = plugin.execute(context);
@@ -99,7 +113,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testJsonWithArray() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{\"items\":[{\"id\":1},{\"id\":2},{\"id\":3}]}");
 
         Variable result = plugin.execute(context);
@@ -113,7 +127,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testJsonWithNull() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{\"value\":null}");
 
         Variable result = plugin.execute(context);
@@ -122,7 +136,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testJsonWithBoolean() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{\"active\":true,\"deleted\":false}");
 
         Variable result = plugin.execute(context);
@@ -134,7 +148,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testJsonWithNumbers() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{\"integer\":42,\"float\":3.14,\"negative\":-10}");
 
         Variable result = plugin.execute(context);
@@ -147,7 +161,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testEmptyJsonObject() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{}");
 
         Variable result = plugin.execute(context);
@@ -156,7 +170,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testEmptyJsonArray() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("[]");
 
         Variable result = plugin.execute(context);
@@ -165,7 +179,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testJsonWithSpecialCharacters() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{\"text\":\"Special: <>&\"}");
 
         Variable result = plugin.execute(context);
@@ -177,7 +191,7 @@ public class JsonToXmlPluginEnhancedTest {
 
     @Test
     public void testJsonWithUnicode() throws Exception {
-        ScraperContext context = new ScraperContext();
+        ScraperContext context = contextWithFactory();
         stubJsonBody("{\"text\":\"Unicode: \\u0105\\u0107\\u0119\"}");
 
         Variable result = plugin.execute(context);

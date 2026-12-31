@@ -315,7 +315,9 @@ public final class PluginDescriptorIndex {
          * Creates a predicate backed by the current {@link CorePluginRegistry} singleton.
          *
          * @return core registry availability predicate
+         * @deprecated Local-name-only probe; does not reflect generation-qualified dispatch.
          */
+        @Deprecated
         static RuntimeAvailability corePluginRegistry() {
             return localName -> CorePluginRegistry.getInstance().isPluginRegistered(localName);
         }

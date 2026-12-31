@@ -76,8 +76,12 @@ public final class CorePluginRegistry {
     /**
      * Gets the singleton instance.
      *
+     * @deprecated Process-global dispatch is retired for production execution. Tests and
+     *         legacy compatibility facades only; use
+     *         {@link org.webharvest.runtime.registry.RuntimePluginRegistryGeneration.Publication}.
      * @return the registry instance
      */
+    @Deprecated
     public static CorePluginRegistry getInstance() {
         return INSTANCE;
     }
@@ -128,7 +132,10 @@ public final class CorePluginRegistry {
      * @param elementName the element name
      * @throws IllegalArgumentException when {@code elementName} is null/blank or
      *         {@code pluginClass} is {@code null}
+     * @deprecated Publishes by local name only; production registration uses generation
+     *         publication with qualified XML names. Retained for tests and compatibility facades.
      */
+    @Deprecated
     public void registerMapping(Class processorClass,
                                Class<? extends Plugin> pluginClass,
                                String elementName) {
@@ -178,7 +185,10 @@ public final class CorePluginRegistry {
      * @param namespaceUri document namespace URI
      * @param localName XML local name
      * @return implementation class when qualified admission succeeds, otherwise {@code null}
+     * @deprecated Production dispatch uses
+     *         {@link org.webharvest.runtime.registry.PluginGenerationDispatchResolver}.
      */
+    @Deprecated
     public Class<? extends Plugin> resolveBuiltInClasspathPlugin(String namespaceUri, String localName) {
         if (localName == null || localName.trim().isEmpty()) {
             return null;
@@ -194,45 +204,7 @@ public final class CorePluginRegistry {
                 builtIn.getClassesByPluginId(),
                 builtIn.getSnapshot(),
                 namespaceAliases);
-        if (admitted != null) {
-            Class<? extends Plugin> dispatchBinding = published.getPluginClass(trimmedLocal);
-            return dispatchBinding != null ? dispatchBinding : admitted;
-        }
-        Class<? extends Plugin> legacyOverride = published.getPluginClass(trimmedLocal);
-        if (legacyOverride != null && documentUsesCorePluginNamespace(namespaceUri, namespaceAliases)) {
-            return legacyOverride;
-        }
-        return null;
-    }
-
-    /**
-     * Whether the document namespace is a legacy/core namespace for classpath registry dispatch.
-     *
-     * <p>Foreign or extension namespaces never resolve through this path.</p>
-     */
-    private static boolean documentUsesCorePluginNamespace(
-            String namespaceUri,
-            NamespaceAliasTable namespaceAliases) {
-        String canonicalNs = namespaceAliases.canonicalize(namespaceUri);
-        String coreCanonical = namespaceAliases.canonicalize(org.webharvest.WHConstants.XMLNS_CORE);
-        if (canonicalNs.equals(coreCanonical)) {
-            return true;
-        }
-        if (org.webharvest.WHConstants.XMLNS_CORE_10.equals(canonicalNs)
-                && org.webharvest.WHConstants.XMLNS_CORE.equals(coreCanonical)) {
-            return true;
-        }
-        if (org.webharvest.WHConstants.XMLNS_CORE.equals(canonicalNs)
-                && org.webharvest.WHConstants.XMLNS_CORE_10.equals(coreCanonical)) {
-            return true;
-        }
-        return legacyCore20Namespace(canonicalNs)
-                && org.webharvest.WHConstants.XMLNS_CORE.equals(coreCanonical);
-    }
-
-    private static boolean legacyCore20Namespace(String namespaceUri) {
-        return "http://web-harvest.sourceforge.net/schema/2.0/core".equals(namespaceUri)
-                || "http://web-harvest/schema/2.0/core".equals(namespaceUri);
+        return admitted;
     }
 
     /**

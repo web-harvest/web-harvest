@@ -15,7 +15,12 @@ import org.webharvest.definition.CorePluginRegistry;
  * application that includes this module must call this registrar during
  * runtime setup before executing configurations that use {@code connection}
  * or {@code database}.</p>
+ *
+ * @deprecated Use {@link DatabaseHostClasspathPluginContributor} and
+ *         {@link org.webharvest.runtime.extension.host.HostClasspathExtensionBootstrap} instead of
+ *         mutating {@link org.webharvest.definition.CorePluginRegistry}.
  */
+@Deprecated
 public final class DatabasePluginRegistrar {
 
     private DatabasePluginRegistrar() {

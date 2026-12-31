@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Host-classpath optional modules (issue #817)**: In-repo optional adapters (database, FTP, mail, webbrowser, zip) register through `HostClasspathPluginContributor` ServiceLoader SPI and publish via `PluginDescriptorRegistryComposer.composeWithHostClasspath`, not the global `CorePluginRegistry`.
+- **Qualified dispatch rejection surface**: `QualifiedDispatchRejectedException` (`QUALIFIED_DISPATCH_REJECTED`) propagates from production dispatch; service sessions fail closed instead of completing silently when namespace-qualified admission rejects a plugin.
+
+### Changed
+- **Plugin dispatch authority (issue #817)**: `WebHarvestService` / pinned `RuntimePluginRegistryGeneration` is the sole production dispatch path for `DefaultPluginBodyExecutor`, `Scraper`, and `RuntimePluginFactory`. `CorePluginRegistry` is deprecated for dispatch; `ScraperModule` no longer calls `CorePluginsRegistrar.registerCorePlugins()` at Guice bind time.
+- **Deprecated for removal in the next major (v2.3 source compatibility retained)**:
+  - `CorePluginRegistry.getInstance()` and `registerMapping` (local-name-only registration deprecated; prefer qualified namespace+local-name via registry generation).
+  - `PluginPackageScanner` (classpath scanning for global registry).
+  - `CoreRuntime.Builder.localNameDispatchOnlyForTests()`.
+  - `PluginDescriptorIndex.RuntimeAvailability.corePluginRegistry()`.
+  - `DatabasePluginRegistrar` / `ZipPluginRegistrar` and sibling `*PluginRegistrar.register(CorePluginRegistry)` helpers (use host-classpath contributors).
+  - `RuntimePluginFactory` constructors that omit an explicit dispatch generation (still present with deprecation where required for compatibility).
+
+### Added
 - **Mail plugin (`webharvest-mail`)**: Explicit SMTP transport (`smtp-transport`: `plain`, `starttls`, `tls`), optional `smtp-auth` with opaque `smtp-credential-ref` (host secret capability; see issue #424), hostname verification for TLS/STARTTLS, and deprecated-attribute migration warnings for one release cycle.
 - **Mail plugin TLS trust (issue #823)**: `smtp-trust-store-path` / `smtp-trust-store-type` (plus optional `smtp-trust-store-password`) and `smtp-certificate-pin-sha256` for encrypted transports; hostname verification remains enabled for explicit trust and pins.
 

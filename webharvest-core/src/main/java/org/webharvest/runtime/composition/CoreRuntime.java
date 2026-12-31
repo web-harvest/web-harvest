@@ -538,8 +538,12 @@ public final class CoreRuntime implements AutoCloseable {
          * Uses local-name-only dispatch (namespace ignored). For unit tests and minimal
          * built-in classpath hosts only; never use with managed extension generations.
          *
+         * @deprecated Local-name-only dispatch ignores namespace; tests should prefer
+         *         explicit {@link PluginGenerationDispatchResolver} wiring. Scheduled for
+         *         removal in the next major release.
          * @return this builder
          */
+        @Deprecated
         public Builder localNameDispatchOnlyForTests() {
             this.localNameDispatchOnlyForTests = true;
             return this;

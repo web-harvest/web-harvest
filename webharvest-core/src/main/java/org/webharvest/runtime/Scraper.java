@@ -44,7 +44,6 @@ import org.webharvest.exception.ScraperExecutionInterruptedException;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.PluginConfiguration;
-import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.definition.PluginConfigurationTree;
 import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.PluginConstructionPort;
@@ -180,26 +179,11 @@ public class Scraper implements WebScraper {
                             lease.execute(context);
                         }
                     } else {
-                        CorePluginRegistry registry = CorePluginRegistry.getInstance();
-                        Class<? extends Plugin> pluginClass =
-                                registry.resolveBuiltInClasspathPlugin(
-                                        rootConfig.getNamespace(),
-                                        rootConfig.getElementName());
-
-                        if (pluginClass != null) {
-                            if (context.getSession() != null) {
-                                context.getSession().checkpointExecution();
-                            }
-                            if (!SessionPluginInvocationBudget.admitBeforeConstruction(context)) {
-                                context.setLocalVar("configResult", EmptyVariable.INSTANCE);
-                                return;
-                            }
-                            Plugin plugin = pluginClass.newInstance();
-                            plugin.initialize(rootConfig);
-                            plugin.execute(context);
-                        } else {
-                            LOG.warn("Plugin class not found for root element: {}", rootConfig.getElementName());
-                        }
+                        throw new IllegalStateException(
+                                "Cannot execute root element '"
+                                        + rootConfig.getElementName()
+                                        + "': Scraper requires a RuntimePluginFactory "
+                                        + "(use WebHarvestService or Scraper(CoreRuntime))");
                     }
                 }
             }
@@ -210,12 +194,6 @@ public class Scraper implements WebScraper {
             informListenersAboutError(e);
             Thread.currentThread().interrupt();
             throw new ScraperExecutionInterruptedException(e);
-        } catch (InstantiationException | IllegalAccessException e) {
-            LOG.error("Failed to create root plugin instance", e);
-            informListenersAboutError(e);
-        } catch (org.webharvest.plugin.exceptions.PluginException e) {
-            LOG.error("Failed to initialize root plugin", e);
-            informListenersAboutError(e);
         }
     }
 

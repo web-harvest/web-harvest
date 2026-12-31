@@ -5,8 +5,12 @@ import com.google.inject.Injector;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.webharvest.definition.CorePluginRegistry;
+import org.webharvest.ioc.GuicePluginConstructionPort;
 import org.webharvest.ioc.ScraperModule;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.registry.PluginGenerationDispatchResolver;
+import org.webharvest.runtime.service.WebHarvestService;
 import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.plugin.Plugin;
@@ -34,15 +38,18 @@ public class CorePluginWrapperInterruptionTest {
     private static final String NAMESPACE = "http://org.webharvest/schema/2.1/core";
     private static final String INTERRUPTING_PLUGIN = "interrupting-wrapper-test-issue111";
 
+    private Injector injector;
     private DynamicScopeContext context;
-    private CorePluginRegistry registry;
+    private RuntimePluginFactory pluginFactory;
+    private GuicePluginConstructionPort constructionPort;
 
     @BeforeMethod
     public void setUp() {
-        final Injector injector = Guice.createInjector(new ScraperModule("target"));
+        injector = Guice.createInjector(new ScraperModule("target"));
         context = injector.getInstance(ScraperContext.class);
-        registry = CorePluginRegistry.getInstance();
-        registry.registerMapping(null, InterruptingTestPlugin.class, INTERRUPTING_PLUGIN);
+        constructionPort = new GuicePluginConstructionPort(injector);
+        WebHarvestService webHarvestService = injector.getInstance(WebHarvestService.class);
+        pluginFactory = webHarvestService.createScraper().getPluginFactory();
         InterruptingTestPlugin.cleanupCalled.set(false);
         InterruptingTestPlugin.cleanupObservedInterrupt.set(true);
     }
@@ -80,7 +87,8 @@ public class CorePluginWrapperInterruptionTest {
     @Test
     public void testXQueryPropagatesWrappedChildInterruptionFromParameterBody() throws Exception {
         final String wrappedPluginId = "wrapped-interrupting-wrapper-test-issue111";
-        registry.registerMapping(null, WrappedInterruptingTestPlugin.class, wrappedPluginId);
+        extendDispatch(INTERRUPTING_PLUGIN, InterruptingTestPlugin.class);
+        extendDispatch(wrappedPluginId, WrappedInterruptingTestPlugin.class);
 
         DefaultPluginConfiguration expression = new DefaultPluginConfiguration(
             "xq-expression", NAMESPACE, "xq-expression");
@@ -139,6 +147,7 @@ public class CorePluginWrapperInterruptionTest {
     private void assertInterruptionPropagates(final Plugin plugin,
                                               final DefaultPluginConfiguration configuration)
             throws Exception {
+        extendDispatch(INTERRUPTING_PLUGIN, InterruptingTestPlugin.class);
         final PluginConfiguration child = new DefaultPluginConfiguration(
             "interrupting-child", NAMESPACE, INTERRUPTING_PLUGIN);
         configuration.setChildren(Collections.singletonList(child));
@@ -164,6 +173,21 @@ public class CorePluginWrapperInterruptionTest {
                                                final Map<String, String> properties) {
         return new DefaultPluginConfiguration("parent-" + elementName, NAMESPACE,
             elementName, properties);
+    }
+
+    private void extendDispatch(String elementName, Class<? extends Plugin> pluginClass) {
+        ImmutablePluginDispatchGeneration extended =
+                ImmutablePluginDispatchGeneration.builderFrom(pluginFactory.getGeneration())
+                    .put(elementName, pluginClass)
+                    .buildForRuntimeWithLifetime(
+                            pluginFactory.getGeneration().getGenerationId().getRuntimeId(),
+                            java.util.UUID.randomUUID().toString());
+        pluginFactory = new RuntimePluginFactory(
+                extended,
+                constructionPort,
+                PluginGenerationDispatchResolver.forPinnedLocalDispatch(extended));
+        context = injector.getInstance(ScraperContext.class);
+        context.setPluginFactory(pluginFactory);
     }
 
     public static class InterruptingTestPlugin extends AbstractPlugin {

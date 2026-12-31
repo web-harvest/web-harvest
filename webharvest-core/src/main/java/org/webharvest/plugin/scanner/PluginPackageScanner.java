@@ -27,7 +27,12 @@ import java.util.jar.JarFile;
 /**
  * Scanner for explicitly configured packages. Scanning is opt-in and does not
  * participate in the default Core plugin registration.
+ *
+ * @deprecated Mutates the retired {@link CorePluginRegistry} singleton. Optional modules should
+ *         contribute through {@link org.webharvest.runtime.extension.host.HostClasspathPluginContributor}
+ *         and generation publication instead.
  */
+@Deprecated
 public class PluginPackageScanner {
 
     private static final Logger LOG = LoggerFactory.getLogger(PluginPackageScanner.class);
@@ -38,13 +43,22 @@ public class PluginPackageScanner {
     private final CorePluginRegistry registry;
     private final List<String> packagesToScan;
 
-    /** Creates a scanner with the specified registry. */
+    /**
+     * Creates a scanner with the specified registry.
+     *
+     * @param registry legacy registry mutated when plugins are discovered
+     */
     public PluginPackageScanner(CorePluginRegistry registry) {
         this.registry = registry;
         this.packagesToScan = new ArrayList<>();
     }
 
-    /** Creates a scanner with the specified registry and packages to scan. */
+    /**
+     * Creates a scanner with the specified registry and packages to scan.
+     *
+     * @param registry legacy registry mutated when plugins are discovered
+     * @param packages package names to scan during construction
+     */
     public PluginPackageScanner(CorePluginRegistry registry, String... packages) {
         this.registry = registry;
         this.packagesToScan = new ArrayList<>();
@@ -53,7 +67,11 @@ public class PluginPackageScanner {
         }
     }
 
-    /** Scans the explicitly supplied packages for annotated plugins. */
+    /**
+     * Scans the explicitly supplied packages for annotated plugins.
+     *
+     * @param packages package names to scan
+     */
     public void scanPackages(String... packages) {
         for (String packageName : packages) {
             if (packageName == null || packageName.trim().isEmpty()) {

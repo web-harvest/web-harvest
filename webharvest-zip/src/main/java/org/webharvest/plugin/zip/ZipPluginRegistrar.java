@@ -16,7 +16,10 @@ import org.webharvest.definition.CorePluginRegistry;
  *
  * @author WebHarvest Team
  * @since 2.2.0
+ * @deprecated Use {@link ZipHostClasspathPluginContributor} and host-classpath publication instead
+ *         of mutating {@link org.webharvest.definition.CorePluginRegistry}.
  */
+@Deprecated
 public final class ZipPluginRegistrar {
 
     private ZipPluginRegistrar() {

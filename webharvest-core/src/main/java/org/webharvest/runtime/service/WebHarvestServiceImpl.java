@@ -37,6 +37,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.Scraper;
+import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.composition.CoreRuntime;
@@ -58,6 +59,7 @@ import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.extension.artifact.ManagedExtensionServiceBootstrap;
+import org.webharvest.runtime.extension.host.HostClasspathExtensionBootstrap;
 import org.webharvest.runtime.extension.policy.ExtensionPermissionHooks;
 import org.webharvest.runtime.registry.RegistryGenerationCapabilityIntrospection;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
@@ -277,6 +279,7 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
         this.registryPublication.setGenerationRetirementNotifier(
             resourceLedger::beginGenerationRetirement);
 
+        HostClasspathExtensionBootstrap.bootstrapHostClasspathModules(registryPublication);
         bootstrapManagedExtensions();
 
         RuntimePluginRegistryGeneration publishedRegistry = registryPublication.captureCurrent();
@@ -1361,6 +1364,16 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     @Override
     public boolean isShutdown() {
         return shutdown;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Scraper createScraper() {
+        RuntimePluginFactory factory =
+                registryPublication.captureCurrent().createPluginFactory(coreRuntime);
+        return new Scraper(factory);
     }
 
     /**

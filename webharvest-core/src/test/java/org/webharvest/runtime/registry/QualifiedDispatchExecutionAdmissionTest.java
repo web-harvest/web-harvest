@@ -58,7 +58,7 @@ public class QualifiedDispatchExecutionAdmissionTest {
         assertFalse(result.isSuccessful());
     }
 
-    @Test(expectedExceptions = IllegalArgumentException.class)
+    @Test(expectedExceptions = QualifiedDispatchRejectedException.class)
     public void foreignNamespaceSameLocalName_runtimeFactoryRefused() {
         RuntimePluginRegistryGeneration generation = generationWithCsvExternal();
         RuntimePluginFactory factory = new RuntimePluginFactory(
@@ -71,7 +71,7 @@ public class QualifiedDispatchExecutionAdmissionTest {
         factory.create("csv", config);
     }
 
-    @Test(expectedExceptions = IllegalArgumentException.class)
+    @Test(expectedExceptions = QualifiedDispatchRejectedException.class)
     public void foreignNamespaceSameLocalName_pluginBodyExecutorRefused() {
         RuntimePluginRegistryGeneration generation = generationWithCsvExternal();
         RuntimePluginFactory factory = new RuntimePluginFactory(

@@ -11,9 +11,9 @@ import org.webharvest.HarvestLoadCallback;
 import org.webharvest.definition.*;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.runtime.DynamicScopeContext;
-import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.session.ScraperSessionImpl;
+import org.webharvest.runtime.service.WebHarvestService;
 import org.webharvest.runtime.variables.Variable;
 
 import java.util.UUID;
@@ -92,9 +92,8 @@ public class APIComparisonTest {
         context.setSession(session);
         session.markRunning(context);
 
-        // Execute
-        Scraper scraper = new Scraper();
-        scraper.execute(context);
+        WebHarvestService webHarvestService = injector.getInstance(WebHarvestService.class);
+        webHarvestService.createScraper().execute(context);
 
         // Check if variable was set
         Variable testVar = context.getVar("test");

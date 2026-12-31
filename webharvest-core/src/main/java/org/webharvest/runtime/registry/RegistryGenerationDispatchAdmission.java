@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.ConfigPlugin;
 import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
 import org.webharvest.WHConstants;
 import org.webharvest.plugin.spi.PluginDescriptorProjection;
@@ -103,6 +104,10 @@ public final class RegistryGenerationDispatchAdmission {
         }
         String canonicalNs = namespaceAliases.canonicalize(namespaceUri);
         String trimmedLocal = localName.trim();
+        Class<? extends Plugin> systemPlugin = resolveBuiltInSystemPlugin(canonicalNs, trimmedLocal);
+        if (systemPlugin != null) {
+            return systemPlugin;
+        }
         Class<? extends Plugin> admitted = null;
         for (PluginDescriptorProjection.ProjectedComponent component : snapshot.projection().components()) {
             Class<? extends Plugin> match = matchAdmittedComponent(
@@ -175,6 +180,22 @@ public final class RegistryGenerationDispatchAdmission {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Resolves built-in system elements that are intentionally omitted from the
+     * palette-oriented descriptor catalog but remain valid nested Core XML.
+     */
+    private static Class<? extends Plugin> resolveBuiltInSystemPlugin(
+            String canonicalNamespace,
+            String localName) {
+        if (!"config".equals(localName)) {
+            return null;
+        }
+        if (!namespacesMatchForQualifiedDispatch(canonicalNamespace, WHConstants.XMLNS_CORE)) {
+            return null;
+        }
+        return ConfigPlugin.class;
     }
 
     private static boolean legacyCore20Namespace(String namespaceUri) {

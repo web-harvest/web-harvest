@@ -36,7 +36,7 @@ import org.webharvest.exception.ScraperExecutionExitException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.webharvest.definition.CorePluginRegistry;
+import org.webharvest.runtime.registry.QualifiedDispatchRejectedException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.composition.PluginConstructionPort;
@@ -59,7 +59,7 @@ import java.util.List;
  * <p>When constructed with a {@link RuntimePluginFactory}, or when
  * {@link #forContext(DynamicScopeContext)} resolves a context-bound factory, child
  * plugins are created exclusively through that factory and its pinned dispatch
- * generation. The runtime-aware path never consults {@link CorePluginRegistry} or
+ * generation. The runtime-aware path never consults {@link org.webharvest.definition.CorePluginRegistry} or
  * process-global injector state.</p>
  *
  * <p>The no-argument constructor remains an explicit legacy compatibility adapter that
@@ -217,7 +217,9 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                 throw e;
             } catch (Exception e) {
                 AbstractPlugin.rethrowControlFlowIfPresent(e);
-                if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e)) {
+                if (QualifiedDispatchRejectedException.isQualifiedDispatchRejection(e)
+                        || isIncludeExecutionFailure(e)
+                        || isPluginValidationFailure(e)) {
                     throw e;
                 }
 
@@ -338,7 +340,10 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                 }
             } catch (IllegalArgumentException e) {
                 AbstractPlugin.rethrowControlFlowIfPresent(e);
-                if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e) || failFast) {
+                if (QualifiedDispatchRejectedException.isQualifiedDispatchRejection(e)
+                        || isIncludeExecutionFailure(e)
+                        || isPluginValidationFailure(e)
+                        || failFast) {
                     throw e;
                 }
                 LOGGER.error("Failed to execute child plugin: {}", childConfig.getElementName(), e);
@@ -350,6 +355,10 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                 throw e;
             } catch (Exception e) {
                 AbstractPlugin.rethrowControlFlowIfPresent(e);
+                if (QualifiedDispatchRejectedException.isQualifiedDispatchRejection(e)
+                        && "try".equals(childConfig.getElementName())) {
+                    throw e;
+                }
                 if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e) || failFast) {
                     throw e;
                 }
@@ -526,12 +535,14 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
         }
 
         RuntimePluginFactory factory = resolveFactory(context);
-        if (factory != null) {
-            LOGGER.debug("Creating plugin {} via runtime-owned factory", childConfig.getElementName());
-            return factory.create(childConfig.getElementName(), childConfig);
+        if (factory == null) {
+            throw new IllegalStateException(
+                    "Cannot create child plugin '"
+                            + childConfig.getElementName()
+                            + "': no RuntimePluginFactory is bound on the executor or context");
         }
-
-        return createChildPluginLegacy(childConfig);
+        LOGGER.debug("Creating plugin {} via runtime-owned factory", childConfig.getElementName());
+        return factory.create(childConfig.getElementName(), childConfig);
     }
 
     private RuntimePluginFactory resolveFactory(DynamicScopeContext context) {
@@ -539,45 +550,6 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
             return pluginFactory;
         }
         return context != null ? context.getPluginFactory() : null;
-    }
-
-    private Plugin createChildPluginLegacy(PluginConfiguration childConfig) {
-        CorePluginRegistry registry = CorePluginRegistry.getInstance();
-        Class<? extends Plugin> pluginClass = registry.resolveBuiltInClasspathPlugin(
-                childConfig.getNamespace(),
-                childConfig.getElementName());
-        if (pluginClass == null) {
-            throw new IllegalArgumentException(
-                    "No plugin registered for element '" + childConfig.getElementName() + "'");
-        }
-
-        try {
-            Plugin childPlugin;
-            if (constructionPort != null) {
-                childPlugin = constructionPort.create(pluginClass);
-                LOGGER.debug("Created plugin {} via host construction port", childConfig.getElementName());
-            } else {
-                childPlugin = pluginClass.newInstance();
-                LOGGER.warn("Created plugin {} via reflection (no host construction port available)",
-                        childConfig.getElementName());
-            }
-
-            childPlugin.initialize(childConfig);
-            return childPlugin;
-        } catch (InstantiationException | IllegalAccessException e) {
-            LOGGER.error("Failed to create plugin instance: {}", pluginClass.getName(), e);
-            throw new IllegalStateException(
-                    "Failed to create plugin '" + childConfig.getElementName() + "'", e);
-        } catch (org.webharvest.plugin.exceptions.PluginValidationException e) {
-            LOGGER.error("Invalid configuration for plugin {}: {}", childConfig.getElementName(), e.getMessage());
-            throw new IllegalArgumentException(
-                    "Invalid configuration for plugin '" + childConfig.getElementName() + "': " + e.getMessage(),
-                    e);
-        } catch (org.webharvest.plugin.exceptions.PluginException e) {
-            LOGGER.error("Failed to initialize plugin: {}", childConfig.getElementName(), e);
-            throw new IllegalStateException(
-                    "Failed to initialize plugin '" + childConfig.getElementName() + "'", e);
-        }
     }
 
 }

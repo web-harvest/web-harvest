@@ -37,6 +37,8 @@ public record PluginDescriptorProvenance(SourceKind sourceKind, String sourceId)
     public enum SourceKind {
         /** Descriptor supplied by a Core or first-party built-in provider. */
         BUILT_IN,
+        /** Descriptor supplied by an in-repo optional module on the host classpath. */
+        HOST_CLASSPATH,
         /** Descriptor supplied by an external provider artifact. */
         EXTERNAL,
         /** Origin was not declared. */

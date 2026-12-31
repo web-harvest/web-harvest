@@ -25,7 +25,10 @@ import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.PluginInstanceLease;
 import org.webharvest.runtime.composition.ReflectivePluginConstructionPort;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.registry.PluginGenerationDispatchResolver;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
@@ -383,7 +386,16 @@ public class CasePluginTest {
         registry.registerMapping(null, CleanupTrackingIfPlugin.class, "if");
         try {
             CleanupTrackingIfPlugin.DISPOSAL_CALLS.set(0);
+            ImmutablePluginDispatchGeneration ifOverride = ImmutablePluginDispatchGeneration.builder()
+                .put("case", CasePlugin.class)
+                .put("if", CleanupTrackingIfPlugin.class)
+                .buildForRuntime("case-cleanup");
+            RuntimePluginFactory branchFactory = new RuntimePluginFactory(
+                    ifOverride,
+                    new ReflectivePluginConstructionPort(),
+                    PluginGenerationDispatchResolver.forPinnedLocalDispatch(ifOverride));
             ScraperContext directContext = new ScraperContext();
+            directContext.setPluginFactory(branchFactory);
             directContext.setLocalVar("count", new NodeVariable("11"));
 
             Map<String, String> properties = new HashMap<>();
@@ -466,6 +478,14 @@ public class CasePluginTest {
 
         registry.registerMapping(null, EmptyPlugin.class, "if");
         try {
+            ImmutablePluginDispatchGeneration ifOverride = ImmutablePluginDispatchGeneration.builder()
+                .put("case", CasePlugin.class)
+                .put("if", EmptyPlugin.class)
+                .buildForRuntime("case-wrong-if");
+            RuntimePluginFactory branchFactory = new RuntimePluginFactory(
+                    ifOverride,
+                    new ReflectivePluginConstructionPort(),
+                    PluginGenerationDispatchResolver.forPinnedLocalDispatch(ifOverride));
             DefaultPluginConfiguration branch = new DefaultPluginConfiguration(
                 "wrong-if-type", "http://org.webharvest/schema/2.1/core", "if");
             branch.setProperty("condition", "true");
@@ -475,8 +495,10 @@ public class CasePluginTest {
 
             CasePlugin casePlugin = new CasePlugin();
             casePlugin.initialize(caseConfiguration);
+            ScraperContext directContext = new ScraperContext();
+            directContext.setPluginFactory(branchFactory);
             try {
-                casePlugin.execute(new ScraperContext());
+                casePlugin.execute(directContext);
                 fail("Case must reject a registry mapping that does not create an IfPlugin");
             } catch (RuntimeException expected) {
                 assertTrue(expected.getCause() instanceof IllegalStateException);
