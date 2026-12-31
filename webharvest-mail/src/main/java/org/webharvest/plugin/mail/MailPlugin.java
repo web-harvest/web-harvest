@@ -396,11 +396,17 @@ public class MailPlugin extends AbstractPlugin {
             javax.net.ssl.SSLSocketFactory sslSocketFactory = null;
             if (tlsTrustConfiguration.hasExplicitTrust()) {
                 String resolvedTrustStorePath = tlsTrustConfiguration.hasTrustStore()
-                        ? evaluateTemplate(tlsTrustConfiguration.trustStorePath(), context)
+                        ? evaluateTemplate(
+                                tlsTrustConfiguration.trustStorePath(),
+                                context,
+                                SmtpTlsTrustConfiguration.TRUST_STORE_PATH_ATT_NAME)
                         : null;
                 String resolvedTrustStorePassword = tlsTrustConfiguration.trustStorePassword() == null
                         ? null
-                        : evaluateTemplate(tlsTrustConfiguration.trustStorePassword(), context);
+                        : evaluateTemplate(
+                                tlsTrustConfiguration.trustStorePassword(),
+                                context,
+                                SmtpTlsTrustConfiguration.TRUST_STORE_PASSWORD_ATT_NAME);
                 char[] trustStorePassword =
                         SmtpTlsTrustSupport.resolveTrustStorePassword(resolvedTrustStorePassword);
                 try {
@@ -527,16 +533,26 @@ public class MailPlugin extends AbstractPlugin {
     }
     
     private String evaluateTemplate(String template, DynamicScopeContext context) throws InterruptedException {
+        return evaluateTemplate(template, context, null);
+    }
+
+    private String evaluateTemplate(String template, DynamicScopeContext context, String attributeName)
+            throws InterruptedException {
         if (template == null || template.isEmpty()) {
             return template;
         }
-        
+
         try {
-            return org.webharvest.runtime.templaters.BaseTemplater.evaluateToString(template, context.getScriptingLanguage(), context);
+            return org.webharvest.runtime.templaters.BaseTemplater.evaluateToString(
+                    template, context.getScriptingLanguage(), context);
         } catch (Exception e) {
             rethrowControlFlowIfPresent(e);
-            LOGGER.warn("Failed to evaluate template '{}': {}", template, e.getMessage());
-            return template; // Return original for ordinary template failures
+            if (attributeName != null && !attributeName.isBlank()) {
+                LOGGER.warn("Failed to evaluate mail attribute '{}': {}", attributeName, e.getMessage());
+            } else {
+                LOGGER.warn("Failed to evaluate mail template: {}", e.getMessage());
+            }
+            return template;
         }
     }
 }

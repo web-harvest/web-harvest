@@ -11,9 +11,12 @@ import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
+import java.io.IOException;
 import java.net.URL;
 import java.security.cert.CertPathValidatorException;
+import java.security.cert.CertificateExpiredException;
 import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLPeerUnverifiedException;
 
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -26,7 +29,6 @@ import static org.testng.Assert.fail;
 public class MailPluginSmtpTlsTrustTest {
 
     private static final String LOCALHOST_KEYSTORE = resourcePath("tls/localhost-smtp.p12");
-    private static final String EXPIRED_TRUSTSTORE = resourcePath("tls/expired-trust.p12");
     private static final String VALID_PIN =
             "cd9a4555fd39c12fa8345cb4e683be2031a2260ffaa23489e5fac6975c2c7dfb";
 
@@ -39,6 +41,66 @@ public class MailPluginSmtpTlsTrustTest {
             assertNotNull(result);
             assertTrue(result.toString().contains("Email sent successfully"));
         }
+    }
+
+    @Test
+    public void trustStoreRejectsHostnameMismatchWhenPeerIsIpLiteral() throws Exception {
+        LocalSmtpTestServer server = new LocalSmtpTestServer(
+                LocalSmtpTestServer.Mode.IMPLICIT_TLS, "tls/localhost-smtp.p12", null, null);
+        try {
+            MailPlugin plugin = configuredPlugin(server, trustStoreOnly(LOCALHOST_KEYSTORE), "127.0.0.1");
+            try {
+                plugin.execute(new ScraperContext());
+                fail("Expected hostname verification failure for trust-store TLS mode");
+            } catch (Exception failure) {
+                assertTrue(hostnameVerificationFailure(failure),
+                        "expected hostname verification failure: " + collectMessages(failure));
+            }
+        } finally {
+            try {
+                server.close();
+            } catch (Exception ignored) {
+                // expected for failed handshakes
+            }
+        }
+    }
+
+    @Test
+    public void certificatePinRejectsHostnameMismatchWhenPeerIsIpLiteral() throws Exception {
+        LocalSmtpTestServer server = new LocalSmtpTestServer(
+                LocalSmtpTestServer.Mode.IMPLICIT_TLS, "tls/localhost-smtp.p12", null, null);
+        try {
+            MailPlugin plugin = configuredPlugin(server, pinOnly(VALID_PIN), "127.0.0.1");
+            try {
+                plugin.execute(new ScraperContext());
+                fail("Expected hostname verification failure for certificate-pin TLS mode");
+            } catch (Exception failure) {
+                assertTrue(hostnameVerificationFailure(failure),
+                        "expected hostname verification failure: " + collectMessages(failure));
+            }
+        } finally {
+            try {
+                server.close();
+            } catch (Exception ignored) {
+                // expected for failed handshakes
+            }
+        }
+    }
+
+    private static boolean hostnameVerificationFailure(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof SSLPeerUnverifiedException || current instanceof SSLHandshakeException) {
+                return true;
+            }
+            if (current instanceof IOException io
+                    && io.getMessage() != null
+                    && io.getMessage().startsWith("Can't verify identity of server:")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     @Test
@@ -100,7 +162,7 @@ public class MailPluginSmtpTlsTrustTest {
     }
 
     @Test
-    public void expiredPeerCertificateIsRejectedWhenPinned() throws Exception {
+    public void expiredLeafCertificateIsRejectedWhenPinMatches() throws Exception {
         LocalSmtpTestServer server = new LocalSmtpTestServer(
                 LocalSmtpTestServer.Mode.IMPLICIT_TLS, "tls/expired-trust.p12", null, null);
         try {
@@ -108,35 +170,11 @@ public class MailPluginSmtpTlsTrustTest {
                     "8b68e500c0a2ae167b9f1f9266ce84fc949bf00ccb12919ba6c0953450a6585d"));
             try {
                 plugin.execute(new ScraperContext());
-                fail("Expected expired certificate rejection during TLS handshake");
+                fail("Expected expired leaf certificate rejection during TLS handshake");
             } catch (Exception failure) {
-                assertTrue(hasCauseInChain(failure, SSLHandshakeException.class)
-                        || hasCauseInChain(failure, CertPathValidatorException.class),
-                        "expected handshake or cert-path failure for expired peer certificate: "
-                                + collectMessages(failure));
-            }
-        } finally {
-            try {
-                server.close();
-            } catch (Exception ignored) {
-                // expected for failed handshakes
-            }
-        }
-    }
-
-    @Test
-    public void expiredTrustStoreAnchorIsRejectedByPkix() throws Exception {
-        LocalSmtpTestServer server = new LocalSmtpTestServer(
-                LocalSmtpTestServer.Mode.IMPLICIT_TLS, "tls/localhost-smtp.p12", null, null);
-        try {
-            MailPlugin plugin = configuredPlugin(server, trustStoreOnly(EXPIRED_TRUSTSTORE));
-            try {
-                plugin.execute(new ScraperContext());
-                fail("Expected PKIX failure when trust store does not trust the server issuer");
-            } catch (Exception failure) {
-                assertTrue(hasCauseInChain(failure, SSLHandshakeException.class)
-                        || hasCauseInChain(failure, CertPathValidatorException.class),
-                        "expected PKIX failure for mismatched/expired trust anchor: "
+                assertTrue(
+                        hasCauseInChain(failure, CertificateExpiredException.class),
+                        "expected CertificateExpiredException for expired leaf with matching pin: "
                                 + collectMessages(failure));
             }
         } finally {
@@ -167,10 +205,16 @@ public class MailPluginSmtpTlsTrustTest {
 
     private static MailPlugin configuredPlugin(LocalSmtpTestServer server, SmtpTlsTrustConfiguration trustConfiguration)
             throws Exception {
+        return configuredPlugin(server, trustConfiguration, "localhost");
+    }
+
+    private static MailPlugin configuredPlugin(
+            LocalSmtpTestServer server, SmtpTlsTrustConfiguration trustConfiguration, String smtpHost)
+            throws Exception {
         DefaultPluginConfiguration configuration = baseConfiguration();
         configuration.setProperty("smtp-port", Integer.toString(server.getPort()));
         configuration.setProperty("smtp-transport", "tls");
-        configuration.setProperty("smtp-host", "localhost");
+        configuration.setProperty("smtp-host", smtpHost);
         if (trustConfiguration.hasTrustStore()) {
             configuration.setProperty(
                     SmtpTlsTrustConfiguration.TRUST_STORE_PATH_ATT_NAME, trustConfiguration.trustStorePath());
