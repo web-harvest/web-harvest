@@ -22,9 +22,7 @@ public sealed interface PluginValue
      * @param value non-null text
      */
     record Text(String value) implements PluginValue {
-        /**
-         * Validates the text value.
-         */
+        /** Validates the text value. */
         public Text {
             Objects.requireNonNull(value, "value");
         }
@@ -36,9 +34,7 @@ public sealed interface PluginValue
      * @param value non-null decimal
      */
     record Decimal(BigDecimal value) implements PluginValue {
-        /**
-         * Validates the decimal value.
-         */
+        /** Validates the decimal value. */
         public Decimal {
             Objects.requireNonNull(value, "value");
         }
@@ -113,9 +109,7 @@ public sealed interface PluginValue
      * @param values sequence elements
      */
     record Sequence(List<PluginValue> values) implements PluginValue {
-        /**
-         * Validates and copies the sequence elements.
-         */
+        /** Validates and copies the sequence elements. */
         public Sequence {
             Objects.requireNonNull(values, "values");
             values = List.copyOf(values);
@@ -128,9 +122,7 @@ public sealed interface PluginValue
      * @param fields named fields
      */
     record Structure(Map<String, PluginValue> fields) implements PluginValue {
-        /**
-         * Validates and copies the named fields.
-         */
+        /** Validates and copies the named fields. */
         public Structure {
             Objects.requireNonNull(fields, "fields");
             fields = Map.copyOf(fields);

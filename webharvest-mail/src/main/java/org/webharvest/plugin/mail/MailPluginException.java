@@ -76,6 +76,7 @@ public class MailPluginException extends PluginException implements ExternalEffe
      * created through legacy constructors that do not carry delivery-phase information.
      */
     private final DeliveryDisposition deliveryDisposition;
+    /** Core-owned summary of the remote SMTP side effect implied by {@link #deliveryDisposition}. */
     private final ExternalEffectDisposition externalEffectDisposition;
 
     /**
