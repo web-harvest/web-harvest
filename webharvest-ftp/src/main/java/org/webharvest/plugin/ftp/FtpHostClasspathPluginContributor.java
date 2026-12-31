@@ -5,8 +5,11 @@
 package org.webharvest.plugin.ftp;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.extension.host.HostClasspathPluginContributor;
 import org.webharvest.runtime.extension.host.HostClasspathPluginContributorSupport;
 import org.webharvest.runtime.extension.policy.CanonicalPluginPermissions;
@@ -31,13 +34,19 @@ public final class FtpHostClasspathPluginContributor implements HostClasspathPlu
     public FtpHostClasspathPluginContributor() {
     }
 
-  @Override
-    public org.webharvest.plugin.spi.PluginProviderDescriptor descriptor() {
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public PluginProviderDescriptor descriptor() {
         return DELEGATE.descriptor();
     }
 
-  @Override
-    public java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classBindingsByPluginId() {
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, Class<? extends Plugin>> classBindingsByPluginId() {
         return DELEGATE.classBindingsByPluginId();
     }
 }
