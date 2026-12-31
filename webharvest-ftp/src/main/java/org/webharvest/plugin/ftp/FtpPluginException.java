@@ -77,7 +77,9 @@ public class FtpPluginException extends PluginException implements ExternalEffec
         UNKNOWN
     }
 
+    /** FTP-specific transfer phase when this exception was recorded. */
     private final TransferDisposition transferDisposition;
+    /** Core-owned summary of the remote side effect implied by {@link #transferDisposition}. */
     private final ExternalEffectDisposition externalEffectDisposition;
 
     static TransferDisposition disposition(final boolean started, final boolean confirmed, final boolean failed) {

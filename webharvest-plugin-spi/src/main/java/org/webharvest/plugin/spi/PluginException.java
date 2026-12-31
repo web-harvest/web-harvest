@@ -9,6 +9,7 @@ import java.util.Objects;
 public final class PluginException extends Exception {
     private static final long serialVersionUID = 1L;
 
+    /** Stable machine-readable failure code carried by this exception. */
     private final String code;
 
     /**

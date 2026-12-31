@@ -16,28 +16,24 @@ public sealed interface PluginValue
         permits PluginValue.Text, PluginValue.Decimal, PluginValue.Flag,
                 PluginValue.Binary, PluginValue.Sequence, PluginValue.Structure {
 
-    /**
-     * Immutable text value.
-     *
-     * @param value non-null text
-     */
+    /** Immutable text value. */
     record Text(String value) implements PluginValue {
         /**
          * Validates the text value.
+         *
+         * @param value non-null text
          */
         public Text {
             Objects.requireNonNull(value, "value");
         }
     }
 
-    /**
-     * Immutable arbitrary-precision decimal value.
-     *
-     * @param value non-null decimal
-     */
+    /** Immutable arbitrary-precision decimal value. */
     record Decimal(BigDecimal value) implements PluginValue {
         /**
          * Validates the decimal value.
+         *
+         * @param value non-null decimal
          */
         public Decimal {
             Objects.requireNonNull(value, "value");
@@ -107,14 +103,12 @@ public sealed interface PluginValue
         }
     }
 
-    /**
-     * Immutable ordered sequence of values.
-     *
-     * @param values sequence elements
-     */
+    /** Immutable ordered sequence of values. */
     record Sequence(List<PluginValue> values) implements PluginValue {
         /**
          * Validates and copies the sequence elements.
+         *
+         * @param values sequence elements
          */
         public Sequence {
             Objects.requireNonNull(values, "values");
@@ -122,14 +116,12 @@ public sealed interface PluginValue
         }
     }
 
-    /**
-     * Immutable named structure of values.
-     *
-     * @param fields named fields
-     */
+    /** Immutable named structure of values. */
     record Structure(Map<String, PluginValue> fields) implements PluginValue {
         /**
          * Validates and copies the named fields.
+         *
+         * @param fields named fields
          */
         public Structure {
             Objects.requireNonNull(fields, "fields");
