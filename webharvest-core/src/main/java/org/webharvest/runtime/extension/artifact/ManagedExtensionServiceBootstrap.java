@@ -81,7 +81,13 @@ public final class ManagedExtensionServiceBootstrap {
                     ManagedExtensionDirectorySecurity.DIRECTORY_INSECURE_WRITABLE_BY_OTHERS);
             return null;
         }
-        Files.createDirectories(settings.directoryRoot());
+        ManagedExtensionDirectorySecurity.createSecureHostRoot(settings.directoryRoot());
+        if (!ManagedExtensionDirectorySecurity.isSecureForHost(settings.directoryRoot())) {
+            LOG.warn(
+                    "Managed extension directory rejected after creation: {}",
+                    ManagedExtensionDirectorySecurity.DIRECTORY_INSECURE_WRITABLE_BY_OTHERS);
+            return null;
+        }
         ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(settings.directoryRoot());
         ManagedExtensionHostPolicy policy = buildPolicy(settings.directoryRoot());
         ManagedExtensionPublicationOutcome outcome = publisher.publishManagedExtensions(

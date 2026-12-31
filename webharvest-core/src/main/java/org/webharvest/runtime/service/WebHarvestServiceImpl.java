@@ -279,9 +279,10 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
 
         bootstrapManagedExtensions();
 
+        RuntimePluginRegistryGeneration publishedRegistry = registryPublication.captureCurrent();
         CoreRuntime.Builder runtimeBuilder = CoreRuntime.builder()
             .runtimeId(runtimeId)
-            .dispatchGeneration(registryPublication.captureCurrent().getDispatchGeneration())
+            .registryGeneration(publishedRegistry)
             .resourceManager(runtimeResourceManager);
         if (eventPort != null) {
             runtimeBuilder.eventPort(eventPort);

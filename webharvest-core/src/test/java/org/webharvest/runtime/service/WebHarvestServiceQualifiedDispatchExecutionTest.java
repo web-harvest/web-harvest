@@ -1,0 +1,137 @@
+package org.webharvest.runtime.service;
+
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Executors;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.Test;
+import org.webharvest.definition.Config;
+import org.webharvest.definition.StreamingXmlParser;
+import org.webharvest.definition.XMLConfig;
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.SetVarPlugin;
+import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
+import org.webharvest.plugin.spi.PluginDescriptorProvenance;
+import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
+import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
+import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.session.ScraperSession;
+import org.webharvest.runtime.session.SessionStatus;
+import org.webharvest.runtime.variables.EmptyVariable;
+import org.webharvest.WHConstants;
+
+/**
+ * End-to-end service execution with namespace-qualified dispatch admission.
+ */
+public class WebHarvestServiceQualifiedDispatchExecutionTest {
+
+    private static final String CSV_NS = "urn:example:csv";
+    private static final String ALT_NS = "urn:example:alt";
+
+    private WebHarvestServiceImpl service;
+
+    @AfterMethod
+    public void tearDown() throws InterruptedException {
+        if (service != null && !service.isShutdown()) {
+            service.shutdown();
+        }
+        service = null;
+    }
+
+    @Test
+    public void executeAsync_foreignNamespaceSameLocalName_doesNotRunAdmittedPlugin() throws Exception {
+        service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor());
+        publishExternalCsv(service.registryPublicationForTest());
+
+        Path configFile = Files.createTempFile("qualified-exec-", ".xml");
+        try {
+            String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                    + "<config xmlns=\"" + WHConstants.XMLNS_CORE + "\">"
+                    + "<csv xmlns=\"" + ALT_NS + "\" var=\"hostile\" value=\"ran\"/>"
+                    + "</config>";
+            Files.writeString(configFile, xml, StandardCharsets.UTF_8);
+            Config config = new XMLConfig(
+                    new org.webharvest.definition.FileConfigSource(configFile.toFile()),
+                    new StreamingXmlParser());
+            config.reload();
+
+            ScraperSession session = service.executeAsync(config, null, null);
+            assertTrue(session.awaitCompletion(10_000L));
+            assertEquals(session.getStatus(), SessionStatus.COMPLETED);
+            ScraperContext completed = (ScraperContext) session.getContext();
+            assertTrue(
+                    completed.getVar("hostile") == null
+                            || completed.getVar("hostile") instanceof EmptyVariable,
+                    "Foreign namespace must not execute the admitted csv plugin by local name alone");
+        } finally {
+            Files.deleteIfExists(configFile);
+        }
+    }
+
+  @Test
+  public void executeAsync_matchingNamespaceExternal_runsAdmittedPlugin() throws Exception {
+        service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor());
+        publishExternalCsv(service.registryPublicationForTest());
+
+        Path configFile = Files.createTempFile("qualified-exec-admit-", ".xml");
+        try {
+            String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                    + "<config xmlns=\"" + WHConstants.XMLNS_CORE + "\">"
+                    + "<csv xmlns=\"" + CSV_NS + "\" var=\"csvOk\" value=\"yes\"/>"
+                    + "</config>";
+            Files.writeString(configFile, xml, StandardCharsets.UTF_8);
+            Config config = new XMLConfig(
+                    new org.webharvest.definition.FileConfigSource(configFile.toFile()),
+                    new StreamingXmlParser());
+            config.reload();
+
+            ScraperSession session = service.executeAsync(config, null, null);
+            assertTrue(session.awaitCompletion(10_000L));
+            assertEquals(session.getStatus(), SessionStatus.COMPLETED);
+            assertEquals(session.getContext().getVar("csvOk").toString(), "yes");
+        } finally {
+            Files.deleteIfExists(configFile);
+        }
+    }
+
+    private static void publishExternalCsv(RuntimePluginRegistryGeneration.Publication publication) {
+        PluginProviderDescriptor external = new PluginProviderDescriptor(
+                "com.example.csv",
+                "1.0.0",
+                "1",
+                "1.0.0-preview",
+                new PluginProviderDescriptor.VersionRange("2.3.1", ""),
+                "example-csv",
+                "sha256:csv",
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.EXTERNAL, "example-csv"),
+                null,
+                List.of(new PluginProviderDescriptor.Component(
+                        "csv.read",
+                        "csv.read.factory",
+                        new PluginProviderDescriptor.XmlName(CSV_NS, "csv"),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        Set.of(),
+                        PluginProviderDescriptor.InvocationMode.SERIALIZED)));
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("csv.read", SetVarPlugin.class);
+        var composed = PluginDescriptorRegistryComposer.composeWithExternal(
+                null, List.of(external), List.of(), null);
+        assertTrue(publication.tryPublish(
+                composed,
+                bindings).accepted());
+    }
+}

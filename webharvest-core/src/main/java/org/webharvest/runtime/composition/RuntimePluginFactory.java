@@ -42,6 +42,7 @@ import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 import org.webharvest.runtime.registry.PluginGenerationDispatchResolver;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 /**
  * Creates initialized plugin-instance leases from one pinned dispatch generation.
@@ -62,9 +63,15 @@ public final class RuntimePluginFactory {
     /**
      * Creates a standalone factory with its own lease identity registry.
      *
+     * <p><strong>Built-in classpath test helper only.</strong> Resolves by XML local name and
+     * ignores namespace; cannot admit managed extension plugins safely.</p>
+     *
      * @param generation non-null pinned dispatch generation
      * @param constructionPort non-null construction port
+     * @deprecated Use {@link #forRegistryGeneration(RuntimePluginRegistryGeneration, PluginConstructionPort)}
+     *         or pass an explicit qualified {@link PluginGenerationDispatchResolver}.
      */
+    @Deprecated
     public RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,
                                 PluginConstructionPort constructionPort) {
         this(
@@ -92,6 +99,10 @@ public final class RuntimePluginFactory {
                 dispatchResolver);
     }
 
+    /**
+     * @deprecated built-in classpath tests only; supply an explicit qualified resolver instead
+     */
+    @Deprecated
     RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,
                          PluginConstructionPort constructionPort,
                          PluginInstanceLease.Owner leaseOwner) {
@@ -100,6 +111,24 @@ public final class RuntimePluginFactory {
                 constructionPort,
                 leaseOwner,
                 PluginGenerationDispatchResolver.forPinnedLocalDispatch(generation));
+    }
+
+    /**
+     * Creates a factory that resolves plugins with namespace-qualified dispatch admission.
+     *
+     * @param registryGeneration pinned registry snapshot and bindings
+     * @param constructionPort construction port
+     * @return qualified factory
+     */
+    public static RuntimePluginFactory forRegistryGeneration(
+            RuntimePluginRegistryGeneration registryGeneration,
+            PluginConstructionPort constructionPort) {
+        Objects.requireNonNull(registryGeneration, "registryGeneration");
+        return new RuntimePluginFactory(
+                registryGeneration.getDispatchGeneration(),
+                constructionPort,
+                new StandaloneLeaseOwner(),
+                PluginGenerationDispatchResolver.fromRegistryGeneration(registryGeneration));
     }
 
     RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,

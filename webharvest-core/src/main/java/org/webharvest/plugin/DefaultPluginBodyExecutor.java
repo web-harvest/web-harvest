@@ -543,7 +543,9 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
 
     private Plugin createChildPluginLegacy(PluginConfiguration childConfig) {
         CorePluginRegistry registry = CorePluginRegistry.getInstance();
-        Class<? extends Plugin> pluginClass = registry.getPluginClass(childConfig.getElementName());
+        Class<? extends Plugin> pluginClass = registry.resolveBuiltInClasspathPlugin(
+                childConfig.getNamespace(),
+                childConfig.getElementName());
         if (pluginClass == null) {
             throw new IllegalArgumentException(
                     "No plugin registered for element '" + childConfig.getElementName() + "'");

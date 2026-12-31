@@ -15,6 +15,8 @@ import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.UserPrincipal;
@@ -42,6 +44,31 @@ public final class ManagedExtensionDirectorySecurity {
     private static final String STAGING_DIR = ".staging";
 
     private ManagedExtensionDirectorySecurity() {
+    }
+
+    /**
+     * Creates a managed-extension host root with explicit owner-only permissions when POSIX is available.
+     *
+     * @param directoryRoot managed extension root path
+     * @throws IOException when directory creation fails
+     */
+    public static void createSecureHostRoot(Path directoryRoot) throws IOException {
+        Objects.requireNonNull(directoryRoot, "directoryRoot");
+        Path root = directoryRoot.normalize().toAbsolutePath();
+        if (Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        PosixFileAttributeView posix = Files.getFileAttributeView(
+                root, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        if (posix != null) {
+            FileAttribute<Set<PosixFilePermission>> mode = PosixFilePermissions.asFileAttribute(EnumSet.of(
+                    PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE,
+                    PosixFilePermission.OWNER_EXECUTE));
+            Files.createDirectories(root, mode);
+            return;
+        }
+        Files.createDirectories(root);
     }
 
     /**
@@ -149,21 +176,29 @@ public final class ManagedExtensionDirectorySecurity {
     }
 
     private static boolean isWritableByOthers(Path path) throws IOException {
-        PosixFileAttributeView posix = Files.getFileAttributeView(
-                path, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        return isWritableByOthers(
+                path,
+                Files.getFileAttributeView(path, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS),
+                Files.getFileAttributeView(path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS));
+    }
+
+    static boolean isWritableByOthers(
+            Path path,
+            PosixFileAttributeView posix,
+            AclFileAttributeView aclView) throws IOException {
         if (posix != null) {
             Set<PosixFilePermission> permissions = posix.readAttributes().permissions();
             return permissions.contains(PosixFilePermission.GROUP_WRITE)
                     || permissions.contains(PosixFilePermission.OTHERS_WRITE);
         }
-        AclFileAttributeView aclView = Files.getFileAttributeView(
-                path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         if (aclView == null) {
-            throw new IOException(
-                    DIRECTORY_PERMISSIONS_UNDETERMINED + ": cannot read ACL for " + path);
+            return true;
         }
-        List<AclEntry> entries = aclView.getAcl();
         UserPrincipal owner = Files.getOwner(path, LinkOption.NOFOLLOW_LINKS);
+        return aclGrantsWriteToNonOwner(aclView.getAcl(), owner);
+    }
+
+    static boolean aclGrantsWriteToNonOwner(List<AclEntry> entries, UserPrincipal owner) {
         for (AclEntry entry : entries) {
             if (entry.type() != AclEntryType.ALLOW) {
                 continue;
@@ -171,14 +206,20 @@ public final class ManagedExtensionDirectorySecurity {
             if (entry.principal().equals(owner)) {
                 continue;
             }
-            Set<AclEntryPermission> permissions = entry.permissions();
-            if (permissions.contains(AclEntryPermission.WRITE_DATA)
-                    || permissions.contains(AclEntryPermission.WRITE_ATTRIBUTES)
-                    || permissions.contains(AclEntryPermission.DELETE)
-                    || permissions.contains(AclEntryPermission.DELETE_CHILD)) {
+            if (aclEntryGrantsWrite(entry.permissions())) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean aclEntryGrantsWrite(Set<AclEntryPermission> permissions) {
+        return permissions.contains(AclEntryPermission.WRITE_DATA)
+                || permissions.contains(AclEntryPermission.APPEND_DATA)
+                || permissions.contains(AclEntryPermission.WRITE_ATTRIBUTES)
+                || permissions.contains(AclEntryPermission.WRITE_ACL)
+                || permissions.contains(AclEntryPermission.WRITE_OWNER)
+                || permissions.contains(AclEntryPermission.DELETE)
+                || permissions.contains(AclEntryPermission.DELETE_CHILD);
     }
 }

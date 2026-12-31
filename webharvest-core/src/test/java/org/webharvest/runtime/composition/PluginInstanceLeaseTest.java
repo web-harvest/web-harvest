@@ -179,6 +179,7 @@ public class PluginInstanceLeaseTest {
         CoreRuntime runtime = CoreRuntime.builder()
             .runtimeId("lease-reuse")
             .dispatchGeneration(generation("lease-reuse"))
+            .localNameDispatchOnlyForTests()
             .constructionPort(pluginClass -> reused)
             .build();
         tracker.runtime = runtime;
@@ -451,6 +452,7 @@ public class PluginInstanceLeaseTest {
         CoreRuntime runtime = CoreRuntime.builder()
             .runtimeId(runtimeId)
             .dispatchGeneration(generation(runtimeId))
+            .localNameDispatchOnlyForTests()
             .constructionPort(port)
             .build();
         tracker.runtime = runtime;

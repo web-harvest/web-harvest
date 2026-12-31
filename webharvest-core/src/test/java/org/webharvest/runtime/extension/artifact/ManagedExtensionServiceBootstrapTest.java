@@ -95,6 +95,29 @@ public class ManagedExtensionServiceBootstrapTest {
     }
 
     @Test
+    public void missingRootCreatedWithSecurePermissions_passesSecurityRecheck() throws Exception {
+        Path parent = Files.createTempDirectory("bootstrap-create-root");
+        Path root = parent.resolve("managed-root");
+        var publication = RuntimePluginRegistryGeneration.Publication.forRuntime("bootstrap-create-root");
+        new ManagedExtensionServiceBootstrap(
+                ManagedExtensionActivationSettings.of(true, root),
+                new ManagedExtensionRegistryPublisher(),
+                ManagedExtensionDispatchBindingResolver.noExternalBindings())
+                .bootstrapIfEnabled(publication, ExtensionPermissionHooks.NO_OP);
+        assertTrue(Files.isDirectory(root));
+        assertTrue(ManagedExtensionDirectorySecurity.isSecureForHost(root));
+        if (Files.getFileAttributeView(root, java.nio.file.attribute.PosixFileAttributeView.class) != null) {
+            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(root);
+            assertEquals(
+                    permissions,
+                    EnumSet.of(
+                            PosixFilePermission.OWNER_READ,
+                            PosixFilePermission.OWNER_WRITE,
+                            PosixFilePermission.OWNER_EXECUTE));
+        }
+    }
+
+    @Test
     public void missingGrantPin_deniesExternalProvider() throws Exception {
         Path root = Files.createTempDirectory("bootstrap-no-grant");
         ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);

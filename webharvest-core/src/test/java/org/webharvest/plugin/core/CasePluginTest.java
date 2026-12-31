@@ -432,6 +432,7 @@ public class CasePluginTest {
         try (CoreRuntime runtime = CoreRuntime.builder()
                 .runtimeId("case-lease-test")
                 .dispatchGeneration(generation)
+                .localNameDispatchOnlyForTests()
                 .constructionPort(pluginClass -> new ReflectivePluginConstructionPort().create(pluginClass))
                 .build()) {
             ScraperContext directContext = new ScraperContext();

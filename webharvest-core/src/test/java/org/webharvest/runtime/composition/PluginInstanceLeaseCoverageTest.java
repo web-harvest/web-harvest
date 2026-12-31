@@ -433,6 +433,7 @@ public class PluginInstanceLeaseCoverageTest {
         return CoreRuntime.builder()
             .runtimeId(runtimeId)
             .dispatchGeneration(generation(runtimeId))
+            .localNameDispatchOnlyForTests()
             .constructionPort(pluginClass -> new TestPlugin(scenario))
             .build();
     }

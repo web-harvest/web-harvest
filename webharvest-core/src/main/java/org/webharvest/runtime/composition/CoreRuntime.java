@@ -46,6 +46,7 @@ import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 import org.webharvest.runtime.registry.PluginGenerationDispatchResolver;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
@@ -462,6 +463,8 @@ public final class CoreRuntime implements AutoCloseable {
     public static final class Builder {
         private String runtimeId;
         private ImmutablePluginDispatchGeneration dispatchGeneration;
+        private PluginGenerationDispatchResolver dispatchResolver;
+        private boolean localNameDispatchOnlyForTests;
         private RuntimeEventPort eventPort;
         private PluginConstructionPort constructionPort;
         private RuntimeResourceManager resourceManager;
@@ -494,6 +497,51 @@ public final class CoreRuntime implements AutoCloseable {
          */
         public Builder dispatchGeneration(ImmutablePluginDispatchGeneration dispatchGeneration) {
             this.dispatchGeneration = dispatchGeneration;
+            return this;
+        }
+
+        /**
+         * Supplies a qualified dispatch resolver aligned with the pinned generation.
+         *
+         * @param dispatchResolver qualified namespace resolver
+         * @return this builder
+         */
+        public Builder dispatchResolver(PluginGenerationDispatchResolver dispatchResolver) {
+            this.dispatchResolver = Objects.requireNonNull(
+                    dispatchResolver, "dispatchResolver cannot be null");
+            return this;
+        }
+
+        /**
+         * Pins resolver and dispatch from one published registry generation tuple.
+         *
+         * @param registryGeneration published registry generation for this runtime
+         * @return this builder
+         * @throws IllegalStateException when the generation runtime id does not match {@link #runtimeId(String)}
+         */
+        public Builder registryGeneration(RuntimePluginRegistryGeneration registryGeneration) {
+            Objects.requireNonNull(registryGeneration, "registryGeneration");
+            String generationRuntimeId =
+                    registryGeneration.getDispatchGeneration().getGenerationId().getRuntimeId();
+            if (runtimeId != null && !runtimeId.equals(generationRuntimeId)) {
+                throw new IllegalStateException(
+                        "Registry generation runtime id '" + generationRuntimeId
+                                + "' does not match CoreRuntime id '" + runtimeId + "'");
+            }
+            this.dispatchGeneration = registryGeneration.getDispatchGeneration();
+            this.dispatchResolver =
+                    PluginGenerationDispatchResolver.fromRegistryGeneration(registryGeneration);
+            return this;
+        }
+
+        /**
+         * Uses local-name-only dispatch (namespace ignored). For unit tests and minimal
+         * built-in classpath hosts only; never use with managed extension generations.
+         *
+         * @return this builder
+         */
+        public Builder localNameDispatchOnlyForTests() {
+            this.localNameDispatchOnlyForTests = true;
             return this;
         }
 
@@ -615,9 +663,14 @@ public final class CoreRuntime implements AutoCloseable {
                 scriptEngineFactory,
                 runtimeDefaultScriptEngineFactory,
                 resolvedWorkingDirectory);
-            PluginGenerationDispatchResolver resolver = dispatchGeneration != null
-                    ? PluginGenerationDispatchResolver.forPinnedLocalDispatch(resolvedGeneration)
-                    : PluginGenerationDispatchResolver.forBuiltInCatalog(resolvedRuntimeId);
+            PluginGenerationDispatchResolver resolver;
+            if (dispatchResolver != null) {
+                resolver = dispatchResolver;
+            } else if (localNameDispatchOnlyForTests && dispatchGeneration != null) {
+                resolver = PluginGenerationDispatchResolver.forPinnedLocalDispatch(resolvedGeneration);
+            } else {
+                resolver = PluginGenerationDispatchResolver.forBuiltInCatalog(resolvedRuntimeId);
+            }
             return new CoreRuntime(
                 resolvedRuntimeId,
                 resolvedGeneration,
