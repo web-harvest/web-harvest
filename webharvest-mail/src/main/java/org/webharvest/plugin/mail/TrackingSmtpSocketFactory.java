@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Set;
 
 import javax.net.SocketFactory;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 
 import org.webharvest.runtime.session.ExecutionDeadline;
 
@@ -32,6 +34,8 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
     private final Object lock = new Object();
     private final Set<Socket> sockets = new HashSet<>();
     private final ExecutionDeadline deadline;
+    private final SSLSocketFactory sslSocketFactory;
+    private boolean implicitTls;
     private boolean closed;
 
     TrackingSmtpSocketFactory() {
@@ -40,6 +44,11 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
 
     TrackingSmtpSocketFactory(ExecutionDeadline deadline) {
         this.deadline = deadline;
+        this.sslSocketFactory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+    }
+
+    void enableImplicitTls() {
+        this.implicitTls = true;
     }
 
     static int timeoutMillis(ExecutionDeadline deadline, int configuredMillis) {
@@ -103,18 +112,29 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
     private Socket createAndConnect(InetSocketAddress remoteAddress,
                                    InetSocketAddress localAddress) throws IOException {
         int connectTimeout = connectTimeoutMillis();
-        Socket socket = register(new Socket());
+        Socket socket = createTransportSocket();
         try {
             if (localAddress != null) {
                 socket.bind(localAddress);
             }
-            socket.connect(remoteAddress, connectTimeout);
+            if (socket instanceof SSLSocket sslSocket) {
+                sslSocket.connect(remoteAddress, connectTimeout);
+            } else {
+                socket.connect(remoteAddress, connectTimeout);
+            }
             socket.setSoTimeout(readTimeoutMillis());
             return socket;
         } catch (IOException | RuntimeException failure) {
             closeAfterFailure(socket, failure);
             throw failure;
         }
+    }
+
+    private Socket createTransportSocket() throws IOException {
+        if (implicitTls) {
+            return register(sslSocketFactory.createSocket());
+        }
+        return register(new Socket());
     }
 
     private static void closeAfterFailure(Socket socket, Throwable failure) {

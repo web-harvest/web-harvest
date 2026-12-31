@@ -257,14 +257,30 @@ public class MailPluginTest {
     }
 
     @Test
-    public void schemaDoesNotAdvertiseUnsupportedSmtpAuthenticationOrTlsOptions() {
+    public void schemaDeclaresExplicitTransportAndCredentialReferenceAttributes() {
         java.util.List<String> optionalAttributes = java.util.Arrays.asList(
                 plugin.getConfigurationSchema().getOptionalAttributes());
 
+        assertTrue(optionalAttributes.contains("smtp-transport"));
+        assertTrue(optionalAttributes.contains("smtp-auth"));
+        assertTrue(optionalAttributes.contains("smtp-credential-ref"));
+        assertTrue(optionalAttributes.contains("smtp-trust-server-certificate"));
         assertFalse(optionalAttributes.contains("username"));
         assertFalse(optionalAttributes.contains("password"));
         assertFalse(optionalAttributes.contains("ssl"));
         assertFalse(optionalAttributes.contains("starttls"));
+    }
+
+    @Test(expectedExceptions = PluginValidationException.class)
+    public void legacyUsernameAttributeRejectedAtInitialization() throws Exception {
+        DefaultPluginConfiguration config = new DefaultPluginConfiguration(
+                "mail", "http://org.webharvest/schema/2.1/core", "mail");
+        config.setProperty("smtp-host", "localhost");
+        config.setProperty("from", "test@example.com");
+        config.setProperty("to", "recipient@example.com");
+        config.setProperty("subject", "Test Subject");
+        config.setProperty("username", "legacy-user");
+        plugin.initialize(config);
     }
 
     @Test
