@@ -195,6 +195,29 @@ public class MailPluginTest {
         MailPlugin.setBodyContent(htmlEmail, "", true);
         htmlEmail.buildMimeMessage();
         assertNotNull(htmlEmail.getMimeMessage());
+
+        SimpleEmail plainWithBody = new SimpleEmail();
+        plainWithBody.setHostName("localhost");
+        plainWithBody.setFrom("sender@example.com");
+        plainWithBody.addTo("recipient@example.com");
+        plainWithBody.setSubject("Plain body");
+        MailPlugin.setBodyContent(plainWithBody, "Plaintext body", false);
+        plainWithBody.buildMimeMessage();
+        assertNotNull(plainWithBody.getMimeMessage().getContent());
+
+        HtmlEmail htmlWithBody = new HtmlEmail();
+        htmlWithBody.setHostName("localhost");
+        htmlWithBody.setFrom("sender@example.com");
+        htmlWithBody.addTo("recipient@example.com");
+        htmlWithBody.setSubject("HTML body");
+        MailPlugin.setBodyContent(htmlWithBody, "<p>Hello</p>", true);
+        htmlWithBody.buildMimeMessage();
+        assertNotNull(htmlWithBody.getMimeMessage().getContent());
+    }
+
+    @Test(expectedExceptions = PluginValidationException.class)
+    public void configurationSchemaRejectsNullConfiguration() throws Exception {
+        plugin.getConfigurationSchema().validate(null);
     }
 
     @Test
@@ -271,8 +294,8 @@ public class MailPluginTest {
         assertFalse(optionalAttributes.contains("starttls"));
     }
 
-    @Test(expectedExceptions = PluginValidationException.class)
-    public void legacyUsernameAttributeRejectedAtInitialization() throws Exception {
+    @Test
+    public void legacyUsernameAttributeAcceptedDuringTransition() throws Exception {
         DefaultPluginConfiguration config = new DefaultPluginConfiguration(
                 "mail", "http://org.webharvest/schema/2.1/core", "mail");
         config.setProperty("smtp-host", "localhost");

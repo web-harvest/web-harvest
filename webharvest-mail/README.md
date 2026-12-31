@@ -8,6 +8,7 @@ Email sending support for WebHarvest with explicit SMTP transport and authentica
 - **HTML and text bodies**: `type="text"` or `type="html"`
 - **Host-scoped credentials**: Optional SMTP auth via opaque `smtp-credential-ref` (resolved by a host secret capability; see GitHub issue #424)
 - **Fail-closed transport**: STARTTLS and implicit TLS requests fail when negotiation cannot complete
+- **Hostname verification**: For `starttls` and `tls`, server certificates are verified against the configured `smtp-host` unless you explicitly opt out (see below)
 - **Execution deadlines**: SMTP socket timeouts honor the owner-bound execution budget
 
 ## Plugin: `MailPlugin` (`<mail>`)
@@ -28,18 +29,20 @@ Email sending support for WebHarvest with explicit SMTP transport and authentica
 | `smtp-port` | `25` | SMTP port (does **not** select transport mode) |
 | `type` | `text` | `text` or `html` |
 | `from-name` | — | Friendly sender display name |
-| `smtp-transport` | `plain` | `plain`, `starttls`, or `tls` (implicit TLS / SMTPS) |
-| `smtp-auth` | `false` | Enable SMTP authentication |
+| `smtp-transport` | `plain` | `plain`, `starttls`, or `tls` (implicit TLS / SMTPS). Default remains `plain` for compatibility (unauthenticated sends only). **Recommended** for production: `starttls` on port 587 or `tls` on port 465. The default transport mode is planned to change in the **next major** release when `smtp-auth` is not used. |
+| `smtp-auth` | `false` | Enable SMTP authentication (requires `smtp-credential-ref`) |
 | `smtp-credential-ref` | — | Opaque secret reference when `smtp-auth=true` |
-| `smtp-trust-server-certificate` | `false` | When `true`, trust the configured `smtp-host` certificate for TLS/STARTTLS (use only with private CAs or local test servers) |
+| `smtp-trust-server-certificate` | `false` | When `true`, **disables SMTP server authentication for the configured `smtp-host`**: JavaMail trusts any certificate that host presents. Use only on loopback or private lab servers. Emits a **WARN** log on every send. Cannot be combined with `smtp-auth` for non-loopback hosts. A future release may add trust-store / CA reference or SHA-256 certificate pinning as safer alternatives. |
 
-### Unsupported legacy attributes
+### Policy highlights
 
-Do not use plaintext `username`, `password`, `ssl`, or `starttls` attributes. They are rejected at validation.
+- `smtp-auth=true` with `smtp-transport=plain` is allowed **only** when `smtp-host` is a loopback address (`127.0.0.1`, `::1`, `localhost`).
+- Plaintext attribute `password` with any non-empty value is **rejected**.
+- Legacy attributes `username`, `user`, `ssl`, `starttls`, and `tls` are accepted for **one release cycle** with WARN logs and migration guidance. When `smtp-transport` is omitted: `ssl=true` or `tls=true` maps to implicit TLS; `starttls=true` maps to STARTTLS. Contradictory legacy flags are rejected. `username` / `user` without `smtp-credential-ref` are warned and ignored.
 
 ## Examples
 
-### Unauthenticated local SMTP
+### Unauthenticated local SMTP (default transport)
 
 ```xml
 <mail smtp-host="localhost"
@@ -51,7 +54,7 @@ Do not use plaintext `username`, `password`, `ssl`, or `starttls` attributes. Th
 </mail>
 ```
 
-### STARTTLS submission
+### STARTTLS submission (recommended for remote servers)
 
 ```xml
 <mail smtp-host="smtp.example.com"

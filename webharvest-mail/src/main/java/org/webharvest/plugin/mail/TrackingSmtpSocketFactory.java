@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 import javax.net.SocketFactory;
+import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
@@ -36,6 +37,7 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
     private final ExecutionDeadline deadline;
     private final SSLSocketFactory sslSocketFactory;
     private boolean implicitTls;
+    private boolean verifyServerHostname = true;
     private boolean closed;
 
     TrackingSmtpSocketFactory() {
@@ -49,6 +51,10 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
 
     void enableImplicitTls() {
         this.implicitTls = true;
+    }
+
+    void setVerifyServerHostname(boolean verifyServerHostname) {
+        this.verifyServerHostname = verifyServerHostname;
     }
 
     static int timeoutMillis(ExecutionDeadline deadline, int configuredMillis) {
@@ -123,6 +129,7 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
                 socket.connect(remoteAddress, connectTimeout);
             }
             socket.setSoTimeout(readTimeoutMillis());
+            configureSslHostnameVerification(socket);
             return socket;
         } catch (IOException | RuntimeException failure) {
             closeAfterFailure(socket, failure);
@@ -135,6 +142,15 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
             return register(sslSocketFactory.createSocket());
         }
         return register(new Socket());
+    }
+
+    private void configureSslHostnameVerification(Socket socket) {
+        if (!(socket instanceof SSLSocket sslSocket)) {
+            return;
+        }
+        SSLParameters parameters = sslSocket.getSSLParameters();
+        parameters.setEndpointIdentificationAlgorithm(verifyServerHostname ? "HTTPS" : null);
+        sslSocket.setSSLParameters(parameters);
     }
 
     private static void closeAfterFailure(Socket socket, Throwable failure) {

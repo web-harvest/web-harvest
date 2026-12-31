@@ -14,6 +14,7 @@ import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
@@ -53,6 +54,18 @@ public class MailPluginSmtpTransportIntegrationTest {
     }
 
     @Test
+    public void plainTextFromNameDeliversToLocalServer() throws Exception {
+        server = new LocalSmtpTestServer(LocalSmtpTestServer.Mode.PLAIN);
+        DefaultPluginConfiguration configuration = baseConfiguration();
+        configuration.setProperty("smtp-transport", "plain");
+        configuration.setProperty("from-name", "Notifier");
+        configuration.setProperty("smtp-port", Integer.toString(server.getPort()));
+        MailPlugin plugin = new BodyCapturingMailPlugin("named sender body");
+        plugin.initialize(configuration);
+        plugin.execute(context);
+    }
+
+    @Test
     public void starttlsRequiredNegotiatesWithLocalServer() throws Exception {
         server = new LocalSmtpTestServer(LocalSmtpTestServer.Mode.STARTTLS);
         executeSuccessfulSend("starttls", true, false, null);
@@ -79,12 +92,50 @@ public class MailPluginSmtpTransportIntegrationTest {
     }
 
     @Test
+    public void htmlMessageWithFromNameDeliversOverPlainTransport() throws Exception {
+        server = new LocalSmtpTestServer(LocalSmtpTestServer.Mode.PLAIN);
+        DefaultPluginConfiguration configuration = baseConfiguration();
+        configuration.setProperty("smtp-transport", "plain");
+        configuration.setProperty("type", "html");
+        configuration.setProperty("from-name", "Web-Harvest Demo");
+        configuration.setProperty("smtp-port", Integer.toString(server.getPort()));
+        MailPlugin plugin = new BodyCapturingMailPlugin("<p>html integration</p>");
+        plugin.initialize(configuration);
+        plugin.execute(context);
+    }
+
+    @Test
+    public void authWithoutCredentialSupplierDoesNotExposeReference() throws Exception {
+        server = new LocalSmtpTestServer(LocalSmtpTestServer.Mode.PLAIN, "sender@example.com", "secret");
+        String credentialRef = "vault://mail/hidden-ref";
+        MailPlugin plugin = configuredPlugin("plain", false, true, credentialRef);
+        try {
+            plugin.execute(context);
+            fail("Expected missing credential supplier failure");
+        } catch (Exception failure) {
+            String messages = collectMessages(failure);
+            assertFalse(messages.contains(credentialRef));
+            assertTrue(messages.contains("SmtpCredentialSupplier") || messages.contains("secret capability"));
+        }
+    }
+
+    @Test
     public void authenticatedSendUsesHostCredentialSupplier() throws Exception {
         server = new LocalSmtpTestServer(
                 LocalSmtpTestServer.Mode.PLAIN, "sender@example.com", "smtp-test-secret");
         ScraperContext authContext = new CredentialSupplierContext(
                 "sender@example.com", "smtp-test-secret".toCharArray());
         MailPlugin plugin = configuredPlugin("plain", false, true, "test-secret-ref");
+        plugin.execute(authContext);
+    }
+
+    @Test
+    public void loopbackStarttlsAllowsTrustCertificateWithAuthentication() throws Exception {
+        server = new LocalSmtpTestServer(
+                LocalSmtpTestServer.Mode.STARTTLS, "sender@example.com", "smtp-test-secret");
+        ScraperContext authContext = new CredentialSupplierContext(
+                "sender@example.com", "smtp-test-secret".toCharArray());
+        MailPlugin plugin = configuredPlugin("starttls", true, true, "test-secret-ref");
         plugin.execute(authContext);
     }
 
@@ -99,10 +150,34 @@ public class MailPluginSmtpTransportIntegrationTest {
             plugin.execute(authContext);
             fail("Expected SMTP authentication failure");
         } catch (Exception failure) {
-            assertTrue(failure.getMessage().contains("Failed to send email")
-                    || failure.getMessage().contains("authentication")
-                    || failure.getMessage().contains("535"));
+            String messages = collectMessages(failure);
+            assertTrue(messages.contains("Failed to send email")
+                    || messages.toLowerCase().contains("authentication")
+                    || messages.contains("535"));
+            assertFalse(messages.contains("wrong-secret"));
+            assertFalse(messages.contains("test-secret-ref"));
         }
+    }
+
+    private static String collectMessages(Throwable failure) {
+        StringBuilder messages = new StringBuilder();
+        Throwable current = failure;
+        while (current != null) {
+            if (current.getMessage() != null) {
+                messages.append(current.getMessage()).append(' ');
+            }
+            current = current.getCause();
+        }
+        return messages.toString();
+    }
+
+    @Test(expectedExceptions = PluginValidationException.class)
+    public void remotePlainAuthRejectedAtValidation() throws Exception {
+        DefaultPluginConfiguration configuration = baseConfiguration();
+        configuration.setProperty("smtp-host", "smtp.remote.example");
+        configuration.setProperty("smtp-auth", "true");
+        configuration.setProperty("smtp-credential-ref", "test-ref");
+        new MailPlugin().initialize(configuration);
     }
 
     @Test(expectedExceptions = PluginValidationException.class)

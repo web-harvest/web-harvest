@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Mail plugin (`webharvest-mail`)**: Explicit SMTP transport (`smtp-transport`: `plain`, `starttls`, `tls`), optional `smtp-auth` with opaque `smtp-credential-ref` (host secret capability; see issue #424), hostname verification for TLS/STARTTLS, and deprecated-attribute migration warnings for one release cycle.
+
+### Changed
+- **Mail plugin security defaults**: `smtp-transport` defaults to `plain` (unauthenticated compatibility). Production configurations should use `starttls` or `tls`; the default may change in the next major release. Plaintext `password` attributes are rejected; `smtp-auth` on plain transport and `smtp-trust-server-certificate` with auth are restricted to loopback hosts unless transport is encrypted.
+
 ### Fixed
 - **CommonUtil string-array lookup**: honor `caseSensitive=true` with exact matching and `false` with locale-independent case-insensitive matching; `null` inputs continue to return `false`.
 - **Core unit-test contracts**: Corrected CallParam mock setup to stub the configured default-value accessor, aligned stale schema version/category assertions with current metadata, and documented/tested the 13 supported HtmlToXml conversion options.

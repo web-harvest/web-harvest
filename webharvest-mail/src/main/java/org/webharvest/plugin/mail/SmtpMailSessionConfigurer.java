@@ -4,10 +4,13 @@
  */
 package org.webharvest.plugin.mail;
 
+import java.util.Locale;
 import java.util.Properties;
 
 import org.apache.commons.mail.Email;
 import org.apache.commons.mail.EmailException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
@@ -17,34 +20,148 @@ import org.webharvest.runtime.DynamicScopeContext;
  */
 final class SmtpMailSessionConfigurer {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(SmtpMailSessionConfigurer.class);
+
     static final String SMTP_TRANSPORT_ATT_NAME = "smtp-transport";
     static final String SMTP_AUTH_ATT_NAME = "smtp-auth";
     static final String SMTP_CREDENTIAL_REF_ATT_NAME = "smtp-credential-ref";
     static final String SMTP_TRUST_SERVER_CERT_ATT_NAME = "smtp-trust-server-certificate";
 
-    private static final String[] LEGACY_UNSUPPORTED_ATTRIBUTES = {
-            "username", "user", "password", "ssl", "starttls", "tls"
+    private static final String[] LEGACY_TRANSITION_ATTRIBUTES = {
+            "username", "user", "ssl", "starttls", "tls"
     };
 
     private SmtpMailSessionConfigurer() {
     }
 
-    static void rejectLegacyUnsupportedAttributes(PluginConfiguration configuration)
+    static SmtpResolvedSecuritySettings resolveAndValidate(
+            PluginConfiguration configuration, String smtpHost) throws PluginValidationException {
+        rejectLegacyPassword(configuration);
+        warnAndApplyLegacyMigration(configuration);
+        SmtpTransportMode transportMode = resolveTransportMode(configuration);
+        boolean smtpAuthRequested = validateAuthRequested(configuration);
+        validateAuthReference(configuration, smtpAuthRequested);
+        boolean trustServerCertificate = validateTrustServerCertificate(configuration);
+        validateTransportAuthPolicy(transportMode, smtpAuthRequested, smtpHost);
+        validateTrustAuthPolicy(trustServerCertificate, smtpAuthRequested, smtpHost);
+        if (trustServerCertificate) {
+            LOGGER.warn(
+                    "smtp-trust-server-certificate=true for host '{}': server authentication is disabled; "
+                            + "any certificate presented by that host is accepted. "
+                            + "Use only for local/private test endpoints.",
+                    smtpHost);
+        }
+        return new SmtpResolvedSecuritySettings(
+                transportMode,
+                smtpAuthRequested,
+                trustServerCertificate,
+                configuration.getProperty(SMTP_CREDENTIAL_REF_ATT_NAME));
+    }
+
+    static void rejectLegacyPassword(PluginConfiguration configuration) throws PluginValidationException {
+        String password = configuration.getProperty("password");
+        if (password != null && !password.trim().isEmpty()) {
+            throw new PluginValidationException(
+                    "Attribute 'password' is not supported. Remove the plaintext password and configure "
+                            + "smtp-auth with smtp-credential-ref resolved by a host secret capability.");
+        }
+    }
+
+    private static void warnAndApplyLegacyMigration(PluginConfiguration configuration)
             throws PluginValidationException {
-        for (String legacy : LEGACY_UNSUPPORTED_ATTRIBUTES) {
+        for (String legacy : LEGACY_TRANSITION_ATTRIBUTES) {
             String value = configuration.getProperty(legacy);
-            if (value != null && !value.trim().isEmpty()) {
-                throw new PluginValidationException(
-                        "Attribute '" + legacy + "' is not supported. Configure smtp-transport "
-                                + "(plain, starttls, tls) and, for authenticated SMTP, smtp-auth "
-                                + "with smtp-credential-ref resolved by a host secret capability.");
+            if (value == null || value.trim().isEmpty()) {
+                continue;
+            }
+            switch (legacy) {
+                case "username", "user" -> {
+                    if (configuration.getProperty(SMTP_CREDENTIAL_REF_ATT_NAME) == null
+                            || configuration.getProperty(SMTP_CREDENTIAL_REF_ATT_NAME).trim().isEmpty()) {
+                        LOGGER.warn(
+                                "Deprecated mail attribute '{}' is ignored. Configure smtp-auth=true with "
+                                        + "smtp-credential-ref instead of embedding credentials in XML.",
+                                legacy);
+                    }
+                }
+                case "ssl", "starttls", "tls" -> {
+                    if (isExplicitTransportConfigured(configuration)) {
+                        LOGGER.warn(
+                                "Deprecated mail attribute '{}' is ignored when smtp-transport is set; "
+                                        + "use smtp-transport (plain, starttls, tls) explicitly.",
+                                legacy);
+                    } else {
+                        LOGGER.warn(
+                                "Deprecated mail attribute '{}' is interpreted for this release only; "
+                                        + "set smtp-transport explicitly before the next major release.",
+                                legacy);
+                    }
+                }
+                default -> {
+                    // handled above
+                }
             }
         }
     }
 
-    static SmtpTransportMode validateTransportMode(PluginConfiguration configuration)
+    private static boolean isExplicitTransportConfigured(PluginConfiguration configuration) {
+        String explicit = configuration.getProperty(SMTP_TRANSPORT_ATT_NAME);
+        return explicit != null && !explicit.trim().isEmpty();
+    }
+
+    static SmtpTransportMode resolveTransportMode(PluginConfiguration configuration)
             throws PluginValidationException {
-        return SmtpTransportMode.fromConfiguration(configuration.getProperty(SMTP_TRANSPORT_ATT_NAME));
+        String explicit = configuration.getProperty(SMTP_TRANSPORT_ATT_NAME);
+        boolean legacySsl = parseLegacyBoolean(configuration, "ssl");
+        boolean legacyStartTls = parseLegacyBoolean(configuration, "starttls");
+        boolean legacyTls = parseLegacyBoolean(configuration, "tls");
+
+        int legacySecureFlags = (legacySsl ? 1 : 0) + (legacyStartTls ? 1 : 0) + (legacyTls ? 1 : 0);
+        if (legacySsl && legacyStartTls) {
+            throw new PluginValidationException(
+                    "Contradictory legacy mail attributes ssl=true and starttls=true; "
+                            + "use smtp-transport=starttls or smtp-transport=tls.");
+        }
+        if (legacySsl && legacyTls) {
+            throw new PluginValidationException(
+                    "Contradictory legacy mail attributes ssl=true and tls=true; use smtp-transport=tls.");
+        }
+        if (legacyStartTls && legacyTls) {
+            throw new PluginValidationException(
+                    "Contradictory legacy mail attributes starttls=true and tls=true; "
+                            + "choose smtp-transport=starttls or smtp-transport=tls.");
+        }
+
+        SmtpTransportMode fromLegacy = null;
+        if (legacySsl || legacyTls) {
+            fromLegacy = SmtpTransportMode.TLS;
+        } else if (legacyStartTls) {
+            fromLegacy = SmtpTransportMode.STARTTLS;
+        }
+
+        if (explicit != null && !explicit.trim().isEmpty()) {
+            SmtpTransportMode explicitMode = SmtpTransportMode.fromConfiguration(explicit);
+            if (fromLegacy != null && fromLegacy != explicitMode) {
+                throw new PluginValidationException(
+                        "smtp-transport=" + explicitMode.configToken()
+                                + " contradicts legacy transport attribute(s); remove legacy ssl/starttls/tls "
+                                + "or align them with smtp-transport.");
+            }
+            return explicitMode;
+        }
+        if (fromLegacy != null) {
+            return fromLegacy;
+        }
+        return SmtpTransportMode.PLAIN;
+    }
+
+    private static boolean parseLegacyBoolean(PluginConfiguration configuration, String attribute) {
+        String raw = configuration.getProperty(attribute);
+        if (raw == null || raw.trim().isEmpty()) {
+            return false;
+        }
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        return "true".equals(normalized) || "yes".equals(normalized) || "1".equals(normalized);
     }
 
     static boolean validateAuthRequested(PluginConfiguration configuration) throws PluginValidationException {
@@ -52,7 +169,7 @@ final class SmtpMailSessionConfigurer {
         if (raw == null || raw.trim().isEmpty()) {
             return false;
         }
-        String normalized = raw.trim().toLowerCase();
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
         if ("true".equals(normalized) || "yes".equals(normalized) || "1".equals(normalized)) {
             return true;
         }
@@ -84,7 +201,7 @@ final class SmtpMailSessionConfigurer {
         if (raw == null || raw.trim().isEmpty()) {
             return false;
         }
-        String normalized = raw.trim().toLowerCase();
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
         if ("true".equals(normalized) || "yes".equals(normalized) || "1".equals(normalized)) {
             return true;
         }
@@ -93,6 +210,25 @@ final class SmtpMailSessionConfigurer {
         }
         throw new PluginValidationException(
                 "smtp-trust-server-certificate must be true or false when present (got '" + raw + "').");
+    }
+
+    static void validateTransportAuthPolicy(
+            SmtpTransportMode transportMode, boolean authRequested, String smtpHost)
+            throws PluginValidationException {
+        if (authRequested && transportMode == SmtpTransportMode.PLAIN && !SmtpHostNames.isLoopbackHost(smtpHost)) {
+            throw new PluginValidationException(
+                    "smtp-auth=true with smtp-transport=plain is permitted only for loopback SMTP hosts; "
+                            + "use smtp-transport=starttls or smtp-transport=tls for remote servers.");
+        }
+    }
+
+    static void validateTrustAuthPolicy(
+            boolean trustServerCertificate, boolean authRequested, String smtpHost)
+            throws PluginValidationException {
+        if (trustServerCertificate && authRequested && !SmtpHostNames.isLoopbackHost(smtpHost)) {
+            throw new PluginValidationException(
+                    "smtp-trust-server-certificate cannot be combined with smtp-auth for non-loopback hosts.");
+        }
     }
 
     static void applyTransport(
@@ -129,11 +265,21 @@ final class SmtpMailSessionConfigurer {
             default -> throw new IllegalStateException("Unhandled transport mode: " + mode);
         }
 
-        if (trustServerCertificate && (mode == SmtpTransportMode.STARTTLS || mode == SmtpTransportMode.TLS)) {
-            String trustHost = smtpHost == null ? "" : smtpHost.trim();
-            if (!trustHost.isEmpty()) {
-                properties.setProperty("mail.smtp.ssl.trust", trustHost);
+        boolean encryptedTransport = mode == SmtpTransportMode.STARTTLS || mode == SmtpTransportMode.TLS;
+        boolean verifyServerHostname = encryptedTransport && !trustServerCertificate;
+        socketFactory.setVerifyServerHostname(verifyServerHostname);
+        if (encryptedTransport) {
+            if (trustServerCertificate) {
+                String trustHost = smtpHost == null ? "" : smtpHost.trim();
+                if (!trustHost.isEmpty()) {
+                    properties.setProperty("mail.smtp.ssl.trust", trustHost);
+                    properties.setProperty("mail.smtps.ssl.trust", trustHost);
+                }
                 properties.setProperty("mail.smtp.ssl.checkserveridentity", "false");
+                properties.setProperty("mail.smtps.ssl.checkserveridentity", "false");
+            } else {
+                properties.setProperty("mail.smtp.ssl.checkserveridentity", "true");
+                properties.setProperty("mail.smtps.ssl.checkserveridentity", "true");
             }
         }
     }
