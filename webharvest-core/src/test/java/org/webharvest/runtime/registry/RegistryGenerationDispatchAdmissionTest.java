@@ -205,10 +205,84 @@ public class RegistryGenerationDispatchAdmissionTest {
                 .filter(c -> "csv.read".equals(c.pluginId()))
                 .findFirst()
                 .orElseThrow();
+        ImmutablePluginDispatchGeneration aliasOnly =
+                ImmutablePluginDispatchGeneration.builder()
+                        .put("read-csv", SetVarPlugin.class)
+                        .buildForRuntime("alias-admission");
         assertTrue(RegistryGenerationDispatchAdmission.admitsProjectedComponent(
-                component,
+                component, aliasOnly, generation.getClassesByPluginId()));
+    }
+
+    @Test
+    public void admitsConfigComponentWithoutImplementationBinding() {
+        PluginDescriptorProjection.ProjectedComponent config = new PluginDescriptorProjection.ProjectedComponent(
+                "core",
+                "config",
+                new PluginProviderDescriptor.XmlName(WHConstants.XMLNS_CORE, "config"),
+                List.of(),
+                null,
+                null,
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.BUILT_IN, "core"),
+                null,
+                List.of());
+        ImmutablePluginDispatchGeneration emptyDispatch =
+                ImmutablePluginDispatchGeneration.empty();
+        assertTrue(RegistryGenerationDispatchAdmission.admitsProjectedComponent(
+                config, emptyDispatch, Map.of()));
+    }
+
+    @Test
+    public void rejectsComponentWhenBindingMissing() {
+        RuntimePluginRegistryGeneration generation = generationWithCsvExternal();
+        PluginDescriptorProjection.ProjectedComponent csv = generation.getMetadataCatalog()
+                .components()
+                .stream()
+                .filter(c -> "csv.read".equals(c.pluginId()))
+                .findFirst()
+                .orElseThrow();
+        Map<String, Class<? extends Plugin>> withoutCsv = new HashMap<>(
+                generation.getClassesByPluginId());
+        withoutCsv.remove("csv.read");
+        assertFalse(RegistryGenerationDispatchAdmission.admitsProjectedComponent(
+                csv, generation.getDispatchGeneration(), withoutCsv));
+    }
+
+    @Test
+    public void resolveExecutablePluginClass_rejectsBlankLocalNames() {
+        RuntimePluginRegistryGeneration generation = generationWithCsvExternal();
+        var aliases = org.webharvest.semantic.NamespaceAliasTable.coreDefaults();
+        assertNull(RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                CSV_NS,
+                null,
                 generation.getDispatchGeneration(),
-                generation.getClassesByPluginId()));
+                generation.getClassesByPluginId(),
+                generation.getSnapshot(),
+                aliases));
+        assertNull(RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                CSV_NS,
+                "   ",
+                generation.getDispatchGeneration(),
+                generation.getClassesByPluginId(),
+                generation.getSnapshot(),
+                aliases));
+    }
+
+    @Test
+    public void deprecatedOverloadAdmitsConfigWithoutBindings() {
+        PluginDescriptorProjection.ProjectedComponent config = new PluginDescriptorProjection.ProjectedComponent(
+                "core",
+                "config",
+                new PluginProviderDescriptor.XmlName(WHConstants.XMLNS_CORE, "config"),
+                List.of(),
+                null,
+                null,
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.BUILT_IN, "core"),
+                null,
+                List.of());
+        assertTrue(RegistryGenerationDispatchAdmission.admitsProjectedComponent(
+                config, ImmutablePluginDispatchGeneration.empty()));
     }
 
     private static RuntimePluginRegistryGeneration generationWithCsvExternal() {

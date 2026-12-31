@@ -5,6 +5,10 @@ import org.testng.annotations.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+
+import org.webharvest.plugin.spi.CoreBuiltinDescriptorCatalog;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -90,5 +94,97 @@ public class JarPluginDescriptorReaderTest {
 
         assertFalse(scan.accepted());
         assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.ARCHIVE_INVALID);
+    }
+
+    @Test
+    public void scanRejectsMissingProvidersJson() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-missing-json");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path incoming = root.resolve("incoming").resolve("plugin.jar");
+        Files.createDirectories(incoming.getParent());
+        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(incoming))) {
+            jar.putNextEntry(new JarEntry("sentinel/only.class"));
+            jar.write(new byte[] {1, 2});
+            jar.closeEntry();
+        }
+        PromotedArtifact artifact = directory.promoteIncoming(incoming, "plugin.jar");
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, artifact);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.DESCRIPTOR_PARSE_ERROR);
+    }
+
+    @Test
+    public void scanRejectsArtifactLargerThanScanLimit() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-too-large");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path incoming = TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "plugin.jar");
+        PromotedArtifact promoted = directory.promoteIncoming(incoming, "plugin.jar");
+        PromotedArtifact oversized = new PromotedArtifact(
+                promoted.logicalArtifactId(),
+                promoted.contentDigest(),
+                promoted.storedPath(),
+                JarPluginDescriptorReader.MAX_JAR_BYTES + 1);
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, oversized);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.ARTIFACT_TOO_LARGE);
+    }
+
+    @Test
+    public void scanRejectsMalformedProvidersJson() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-bad-json");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path incoming = TestExtensionJarBuilder.writeJar(
+                directory.incomingDir(), "plugin.jar", "{not-json");
+        PromotedArtifact artifact = directory.promoteIncoming(incoming, "plugin.jar");
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, artifact);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.DESCRIPTOR_PARSE_ERROR);
+    }
+
+    @Test
+    public void scanRejectsProvidersWithoutExternalEntries() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-builtin-only");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        String digest = CoreBuiltinDescriptorCatalog.descriptor().artifactDigest();
+        String builtinOnly = ""
+                + "{\"providers\":[{\"providerId\":\""
+                + CoreBuiltinDescriptorCatalog.descriptor().providerId()
+                + "\",\"providerVersion\":\""
+                + CoreBuiltinDescriptorCatalog.descriptor().providerVersion()
+                + "\",\"descriptorVersion\":\""
+                + CoreBuiltinDescriptorCatalog.descriptor().descriptorVersion()
+                + "\",\"spiVersion\":\""
+                + CoreBuiltinDescriptorCatalog.descriptor().spiVersion()
+                + "\",\"coreCompatibility\":{\"minimumInclusive\":\"2.3.1\",\"maximumExclusive\":\"\"},"
+                + "\"artifactId\":\"core\",\"artifactDigest\":\""
+                + digest
+                + "\",\"sourceId\":\"core\",\"components\":[]}]}";
+        Path incoming = TestExtensionJarBuilder.writeJar(directory.incomingDir(), "plugin.jar", builtinOnly);
+        PromotedArtifact artifact = directory.promoteIncoming(incoming, "plugin.jar");
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, artifact);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.DESCRIPTOR_PARSE_ERROR);
+    }
+
+    @Test
+    public void scanRejectsProvidersJsonDirectoryEntry() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-dir-entry");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path incoming = root.resolve("incoming").resolve("plugin.jar");
+        Files.createDirectories(incoming.getParent());
+        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(incoming))) {
+            JarEntry directoryEntry = new JarEntry(JarPluginDescriptorReader.PROVIDERS_JSON_ENTRY + "/");
+            jar.putNextEntry(directoryEntry);
+            jar.closeEntry();
+        }
+        PromotedArtifact artifact = directory.promoteIncoming(incoming, "plugin.jar");
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, artifact);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.DESCRIPTOR_PARSE_ERROR);
     }
 }

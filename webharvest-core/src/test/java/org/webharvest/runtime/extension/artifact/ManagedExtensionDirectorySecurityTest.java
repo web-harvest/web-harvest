@@ -147,6 +147,86 @@ public class ManagedExtensionDirectorySecurityTest {
     assertFalse(ManagedExtensionDirectorySecurity.isSecureForHost(root));
   }
 
+    @Test
+    public void missingRootLayout_accepted() throws Exception {
+        Path parent = Files.createTempDirectory("sec-missing-parent");
+        Path missing = parent.resolve("no-managed-root");
+        assertTrue(ManagedExtensionDirectorySecurity.isSecureForHost(missing));
+    }
+
+    @Test
+    public void rootRegularFile_rejected() throws Exception {
+        Path fileRoot = Files.createTempFile("sec-file-root", ".dat");
+        assertFalse(ManagedExtensionDirectorySecurity.isSecureForHost(fileRoot));
+    }
+
+    @Test
+    public void incomingRegularFile_rejected() throws Exception {
+        if (!posixSupported()) {
+            return;
+        }
+        Path root = Files.createTempDirectory("sec-incoming-file");
+        secureRoot(root);
+        Files.writeString(root.resolve("incoming"), "not-a-directory");
+        assertFalse(ManagedExtensionDirectorySecurity.isSecureForHost(root));
+    }
+
+    @Test
+    public void stagingGroupWritable_rejected() throws Exception {
+        if (!posixSupported()) {
+            return;
+        }
+        Path root = Files.createTempDirectory("sec-staging-gw");
+        secureRoot(root);
+        Path staging = root.resolve(".staging");
+        Files.createDirectory(staging);
+        Files.setPosixFilePermissions(
+                staging,
+                EnumSet.of(
+                        PosixFilePermission.OWNER_READ,
+                        PosixFilePermission.OWNER_WRITE,
+                        PosixFilePermission.OWNER_EXECUTE,
+                        PosixFilePermission.GROUP_WRITE));
+        assertFalse(ManagedExtensionDirectorySecurity.isSecureForHost(root));
+    }
+
+    @Test
+    public void nestedStoreDirectoryGroupWritable_rejected() throws Exception {
+        if (!posixSupported()) {
+            return;
+        }
+        Path root = Files.createTempDirectory("sec-nested-store");
+        secureRoot(root);
+        Path store = root.resolve("store");
+        Files.createDirectory(store);
+        secureDir(store);
+        Path nested = store.resolve("provider");
+        Files.createDirectory(nested);
+        Files.setPosixFilePermissions(
+                nested,
+                EnumSet.of(
+                        PosixFilePermission.OWNER_READ,
+                        PosixFilePermission.OWNER_WRITE,
+                        PosixFilePermission.OWNER_EXECUTE,
+                        PosixFilePermission.GROUP_WRITE));
+        assertFalse(ManagedExtensionDirectorySecurity.isSecureForHost(root));
+    }
+
+    @Test
+    public void symlinkInsideIncomingWalk_rejected() throws Exception {
+        if (!posixSupported()) {
+            return;
+        }
+        Path root = Files.createTempDirectory("sec-walk-link");
+        secureRoot(root);
+        Path incoming = root.resolve("incoming");
+        Files.createDirectory(incoming);
+        secureDir(incoming);
+        Path realJar = Files.createTempFile("sec-real-jar", ".jar");
+        Files.createSymbolicLink(incoming.resolve("plugin.jar"), realJar);
+        assertFalse(ManagedExtensionDirectorySecurity.isSecureForHost(root));
+    }
+
     private static boolean posixSupported() {
         try {
             Path temp = Files.createTempDirectory("posix-probe");
