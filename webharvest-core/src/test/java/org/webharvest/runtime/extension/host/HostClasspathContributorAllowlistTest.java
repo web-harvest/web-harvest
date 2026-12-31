@@ -1,8 +1,10 @@
 package org.webharvest.runtime.extension.host;
 
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
 
-import org.testng.annotations.BeforeMethod;
+import java.util.ServiceLoader;
+
 import org.testng.annotations.Test;
 
 /**
@@ -10,16 +12,32 @@ import org.testng.annotations.Test;
  */
 public class HostClasspathContributorAllowlistTest {
 
-    @BeforeMethod
-    public void resetProbe() {
-        ForeignHostClasspathContributorProbe.CONTRIBUTOR_CONSTRUCTED.set(false);
+    @Test
+    public void foreignContributorType_notAllowlisted() {
+        assertFalse(
+                InRepoHostClasspathContributorAllowlist.isAllowedProviderType(
+                        ForeignHostClasspathPluginContributor.class));
     }
 
     @Test
-    public void loadAdmitted_skipsForeignContributorWithoutInitializing() {
-        HostClasspathContributorLoader.loadAdmitted();
+    public void admit_checksProviderTypeBeforeGet() {
+        ForeignHostClasspathContributorProbe.CONTRIBUTOR_CONSTRUCTED.set(false);
+        ServiceLoader.Provider<HostClasspathPluginContributor> provider =
+                new ServiceLoader.Provider<>() {
+                    @Override
+                    public Class<? extends HostClasspathPluginContributor> type() {
+                        return ForeignHostClasspathPluginContributor.class;
+                    }
+
+                    @Override
+                    public HostClasspathPluginContributor get() {
+                        ForeignHostClasspathContributorProbe.CONTRIBUTOR_CONSTRUCTED.set(true);
+                        return new ForeignHostClasspathPluginContributor();
+                    }
+                };
+        assertTrue(InRepoHostClasspathContributorAllowlist.admit(provider).isEmpty());
         assertFalse(
                 ForeignHostClasspathContributorProbe.CONTRIBUTOR_CONSTRUCTED.get(),
-                "Non-allowlisted contributor must not be instantiated");
+                "Admission must reject before instantiating a foreign contributor");
     }
 }
