@@ -14,6 +14,22 @@ import org.webharvest.runtime.extension.policy.ManagedExtensionGrantDocument;
 public class ManagedExtensionDirectorySecurityTest {
 
     @Test
+    public void rootOthersWritable_rejected() throws Exception {
+        if (!posixSupported()) {
+            return;
+        }
+        Path root = Files.createTempDirectory("sec-root-ow");
+        Files.setPosixFilePermissions(
+                root,
+                EnumSet.of(
+                        PosixFilePermission.OWNER_READ,
+                        PosixFilePermission.OWNER_WRITE,
+                        PosixFilePermission.OWNER_EXECUTE,
+                        PosixFilePermission.OTHERS_WRITE));
+        assertFalse(ManagedExtensionDirectorySecurity.isSecureForHost(root));
+    }
+
+    @Test
     public void rootGroupWritable_rejected() throws Exception {
         if (!posixSupported()) {
             return;

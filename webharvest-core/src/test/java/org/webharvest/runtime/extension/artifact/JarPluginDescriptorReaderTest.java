@@ -3,8 +3,11 @@ package org.webharvest.runtime.extension.artifact;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
@@ -186,5 +189,44 @@ public class JarPluginDescriptorReaderTest {
                 JarPluginDescriptorReader.scan(directory, artifact);
         assertFalse(scan.accepted());
         assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.DESCRIPTOR_PARSE_ERROR);
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class)
+    public void descriptorScanResultAcceptedRequiresProviders() {
+        new JarPluginDescriptorReader.DescriptorScanResult(true, List.of(), List.of());
+    }
+
+    @Test(expectedExceptions = IllegalArgumentException.class)
+    public void descriptorScanResultRejectedRequiresDiagnostics() {
+        new JarPluginDescriptorReader.DescriptorScanResult(false, List.of(), List.of());
+    }
+
+    @Test
+    public void scanRejectsDescriptorDocumentAboveSizeLimit() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-huge-json");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        char[] padding = new char[JarPluginDescriptorReader.MAX_DESCRIPTOR_BYTES + 1];
+        Arrays.fill(padding, 'a');
+        String providersJson = "{\"providers\":[]" + new String(padding) + "}";
+        Path incoming = TestExtensionJarBuilder.writeJar(
+                directory.incomingDir(), "plugin.jar", providersJson);
+        PromotedArtifact artifact = directory.promoteIncoming(incoming, "plugin.jar");
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, artifact);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.ARCHIVE_INVALID);
+    }
+
+    @Test
+    public void scanRejectsZipArchiveWithInvalidMagic() throws Exception {
+        Path root = Files.createTempDirectory("jar-scan-bad-magic");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        Path incoming = directory.incomingDir().resolve("plugin.jar");
+        Files.write(incoming, "not-a-zip-archive".getBytes(StandardCharsets.UTF_8));
+        PromotedArtifact artifact = directory.promoteIncoming(incoming, "plugin.jar");
+        JarPluginDescriptorReader.DescriptorScanResult scan =
+                JarPluginDescriptorReader.scan(directory, artifact);
+        assertFalse(scan.accepted());
+        assertEquals(scan.diagnostics().get(0).category(), ReconcileDiagnostic.ARCHIVE_INVALID);
     }
 }

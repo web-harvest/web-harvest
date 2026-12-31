@@ -68,4 +68,15 @@ public class PluginGenerationDispatchResolverTest {
                 resolver.resolveClass("urn:foreign", "probe", dispatch));
         assertNull(resolver.resolveClass("urn:foreign", "missing", dispatch));
     }
+
+    @Test
+    public void forPinnedLocalDispatch_rejectsNullLocalName() {
+        ImmutablePluginDispatchGeneration dispatch =
+                ImmutablePluginDispatchGeneration.builder()
+                        .put("probe", SetVarPlugin.class)
+                        .buildForRuntime("local-null-local-name");
+        PluginGenerationDispatchResolver resolver =
+                PluginGenerationDispatchResolver.forPinnedLocalDispatch(dispatch);
+        assertNull(resolver.resolveClass("urn:foreign", null, dispatch));
+    }
 }
