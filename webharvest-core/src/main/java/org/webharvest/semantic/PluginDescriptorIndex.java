@@ -356,6 +356,9 @@ public final class PluginDescriptorIndex {
                 this.classesByPluginId = java.util.Objects.requireNonNull(classesByPluginId);
             }
 
+            /**
+             * {@inheritDoc}
+             */
             @Override
             public boolean isRegistered(String localName) {
                 return dispatch.contains(localName);
