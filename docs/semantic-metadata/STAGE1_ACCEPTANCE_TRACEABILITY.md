@@ -34,7 +34,7 @@ mvn -pl webharvest-core -Dtest='org.webharvest.semantic.*Test,org.webharvest.sem
 
 ### CI reference
 
-Record exact-head results for PR #821 after each push. **Previous head** `507bb7cc`: [workflow run 52993531313](https://github.com/web-harvest/web-harvest/actions/runs/52993531313) — 12 success, 13 skipped, 0 failed (Core TestNG 4053 tests, 0 failures). **Current head:** see PR #821 description (updated after the security-hardening commit).
+**Final head (security hardening):** `3bca9145518da8e0f989295409c0ebab4f75ec7c` — [workflow run 52996863753](https://github.com/web-harvest/web-harvest/actions/runs/52996863753) — **12 success, 14 skipped, 0 failed** (Semantic Core Contract CI / Core verify: TestNG suite, 0 failures). Prior head `507bb7cc`: run `52993531313` (4053 tests).
 
 ---
 
