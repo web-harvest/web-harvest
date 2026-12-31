@@ -94,6 +94,13 @@ describe('XMLParser', () => {
     });
 
     describe('parse CDATA', () => {
+        it('preserves significant whitespace in leaf text bodies', () => {
+            const xml = '<config><text>Search completed for: </text></config>';
+            const nodes = parser.parse(xml);
+
+            expect(nodes[0].body).toBe('Search completed for: ');
+        });
+
         it('should parse CDATA content', () => {
             const xml = '<config><var><![CDATA[<html>test</html>]]></var></config>';
             const nodes = parser.parse(xml);

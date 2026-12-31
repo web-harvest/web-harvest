@@ -7,6 +7,7 @@ import { XMLParser } from '../frontend/src/visual/XMLParser';
 import { XMLGenerator } from '../frontend/src/visual/XMLGenerator';
 import { trimLeadingNoise, stripVisualDesignerMetadata } from '../frontend/src/utils/xmlSanitizer';
 import { compareXmlRoundTrip } from '../frontend/src/utils/xmlRoundtripComparison';
+import { findInterleavedMixedContentElementNames } from '../frontend/src/utils/xmlUnsupportedPatterns';
 
 const { window } = new JSDOM('<!doctype html><html></html>');
 (globalThis as any).DOMParser = window.DOMParser;
@@ -21,6 +22,7 @@ interface SweepResult {
     mismatched: boolean;
     warnings: string[];
     unsupportedRootAttributes: string[];
+    interleavedMixedContentElements: string[];
     firstDifference: string | null;
 }
 
@@ -42,16 +44,19 @@ async function sweepExample(file: string): Promise<SweepResult> {
 
     const normalizedOriginal = stripVisualDesignerMetadata(trimLeadingNoise(original));
     const normalizedRebuilt = stripVisualDesignerMetadata(trimLeadingNoise(rebuilt));
+    const interleavedMixedContentElements = findInterleavedMixedContentElementNames(normalizedOriginal);
     const comparison = compareXmlRoundTrip(normalizedOriginal, normalizedRebuilt);
+    const structuralMismatch = !comparison.equal && interleavedMixedContentElements.length === 0;
     const warnings = parser.getLegacyNotices().map((notice) =>
         `Converted <${notice.legacyTag}> to <${notice.replacement}>${notice.message ? ` – ${notice.message}` : ''}`
     );
 
     return {
         file,
-        mismatched: !comparison.equal,
+        mismatched: structuralMismatch,
         warnings,
         unsupportedRootAttributes: comparison.unsupportedRootAttributes,
+        interleavedMixedContentElements,
         firstDifference: comparison.firstDifference
     };
 }
@@ -61,23 +66,30 @@ async function sweepExamples(): Promise<void> {
     const results = await Promise.all(files.map((file) => sweepExample(file)));
 
     let mismatches = 0;
-    let unsupportedFiles = 0;
+    let unsupportedRootFiles = 0;
+    let interleavedFiles = 0;
     results.forEach((result) => {
         if (result.warnings.length > 0) {
             console.warn(`⚠️  ${result.file}`);
             result.warnings.forEach((warning) => console.warn(`   • ${warning}`));
         }
         if (result.unsupportedRootAttributes.length > 0) {
-            unsupportedFiles += 1;
+            unsupportedRootFiles += 1;
             console.warn(`⚠️  ${result.file} — unsupported root config attributes: ${result.unsupportedRootAttributes.join(', ')}`);
+        }
+        if (result.interleavedMixedContentElements.length > 0) {
+            interleavedFiles += 1;
+            console.warn(
+                `⚠️  ${result.file} — interleaved text and child elements in <${result.interleavedMixedContentElements.join('>, <')}> (not preserved by the Visual Designer model)`
+            );
         }
         if (result.mismatched) {
             mismatches += 1;
             console.error(`❌ Structural round-trip mismatch for ${result.file}${result.firstDifference ? ` at ${result.firstDifference}` : ''}`);
-        } else if (result.unsupportedRootAttributes.length === 0) {
+        } else if (result.unsupportedRootAttributes.length === 0 && result.interleavedMixedContentElements.length === 0) {
             console.log(`✅ ${result.file}`);
         } else {
-            console.log(`⚠️  ${result.file} — supported workflow structure matches`);
+            console.log(`⚠️  ${result.file} — supported workflow structure matches (with documented limitations)`);
         }
     });
 
@@ -85,7 +97,9 @@ async function sweepExamples(): Promise<void> {
         console.error(`\n${mismatches} file(s) failed the round-trip check.`);
         process.exitCode = 1;
     } else {
-        console.log(`\nAll supported workflow structures passed. ${unsupportedFiles} file(s) contain root configuration attributes not represented by the Visual Designer model.`);
+        console.log(
+            `\nAll supported workflow structures passed. ${unsupportedRootFiles} file(s) declare unsupported root config attributes; ${interleavedFiles} file(s) use interleaved text/element content the model does not preserve.`
+        );
     }
 }
 

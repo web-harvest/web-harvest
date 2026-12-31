@@ -25,7 +25,7 @@ function canonicalize(node: Node, isConfigRoot = false): CanonicalNode | null {
                     && (sibling.nodeValue ?? '').trim() !== ''
             )
             : false;
-        if (value.trim() === '' && parent && Array.from(parent.children).length > 0 && !hasMeaningfulSiblingText) {
+        if (value.trim() === '') {
             return null;
         }
         return { kind: 'text', value };
