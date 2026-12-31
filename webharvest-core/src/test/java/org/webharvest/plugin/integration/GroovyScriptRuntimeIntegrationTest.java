@@ -4,6 +4,9 @@ import org.testng.annotations.Test;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.core.ScriptPlugin;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.composition.ReflectivePluginConstructionPort;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.variables.Variable;
 
 import java.util.Collections;
@@ -41,7 +44,13 @@ public class GroovyScriptRuntimeIntegrationTest extends XmlBasedIntegrationTestB
         plugin.initialize(configuration);
         injector.injectMembers(plugin);
 
-        Variable result = plugin.execute(new ScraperContext());
+        RuntimePluginFactory pluginFactory = RuntimePluginFactory.forRegistryGeneration(
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("groovy-script-integration"),
+                new ReflectivePluginConstructionPort());
+        ScraperContext context = new ScraperContext();
+        context.setPluginFactory(pluginFactory);
+
+        Variable result = plugin.execute(context);
 
         assertNotNull(result, "The real ScriptPlugin must return a JSR-223 result");
         assertEquals(result.toString(), "42",
