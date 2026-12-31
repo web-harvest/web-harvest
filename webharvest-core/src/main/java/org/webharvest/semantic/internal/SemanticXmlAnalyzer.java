@@ -47,6 +47,7 @@ public final class SemanticXmlAnalyzer {
     private static final String EXTERNAL_GENERAL = "http://xml.org/sax/features/external-general-entities";
     private static final String EXTERNAL_PARAMETER = "http://xml.org/sax/features/external-parameter-entities";
     private static final String LOAD_EXTERNAL_DTD = "http://apache.org/xml/features/nonvalidating/load-external-dtd";
+    /** SAX property name used to attach a {@link LexicalHandler} to the secure reader. */
     public static final String LEXICAL_HANDLER = "http://xml.org/sax/properties/lexical-handler";
 
     /** Supplies the SAX reader used for a load; package-visible for fail-closed tests. */
@@ -55,6 +56,7 @@ public final class SemanticXmlAnalyzer {
         XMLReader create() throws Exception;
     }
 
+    /** Size and depth caps applied while building the semantic document tree. */
     public static final class Limits {
         final int maxXmlCharacters;
         final int maxDepth;
@@ -64,6 +66,17 @@ public final class SemanticXmlAnalyzer {
         /** Maximum length of a single attribute value in UTF-16 code units ({@link String#length()}). */
         final int maxAttributeValueCharacters;
 
+        /**
+         * Creates limits with strictly positive bounds.
+         *
+         * @param maxXmlCharacters maximum XML input length in UTF-16 code units
+         * @param maxDepth maximum element nesting depth
+         * @param maxElements maximum number of elements in the tree
+         * @param maxAttributesPerElement maximum attributes per element
+         * @param maxTextCharacters maximum accumulated text per element
+         * @param maxAttributeValueCharacters maximum length of a single attribute value
+         * @throws IllegalArgumentException if any limit is not positive
+         */
         public Limits(int maxXmlCharacters, int maxDepth, int maxElements,
                 int maxAttributesPerElement, int maxTextCharacters, int maxAttributeValueCharacters) {
             if (maxXmlCharacters < 1 || maxDepth < 1 || maxElements < 1
@@ -79,6 +92,11 @@ public final class SemanticXmlAnalyzer {
             this.maxAttributeValueCharacters = maxAttributeValueCharacters;
         }
 
+        /**
+         * Returns conservative production defaults for semantic XML loads.
+         *
+         * @return default production limits
+         */
         public static Limits defaults() {
             return new Limits(5_000_000, 256, 100_000, 256, 5_000_000, 1_000_000);
         }
@@ -87,6 +105,11 @@ public final class SemanticXmlAnalyzer {
     private final Limits limits;
     private final ReaderFactory readerFactory;
 
+    /**
+     * Creates an analyzer that uses {@link #newSecureReader()} for SAX parsing.
+     *
+     * @param limits parse-time size and depth caps
+     */
     public SemanticXmlAnalyzer(Limits limits) {
         this(limits, SemanticXmlAnalyzer::newSecureReader);
     }
@@ -96,6 +119,13 @@ public final class SemanticXmlAnalyzer {
         this.readerFactory = readerFactory;
     }
 
+    /**
+     * Parses XML into a semantic document, recording diagnostics on failure.
+     *
+     * @param xml XML input; must not be {@code null}
+     * @param origin document provenance
+     * @return load outcome including diagnostics on failure (never a partial document)
+     */
     public SemanticLoadResult load(String xml, SourceOrigin origin) {
         List<SemanticDiagnostic> diagnostics = new ArrayList<>();
         if (xml == null) {
@@ -157,6 +187,13 @@ public final class SemanticXmlAnalyzer {
         throw new SecurityExceptionSax("External entity resolution is prohibited");
     };
 
+    /**
+     * Creates a hardened SAX {@link XMLReader} with verified security features.
+     *
+     * @return configured reader suitable for untrusted XML input
+     * @throws SAXException when a required security feature cannot be verified
+     * @throws Exception when the platform cannot supply a secure reader configuration
+     */
     public static XMLReader newSecureReader() throws Exception {
         SAXParserFactory factory = SAXParserFactory.newInstance();
         factory.setNamespaceAware(true);
