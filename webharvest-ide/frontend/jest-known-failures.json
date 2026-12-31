@@ -1,7 +1,7 @@
 {
-  "description": "Observed Jest baseline after PR #822 rebased on main (2026-12-31): failure ceilings 47 suites / 238 tests aligned with main; totals 139 suites and 1,376 tests. The gate rejects any increase in known failures and any total-count drift.",
+  "description": "Observed Jest baseline after issue #824 (2026-12-31): failure ceilings 47 suites / 238 tests unchanged; totals 139 suites and 1,381 tests (+5 new passing tests). The gate rejects any increase in known failures and any total-count drift.",
   "maxFailedSuites": 47,
   "maxFailedTests": 238,
   "requiredTotalSuites": 139,
-  "requiredTotalTests": 1376
+  "requiredTotalTests": 1381
 }

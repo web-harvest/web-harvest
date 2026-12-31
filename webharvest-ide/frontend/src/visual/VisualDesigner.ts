@@ -489,6 +489,11 @@ export class VisualDesigner {
 
         this.markDirty();
         this.render();
+
+        const modelManager = (this as { modelManager?: VisualSemanticModelManager }).modelManager;
+        if (modelManager) {
+            affectedIds.forEach(id => modelManager.unregisterAnchorsForNode(id));
+        }
         this.highlightSelectedNodes();
         this.emit('nodeRemoved', nodeId);
 
@@ -5487,12 +5492,18 @@ export class VisualDesigner {
         };
     }
 
+    private resolveNodeTypeForConnectionImport(nodeId: string): string | undefined {
+        return this.findNode(nodeId)?.type;
+    }
+
     private restoreSnapshot(snapshot: DesignerSnapshot): void {
         this.nodes = this.cloneNodes(snapshot.nodes);
 
         this.connectionManager.clear();
         const payload = { connections: snapshot.connections.map(conn => ({ ...conn })) };
-        this.connectionManager.importConnections(JSON.stringify(payload));
+        this.connectionManager.importConnections(JSON.stringify(payload), {
+            resolveNodeType: nodeId => this.resolveNodeTypeForConnectionImport(nodeId)
+        });
 
         this.panOffset = { ...snapshot.pan };
         this.zoom = snapshot.zoom;
@@ -6072,7 +6083,9 @@ export class VisualDesigner {
             this.nodes = snapshot.nodes || [];
             this.connectionManager.clear();
             if (snapshot.connections) {
-                this.connectionManager.importConnections(JSON.stringify({ connections: snapshot.connections }));
+                this.connectionManager.importConnections(JSON.stringify({ connections: snapshot.connections }), {
+                    resolveNodeType: nodeId => this.resolveNodeTypeForConnectionImport(nodeId)
+                });
             }
             this.currentFilename = snapshot.filename || null;
 

@@ -43,7 +43,11 @@ import type { UnifiedOntologyModel, OntologyRepository, OntologyInferenceEngine 
 import { generateConnections, type Connection } from './VisualModelHelpers';
 import { planConnections } from './connections/ConnectionPlanner';
 import { VisualModelWebSocketManager } from '../core/VisualModelWebSocketManager';
-import { resolveLegacyManualPortId } from './manualConnectionPortIds';
+import {
+    getManualOutputPortIdsForNodeType,
+    MANUAL_INPUT_PORT_ID,
+    resolveLegacyManualPortId
+} from './manualConnectionPortIds';
 
 export class VisualSemanticModelManager {
     private model: VisualSemanticModel | null = null;
@@ -218,6 +222,18 @@ export class VisualSemanticModelManager {
         this.anchorElements.delete(key);
         this.removeResizeObserverForAnchor(key);
         console.log(`[VisualSemanticModelManager] ✅ Unregistered anchor: ${key}`);
+    }
+
+    /** Drop every anchor registered for a removed node (prevents DOM reference leaks). */
+    unregisterAnchorsForNode(nodeId: string): void {
+        const prefix = `${nodeId}/`;
+        for (const key of [...this.anchorElements.keys()]) {
+            if (!key.startsWith(prefix)) {
+                continue;
+            }
+            const pointId = key.slice(prefix.length);
+            this.unregisterAnchor(nodeId, pointId);
+        }
     }
 
     /**
@@ -548,8 +564,20 @@ export class VisualSemanticModelManager {
         const pendingData = this.pendingConnectionsData.get(connId);
         const fromPortIdRaw = conn.fromPortId ?? pendingData?.fromPortId;
         const toPortIdRaw = conn.toPortId ?? pendingData?.toPortId;
-        const fromPortId = fromPortIdRaw !== undefined ? resolveLegacyManualPortId(fromPortIdRaw) : undefined;
-        const toPortId = toPortIdRaw !== undefined ? resolveLegacyManualPortId(toPortIdRaw) : undefined;
+        const fromPortId = fromPortIdRaw !== undefined
+            ? resolveLegacyManualPortId(fromPortIdRaw, {
+                  nodeType: fromNode.pluginType,
+                  direction: 'output',
+                  availablePortIds: getManualOutputPortIdsForNodeType(fromNode.pluginType)
+              })
+            : undefined;
+        const toPortId = toPortIdRaw !== undefined
+            ? resolveLegacyManualPortId(toPortIdRaw, {
+                  nodeType: toNode.pluginType,
+                  direction: 'input',
+                  availablePortIds: [MANUAL_INPUT_PORT_ID]
+              })
+            : undefined;
         const fromPoint = fromPortId !== undefined
             ? fromNode.connectionPoints.outputs.find(p => p.id === fromPortId && p.type === 'output')
             : fromNode.connectionPoints.outputs.find(p => p.id.includes('-center'));
@@ -3060,7 +3088,15 @@ export class VisualSemanticModelManager {
         requestedPortId?: string
     ): ConnectionPoint | null {
         if (requestedPortId !== undefined) {
-            requestedPortId = resolveLegacyManualPortId(requestedPortId);
+            const nodeForPort = type === 'output' ? fromNode : toNode;
+            const availablePortIds = type === 'output'
+                ? getManualOutputPortIdsForNodeType(nodeForPort.pluginType)
+                : [MANUAL_INPUT_PORT_ID];
+            requestedPortId = resolveLegacyManualPortId(requestedPortId, {
+                nodeType: nodeForPort.pluginType,
+                direction: type,
+                availablePortIds
+            });
         }
 
         if (requestedPortId === undefined) {

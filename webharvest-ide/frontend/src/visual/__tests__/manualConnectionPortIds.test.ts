@@ -4,6 +4,7 @@ import {
     MANUAL_DEFAULT_OUTPUT_PORT_ID,
     MANUAL_INPUT_PORT_ID,
     getControlFlowBranchOutputPorts,
+    migrateLegacyManualConnectionPortIds,
     resolveLegacyManualPortId
 } from '../manualConnectionPortIds';
 
@@ -28,6 +29,49 @@ describe('manual connection port ID contract', () => {
         expect(resolveLegacyManualPortId('input-default-left')).toBe(MANUAL_INPUT_PORT_ID);
         expect(resolveLegacyManualPortId('output-sequential')).toBe(MANUAL_DEFAULT_OUTPUT_PORT_ID);
         expect(resolveLegacyManualPortId('output-false')).toBe('output-false');
+    });
+
+    it('prefers exact port IDs before legacy aliases', () => {
+        expect(
+            resolveLegacyManualPortId('output-error', {
+                nodeType: 'try',
+                availablePortIds: getControlFlowBranchOutputPorts('try').map(port => port.id)
+            })
+        ).toBe('output-error');
+        expect(
+            resolveLegacyManualPortId('output-default', {
+                nodeType: 'case',
+                availablePortIds: getControlFlowBranchOutputPorts('case').map(port => port.id)
+            })
+        ).toBe('output-default');
+    });
+
+    it('migrates legacy output-conditional using the source node type', () => {
+        expect(
+            resolveLegacyManualPortId('output-conditional', { nodeType: 'if' })
+        ).toBe('output-true');
+        expect(
+            resolveLegacyManualPortId('output-conditional', { nodeType: 'case' })
+        ).toBe('output-case-1');
+    });
+
+    it('rewrites stored legacy endpoint IDs on connection migration', () => {
+        const migrated = migrateLegacyManualConnectionPortIds(
+            {
+                from: 'if-node',
+                to: 'target-node',
+                fromPortId: 'output-conditional',
+                toPortId: 'input-default-left'
+            },
+            nodeId => (nodeId === 'if-node' ? 'if' : nodeId === 'target-node' ? 'log' : undefined)
+        );
+
+        expect(migrated).toEqual({
+            from: 'if-node',
+            to: 'target-node',
+            fromPortId: 'output-true',
+            toPortId: MANUAL_INPUT_PORT_ID
+        });
     });
 
     it('adds matching semantic points for visible if branch handles', () => {

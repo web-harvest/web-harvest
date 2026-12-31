@@ -53,4 +53,23 @@ describe('VisualDesigner visible port anchors', () => {
             }
         }
     );
+
+    it('removes port anchor entries when a node is deleted', () => {
+        resetDom();
+        const designer = new VisualDesigner('canvas-area');
+        designer.setPluginManager(new PluginManager());
+        const nodeId = 'node-if-removable';
+        designer.loadNodes([createNode(nodeId, 'if')]);
+
+        const modelManager = (designer as { modelManager?: VisualSemanticModelManager }).modelManager;
+        expect(modelManager).toBeTruthy();
+
+        const anchorElements = (modelManager as unknown as { anchorElements: Map<string, HTMLElement> })
+            .anchorElements;
+        expect([...anchorElements.keys()].some(key => key.startsWith(`${nodeId}/`))).toBe(true);
+
+        designer.removeNode(nodeId);
+
+        expect([...anchorElements.keys()].some(key => key.startsWith(`${nodeId}/`))).toBe(false);
+    });
 });

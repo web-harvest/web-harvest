@@ -302,6 +302,22 @@ test('manual drag from case default branch preserves port IDs', async ({ page })
         fromPortId: 'output-default',
         toPortId: 'input-default-top-center',
     });
+
+    const connectionPath = page.locator(
+        `svg path.connection-path[data-connection-id="${connection!.id}"]`
+    );
+    await expect(connectionPath).toBeVisible({ timeout: 15_000 });
+    const pathData = await connectionPath.getAttribute('d');
+    expect(parsePathLength(pathData)).toBeGreaterThan(20);
+
+    expect(
+        await pathStartAnchorsSelectedBranch(
+            page,
+            connection!.id,
+            '.visual-node[data-node-id="e2e-case"] .port-output[data-port-id="output-default"]',
+            '.visual-node[data-node-id="e2e-case"] .port-output[data-port-id="output-case-1"]'
+        )
+    ).toBe(true);
 });
 
 test('manual drag from try error branch preserves port IDs', async ({ page }) => {
@@ -345,6 +361,22 @@ test('manual drag from try error branch preserves port IDs', async ({ page }) =>
         fromPortId: 'output-error',
         toPortId: 'input-default-top-center',
     });
+
+    const connectionPath = page.locator(
+        `svg path.connection-path[data-connection-id="${connection!.id}"]`
+    );
+    await expect(connectionPath).toBeVisible({ timeout: 15_000 });
+    const pathData = await connectionPath.getAttribute('d');
+    expect(parsePathLength(pathData)).toBeGreaterThan(20);
+
+    expect(
+        await pathStartAnchorsSelectedBranch(
+            page,
+            connection!.id,
+            '.visual-node[data-node-id="e2e-try"] .port-output[data-port-id="output-error"]',
+            '.visual-node[data-node-id="e2e-try"] .port-output[data-port-id="output-success"]'
+        )
+    ).toBe(true);
 });
 
 test('rejects self-loop manual connection drag', async ({ page }) => {
