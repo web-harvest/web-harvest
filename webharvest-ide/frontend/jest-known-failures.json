@@ -1,7 +1,7 @@
 {
-  "description": "Observed Jest baseline after Issue #31 UI contract migrations (UIManager flex/deferred canvas, RightSidebar show/hide API, VisualDesigner canvas-shell layout): 47 failed suites / 238 failed tests; totals are 136 suites and 1,364 tests. The gate rejects any increase in known failures and any total-count drift.",
+  "description": "Observed Jest baseline after Issue #31 UI contract migrations (#809) and #32 round-trip test additions: 47 failed suites / 238 failed tests; totals are 137 suites and 1,368 tests. The gate rejects any increase in known failures and any total-count drift.",
   "maxFailedSuites": 47,
   "maxFailedTests": 238,
-  "requiredTotalSuites": 136,
-  "requiredTotalTests": 1364
+  "requiredTotalSuites": 137,
+  "requiredTotalTests": 1368
 }

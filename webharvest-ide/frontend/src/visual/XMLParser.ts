@@ -137,13 +137,17 @@ export class XMLParser {
             );
 
             if (textNodes.length > 0) {
-                const text = textNodes.map(node => node.nodeValue || '').join('').trim();
-                body = text || null;
+                const text = textNodes.map(node => node.nodeValue || '').join('');
+                if (element.children.length === 0) {
+                    body = text.length > 0 ? text : null;
+                } else {
+                    const trimmed = text.trim();
+                    body = trimmed.length > 0 ? trimmed : null;
+                }
             }
 
-            // If no children elements, even empty text should be empty string
             if (element.children.length === 0 && body === null) {
-                const allText = element.textContent?.trim() || '';
+                const allText = element.textContent ?? '';
                 body = allText.length > 0 ? allText : null;
             }
         }

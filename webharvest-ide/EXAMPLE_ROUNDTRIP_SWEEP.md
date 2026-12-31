@@ -18,6 +18,10 @@ It preserves and compares element order, expanded element names (including names
 
 The generated `<config>` wrapper uses the same canonical WebHarvest namespace as `VisualDesigner.generateXML()`.
 
+## Interleaved text and child elements
+
+The Visual Designer stores optional text/CDATA as a single `body` value emitted **before** child elements. XML that places non-whitespace text or CDATA **after** element children, or **between** element children, cannot be preserved faithfully. The sweep detects this pattern in each example and reports the affected element local names separately; it does not treat that limitation as a structural mismatch.
+
 ## Unsupported root configuration metadata
 
 The Visual Designer currently models workflow nodes, not arbitrary attributes on the outer `<config>` element. Non-namespace attributes on the outer `<config>` element are therefore reported as **unsupported**, excluded from the workflow-structure comparison, and never described as preserved. Namespace declarations are not treated as configuration metadata; their expanded namespace URIs are compared on the elements and attributes that use them.
@@ -30,6 +34,7 @@ A result with unsupported root attributes is not a full-configuration round-trip
 
 - **PASS** — supported workflow structure matches and no unsupported root attributes were found.
 - **UNSUPPORTED ROOT METADATA** — supported workflow structure matches, but one or more root attributes are not represented by the Visual Designer model.
+- **INTERLEAVED TEXT/ELEMENTS** — the example uses text/CDATA interleaved with child elements that the node model cannot round-trip; supported structure is compared without failing the command.
 - **STRUCTURAL MISMATCH** — a supported workflow structure difference remains; the sweep reports the first differing structural path and exits non-zero.
 
 Legacy parser conversions are reported as warnings. Any resulting structural difference remains visible as a mismatch; it is not silently suppressed.
