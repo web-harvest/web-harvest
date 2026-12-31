@@ -62,10 +62,10 @@ public final class GenerationBoundConfigLoader {
         String namespaceUri = configuration.getNamespace() == null ? "" : configuration.getNamespace();
         String localName = tree.getPluginElementName();
         PluginResolution resolution = index.resolve(namespaceUri, localName);
-        if (resolution.getStatus() != PluginResolutionStatus.RESOLVED) {
+        if (!GenerationBoundPluginAdmission.isRuntimeExecutable(resolution)) {
             throw new IllegalArgumentException(
-                    "Configuration element is not authorized by the pinned registry generation: "
-                            + localName);
+                    "Configuration element is not admitted by qualified dispatch for the pinned "
+                            + "registry generation: {" + namespaceUri + "}" + localName);
         }
         for (PluginConfigurationTree child : tree.getChildren()) {
             verifyNode(child, index);

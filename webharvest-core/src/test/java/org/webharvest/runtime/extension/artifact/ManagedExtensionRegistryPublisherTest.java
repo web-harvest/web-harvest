@@ -5,6 +5,7 @@ import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.runtime.extension.policy.CanonicalPluginPermissions;
 import org.webharvest.runtime.extension.policy.ExternalExtensionProviderGrant;
 import org.webharvest.runtime.extension.policy.ManagedExtensionHostPolicy;
 import org.webharvest.runtime.registry.RegistryGenerationId;
@@ -89,7 +90,7 @@ public class ManagedExtensionRegistryPublisherTest {
         Files.delete(directory.incomingDir().resolve("a.jar"));
         ManagedExtensionPublicationOutcome removed = publisher.publishManagedExtensions(
                 directory,
-                new ManagedExtensionHostPolicy(Set.of()),
+                new ManagedExtensionHostPolicy(CanonicalPluginPermissions.all()),
                 publication,
                 csvBindingResolver(),
                 List.of(),
@@ -210,7 +211,7 @@ public class ManagedExtensionRegistryPublisherTest {
 
     private static ManagedExtensionHostPolicy policyAdmittingAll(
             List<PluginProviderDescriptor> descriptors) {
-        ManagedExtensionHostPolicy policy = new ManagedExtensionHostPolicy(Set.of());
+        ManagedExtensionHostPolicy policy = new ManagedExtensionHostPolicy(CanonicalPluginPermissions.all());
         for (PluginProviderDescriptor descriptor : descriptors) {
             policy.enableExternalProvider(descriptor.providerId());
             policy.grantExternal(new ExternalExtensionProviderGrant(
@@ -239,7 +240,7 @@ public class ManagedExtensionRegistryPublisherTest {
                 "probe.jar");
         PluginProviderDescriptor external =
                 JarPluginDescriptorReader.scan(directory, artifact).providers().get(0);
-        ManagedExtensionHostPolicy policy = new ManagedExtensionHostPolicy(Set.of());
+        ManagedExtensionHostPolicy policy = new ManagedExtensionHostPolicy(CanonicalPluginPermissions.all());
         if (providerId.equals(external.providerId())) {
             policy.enableExternalProvider(providerId);
             policy.grantExternal(new ExternalExtensionProviderGrant(

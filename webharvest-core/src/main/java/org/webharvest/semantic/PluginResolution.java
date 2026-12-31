@@ -70,6 +70,12 @@ public final class PluginResolution {
             case NOT_REGISTERED_IN_CORE_REGISTRY:
                 detail = "CorePluginRegistry does not contain this local name in the current registry snapshot";
                 break;
+            case QUALIFIED_DISPATCH_ADMITTED:
+                detail = "Qualified dispatch admits this plugin identity for the captured generation";
+                break;
+            case QUALIFIED_DISPATCH_REJECTED:
+                detail = "Catalog descriptor does not match qualified dispatch binding for this namespace and name";
+                break;
             default:
                 detail = "runtime availability was not established";
                 break;

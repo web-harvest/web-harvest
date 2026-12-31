@@ -18,7 +18,7 @@ import static org.testng.Assert.assertTrue;
 
 public class ManagedExtensionHostPolicyTest {
 
-  private static final Set<String> KNOWN = Set.of("network.outbound", "filesystem.read");
+  private static final Set<String> KNOWN = CanonicalPluginPermissions.all();
 
   @Test
   public void builtInProvider_isAlwaysExecutable() {
@@ -107,13 +107,13 @@ public class ManagedExtensionHostPolicyTest {
 
   @Test
   public void externalProvider_permitted_whenEnabledGrantedAndPermissionsKnown() throws Exception {
-    PluginProviderDescriptor external = externalProviderRequiring("network.outbound");
+    PluginProviderDescriptor external = externalProviderRequiring(CanonicalPluginPermissions.NET_OUTBOUND);
     ManagedExtensionHostPolicy policy = new ManagedExtensionHostPolicy(KNOWN);
     policy.enableExternalProvider(external.providerId());
     policy.grantExternal(new ExternalExtensionProviderGrant(
             external.providerId(),
             ArtifactContentDigest.parse(external.artifactDigest()),
-            Set.of("network.outbound")));
+            Set.of(CanonicalPluginPermissions.NET_OUTBOUND)));
     assertTrue(policy.admission(external).executable());
     ExtensionProviderPolicyState state = policy.describe(external);
     assertTrue(state.enabled());

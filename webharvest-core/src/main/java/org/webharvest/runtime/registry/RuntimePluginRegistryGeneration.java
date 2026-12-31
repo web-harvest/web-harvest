@@ -4,6 +4,8 @@
 
 package org.webharvest.runtime.registry;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,14 +30,18 @@ public final class RuntimePluginRegistryGeneration {
     private final ImmutablePluginDescriptorRegistry.Snapshot snapshot;
     private final PluginRegistryMetadataCatalog metadataCatalog;
     private final ImmutablePluginDispatchGeneration dispatchGeneration;
+    private final Map<String, Class<? extends Plugin>> classesByPluginId;
 
     private RuntimePluginRegistryGeneration(
             ImmutablePluginDescriptorRegistry.Snapshot snapshot,
             PluginRegistryMetadataCatalog metadataCatalog,
-            ImmutablePluginDispatchGeneration dispatchGeneration) {
+            ImmutablePluginDispatchGeneration dispatchGeneration,
+            Map<String, Class<? extends Plugin>> classesByPluginId) {
         this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
         this.metadataCatalog = Objects.requireNonNull(metadataCatalog, "metadataCatalog");
         this.dispatchGeneration = Objects.requireNonNull(dispatchGeneration, "dispatchGeneration");
+        this.classesByPluginId = Collections.unmodifiableMap(
+                new LinkedHashMap<>(Objects.requireNonNull(classesByPluginId, "classesByPluginId")));
         if (!snapshot.generationId().equals(metadataCatalog.generationId())) {
             throw new IllegalStateException(
                     "Metadata catalog generation does not match descriptor snapshot");
@@ -86,7 +92,17 @@ public final class RuntimePluginRegistryGeneration {
         ImmutablePluginDispatchGeneration dispatchGeneration =
                 CoreBuiltinSnapshotDispatch.dispatchBuilderFromSnapshot(snapshot, classesByPluginId)
                         .buildForRuntimeWithLifetime(runtimeId.trim(), lifetimeValue);
-        return new RuntimePluginRegistryGeneration(snapshot, metadataCatalog, dispatchGeneration);
+        return new RuntimePluginRegistryGeneration(
+                snapshot, metadataCatalog, dispatchGeneration, classesByPluginId);
+    }
+
+    /**
+     * Returns plugin id to implementation class bindings for this generation.
+     *
+     * @return immutable binding map
+     */
+    public Map<String, Class<? extends Plugin>> getClassesByPluginId() {
+        return classesByPluginId;
     }
 
     /**
@@ -132,7 +148,9 @@ public final class RuntimePluginRegistryGeneration {
                     "Dispatch generation runtime id '" + expectedRuntimeId
                             + "' does not match CoreRuntime id '" + runtime.getRuntimeId() + "'");
         }
-        return runtime.createPluginFactory(dispatchGeneration);
+        return runtime.createPluginFactory(
+                dispatchGeneration,
+                PluginGenerationDispatchResolver.fromRegistryGeneration(this));
     }
 
     /**

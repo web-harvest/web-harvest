@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
+import java.util.jar.JarInputStream;
 import java.util.zip.ZipException;
 
 import org.webharvest.plugin.spi.CoreBuiltinDescriptorCatalog;
@@ -66,8 +66,9 @@ public final class JarPluginDescriptorReader {
                     "JAR exceeds maximum scan size"));
             return DescriptorScanResult.failure(diagnostics);
         }
+        final byte[] jarBytes;
         try {
-            directory.verifyStoredArtifact(artifact);
+            jarBytes = directory.readVerifiedArtifactBytes(artifact);
         } catch (IOException integrityFailure) {
             diagnostics.add(diagnostic(
                     ReconcileDiagnostic.DIGEST_MISMATCH,
@@ -75,23 +76,36 @@ public final class JarPluginDescriptorReader {
                     "Stored artifact failed integrity verification"));
             return DescriptorScanResult.failure(diagnostics);
         }
-        try (JarFile jarFile = new JarFile(artifact.storedPath().toFile(), false)) {
-            JarEntry entry = jarFile.getJarEntry(PROVIDERS_JSON_ENTRY);
-            if (entry == null) {
+        if (!looksLikeZipArchive(jarBytes)) {
+            diagnostics.add(diagnostic(
+                    ReconcileDiagnostic.ARCHIVE_INVALID,
+                    artifact.logicalArtifactId(),
+                    "Archive is not a valid JAR"));
+            return DescriptorScanResult.failure(diagnostics);
+        }
+        try (JarInputStream jarStream = new JarInputStream(new ByteArrayInputStream(jarBytes))) {
+            JarEntry entry;
+            byte[] document = null;
+            while ((entry = jarStream.getNextJarEntry()) != null) {
+                if (PROVIDERS_JSON_ENTRY.equals(entry.getName())) {
+                    if (entry.isDirectory() || isUnsafeEntryName(entry.getName())) {
+                        diagnostics.add(diagnostic(
+                                ReconcileDiagnostic.PATH_TRAVERSAL,
+                                artifact.logicalArtifactId(),
+                                "Unsafe provider descriptor entry"));
+                        return DescriptorScanResult.failure(diagnostics);
+                    }
+                    document = readBoundedEntry(jarStream);
+                    break;
+                }
+            }
+            if (document == null) {
                 diagnostics.add(diagnostic(
                         ReconcileDiagnostic.DESCRIPTOR_PARSE_ERROR,
                         artifact.logicalArtifactId(),
                         "Missing " + PROVIDERS_JSON_ENTRY));
                 return DescriptorScanResult.failure(diagnostics);
             }
-            if (entry.isDirectory() || isUnsafeEntryName(entry.getName())) {
-                diagnostics.add(diagnostic(
-                        ReconcileDiagnostic.PATH_TRAVERSAL,
-                        artifact.logicalArtifactId(),
-                        "Unsafe provider descriptor entry"));
-                return DescriptorScanResult.failure(diagnostics);
-            }
-            byte[] document = readBoundedEntry(jarFile, entry);
             ExternalPluginDescriptorLoader.LoadResult load = ExternalPluginDescriptorLoader.load(
                     null,
                     List.of(CoreBuiltinDescriptorCatalog.descriptor()),
@@ -159,14 +173,20 @@ public final class JarPluginDescriptorReader {
         return List.copyOf(enriched);
     }
 
-    private static byte[] readBoundedEntry(JarFile jarFile, JarEntry entry) throws IOException {
-        try (InputStream input = jarFile.getInputStream(entry)) {
-            byte[] bytes = input.readNBytes(MAX_DESCRIPTOR_BYTES + 1);
-            if (bytes.length > MAX_DESCRIPTOR_BYTES) {
-                throw new IOException("descriptor document exceeds size limit");
-            }
-            return bytes;
+    private static byte[] readBoundedEntry(InputStream entryStream) throws IOException {
+        byte[] bytes = entryStream.readNBytes(MAX_DESCRIPTOR_BYTES + 1);
+        if (bytes.length > MAX_DESCRIPTOR_BYTES) {
+            throw new IOException("descriptor document exceeds size limit");
         }
+        return bytes;
+    }
+
+    private static boolean looksLikeZipArchive(byte[] bytes) {
+        return bytes.length >= 4
+                && bytes[0] == 'P'
+                && bytes[1] == 'K'
+                && (bytes[2] == 3 || bytes[2] == 5 || bytes[2] == 7)
+                && (bytes[3] == 4 || bytes[3] == 6 || bytes[3] == 8);
     }
 
     private static boolean isUnsafeEntryName(String name) {

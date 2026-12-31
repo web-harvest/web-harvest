@@ -180,6 +180,7 @@ public class SessionMaxElementsIntegrationTest {
             .dispatchGeneration(ImmutablePluginDispatchGeneration.builder()
                 .put("count", CountingPlugin.class)
                 .buildForRuntime("max-elements-test"))
+            .localNameDispatchOnlyForTests()
             .build()) {
             new Scraper(runtime).execute(context);
         }

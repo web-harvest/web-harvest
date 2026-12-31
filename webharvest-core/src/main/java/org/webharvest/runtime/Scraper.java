@@ -181,7 +181,10 @@ public class Scraper implements WebScraper {
                         }
                     } else {
                         CorePluginRegistry registry = CorePluginRegistry.getInstance();
-                        Class<? extends Plugin> pluginClass = registry.getPluginClass(rootConfig.getElementName());
+                        Class<? extends Plugin> pluginClass =
+                                registry.resolveBuiltInClasspathPlugin(
+                                        rootConfig.getNamespace(),
+                                        rootConfig.getElementName());
 
                         if (pluginClass != null) {
                             if (context.getSession() != null) {

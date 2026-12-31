@@ -30,21 +30,36 @@ import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
 
+import org.webharvest.runtime.composition.CoreRuntime;
 import org.webharvest.runtime.composition.SynchronousRuntimeEventPort;
+import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 
 public class ScraperRootExecutionTest {
 
     private Scraper scraper;
+    private CoreRuntime runtime;
 
     @BeforeMethod
-    public void setUp() {
+    public void setUp() throws Exception {
         CorePluginRegistry.getInstance().clear();
         CorePluginRegistry.getInstance().registerMapping(null, TestChildPlugin.class, "test-child");
+        ImmutablePluginDispatchGeneration generation = ImmutablePluginDispatchGeneration.builder()
+                .put("config", org.webharvest.plugin.core.ConfigPlugin.class)
+                .put("test-child", TestChildPlugin.class)
+                .buildForRuntime("scraper-root-test");
+        runtime = CoreRuntime.builder()
+                .runtimeId("scraper-root-test")
+                .dispatchGeneration(generation)
+                .localNameDispatchOnlyForTests()
+                .build();
         scraper = new Scraper();
     }
 
     @AfterMethod
-    public void tearDown() {
+    public void tearDown() throws Exception {
+        if (runtime != null) {
+            runtime.close();
+        }
         CorePluginRegistry.getInstance().clear();
         TestChildPlugin.EXECUTION_COUNT.set(0);
     }
@@ -67,6 +82,7 @@ public class ScraperRootExecutionTest {
         ScraperContext context = new ScraperContext();
         context.setConfig(new StubConfig(rootTree));
         context.setEventPort(new SynchronousRuntimeEventPort());
+        context.setPluginFactory(runtime.getPluginFactory());
 
         scraper.execute(context);
 

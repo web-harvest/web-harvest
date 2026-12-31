@@ -69,7 +69,7 @@ public class ScraperSessionTest {
 
     @Test(groups = {"unit", "session"})
     public void legacySessionExecutionControlDefaultsRemainCompatible() throws InterruptedException {
-        ScraperSession legacySession = mock(ScraperSession.class, CALLS_REAL_METHODS);
+        ScraperSession legacySession = new DefaultMethodScraperSessionStub();
 
         legacySession.checkpointExecution();
         legacySession.setExecutionControl(null);
@@ -437,6 +437,72 @@ public class ScraperSessionTest {
         assertEquals(session.getStatus(), SessionStatus.FAILED);
         // Implementation should handle null gracefully (e.g., create generic error)
         assertNotNull(session.getError(), "Should have a fallback error message");
+    }
+
+  /**
+   * Minimal {@link ScraperSession} for verifying interface default methods without Mockito.
+   */
+    private static final class DefaultMethodScraperSessionStub implements ScraperSession {
+        @Override
+        public String getSessionId() {
+            return "legacy-stub";
+        }
+
+        @Override
+        public String getClientId() {
+            return null;
+        }
+
+        @Override
+        public SessionStatus getStatus() {
+            return SessionStatus.PENDING;
+        }
+
+        @Override
+        public SessionMetrics getMetrics() {
+            return new SessionMetrics();
+        }
+
+        @Override
+        public Config getConfig() {
+            return mock(Config.class);
+        }
+
+        @Override
+        public DynamicScopeContext getContext() {
+            return null;
+        }
+
+        @Override
+        public Throwable getError() {
+            return null;
+        }
+
+        @Override
+        public void markRunning(DynamicScopeContext context) {
+        }
+
+        @Override
+        public void markCompleted() {
+        }
+
+        @Override
+        public void markFailed(Throwable error) {
+        }
+
+        @Override
+        public boolean cancel() {
+            return false;
+        }
+
+        @Override
+        public void awaitCompletion() {
+        }
+
+        @Override
+        public boolean awaitCompletion(long timeoutMillis) {
+            return true;
+        }
     }
 }
 

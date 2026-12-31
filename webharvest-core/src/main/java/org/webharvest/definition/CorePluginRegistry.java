@@ -35,7 +35,10 @@ import org.slf4j.LoggerFactory;
 
 import org.webharvest.plugin.Plugin;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.registry.RegistryGenerationDispatchAdmission;
 import org.webharvest.runtime.registry.RegistryGenerationId;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
+import org.webharvest.semantic.NamespaceAliasTable;
 
 /**
  * Facade over the published immutable core plugin dispatch generation.
@@ -158,9 +161,78 @@ public final class CorePluginRegistry {
      *
      * @param elementName the element name
      * @return the plugin class, or null if not found
+     * @deprecated Local-name lookup ignores XML namespace; use
+     *         {@link #resolveBuiltInClasspathPlugin(String, String)}. Managed extensions are
+     *         never published on this registry.
      */
+    @Deprecated
     public Class<? extends Plugin> getPluginClass(String elementName) {
         return published.getPluginClass(elementName);
+    }
+
+    /**
+     * Resolves a built-in classpath plugin using namespace-qualified dispatch admission.
+     *
+     * <p>Uses only the built-in descriptor snapshot and never admits managed extension plugins.</p>
+     *
+     * @param namespaceUri document namespace URI
+     * @param localName XML local name
+     * @return implementation class when qualified admission succeeds, otherwise {@code null}
+     */
+    public Class<? extends Plugin> resolveBuiltInClasspathPlugin(String namespaceUri, String localName) {
+        if (localName == null || localName.trim().isEmpty()) {
+            return null;
+        }
+        RuntimePluginRegistryGeneration builtIn =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("core-plugin-registry");
+        NamespaceAliasTable namespaceAliases = NamespaceAliasTable.coreDefaults();
+        String trimmedLocal = localName.trim();
+        Class<? extends Plugin> admitted = RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                namespaceUri,
+                trimmedLocal,
+                published,
+                builtIn.getClassesByPluginId(),
+                builtIn.getSnapshot(),
+                namespaceAliases);
+        if (admitted != null) {
+            Class<? extends Plugin> dispatchBinding = published.getPluginClass(trimmedLocal);
+            return dispatchBinding != null ? dispatchBinding : admitted;
+        }
+        Class<? extends Plugin> legacyOverride = published.getPluginClass(trimmedLocal);
+        if (legacyOverride != null && documentUsesCorePluginNamespace(namespaceUri, namespaceAliases)) {
+            return legacyOverride;
+        }
+        return null;
+    }
+
+    /**
+     * Whether the document namespace is a legacy/core namespace for classpath registry dispatch.
+     *
+     * <p>Foreign or extension namespaces never resolve through this path.</p>
+     */
+    private static boolean documentUsesCorePluginNamespace(
+            String namespaceUri,
+            NamespaceAliasTable namespaceAliases) {
+        String canonicalNs = namespaceAliases.canonicalize(namespaceUri);
+        String coreCanonical = namespaceAliases.canonicalize(org.webharvest.WHConstants.XMLNS_CORE);
+        if (canonicalNs.equals(coreCanonical)) {
+            return true;
+        }
+        if (org.webharvest.WHConstants.XMLNS_CORE_10.equals(canonicalNs)
+                && org.webharvest.WHConstants.XMLNS_CORE.equals(coreCanonical)) {
+            return true;
+        }
+        if (org.webharvest.WHConstants.XMLNS_CORE.equals(canonicalNs)
+                && org.webharvest.WHConstants.XMLNS_CORE_10.equals(coreCanonical)) {
+            return true;
+        }
+        return legacyCore20Namespace(canonicalNs)
+                && org.webharvest.WHConstants.XMLNS_CORE.equals(coreCanonical);
+    }
+
+    private static boolean legacyCore20Namespace(String namespaceUri) {
+        return "http://web-harvest.sourceforge.net/schema/2.0/core".equals(namespaceUri)
+                || "http://web-harvest/schema/2.0/core".equals(namespaceUri);
     }
 
     /**

@@ -10,6 +10,7 @@ import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -165,8 +166,43 @@ public final class ManagedExtensionDirectory {
      * @throws IOException when the store file cannot be opened
      */
     public InputStream openStored(PromotedArtifact artifact) throws IOException {
-        verifyStoredArtifact(artifact);
-        return Files.newInputStream(artifact.storedPath());
+        return new java.io.ByteArrayInputStream(readVerifiedArtifactBytes(artifact));
+    }
+
+    /**
+     * Reads and digests stored artifact bytes in one pass so scanners and future class
+     * loaders observe the same verified content.
+     *
+     * <p>Future managed-extension class loading must load from this method (or an
+     * equivalent verified copy), not by reopening the store path after a separate digest pass.</p>
+     *
+     * @param artifact promoted artifact metadata
+     * @return immutable byte content matching {@link PromotedArtifact#contentDigest()}
+     * @throws IOException when verification fails
+     */
+    public byte[] readVerifiedArtifactBytes(PromotedArtifact artifact) throws IOException {
+        Objects.requireNonNull(artifact, "artifact");
+        Path storedPath = artifact.storedPath().normalize().toAbsolutePath();
+        requireUnderDirectory(storedPath, storeDir, new IOException("stored path escapes store"));
+        if (Files.isSymbolicLink(storedPath)) {
+            throw new IOException("symbolic links are not accepted");
+        }
+        if (!Files.isRegularFile(storedPath, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("stored artifact must be a regular file");
+        }
+        long size = Files.size(storedPath);
+        if (size != artifact.byteLength()) {
+            throw new IOException("stored artifact size does not match promoted metadata");
+        }
+        if (size > MAX_ARTIFACT_BYTES) {
+            throw new IOException("stored artifact exceeds maximum size");
+        }
+        byte[] bytes = Files.readAllBytes(storedPath);
+        ArtifactContentDigest actual = ArtifactContentDigest.sha256OfBytes(bytes);
+        if (!actual.equals(artifact.contentDigest())) {
+            throw new IOException("stored artifact digest does not match promoted metadata");
+        }
+        return bytes;
     }
 
     private static void verifyStoredBytes(
@@ -195,8 +231,18 @@ public final class ManagedExtensionDirectory {
     }
 
     private Path ensureChildDirectory(String name) throws IOException {
-        Path directory = root.resolve(name);
-        Files.createDirectories(directory);
+        Path directory = root.resolve(name).normalize().toAbsolutePath();
+        requireUnderDirectory(directory, root, PATH_TRAVERSAL("managed child escapes root"));
+        if (Files.isSymbolicLink(directory)) {
+            throw new IOException("symbolic links are not accepted: " + name);
+        }
+        if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("managed path exists and is not a directory: " + name);
+            }
+            return directory;
+        }
+        Files.createDirectory(directory);
         return directory;
     }
 

@@ -234,6 +234,11 @@ public final class ScraperModule extends AbstractModule {
      * scope so {@link Scraper} and {@link WebScraper} resolve to the same instance.
      * Modern session-based hosts that request the concrete facade outside the
      * legacy interceptor receive a fresh instance instead.</p>
+     *
+     * <p>The legacy scrape path resolves nested plugins through the built-in classpath
+     * registry with namespace-qualified admission only; managed extension plugins require
+     * {@link org.webharvest.runtime.service.WebHarvestService} and a registry-backed
+     * {@link org.webharvest.runtime.composition.RuntimePluginFactory}.</p>
      */
     @Provides
     Scraper provideScraper(final PluginConstructionPort pluginConstructionPort,

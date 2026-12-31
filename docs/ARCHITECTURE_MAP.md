@@ -34,6 +34,7 @@
 | [Plugin SPI and descriptor contract](PLUGIN_SPI_DESCRIPTOR_CONTRACT.md) | Current preview SPI, descriptor format versions and fail-closed compatibility rules. |
 | [Plugin author guide](PLUGIN_AUTHOR_GUIDE.md) | Target external plugin developer experience, lifecycle and compatibility expectations. |
 | [Plugin inventory — evidence baseline](PLUGIN_INVENTORY.md) | Source-backed registration and discovery evidence; not an approved Core membership list. |
+| [Plugin host activation policy](PLUGIN_ACTIVATION_POLICY.md) | Default deny, managed directory, grants, canonical permissions and qualified dispatch admission (#816). |
 
 ## Runtime (contracts, audits and focused designs)
 

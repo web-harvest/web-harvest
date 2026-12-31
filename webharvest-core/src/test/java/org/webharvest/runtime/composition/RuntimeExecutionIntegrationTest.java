@@ -126,6 +126,7 @@ public class RuntimeExecutionIntegrationTest {
         try (CoreRuntime runtime = CoreRuntime.builder()
                 .runtimeId("exec-shared")
                 .dispatchGeneration(generation)
+                .localNameDispatchOnlyForTests()
                 .constructionPort(port)
                 .build()) {
             RuntimePluginFactory factory = runtime.getPluginFactory();
@@ -179,6 +180,7 @@ public class RuntimeExecutionIntegrationTest {
         try (CoreRuntime runtime = CoreRuntime.builder()
                 .runtimeId("exec-unknown")
                 .dispatchGeneration(generation)
+                .localNameDispatchOnlyForTests()
                 .build()) {
             DefaultPluginConfiguration unknown = new DefaultPluginConfiguration(
                 "ghost", "urn:test", "ghost");
@@ -268,11 +270,13 @@ public class RuntimeExecutionIntegrationTest {
         try (CoreRuntime alpha = CoreRuntime.builder()
                 .runtimeId("alpha-runtime")
                 .dispatchGeneration(alphaGeneration)
+                .localNameDispatchOnlyForTests()
                 .constructionPort(alphaPort)
                 .build();
              CoreRuntime beta = CoreRuntime.builder()
                 .runtimeId("beta-runtime")
                 .dispatchGeneration(betaGeneration)
+                .localNameDispatchOnlyForTests()
                 .constructionPort(betaPort)
                 .build()) {
             executeSingleChild(alpha);
@@ -304,6 +308,7 @@ public class RuntimeExecutionIntegrationTest {
         try (CoreRuntime runtime = CoreRuntime.builder()
                 .runtimeId("exec-guice")
                 .dispatchGeneration(generation)
+                .localNameDispatchOnlyForTests()
                 .constructionPort(port)
                 .build()) {
             DefaultPluginConfiguration probe = new DefaultPluginConfiguration(
@@ -336,6 +341,7 @@ public class RuntimeExecutionIntegrationTest {
         try (CoreRuntime runtime = CoreRuntime.builder()
                 .runtimeId("exec-reflective-fail")
                 .dispatchGeneration(generation)
+                .localNameDispatchOnlyForTests()
                 .constructionPort(new ReflectivePluginConstructionPort())
                 .build()) {
             try {
@@ -355,6 +361,7 @@ public class RuntimeExecutionIntegrationTest {
             .dispatchGeneration(ImmutablePluginDispatchGeneration.builder()
                 .put("track-child", TrackingChildPlugin.class)
                 .buildForRuntime("close-success"))
+            .localNameDispatchOnlyForTests()
             .build();
         assertTrue(successRuntime.isOpen());
         try {
@@ -369,6 +376,7 @@ public class RuntimeExecutionIntegrationTest {
             .dispatchGeneration(ImmutablePluginDispatchGeneration.builder()
                 .put("track-child", TrackingChildPlugin.class)
                 .buildForRuntime("close-failure"))
+            .localNameDispatchOnlyForTests()
             .build();
         assertTrue(failureRuntime.isOpen());
         try {
