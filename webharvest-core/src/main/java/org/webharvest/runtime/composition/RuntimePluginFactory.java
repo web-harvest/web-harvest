@@ -42,6 +42,7 @@ import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
 import org.webharvest.runtime.registry.PluginGenerationDispatchResolver;
+import org.webharvest.runtime.registry.QualifiedDispatchRejectedException;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 /**
@@ -175,7 +176,7 @@ public final class RuntimePluginFactory {
         Class<? extends Plugin> pluginClass = dispatchResolver.resolveClass(
                 namespaceUri, localName, generation);
         if (pluginClass == null) {
-            throw new IllegalArgumentException(
+            throw new QualifiedDispatchRejectedException(
                 "No plugin admitted for namespace-qualified element '"
                     + localName + "' (namespace '"
                     + namespaceUri + "') in generation "

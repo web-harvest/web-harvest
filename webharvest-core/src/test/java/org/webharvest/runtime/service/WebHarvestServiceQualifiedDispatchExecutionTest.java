@@ -2,6 +2,7 @@ package org.webharvest.runtime.service;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -12,19 +13,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 import org.webharvest.definition.Config;
 import org.webharvest.definition.StreamingXmlParser;
 import org.webharvest.definition.XMLConfig;
+import org.webharvest.plugin.AbstractPlugin;
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.core.SetVarPlugin;
+import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.variables.NodeVariable;
+import org.webharvest.runtime.variables.Variable;
 import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
 import org.webharvest.plugin.spi.PluginDescriptorProvenance;
 import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.registry.QualifiedDispatchRejectedException;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionStatus;
 import org.webharvest.runtime.variables.EmptyVariable;
@@ -50,8 +58,9 @@ public class WebHarvestServiceQualifiedDispatchExecutionTest {
 
     @Test
     public void executeAsync_foreignNamespaceSameLocalName_doesNotRunAdmittedPlugin() throws Exception {
+        TrackingCsvPlugin.INSTANTIATED.set(false);
         service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor());
-        publishExternalCsv(service.registryPublicationForTest());
+        publishExternalCsv(service.registryPublicationForTest(), TrackingCsvPlugin.class);
 
         Path configFile = Files.createTempFile("qualified-exec-", ".xml");
         try {
@@ -67,12 +76,17 @@ public class WebHarvestServiceQualifiedDispatchExecutionTest {
 
             ScraperSession session = service.executeAsync(config, null, null);
             assertTrue(session.awaitCompletion(10_000L));
-            assertEquals(session.getStatus(), SessionStatus.COMPLETED);
+            assertEquals(session.getStatus(), SessionStatus.FAILED);
+            assertTrue(
+                    QualifiedDispatchRejectedException.isQualifiedDispatchRejection(session.getError()),
+                    "Qualified dispatch denial must surface as session failure");
             ScraperContext completed = (ScraperContext) session.getContext();
             assertTrue(
                     completed.getVar("hostile") == null
                             || completed.getVar("hostile") instanceof EmptyVariable,
                     "Foreign namespace must not execute the admitted csv plugin by local name alone");
+            assertFalse(TrackingCsvPlugin.INSTANTIATED.get(),
+                    "Denied element must not instantiate a plugin");
         } finally {
             Files.deleteIfExists(configFile);
         }
@@ -104,7 +118,37 @@ public class WebHarvestServiceQualifiedDispatchExecutionTest {
         }
     }
 
+    public static final class TrackingCsvPlugin extends AbstractPlugin {
+        static final AtomicBoolean INSTANTIATED = new AtomicBoolean();
+
+        @Override
+        protected void doInitialize(PluginConfiguration configuration) {
+            INSTANTIATED.set(true);
+        }
+
+        @Override
+        protected Variable doExecute(DynamicScopeContext context) {
+            return new NodeVariable("ran");
+        }
+
+        @Override
+        protected void doValidateConfiguration(PluginConfiguration configuration) {
+            // test plugin
+        }
+
+        @Override
+        public org.webharvest.plugin.PluginMetadata getMetadata() {
+            return null;
+        }
+    }
+
     private static void publishExternalCsv(RuntimePluginRegistryGeneration.Publication publication) {
+        publishExternalCsv(publication, SetVarPlugin.class);
+    }
+
+    private static void publishExternalCsv(
+            RuntimePluginRegistryGeneration.Publication publication,
+            Class<? extends Plugin> implementation) {
         PluginProviderDescriptor external = new PluginProviderDescriptor(
                 "com.example.csv",
                 "1.0.0",
@@ -127,7 +171,7 @@ public class WebHarvestServiceQualifiedDispatchExecutionTest {
                         PluginProviderDescriptor.InvocationMode.SERIALIZED)));
         Map<String, Class<? extends Plugin>> bindings =
                 new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
-        bindings.put("csv.read", SetVarPlugin.class);
+        bindings.put("csv.read", implementation);
         var composed = PluginDescriptorRegistryComposer.composeWithExternal(
                 null, List.of(external), List.of(), null);
         assertTrue(publication.tryPublish(

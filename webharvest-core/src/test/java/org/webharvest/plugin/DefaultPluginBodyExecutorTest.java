@@ -14,6 +14,7 @@ import org.webharvest.ioc.ScraperModule;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.core.EmptyPlugin;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.service.WebHarvestService;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.ListVariable;
@@ -42,6 +43,8 @@ public class DefaultPluginBodyExecutorTest {
     private DynamicScopeContext context;
     private CorePluginRegistry registry;
     private Injector injector;
+    private GuicePluginConstructionPort constructionPort;
+    private org.webharvest.runtime.composition.RuntimePluginFactory pluginFactory;
     
     @AfterMethod(alwaysRun = true)
     public void clearInterruptFlagAfterTest() {
@@ -54,7 +57,10 @@ public class DefaultPluginBodyExecutorTest {
         String targetDir = "target";
         new java.io.File(targetDir).mkdirs();
         injector = Guice.createInjector(new ScraperModule(targetDir));
-        executor = new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector));
+        WebHarvestService webHarvestService = injector.getInstance(WebHarvestService.class);
+        constructionPort = new GuicePluginConstructionPort(injector);
+        pluginFactory = webHarvestService.createScraper().getPluginFactory();
+        executor = new DefaultPluginBodyExecutor(pluginFactory, constructionPort);
 
         // Initialize registry
         // v2.2.x: DefinitionResolver removed
@@ -68,7 +74,14 @@ public class DefaultPluginBodyExecutorTest {
     
     @Test
     public void noArgExecutorSupportsPlainJavaPluginConstruction() {
-        Plugin child = new DefaultPluginBodyExecutor().createChildPlugin(
+        org.webharvest.runtime.registry.RuntimePluginRegistryGeneration generation =
+                org.webharvest.runtime.registry.RuntimePluginRegistryGeneration.bootstrapBuiltIn(
+                        "body-executor-plain");
+        org.webharvest.runtime.composition.RuntimePluginFactory factory =
+                org.webharvest.runtime.composition.RuntimePluginFactory.forRegistryGeneration(
+                        generation,
+                        new org.webharvest.runtime.composition.ReflectivePluginConstructionPort());
+        Plugin child = new DefaultPluginBodyExecutor(factory).createChildPlugin(
             new DefaultPluginConfiguration("child", "http://org.webharvest/schema/2.1/core", "empty"));
         assertNotNull(child, "Plain-Java construction must not require static Guice injection");
     }
@@ -227,8 +240,8 @@ public class DefaultPluginBodyExecutorTest {
         InterruptingTestPlugin.cleanupObservedInterrupt.set(true);
         FollowingSiblingTestPlugin.executions.set(0);
 
-        registry.registerMapping(null, InterruptingTestPlugin.class, INTERRUPTING_PLUGIN);
-        registry.registerMapping(null, FollowingSiblingTestPlugin.class, FOLLOWING_SIBLING_PLUGIN);
+        extendDispatch(INTERRUPTING_PLUGIN, InterruptingTestPlugin.class);
+        extendDispatch(FOLLOWING_SIBLING_PLUGIN, FollowingSiblingTestPlugin.class);
 
         DefaultPluginConfiguration parent = new DefaultPluginConfiguration(
             "parent", "http://org.webharvest/schema/2.1/core", "config");
@@ -322,7 +335,7 @@ public class DefaultPluginBodyExecutorTest {
 
     @Test
     public void testAbstractPluginBodyHelpersPropagateInterruption() throws Exception {
-        registry.registerMapping(null, InterruptingTestPlugin.class, INTERRUPTING_PLUGIN);
+        extendDispatch(INTERRUPTING_PLUGIN, InterruptingTestPlugin.class);
         DefaultPluginConfiguration parent = new DefaultPluginConfiguration(
             "body-helper-parent", "http://org.webharvest/schema/2.1/core", "config");
         parent.setChildren(java.util.Collections.<PluginConfiguration>singletonList(
@@ -389,7 +402,7 @@ public class DefaultPluginBodyExecutorTest {
 
     @Test
     public void testWrappedControlFlowPropagatesThroughBodyAndPluginLifecycle() throws Exception {
-        registry.registerMapping(null, WrappedControlFlowTestPlugin.class, WRAPPED_CONTROL_FLOW_PLUGIN);
+        extendDispatch(WRAPPED_CONTROL_FLOW_PLUGIN, WrappedControlFlowTestPlugin.class);
         DefaultPluginConfiguration parent = new DefaultPluginConfiguration(
             "wrapped-control-flow-parent", "http://org.webharvest/schema/2.1/core", "config");
         parent.setChildren(java.util.Collections.<PluginConfiguration>singletonList(
@@ -463,8 +476,8 @@ public class DefaultPluginBodyExecutorTest {
     @Test
     public void testExecuteBodyContinuesAfterOrdinaryRuntimeFailure() throws Exception {
         FollowingSiblingTestPlugin.executions.set(0);
-        registry.registerMapping(null, RuntimeFailingTestPlugin.class, RUNTIME_FAILING_PLUGIN);
-        registry.registerMapping(null, FollowingSiblingTestPlugin.class, FOLLOWING_SIBLING_PLUGIN);
+        extendDispatch(RUNTIME_FAILING_PLUGIN, RuntimeFailingTestPlugin.class);
+        extendDispatch(FOLLOWING_SIBLING_PLUGIN, FollowingSiblingTestPlugin.class);
 
         DefaultPluginConfiguration parent = new DefaultPluginConfiguration(
             "parent", "http://org.webharvest/schema/2.1/core", "config");
@@ -508,7 +521,7 @@ public class DefaultPluginBodyExecutorTest {
 
     @Test(description = "Verify checked cancellation across Try, List, Def and XPath wrappers")
     public void testCorePluginWrappersPropagateChildInterruption() throws Exception {
-        registry.registerMapping(null, InterruptingTestPlugin.class, INTERRUPTING_PLUGIN);
+        extendDispatch(INTERRUPTING_PLUGIN, InterruptingTestPlugin.class);
 
         FollowingSiblingTestPlugin.executions.set(0);
         DefaultPluginConfiguration tryConfiguration =
@@ -518,7 +531,7 @@ public class DefaultPluginBodyExecutorTest {
                 "interrupting-child", "http://org.webharvest/schema/2.1/core", INTERRUPTING_PLUGIN),
             new DefaultPluginConfiguration(
                 "following-child", "http://org.webharvest/schema/2.1/core", FOLLOWING_SIBLING_PLUGIN)));
-        registry.registerMapping(null, FollowingSiblingTestPlugin.class, FOLLOWING_SIBLING_PLUGIN);
+        extendDispatch(FOLLOWING_SIBLING_PLUGIN, FollowingSiblingTestPlugin.class);
         assertWrapperPropagatesInterruption(new org.webharvest.plugin.core.TryPlugin(),
             tryConfiguration);
         assertEquals(FollowingSiblingTestPlugin.executions.get(), 0,
@@ -574,7 +587,7 @@ public class DefaultPluginBodyExecutorTest {
 
     @Test(description = "Constant, Template, Var, XML, XQExpression and HttpHeader propagate cancellation")
     public void testSecondaryCorePluginWrappersPropagateChildInterruption() throws Exception {
-        registry.registerMapping(null, InterruptingTestPlugin.class, INTERRUPTING_PLUGIN);
+        extendDispatch(INTERRUPTING_PLUGIN, InterruptingTestPlugin.class);
 
         assertWrapperPropagatesInterruption(new org.webharvest.plugin.core.ConstantPlugin(),
             wrapperConfiguration("constant", new java.util.HashMap<String, String>()));
@@ -613,7 +626,7 @@ public class DefaultPluginBodyExecutorTest {
     @Test
     public void testCreateChildPluginPropagatesInitializationFailure() {
         final String elementName = "test-initialization-failing-plugin";
-        registry.registerMapping(null, InitializationFailingTestPlugin.class, elementName);
+        extendDispatch(elementName, InitializationFailingTestPlugin.class);
         DefaultPluginConfiguration configuration = new DefaultPluginConfiguration(
             "initialization-failure", "http://org.webharvest/schema/2.1/core", elementName);
 
@@ -653,7 +666,7 @@ public class DefaultPluginBodyExecutorTest {
     @Test
     public void testExecuteBodyRejectsOrphanElseBeforeExecutingEarlierSiblings() throws Exception {
         FollowingSiblingTestPlugin.executions.set(0);
-        registry.registerMapping(null, FollowingSiblingTestPlugin.class, FOLLOWING_SIBLING_PLUGIN);
+        extendDispatch(FOLLOWING_SIBLING_PLUGIN, FollowingSiblingTestPlugin.class);
 
         DefaultPluginConfiguration parent = new DefaultPluginConfiguration(
             "malformed-orphan-else", "http://org.webharvest/schema/2.1/core", "config");
@@ -696,6 +709,23 @@ public class DefaultPluginBodyExecutorTest {
         }
     }
 
+    private void extendDispatch(String elementName, Class<? extends Plugin> pluginClass) {
+        registry.registerMapping(null, pluginClass, elementName);
+        org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration extended =
+                org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration.builderFrom(
+                        pluginFactory.getGeneration())
+                    .put(elementName, pluginClass)
+                    .buildForRuntimeWithLifetime(
+                            pluginFactory.getGeneration().getGenerationId().getRuntimeId(),
+                            java.util.UUID.randomUUID().toString());
+        pluginFactory = new org.webharvest.runtime.composition.RuntimePluginFactory(
+                extended,
+                constructionPort,
+                org.webharvest.runtime.registry.PluginGenerationDispatchResolver
+                        .forPinnedLocalDispatch(extended));
+        executor = new DefaultPluginBodyExecutor(pluginFactory, constructionPort);
+        context.setPluginFactory(pluginFactory);
+    }
 
 }
 

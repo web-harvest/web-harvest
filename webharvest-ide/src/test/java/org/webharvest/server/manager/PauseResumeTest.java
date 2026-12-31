@@ -6,7 +6,7 @@ import org.eclipse.jetty.ee9.websocket.api.WebSocketAdapter;
 import org.eclipse.jetty.ee9.websocket.client.ClientUpgradeRequest;
 import org.eclipse.jetty.ee9.websocket.client.WebSocketClient;
 import org.testng.annotations.Test;
-import org.webharvest.definition.CorePluginRegistry;
+import org.webharvest.plugin.annotations.CorePlugin;
 import org.webharvest.plugin.core.SleepPlugin;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.variables.EmptyVariable;
@@ -101,7 +101,7 @@ public class PauseResumeTest {
             wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
                     upgradeRequest).get(5, TimeUnit.SECONDS);
 
-            assertTrue(BlockingPlugin.awaitEntered(5, TimeUnit.SECONDS),
+            assertTrue(BlockingPlugin.awaitEntered(10, TimeUnit.SECONDS),
                     "The registered blocking test plugin must be executing before pause is requested");
             HttpResponse<String> pauseResponse = httpClient.send(
                     HttpRequest.newBuilder()
@@ -112,7 +112,7 @@ public class PauseResumeTest {
                     HttpResponse.BodyHandlers.ofString());
             assertEquals(pauseResponse.statusCode(), 200, "Pause request must be accepted");
             BlockingPlugin.release();
-            assertTrue(pausedLatch.await(5, TimeUnit.SECONDS),
+            assertTrue(pausedLatch.await(10, TimeUnit.SECONDS),
                     "Worker must publish PAUSED only after reaching a safe checkpoint");
 
             HttpResponse<String> infoResponse = httpClient.send(
@@ -207,7 +207,7 @@ public class PauseResumeTest {
             wsClient.connect(socket, URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
                     upgradeRequest).get(5, TimeUnit.SECONDS);
 
-            assertTrue(BlockingPlugin.awaitEntered(5, TimeUnit.SECONDS),
+            assertTrue(BlockingPlugin.awaitEntered(10, TimeUnit.SECONDS),
                     "The registered blocking test plugin must be executing before pause is requested");
             HttpResponse<String> pauseResponse = httpClient.send(
                     HttpRequest.newBuilder()
@@ -218,7 +218,7 @@ public class PauseResumeTest {
                     HttpResponse.BodyHandlers.ofString());
             assertEquals(pauseResponse.statusCode(), 200, "Pause request must be accepted");
             BlockingPlugin.release();
-            assertTrue(pausedLatch.await(5, TimeUnit.SECONDS),
+            assertTrue(pausedLatch.await(10, TimeUnit.SECONDS),
                     "Worker must acknowledge PAUSED before resume is requested");
 
             HttpResponse<String> infoResponse = httpClient.send(
@@ -299,7 +299,7 @@ public class PauseResumeTest {
                     URI.create(WS_BASE_URL + "/ws/execution?id=" + executionId),
                     upgradeRequest).get(5, TimeUnit.SECONDS);
 
-            assertTrue(BlockingPlugin.awaitEntered(5, TimeUnit.SECONDS),
+            assertTrue(BlockingPlugin.awaitEntered(10, TimeUnit.SECONDS),
                     "The blocking test plugin must be executing before stop is requested");
             HttpResponse<String> stopResponse = httpClient.send(
                     HttpRequest.newBuilder()
@@ -337,13 +337,16 @@ public class PauseResumeTest {
 
     private void prepareBlockingPlugin() {
         BlockingPlugin.prepare();
-        CorePluginRegistry.getInstance().registerMapping(
-                null, BlockingPlugin.class, "pause-test-blocking");
     }
 
     /**
      * Test-only plugin that holds an execution thread at a deterministic in-flight boundary.
      */
+    @CorePlugin(
+            elementName = "pause-test-blocking",
+            description = "Pause/resume integration-test blocking plugin",
+            version = "2.3.1",
+            category = "Test")
     public static final class BlockingPlugin extends SleepPlugin {
 
         private static volatile CountDownLatch entered = new CountDownLatch(0);

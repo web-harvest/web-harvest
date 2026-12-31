@@ -117,9 +117,6 @@ public final class ScraperModule extends AbstractModule {
      */
     @Override
     protected void configure() {
-        // v2.2.x ULTRA-LEAN: Register core plugins first
-        org.webharvest.definition.CorePluginsRegistrar.registerCorePlugins();
-        
         // Core bindings
         bindCoreServices();
         bindScopes();
@@ -241,19 +238,19 @@ public final class ScraperModule extends AbstractModule {
      * {@link org.webharvest.runtime.composition.RuntimePluginFactory}.</p>
      */
     @Provides
-    Scraper provideScraper(final PluginConstructionPort pluginConstructionPort,
+    Scraper provideScraper(final WebHarvestService webHarvestService,
                            final ScraperScope scope) {
         try {
             scope.get();
         } catch (OutOfScopeException noLegacyScope) {
-            return Scraper.withPluginConstructionPort(pluginConstructionPort);
+            return webHarvestService.createScraper();
         }
         Provider<Scraper> scopedProvider = scope.scope(
                 Key.get(Scraper.class),
                 new Provider<Scraper>() {
                     @Override
                     public Scraper get() {
-                        return Scraper.withPluginConstructionPort(pluginConstructionPort);
+                        return webHarvestService.createScraper();
                     }
                 });
         return scopedProvider.get();

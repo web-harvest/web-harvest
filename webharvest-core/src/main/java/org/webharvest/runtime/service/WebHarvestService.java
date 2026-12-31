@@ -34,6 +34,7 @@
 package org.webharvest.runtime.service;
 
 import org.webharvest.definition.Config;
+import org.webharvest.runtime.Scraper;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.registry.RegistryGenerationCapabilityIntrospection;
 import org.webharvest.runtime.session.ScraperSession;
@@ -181,6 +182,13 @@ public interface WebHarvestService {
      * @return true if shutdown; false if still accepting sessions
      */
     boolean isShutdown();
+
+    /**
+     * Creates a {@link Scraper} bound to this service's published registry generation and factories.
+     *
+     * @return scraper using the same qualified dispatch generation as {@link #executeAsync}
+     */
+    Scraper createScraper();
 
     /**
      * Returns a headless capability view of the service's currently published registry generation.

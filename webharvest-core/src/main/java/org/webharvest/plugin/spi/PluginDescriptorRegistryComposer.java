@@ -1,5 +1,6 @@
 package org.webharvest.plugin.spi;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -44,6 +45,56 @@ public final class PluginDescriptorRegistryComposer {
      * @param capabilities semantic capability declarations to attach
      * @param hostCompatibility optional explicit host compatibility policy; {@code null} skips version evaluation
      * @return composition result with the active snapshot and ordered diagnostics
+     */
+    /**
+     * Publishes built-in catalog plus in-repo optional modules discovered on the host classpath.
+     *
+     * @param lastKnownGood previously published snapshot, or {@code null} when none exists
+     * @param hostClasspathDescriptors descriptors with {@link PluginDescriptorProvenance.SourceKind#HOST_CLASSPATH}
+     * @param capabilities semantic capability declarations to attach
+     * @param hostCompatibility optional explicit host compatibility policy; {@code null} skips version evaluation
+     * @return composition result with the active snapshot and ordered diagnostics
+     */
+    public static CompositionResult composeWithHostClasspath(
+            ImmutablePluginDescriptorRegistry.Snapshot lastKnownGood,
+            Collection<PluginProviderDescriptor> hostClasspathDescriptors,
+            Collection<PluginCapabilityDescriptor> capabilities,
+            ImmutablePluginDescriptorRegistry.HostCompatibility hostCompatibility) {
+        Objects.requireNonNull(hostClasspathDescriptors, "hostClasspathDescriptors");
+        Objects.requireNonNull(capabilities, "capabilities");
+        List<ImmutablePluginDescriptorRegistry.Diagnostic> diagnostics = new ArrayList<>();
+        for (PluginProviderDescriptor descriptor : hostClasspathDescriptors) {
+            if (descriptor == null) {
+                diagnostics.add(new ImmutablePluginDescriptorRegistry.Diagnostic(
+                        "NULL_DESCRIPTOR", "", "Host classpath provider descriptor must not be null"));
+                continue;
+            }
+            if (descriptor.provenance().sourceKind()
+                    != PluginDescriptorProvenance.SourceKind.HOST_CLASSPATH) {
+                diagnostics.add(new ImmutablePluginDescriptorRegistry.Diagnostic(
+                        "HOST_CLASSPATH_PROVENANCE_REQUIRED",
+                        descriptor.providerId(),
+                        "Host classpath load input must declare HOST_CLASSPATH provenance"));
+            }
+        }
+        if (!diagnostics.isEmpty()) {
+            return new CompositionResult(
+                    false,
+                    lastKnownGood,
+                    List.copyOf(diagnostics));
+        }
+        List<PluginProviderDescriptor> candidate = new ArrayList<>();
+        candidate.add(CoreBuiltinDescriptorCatalog.descriptor());
+        candidate.addAll(hostClasspathDescriptors);
+        return toComposition(ImmutablePluginDescriptorRegistry.publish(
+                lastKnownGood,
+                candidate,
+                capabilities,
+                hostCompatibility));
+    }
+
+    /**
+     * Publishes built-in catalog plus explicit external (managed) provider descriptors.
      */
     public static CompositionResult composeWithExternal(
             ImmutablePluginDescriptorRegistry.Snapshot lastKnownGood,

@@ -14,7 +14,13 @@ import org.webharvest.definition.Config;
 import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
+import org.webharvest.ioc.GuicePluginConstructionPort;
+import org.webharvest.ioc.ScraperModule;
 import org.webharvest.runtime.DynamicScopeContext;
+import org.webharvest.runtime.service.WebHarvestService;
+
+import com.google.inject.Guice;
+import com.google.inject.Injector;
 import org.webharvest.runtime.resource.LedgerExecutionResourceCoordinator;
 import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.LedgerExecutionResourceContext;
@@ -131,7 +137,10 @@ public class WebBrowserPluginLifecycleTest {
         blockedBrowserRequestStarted = new CountDownLatch(1);
         releaseBlockedBrowserRequest = new CountDownLatch(1);
         effectRequestCount = new java.util.concurrent.atomic.AtomicInteger();
-        context = new ScraperContext();
+        Injector injector = Guice.createInjector(new ScraperModule("target"));
+        WebHarvestService webHarvestService = injector.getInstance(WebHarvestService.class);
+        context = injector.getInstance(ScraperContext.class);
+        context.setPluginFactory(webHarvestService.createScraper().getPluginFactory());
     }
 
     @AfterMethod(alwaysRun = true)
@@ -235,6 +244,7 @@ public class WebBrowserPluginLifecycleTest {
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
+        managedContext.setPluginFactory(context.getPluginFactory());
         managedContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         managedContext.setSession(session);
         managedContext.setExecutionOwner(owner);
@@ -485,6 +495,7 @@ public class WebBrowserPluginLifecycleTest {
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
+        managedContext.setPluginFactory(context.getPluginFactory());
         managedContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         managedContext.setSession(session);
         managedContext.setExecutionOwner(owner);
@@ -549,6 +560,7 @@ public class WebBrowserPluginLifecycleTest {
         LedgerExecutionResourceCoordinator resources = new LedgerExecutionResourceCoordinator(
             new ResourceLedger(runtimeId), owner);
         DynamicScopeContext managedContext = new ScraperContext();
+        managedContext.setPluginFactory(context.getPluginFactory());
         managedContext.setEventPort(GuavaEventBusRuntimeEventPort.borrow(eventBus));
         managedContext.setSession(session);
         managedContext.setExecutionOwner(owner);
@@ -695,7 +707,8 @@ public class WebBrowserPluginLifecycleTest {
         DefaultPluginConfiguration configuration =
                 new DefaultPluginConfiguration("web-browser", NAMESPACE, "web-browser", properties);
         if (script != null) {
-            DefaultPluginConfiguration text = new DefaultPluginConfiguration("text", NAMESPACE, "text");
+            DefaultPluginConfiguration text =
+                    new DefaultPluginConfiguration("script-body", NAMESPACE, "constant");
             text.setProperty("_textContent", script);
             configuration.setChildren(Collections.singletonList(text));
         }

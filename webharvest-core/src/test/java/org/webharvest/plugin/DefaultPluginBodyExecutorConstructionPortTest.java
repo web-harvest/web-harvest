@@ -11,6 +11,9 @@ import org.testng.annotations.Test;
 import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.core.EmptyPlugin;
 import org.webharvest.runtime.composition.PluginConstructionPort;
+import org.webharvest.runtime.composition.PluginInstanceLease;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 /**
  * Verifies framework-neutral construction for nested plugins on the legacy
@@ -30,7 +33,11 @@ public class DefaultPluginBodyExecutorConstructionPortTest {
             requestedClass.set(pluginClass);
             return new EmptyPlugin();
         };
-        DefaultPluginBodyExecutor executor = new DefaultPluginBodyExecutor(null, constructionPort);
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("construction-port-test");
+        RuntimePluginFactory factory =
+                RuntimePluginFactory.forRegistryGeneration(generation, constructionPort);
+        DefaultPluginBodyExecutor executor = new DefaultPluginBodyExecutor(factory, constructionPort);
 
         Plugin child = executor.createChildPlugin(
             new DefaultPluginConfiguration(
@@ -38,7 +45,7 @@ public class DefaultPluginBodyExecutorConstructionPortTest {
             null);
 
         assertNotNull(child);
-        assertTrue(child instanceof EmptyPlugin);
+        assertTrue(child instanceof PluginInstanceLease);
         assertSame(requestedClass.get(), EmptyPlugin.class);
         assertTrue(child.isInitialized());
     }

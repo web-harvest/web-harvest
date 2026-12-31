@@ -27,7 +27,12 @@ import java.util.jar.JarFile;
 /**
  * Scanner for explicitly configured packages. Scanning is opt-in and does not
  * participate in the default Core plugin registration.
+ *
+ * @deprecated Mutates the retired {@link CorePluginRegistry} singleton. Optional modules should
+ *         contribute through {@link org.webharvest.runtime.extension.host.HostClasspathPluginContributor}
+ *         and generation publication instead.
  */
+@Deprecated
 public class PluginPackageScanner {
 
     private static final Logger LOG = LoggerFactory.getLogger(PluginPackageScanner.class);

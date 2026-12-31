@@ -6,15 +6,15 @@ import static org.testng.Assert.fail;
 
 import java.util.List;
 import java.util.Map;
-
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.ioc.GuicePluginConstructionPort;
 import org.webharvest.ioc.ScraperModule;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.service.WebHarvestService;
 
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -26,12 +26,19 @@ public class DefaultPluginBodyExecutorValidationTest {
 
     private Injector injector;
     private DynamicScopeContext context;
+    private DefaultPluginBodyExecutor executor;
+    private GuicePluginConstructionPort constructionPort;
+    private RuntimePluginFactory pluginFactory;
 
     @BeforeMethod
     public void setUp() {
         injector = Guice.createInjector(new ScraperModule("."));
         context = injector.getInstance(ScraperContext.class);
-        CorePluginsRegistrar.registerCorePlugins();
+        constructionPort = new GuicePluginConstructionPort(injector);
+        WebHarvestService webHarvestService = injector.getInstance(WebHarvestService.class);
+        pluginFactory = webHarvestService.createScraper().getPluginFactory();
+        executor = new DefaultPluginBodyExecutor(pluginFactory, constructionPort);
+        context.setPluginFactory(pluginFactory);
     }
 
     @Test
@@ -49,8 +56,7 @@ public class DefaultPluginBodyExecutorValidationTest {
         root.setChildren(List.of(conflicting));
 
         try {
-            new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector))
-                    .executeBody(root, context);
+            executor.executeBody(root, context);
             fail("Conflicting set-var attributes must abort body execution");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getCause() instanceof PluginValidationException);
@@ -74,8 +80,7 @@ public class DefaultPluginBodyExecutorValidationTest {
         catchConfig.setChildren(List.of(fallback));
         tryConfig.setChildren(List.of(missingPlugin, catchConfig));
 
-        new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector))
-                .executeBody(tryConfig, context);
+        executor.executeBody(tryConfig, context);
 
         assertNotNull(context.getVar("fallback"), "Catch body must execute after an ordinary Try failure");
         assertTrue("handled".equals(context.getVar("fallback").toString()));
@@ -90,12 +95,12 @@ public class DefaultPluginBodyExecutorValidationTest {
         DefaultPluginConfiguration tryConfig = configuration("try");
         tryConfig.setChildren(List.of(configuration("missing-plugin")));
 
-        new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector))
-                .executeBody(tryConfig, context);
+        executor.executeBody(tryConfig, context);
 
         assertNotNull(context.getVar("error"));
         assertTrue(context.getVar("error").toString().contains("missing-plugin"));
-        assertTrue("IllegalArgumentException".equals(context.getVar("errorType").toString()));
+        assertTrue("QualifiedDispatchRejectedException".equals(context.getVar("errorType").toString())
+                || "IllegalArgumentException".equals(context.getVar("errorType").toString()));
     }
 
     @Test
@@ -113,8 +118,7 @@ public class DefaultPluginBodyExecutorValidationTest {
         tryConfig.setChildren(List.of(conflicting, catchConfig));
 
         try {
-            new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector))
-                    .executeBody(tryConfig, context);
+            executor.executeBody(tryConfig, context);
             fail("Plugin validation failures must bypass Catch");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getCause() instanceof PluginValidationException);
@@ -131,8 +135,7 @@ public class DefaultPluginBodyExecutorValidationTest {
                 configuration("empty")));
 
         try {
-            new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector))
-                    .executeBody(nonFinalCatch, context);
+            executor.executeBody(nonFinalCatch, context);
             fail("Catch must be the final child of Try");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("final child"));
@@ -141,8 +144,7 @@ public class DefaultPluginBodyExecutorValidationTest {
         DefaultPluginConfiguration invalidElse = configuration("try");
         invalidElse.setChildren(List.of(configuration("else")));
         try {
-            new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector))
-                    .executeBody(invalidElse, context);
+            executor.executeBody(invalidElse, context);
             fail("Else must belong to a preceding sibling If");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("immediately follow"));
@@ -151,8 +153,6 @@ public class DefaultPluginBodyExecutorValidationTest {
 
     @Test
     public void siblingCatchRunsOnlyWhenItsTryBodyRecordsAnError() throws Exception {
-        DefaultPluginBodyExecutor bodyExecutor =
-                new DefaultPluginBodyExecutor(null, new GuicePluginConstructionPort(injector));
         DefaultPluginConfiguration root = configuration("config");
         DefaultPluginConfiguration tryConfig = configuration("try");
         tryConfig.setChildren(List.of(configuration("missing-plugin")));
@@ -162,7 +162,7 @@ public class DefaultPluginBodyExecutorValidationTest {
                 Map.of("var", "fallback", "value", "handled"))));
         root.setChildren(List.of(tryConfig, catchConfig));
 
-        bodyExecutor.executeBody(root, context);
+        executor.executeBody(root, context);
 
         assertNotNull(context.getVar("fallback"),
                 "A sibling Catch must execute when its preceding Try records an error");

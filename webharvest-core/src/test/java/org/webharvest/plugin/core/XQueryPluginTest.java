@@ -5,6 +5,9 @@ import org.webharvest.exception.ScraperExecutionExitException;
 import org.webharvest.definition.CorePluginsRegistrar;
 import org.webharvest.plugin.DefaultPluginConfiguration;
 import org.webharvest.runtime.ScraperContext;
+import org.webharvest.runtime.composition.ReflectivePluginConstructionPort;
+import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.variables.Variable;
 
 import java.util.Arrays;
@@ -93,6 +96,9 @@ public class XQueryPluginTest {
         AtomicReference<Variable> executionResult = new AtomicReference<>();
         AtomicReference<Boolean> interruptRestored = new AtomicReference<>(false);
 
+        RuntimePluginFactory pluginFactory = RuntimePluginFactory.forRegistryGeneration(
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("xquery-nested-interrupt"),
+                new ReflectivePluginConstructionPort());
         ScraperContext controlledContext = new ScraperContext() {
             @Override
             public Variable getVar(String name) {
@@ -108,6 +114,7 @@ public class XQueryPluginTest {
                 return super.getVar(name);
             }
         };
+        controlledContext.setPluginFactory(pluginFactory);
 
         DefaultPluginConfiguration expression = new DefaultPluginConfiguration(
             "xq-expression", "http://org.webharvest/schema/2.1/core", "xq-expression");
