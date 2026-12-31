@@ -23,6 +23,7 @@ import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
 import org.webharvest.plugin.spi.PluginDescriptorProvenance;
 import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.runtime.registry.RegistryGenerationCapabilityIntrospection;
 import org.webharvest.runtime.registry.RegistryGenerationId;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.session.ScraperSession;
@@ -82,6 +83,17 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
         assertTrue(session.awaitCompletion(10_000L));
         assertEquals(session.getStatus(), SessionStatus.COMPLETED);
         assertEquals(session.getContext().getVar("result").toString(), "generation-bound-e2e");
+    }
+
+    @Test
+    public void introspectionExposesExternalAfterPublication() {
+        startService();
+        RegistryGenerationCapabilityIntrospection before = service.introspectPublishedRegistryGeneration();
+        assertFalse(before.findAdmittedPluginByXmlLocalName("csv").isPresent());
+
+        publishExternalCsv(service.registryPublicationForTest());
+        RegistryGenerationCapabilityIntrospection after = service.introspectPublishedRegistryGeneration();
+        assertTrue(after.findAdmittedPluginByXmlLocalName("csv").isPresent());
     }
 
     @Test

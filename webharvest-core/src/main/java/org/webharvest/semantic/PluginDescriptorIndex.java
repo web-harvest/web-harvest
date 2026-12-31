@@ -14,6 +14,7 @@ import org.webharvest.plugin.metadata.PluginDescriptor;
 import org.webharvest.plugin.metadata.PluginMetadataCatalog;
 import org.webharvest.plugin.spi.PluginDescriptorProjection;
 import org.webharvest.plugin.spi.PluginRegistryMetadataCatalog;
+import org.webharvest.runtime.registry.RegistryGenerationDispatchAdmission;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 /**
@@ -120,7 +121,7 @@ public final class PluginDescriptorIndex {
         Map<String, String> aliasMap = new LinkedHashMap<>();
 
         for (PluginDescriptorProjection.ProjectedComponent component : metadataCatalog.components()) {
-            if (!componentAdmittedByDispatch(component, dispatch)) {
+            if (!RegistryGenerationDispatchAdmission.admitsProjectedComponent(component, dispatch)) {
                 continue;
             }
             descriptors.add(Stage1PluginDescriptor.fromProjectedComponent(component));
@@ -138,21 +139,6 @@ public final class PluginDescriptorIndex {
                 .optionalProfile(OptionalPluginProfile.empty())
                 .runtimeAvailability(dispatch::contains)
                 .build();
-    }
-
-    private static boolean componentAdmittedByDispatch(
-            PluginDescriptorProjection.ProjectedComponent component,
-            org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration dispatch) {
-        String localName = component.xmlName().localName();
-        if ("config".equals(localName) || dispatch.contains(localName)) {
-            return true;
-        }
-        for (var alias : component.aliases()) {
-            if (dispatch.contains(alias.localName())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
