@@ -17,6 +17,7 @@ import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
 import org.webharvest.plugin.spi.PluginDescriptorProvenance;
 import org.webharvest.plugin.spi.PluginDescriptorProjection;
 import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
+import org.webharvest.WHConstants;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 
 public class RegistryGenerationDispatchAdmissionTest {
@@ -96,6 +97,30 @@ public class RegistryGenerationDispatchAdmissionTest {
                 RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
                         CSV_NS,
                         "csv",
+                        generation.getDispatchGeneration(),
+                        generation.getClassesByPluginId(),
+                        generation.getSnapshot(),
+                        org.webharvest.semantic.NamespaceAliasTable.coreDefaults()));
+    }
+
+    @Test
+    public void resolveExecutablePluginClass_admitsLegacyCoreNamespacesForBuiltIns() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("legacy-core-admission");
+        assertSame(
+                SetVarPlugin.class,
+                RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                        WHConstants.XMLNS_CORE_10,
+                        "set-var",
+                        generation.getDispatchGeneration(),
+                        generation.getClassesByPluginId(),
+                        generation.getSnapshot(),
+                        org.webharvest.semantic.NamespaceAliasTable.coreDefaults()));
+        assertSame(
+                SetVarPlugin.class,
+                RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                        "http://web-harvest/schema/2.0/core",
+                        "set-var",
                         generation.getDispatchGeneration(),
                         generation.getClassesByPluginId(),
                         generation.getSnapshot(),
