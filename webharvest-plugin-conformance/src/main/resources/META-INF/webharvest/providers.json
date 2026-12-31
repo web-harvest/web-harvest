@@ -1,0 +1,32 @@
+{
+  "providers": [
+    {
+      "providerId": "com.example.webharvest.conformance",
+      "providerVersion": "1.0.0-SNAPSHOT",
+      "descriptorVersion": "1",
+      "spiVersion": "1.0.0-preview",
+      "coreCompatibility": {
+        "minimumInclusive": "2.3.1",
+        "maximumExclusive": ""
+      },
+      "artifactId": "webharvest-plugin-conformance-example",
+      "artifactDigest": "sha256:compile-only-fixture",
+      "sourceId": "webharvest-plugin-conformance-example",
+      "components": [
+        {
+          "pluginId": "conformance.echo",
+          "factoryId": "conformance.echo.factory",
+          "xmlName": {
+            "namespaceUri": "urn:example:webharvest:conformance",
+            "localName": "conformance-echo"
+          },
+          "aliases": [],
+          "capabilityIds": [],
+          "dependencies": [],
+          "requiredPermissions": [],
+          "invocationMode": "SERIALIZED"
+        }
+      ]
+    }
+  ]
+}

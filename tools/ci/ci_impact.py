@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 CHECK_ORDER = (
-    "semantic-core", "plugin-spi", "java17", "ftp", "database", "ide", "docs",
-    "dependency-inventory", "logging-audit", "osv",
+    "semantic-core", "plugin-spi", "plugin-conformance", "java17", "ftp", "database",
+    "ide", "docs", "dependency-inventory", "logging-audit", "osv",
     "workflow-validation", "lockfile",
 )
 BASE_CHECKS = ("osv", "lockfile")
@@ -20,6 +20,7 @@ FULL_CHECKS = CHECK_ORDER
 MODULE_PATHS = {
     "webharvest-core": "core",
     "webharvest-plugin-spi": "plugin-spi",
+    "webharvest-plugin-conformance": "plugin-conformance",
     "webharvest-ftp": "ftp",
     "webharvest-database": "database", "webharvest-ide": "ide",
     "webharvest-webbrowser": "webbrowser", "webharvest-zip": "zip",
@@ -139,7 +140,9 @@ def classify_paths(paths: list[str]) -> Plan:
         if "core" in modules:
             checks.update(("semantic-core", "ftp"))
         if "plugin-spi" in modules:
-            checks.add("plugin-spi")
+            checks.update(("plugin-spi", "plugin-conformance"))
+        if "plugin-conformance" in modules:
+            checks.add("plugin-conformance")
         if "ftp" in modules:
             checks.add("ftp")
         if "database" in modules or "ide" in modules:
@@ -157,7 +160,10 @@ def classify_paths(paths: list[str]) -> Plan:
             checks.update(("semantic-core", "java17", "ftp"))
             tier = "core-quality"
         elif module == "plugin-spi":
-            checks.update(("plugin-spi", "java17"))
+            checks.update(("plugin-spi", "plugin-conformance", "java17"))
+            tier = "module-quality"
+        elif module == "plugin-conformance":
+            checks.update(("plugin-conformance", "plugin-spi"))
             tier = "module-quality"
         elif module == "ftp":
             checks.update(("ftp", "java17"))

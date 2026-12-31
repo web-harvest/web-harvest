@@ -137,7 +137,14 @@ class ChangeImpactPlannerTest(unittest.TestCase):
     def test_plugin_spi_module_selects_standalone_spi_and_reactor(self):
         plan = classify_paths(["webharvest-plugin-spi/src/main/java/example/SpiType.java"])
         self.assertEqual("module-quality", plan.tier)
-        self.assertChecks(plan, "plugin-spi", "java17")
+        self.assertChecks(plan, "plugin-spi", "plugin-conformance", "java17")
+
+    def test_plugin_conformance_module_selects_conformance_and_spi(self):
+        plan = classify_paths([
+            "webharvest-plugin-conformance/src/main/java/com/example/ExampleProvider.java",
+        ])
+        self.assertEqual("module-quality", plan.tier)
+        self.assertChecks(plan, "plugin-conformance", "plugin-spi")
 
     def test_plugin_spi_api_contract_change_fails_safe_to_full_reactor(self):
         plan = classify_paths(["webharvest-plugin-spi/src/main/java/org/example/spi/PluginFactory.java"])
