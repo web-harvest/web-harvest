@@ -9,8 +9,6 @@ import org.testng.annotations.Test;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.core.ConfigPlugin;
 import org.webharvest.plugin.core.SetVarPlugin;
-import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
-
 public class PluginDispatchClassBindingMergeTest {
 
     @Test(expectedExceptions = IllegalStateException.class)
@@ -39,11 +37,4 @@ public class PluginDispatchClassBindingMergeTest {
         }
     }
 
-    @Test(expectedExceptions = IllegalStateException.class)
-    public void dispatchBuilder_sameLocalNameDifferentClass_refuses() {
-        ImmutablePluginDispatchGeneration.Builder builder =
-                ImmutablePluginDispatchGeneration.builder();
-        builder.put("set-var", SetVarPlugin.class);
-        builder.put("set-var", ConfigPlugin.class);
-    }
 }

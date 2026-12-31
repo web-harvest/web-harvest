@@ -386,8 +386,8 @@ public class CasePluginTest {
         registry.registerMapping(null, CleanupTrackingIfPlugin.class, "if");
         try {
             CleanupTrackingIfPlugin.DISPOSAL_CALLS.set(0);
-            ImmutablePluginDispatchGeneration ifOverride = ImmutablePluginDispatchGeneration.builderFrom(
-                    RuntimePluginRegistryGeneration.bootstrapBuiltIn("case-cleanup").getDispatchGeneration())
+            ImmutablePluginDispatchGeneration ifOverride = ImmutablePluginDispatchGeneration.builder()
+                .put("case", CasePlugin.class)
                 .put("if", CleanupTrackingIfPlugin.class)
                 .buildForRuntime("case-cleanup");
             RuntimePluginFactory branchFactory = new RuntimePluginFactory(
@@ -478,8 +478,8 @@ public class CasePluginTest {
 
         registry.registerMapping(null, EmptyPlugin.class, "if");
         try {
-            ImmutablePluginDispatchGeneration ifOverride = ImmutablePluginDispatchGeneration.builderFrom(
-                    RuntimePluginRegistryGeneration.bootstrapBuiltIn("case-wrong-if").getDispatchGeneration())
+            ImmutablePluginDispatchGeneration ifOverride = ImmutablePluginDispatchGeneration.builder()
+                .put("case", CasePlugin.class)
                 .put("if", EmptyPlugin.class)
                 .buildForRuntime("case-wrong-if");
             RuntimePluginFactory branchFactory = new RuntimePluginFactory(
