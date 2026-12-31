@@ -27,4 +27,4 @@ See [Plugin SPI and descriptor contract](../docs/PLUGIN_SPI_DESCRIPTOR_CONTRACT.
 
 ## CI
 
-[`.github/workflows/plugin-conformance-ci.yml`](../.github/workflows/plugin-conformance-ci.yml) installs the SPI from the checked-out commit, compiles this module, verifies SPI-only dependencies, and uploads build metadata for release evidence (#94, #88).
+[`.github/workflows/plugin-conformance-ci.yml`](../.github/workflows/plugin-conformance-ci.yml) builds the exact `webharvest-core` JAR from the checked-out commit (compile-only, tests skipped), installs the SPI from the same commit, compiles this module, runs Maven Enforcer plus `dependency:analyze-only`, verifies SPI-only dependencies, and uploads fixture and Core artifact metadata (coordinates, SHA-256, run id) for release evidence (#94, #88).
