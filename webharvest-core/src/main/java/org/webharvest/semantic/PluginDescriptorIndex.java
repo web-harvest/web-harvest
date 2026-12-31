@@ -130,14 +130,7 @@ public final class PluginDescriptorIndex {
             }
         }
 
-        // <config> is a structural document root handled by RootConfigurationExecutor; it is not
-        // part of the SPI builtin projection but remains in PluginMetadataCatalog for validation.
-        for (PluginDescriptor catalogDescriptor : PluginMetadataCatalog.getAllDescriptors()) {
-            if ("config".equals(catalogDescriptor.getElementName())) {
-                descriptors.add(Stage1PluginDescriptor.fromCatalog(catalogDescriptor));
-                break;
-            }
-        }
+        descriptors.add(Stage1PluginDescriptor.forStructuralConfigRoot());
         return builder()
                 .descriptors(descriptors)
                 .namespaceAliases(NamespaceAliasTable.coreDefaults())
