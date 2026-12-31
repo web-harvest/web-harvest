@@ -31,7 +31,8 @@ public class PluginDescriptorIndexQualifiedDispatchTest {
                         .build()),
                 PluginDescriptorIndex.RuntimeAvailability.qualifiedDispatch(
                         generationWith(csvExternal()).getDispatchGeneration(),
-                        generationWith(csvExternal()).getClassesByPluginId()));
+                        generationWith(csvExternal()).getClassesByPluginId(),
+                        generationWith(csvExternal()).getSnapshot()));
         PluginResolution resolution = index.resolve(ALT_NS, "csv");
         assertEquals(resolution.getStatus(), PluginResolutionStatus.RESOLVED);
         assertEquals(

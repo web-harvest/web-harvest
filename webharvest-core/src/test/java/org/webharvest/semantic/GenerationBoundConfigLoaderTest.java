@@ -74,6 +74,18 @@ public class GenerationBoundConfigLoaderTest {
     }
 
     @Test
+    public void load_rejectsForeignNamespaceSameLocalNameAsAdmittedExternal() {
+        RuntimePluginRegistryGeneration.Publication publication =
+                RuntimePluginRegistryGeneration.Publication.forRuntime("config-loader-qualified-ns");
+        publishExternalCsv(publication);
+        String xml = "<config xmlns=\"" + CORE_NS + "\">"
+                + "<csv xmlns=\"urn:example:alt\"/>"
+                + "</config>";
+        expectThrows(IllegalArgumentException.class,
+                () -> GenerationBoundConfigLoader.load(xml, publication.captureCurrent()));
+    }
+
+    @Test
     public void load_rejectsElementAbsentFromPinnedGeneration() {
         RuntimePluginRegistryGeneration generation =
                 RuntimePluginRegistryGeneration.bootstrapBuiltIn("config-loader-reject");

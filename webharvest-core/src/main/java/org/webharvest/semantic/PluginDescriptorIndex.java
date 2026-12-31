@@ -12,6 +12,7 @@ import java.util.Set;
 import org.webharvest.definition.CorePluginRegistry;
 import org.webharvest.plugin.metadata.PluginDescriptor;
 import org.webharvest.plugin.metadata.PluginMetadataCatalog;
+import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
 import org.webharvest.plugin.spi.PluginDescriptorProjection;
 import org.webharvest.plugin.spi.PluginRegistryMetadataCatalog;
 import org.webharvest.runtime.registry.RegistryGenerationDispatchAdmission;
@@ -140,7 +141,8 @@ public final class PluginDescriptorIndex {
                 .elementAliases(new ElementAliasTable(aliasMap))
                 .optionalProfile(OptionalPluginProfile.empty())
                 .runtimeAvailability(
-                        RuntimeAvailability.qualifiedDispatch(dispatch, bindings))
+                        RuntimeAvailability.qualifiedDispatch(
+                                dispatch, bindings, generation.getSnapshot()))
                 .build();
     }
 
@@ -337,8 +339,9 @@ public final class PluginDescriptorIndex {
          */
         static RuntimeAvailability qualifiedDispatch(
                 org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration dispatch,
-                java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classesByPluginId) {
-            return new QualifiedDispatch(dispatch, classesByPluginId);
+                java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classesByPluginId,
+                ImmutablePluginDescriptorRegistry.Snapshot snapshot) {
+            return new QualifiedDispatch(dispatch, classesByPluginId, snapshot);
         }
 
         /**
@@ -348,12 +351,15 @@ public final class PluginDescriptorIndex {
 
             private final org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration dispatch;
             private final java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classesByPluginId;
+            private final ImmutablePluginDescriptorRegistry.Snapshot snapshot;
 
             QualifiedDispatch(
                     org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration dispatch,
-                    java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classesByPluginId) {
+                    java.util.Map<String, Class<? extends org.webharvest.plugin.Plugin>> classesByPluginId,
+                    ImmutablePluginDescriptorRegistry.Snapshot snapshot) {
                 this.dispatch = java.util.Objects.requireNonNull(dispatch);
                 this.classesByPluginId = java.util.Objects.requireNonNull(classesByPluginId);
+                this.snapshot = java.util.Objects.requireNonNull(snapshot);
             }
 
             /**
@@ -371,12 +377,26 @@ public final class PluginDescriptorIndex {
              * @return whether dispatch binds this identity
              */
             boolean isQualifiedAdmitted(String namespaceUri, String localName, String pluginId) {
+                if ("config".equals(pluginId)) {
+                    return true;
+                }
                 Class<? extends org.webharvest.plugin.Plugin> expected = classesByPluginId.get(pluginId);
                 if (expected == null) {
                     return false;
                 }
-                Class<? extends org.webharvest.plugin.Plugin> bound = dispatch.getPluginClass(localName);
-                return expected.equals(bound);
+                Class<? extends org.webharvest.plugin.Plugin> resolved =
+                        RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                                namespaceUri,
+                                localName,
+                                dispatch,
+                                classesByPluginId,
+                                snapshot,
+                                namespaceAliasesForProbe());
+                return expected.equals(resolved);
+            }
+
+            private static NamespaceAliasTable namespaceAliasesForProbe() {
+                return NamespaceAliasTable.coreDefaults();
             }
         }
     }

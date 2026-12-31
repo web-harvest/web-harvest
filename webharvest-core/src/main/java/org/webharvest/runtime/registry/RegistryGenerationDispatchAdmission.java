@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
+import org.webharvest.WHConstants;
 import org.webharvest.plugin.spi.PluginDescriptorProjection;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.semantic.NamespaceAliasTable;
@@ -146,7 +147,11 @@ public final class RegistryGenerationDispatchAdmission {
             String localName,
             PluginProviderDescriptor.XmlName xmlName,
             NamespaceAliasTable namespaceAliases) {
+        String componentNamespaceUri = xmlName.namespaceUri();
+        if (componentNamespaceUri == null || componentNamespaceUri.isEmpty()) {
+            componentNamespaceUri = WHConstants.XMLNS_CORE;
+        }
         return xmlName.localName().equals(localName)
-                && namespaceAliases.canonicalize(xmlName.namespaceUri()).equals(canonicalNs);
+                && namespaceAliases.canonicalize(componentNamespaceUri).equals(canonicalNs);
     }
 }

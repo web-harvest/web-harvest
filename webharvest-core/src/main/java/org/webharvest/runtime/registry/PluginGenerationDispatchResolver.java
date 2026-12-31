@@ -8,10 +8,9 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
-import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
-import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
-import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
-import org.webharvest.semantic.NamespaceAliasTable;
+import org.webharvest.semantic.GenerationBoundPluginAdmission;
+import org.webharvest.semantic.PluginDescriptorIndex;
+import org.webharvest.semantic.PluginResolution;
 
 /**
  * Resolves executable plugin classes from namespace-qualified XML names against one
@@ -19,17 +18,14 @@ import org.webharvest.semantic.NamespaceAliasTable;
  */
 public final class PluginGenerationDispatchResolver {
 
-    private final ImmutablePluginDescriptorRegistry.Snapshot snapshot;
+    private final PluginDescriptorIndex index;
     private final Map<String, Class<? extends Plugin>> classesByPluginId;
-    private final NamespaceAliasTable namespaceAliases;
 
     private PluginGenerationDispatchResolver(
-            ImmutablePluginDescriptorRegistry.Snapshot snapshot,
-            Map<String, Class<? extends Plugin>> classesByPluginId,
-            NamespaceAliasTable namespaceAliases) {
-        this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
+            PluginDescriptorIndex index,
+            Map<String, Class<? extends Plugin>> classesByPluginId) {
+        this.index = Objects.requireNonNull(index, "index");
         this.classesByPluginId = Objects.requireNonNull(classesByPluginId, "classesByPluginId");
-        this.namespaceAliases = Objects.requireNonNull(namespaceAliases, "namespaceAliases");
     }
 
     /**
@@ -42,29 +38,18 @@ public final class PluginGenerationDispatchResolver {
             RuntimePluginRegistryGeneration generation) {
         Objects.requireNonNull(generation, "generation");
         return new PluginGenerationDispatchResolver(
-                generation.getSnapshot(),
-                generation.getClassesByPluginId(),
-                NamespaceAliasTable.coreDefaults());
+                PluginDescriptorIndex.fromRuntimeRegistryGeneration(generation),
+                generation.getClassesByPluginId());
     }
 
     /**
      * Builds a resolver for the authoritative built-in catalog snapshot.
      *
      * @return qualified dispatch resolver for built-in plugins
-     * @throws IllegalStateException when built-in composition fails
      */
     public static PluginGenerationDispatchResolver forBuiltInCatalog() {
-        PluginDescriptorRegistryComposer.CompositionResult composed =
-                PluginDescriptorRegistryComposer.composeBuiltInOnly(null, java.util.List.of(), null);
-        if (!composed.accepted()) {
-            throw new IllegalStateException(
-                    "Built-in catalog composition failed: " + composed.diagnostics());
-        }
-        CoreBuiltinPluginClassBindings.verifyMatchesCatalog();
-        return new PluginGenerationDispatchResolver(
-                composed.snapshot(),
-                CoreBuiltinPluginClassBindings.classesByPluginId(),
-                NamespaceAliasTable.coreDefaults());
+        return fromRegistryGeneration(
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("builtin-catalog-resolver"));
     }
 
     /**
@@ -72,19 +57,19 @@ public final class PluginGenerationDispatchResolver {
      *
      * @param namespaceUri document namespace URI from plugin configuration
      * @param localName XML local element name
-     * @param dispatch pinned dispatch generation
+     * @param dispatch pinned dispatch generation (must match the resolver generation)
      * @return implementation class when qualified admission succeeds, otherwise {@code null}
      */
     public Class<? extends Plugin> resolveClass(
             String namespaceUri,
             String localName,
             ImmutablePluginDispatchGeneration dispatch) {
-        return RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
-                namespaceUri,
-                localName,
-                dispatch,
-                classesByPluginId,
-                snapshot,
-                namespaceAliases);
+        Objects.requireNonNull(dispatch, "dispatch");
+        PluginResolution resolution = index.resolve(namespaceUri, localName);
+        if (!GenerationBoundPluginAdmission.isRuntimeExecutable(resolution)) {
+            return null;
+        }
+        return classesByPluginId.get(
+                resolution.getDescriptor().orElseThrow().getId());
     }
 }

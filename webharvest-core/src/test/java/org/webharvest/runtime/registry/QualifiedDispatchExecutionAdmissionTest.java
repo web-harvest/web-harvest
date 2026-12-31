@@ -44,7 +44,8 @@ public class QualifiedDispatchExecutionAdmissionTest {
                         .build()),
                 PluginDescriptorIndex.RuntimeAvailability.qualifiedDispatch(
                         generation.getDispatchGeneration(),
-                        generation.getClassesByPluginId()));
+                        generation.getClassesByPluginId(),
+                        generation.getSnapshot()));
         SemanticModel model = new SemanticModel(index);
         String xml = ""
                 + "<config xmlns=\"" + WHConstants.XMLNS_CORE + "\">"
