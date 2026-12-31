@@ -1,7 +1,7 @@
 {
-  "description": "Observed Jest baseline after PR #822 visible port anchor tests (2026-12-31): failure ceilings remain 53 suites / 260 tests; totals are 138 suites and 1,372 tests. The gate rejects any increase in known failures and any total-count drift.",
-  "maxFailedSuites": 53,
-  "maxFailedTests": 260,
-  "requiredTotalSuites": 138,
-  "requiredTotalTests": 1372
+  "description": "Observed Jest baseline after PR #822 rebased on main (2026-12-31): failure ceilings 47 suites / 238 tests aligned with main; totals 139 suites and 1,376 tests. The gate rejects any increase in known failures and any total-count drift.",
+  "maxFailedSuites": 47,
+  "maxFailedTests": 238,
+  "requiredTotalSuites": 139,
+  "requiredTotalTests": 1376
 }
