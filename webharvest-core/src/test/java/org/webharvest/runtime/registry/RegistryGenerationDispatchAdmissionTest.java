@@ -1,6 +1,7 @@
 package org.webharvest.runtime.registry;
 
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
@@ -101,6 +102,32 @@ public class RegistryGenerationDispatchAdmissionTest {
                         generation.getClassesByPluginId(),
                         generation.getSnapshot(),
                         org.webharvest.semantic.NamespaceAliasTable.coreDefaults()));
+    }
+
+    @Test
+    public void builtInElementsResolveAcrossLegacyCoreNamespaces() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("legacy-sweep");
+        String[] namespaces = {
+                WHConstants.XMLNS_CORE,
+                WHConstants.XMLNS_CORE_10,
+                "http://web-harvest.sourceforge.net/schema/2.0/core",
+                "http://web-harvest/schema/2.0/core"
+        };
+        String[] elements = {"set-var", "def", "get", "template", "http"};
+        for (String namespace : namespaces) {
+            for (String localName : elements) {
+                assertNotNull(
+                        RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                                namespace,
+                                localName,
+                                generation.getDispatchGeneration(),
+                                generation.getClassesByPluginId(),
+                                generation.getSnapshot(),
+                                org.webharvest.semantic.NamespaceAliasTable.coreDefaults()),
+                        namespace + " " + localName);
+            }
+        }
     }
 
     @Test
