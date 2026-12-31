@@ -356,9 +356,10 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
             } catch (Exception e) {
                 AbstractPlugin.rethrowControlFlowIfPresent(e);
                 if (QualifiedDispatchRejectedException.isQualifiedDispatchRejection(e)
-                        || isIncludeExecutionFailure(e)
-                        || isPluginValidationFailure(e)
-                        || failFast) {
+                        && "try".equals(childConfig.getElementName())) {
+                    throw e;
+                }
+                if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e) || failFast) {
                     throw e;
                 }
                 LOGGER.error("Failed to execute child plugin: {}", childConfig.getElementName(), e);
