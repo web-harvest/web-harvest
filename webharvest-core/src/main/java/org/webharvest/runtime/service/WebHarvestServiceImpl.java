@@ -57,6 +57,7 @@ import org.webharvest.runtime.resource.ResourceLedger;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionPluginInvocationBudget;
+import org.webharvest.runtime.registry.RegistryGenerationCapabilityIntrospection;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
 import org.webharvest.runtime.session.ScraperSessionImpl;
@@ -1339,6 +1340,15 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
     @Override
     public boolean isShutdown() {
         return shutdown;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public RegistryGenerationCapabilityIntrospection introspectPublishedRegistryGeneration() {
+        return RegistryGenerationCapabilityIntrospection.fromGeneration(
+                registryPublication.captureCurrent());
     }
 
     private ThreadPoolExecutor createResourceAbortExecutor() {

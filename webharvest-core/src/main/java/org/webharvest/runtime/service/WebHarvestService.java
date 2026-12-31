@@ -35,6 +35,7 @@ package org.webharvest.runtime.service;
 
 import org.webharvest.definition.Config;
 import org.webharvest.runtime.client.ClientContext;
+import org.webharvest.runtime.registry.RegistryGenerationCapabilityIntrospection;
 import org.webharvest.runtime.session.ScraperSession;
 
 import java.util.List;
@@ -179,6 +180,16 @@ public interface WebHarvestService {
      * @return true if shutdown; false if still accepting sessions
      */
     boolean isShutdown();
+
+    /**
+     * Returns a headless capability view of the service's currently published registry generation.
+     *
+     * <p>The projection is derived from the same {@link org.webharvest.runtime.registry.RuntimePluginRegistryGeneration}
+     * tuple used for runtime dispatch and generation-bound validation.</p>
+     *
+     * @return immutable introspection snapshot for the active publication
+     */
+    RegistryGenerationCapabilityIntrospection introspectPublishedRegistryGeneration();
 }
 
 
