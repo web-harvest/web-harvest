@@ -218,6 +218,17 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     }
 
     @Test
+    public void validateGenerationBoundXml_refusesForeignNamespaceSameLocalNameAsPublishedExternal() {
+        startService();
+        publishExternalCsv(service.registryPublicationForTest());
+        String xml = "<config xmlns=\"" + CORE_NS + "\">"
+                + "<csv xmlns=\"urn:example:alt\"/>"
+                + "</config>";
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
+        assertFalse(token.getValidationResult().isSuccessful());
+    }
+
+    @Test
     public void failedStructuralValidationRejected() throws Exception {
         startService();
         String invalidXml = "<config xmlns=\"" + CORE_NS + "\"><unknown-element/></config>";
