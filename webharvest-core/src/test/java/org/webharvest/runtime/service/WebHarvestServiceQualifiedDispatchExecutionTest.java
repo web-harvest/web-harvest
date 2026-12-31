@@ -57,6 +57,36 @@ public class WebHarvestServiceQualifiedDispatchExecutionTest {
     }
 
     @Test
+    public void executeAsync_qualifiedDispatchDenialInsideTry_failsSession() throws Exception {
+        service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor());
+        publishExternalCsv(service.registryPublicationForTest());
+
+        Path configFile = Files.createTempFile("qualified-exec-try-", ".xml");
+        try {
+            String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                    + "<config xmlns=\"" + WHConstants.XMLNS_CORE + "\">"
+                    + "<try>"
+                    + "<csv xmlns=\"" + ALT_NS + "\" var=\"hostile\" value=\"ran\"/>"
+                    + "</try>"
+                    + "</config>";
+            Files.writeString(configFile, xml, StandardCharsets.UTF_8);
+            Config config = new XMLConfig(
+                    new org.webharvest.definition.FileConfigSource(configFile.toFile()),
+                    new StreamingXmlParser());
+            config.reload();
+
+            ScraperSession session = service.executeAsync(config, null, null);
+            assertTrue(session.awaitCompletion(10_000L));
+            assertEquals(session.getStatus(), SessionStatus.FAILED);
+            assertTrue(
+                    QualifiedDispatchRejectedException.isQualifiedDispatchRejection(session.getError()),
+                    "Qualified dispatch denial inside Try must fail the session");
+        } finally {
+            Files.deleteIfExists(configFile);
+        }
+    }
+
+    @Test
     public void executeAsync_foreignNamespaceSameLocalName_doesNotRunAdmittedPlugin() throws Exception {
         TrackingCsvPlugin.INSTANTIATED.set(false);
         service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor());

@@ -20,6 +20,7 @@ import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
 import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
 import org.webharvest.plugin.spi.PluginCapabilityDescriptor;
 import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
+import org.webharvest.plugin.spi.PluginDispatchClassBindingMerge;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.extension.policy.ExtensionPolicyDiagnostic;
 import org.webharvest.runtime.extension.policy.ExtensionProviderAdmission;
@@ -246,13 +247,12 @@ public final class ManagedExtensionRegistryPublisher {
     private static Map<String, Class<? extends Plugin>> mergedDispatchBindings(
             List<PluginProviderDescriptor> admitted,
             ManagedExtensionDispatchBindingResolver bindingResolver) {
-        Map<String, Class<? extends Plugin>> classesByPluginId =
-                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
         Map<String, Class<? extends Plugin>> externalBindings =
                 bindingResolver.bindingsFor(admitted);
         Objects.requireNonNull(externalBindings, "externalBindings");
-        classesByPluginId.putAll(externalBindings);
-        return Map.copyOf(classesByPluginId);
+        return PluginDispatchClassBindingMerge.mergeCopy(
+                CoreBuiltinPluginClassBindings.classesByPluginId(),
+                externalBindings);
     }
 
     private record AdmissionSelection(

@@ -175,6 +175,16 @@ public final class ImmutablePluginDispatchGeneration {
             if (pluginClass == null) {
                 throw new IllegalArgumentException("Plugin class cannot be null");
             }
+            Class<? extends Plugin> existing = mappings.get(elementName);
+            if (existing != null && !existing.equals(pluginClass)) {
+                throw new IllegalStateException(
+                        "Dispatch mapping collision for '"
+                                + elementName
+                                + "': "
+                                + existing.getName()
+                                + " vs "
+                                + pluginClass.getName());
+            }
             mappings.put(elementName, pluginClass);
             return this;
         }

@@ -6,15 +6,14 @@ package org.webharvest.runtime.extension.host;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.ServiceLoader;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
+import org.webharvest.plugin.spi.PluginDispatchClassBindingMerge;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
@@ -38,7 +37,8 @@ public final class HostClasspathExtensionBootstrap {
      */
     public static void bootstrapHostClasspathModules(
             RuntimePluginRegistryGeneration.Publication publication) {
-        List<HostClasspathPluginContributor> contributors = loadContributors();
+        List<InRepoHostClasspathContributorAllowlist.AdmittedContributor> contributors =
+                HostClasspathContributorLoader.loadAdmitted();
         if (contributors.isEmpty()) {
             return;
         }
@@ -46,9 +46,17 @@ public final class HostClasspathExtensionBootstrap {
         Map<String, Class<? extends Plugin>> mergedBindings =
                 new HashMap<>(current.getClassesByPluginId());
         List<PluginProviderDescriptor> externalDescriptors = new ArrayList<>();
-        for (HostClasspathPluginContributor contributor : contributors) {
-            externalDescriptors.add(contributor.descriptor());
-            mergedBindings.putAll(contributor.classBindingsByPluginId());
+        try {
+            for (InRepoHostClasspathContributorAllowlist.AdmittedContributor admitted : contributors) {
+                externalDescriptors.add(admitted.hostDescriptor());
+                PluginDispatchClassBindingMerge.mergeInto(
+                        mergedBindings, admitted.contributor().classBindingsByPluginId());
+            }
+        } catch (IllegalStateException collision) {
+            LOG.warn(
+                    "Host classpath module binding collision; keeping prior generation: {}",
+                    collision.getMessage());
+            return;
         }
         PluginDescriptorRegistryComposer.CompositionResult composition =
                 PluginDescriptorRegistryComposer.composeWithHostClasspath(
@@ -74,15 +82,5 @@ public final class HostClasspathExtensionBootstrap {
                     contributors.size(),
                     attempt.active().getDispatchGeneration().getGenerationId());
         }
-    }
-
-    private static List<HostClasspathPluginContributor> loadContributors() {
-        ServiceLoader<HostClasspathPluginContributor> loader =
-                ServiceLoader.load(HostClasspathPluginContributor.class);
-        List<HostClasspathPluginContributor> contributors = new ArrayList<>();
-        for (HostClasspathPluginContributor contributor : loader) {
-            contributors.add(contributor);
-        }
-        return contributors;
     }
 }

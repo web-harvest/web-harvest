@@ -14,8 +14,17 @@ import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.ScraperContext;
 import org.webharvest.runtime.composition.RuntimePluginFactory;
+import org.webharvest.runtime.registry.QualifiedDispatchRejectedException;
+import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 import org.webharvest.runtime.service.WebHarvestService;
+import org.webharvest.plugin.spi.CoreBuiltinPluginClassBindings;
+import org.webharvest.plugin.spi.PluginDescriptorProvenance;
+import org.webharvest.plugin.spi.PluginDescriptorRegistryComposer;
+import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.WHConstants;
 
+import java.util.HashMap;
+import java.util.Set;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 
@@ -88,6 +97,32 @@ public class DefaultPluginBodyExecutorValidationTest {
                 "A nested Try must restore its enclosing error value after Catch completes");
         assertTrue("OuterFailure".equals(context.getVar("errorType").toString()),
                 "A nested Try must restore its enclosing error type after Catch completes");
+    }
+
+    @Test
+    public void tryWithoutCatchPropagatesQualifiedDispatchRejection() throws Exception {
+        publishExternalCsvForQualifiedDispatch(SetVarPlugin.class);
+
+        DefaultPluginConfiguration tryConfig = configuration("try");
+        DefaultPluginConfiguration hostileCsv = new DefaultPluginConfiguration(
+                "csv",
+                "urn:example:foreign",
+                "csv",
+                Map.of("var", "hostile", "value", "ran"));
+        tryConfig.setChildren(List.of(hostileCsv));
+
+        try {
+            executor.executeBody(tryConfig, context);
+            fail("Qualified dispatch denial must bypass optional Try handling");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(
+                    QualifiedDispatchRejectedException.isQualifiedDispatchRejection(expected),
+                    "Try must propagate qualified dispatch rejection");
+        }
+        assertTrue(context.getVar("error") == null
+                        || org.webharvest.runtime.variables.EmptyVariable.INSTANCE.equals(
+                                context.getVar("error")),
+                "Qualified dispatch denial must not be recorded as a Try application error");
     }
 
     @Test
@@ -169,9 +204,46 @@ public class DefaultPluginBodyExecutorValidationTest {
         assertTrue("handled".equals(context.getVar("fallback").toString()));
     }
 
+    private void publishExternalCsvForQualifiedDispatch(Class<? extends Plugin> implementation) {
+        WebHarvestService webHarvestService = injector.getInstance(WebHarvestService.class);
+        RuntimePluginRegistryGeneration.Publication publication =
+                webHarvestService.registryPublicationForTest();
+        PluginProviderDescriptor external = new PluginProviderDescriptor(
+                "com.example.csv",
+                "1.0.0",
+                "1",
+                "1.0.0-preview",
+                new PluginProviderDescriptor.VersionRange("2.3.1", ""),
+                "example-csv",
+                "sha256:csv",
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.EXTERNAL, "example-csv"),
+                null,
+                List.of(new PluginProviderDescriptor.Component(
+                        "csv.read",
+                        "csv.read.factory",
+                        new PluginProviderDescriptor.XmlName("urn:example:csv", "csv"),
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        Set.of(),
+                        PluginProviderDescriptor.InvocationMode.SERIALIZED)));
+        Map<String, Class<? extends Plugin>> bindings =
+                new HashMap<>(CoreBuiltinPluginClassBindings.classesByPluginId());
+        bindings.put("csv.read", implementation);
+        var composed = PluginDescriptorRegistryComposer.composeWithExternal(
+                null, List.of(external), List.of(), null);
+        if (!publication.tryPublish(composed, bindings).accepted()) {
+            throw new IllegalStateException("test external csv publish rejected");
+        }
+        pluginFactory = webHarvestService.createScraper().getPluginFactory();
+        executor = new DefaultPluginBodyExecutor(pluginFactory, constructionPort);
+        context.setPluginFactory(pluginFactory);
+    }
+
     private static DefaultPluginConfiguration configuration(String elementName) {
         return new DefaultPluginConfiguration(
-                elementName, "http://org.webharvest/schema/2.1/core", elementName, Map.of());
+                elementName, WHConstants.XMLNS_CORE, elementName, Map.of());
     }
 
 }

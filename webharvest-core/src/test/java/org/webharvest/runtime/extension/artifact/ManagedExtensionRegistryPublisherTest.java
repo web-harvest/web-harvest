@@ -2,6 +2,7 @@ package org.webharvest.runtime.extension.artifact;
 
 import org.testng.annotations.Test;
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.core.ConfigPlugin;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
@@ -171,6 +172,24 @@ public class ManagedExtensionRegistryPublisherTest {
                 null);
         assertEquals(outcome.kind(), ManagedExtensionPublicationOutcome.Kind.COMPOSITION_REJECTED);
         assertEquals(publication.captureCurrent().getSnapshot().generationId(), before.generationId());
+    }
+
+    @Test(expectedExceptions = IllegalStateException.class)
+    public void publishManagedExtensions_builtinPluginIdBindingCollision_fails() throws Exception {
+        Path root = Files.createTempDirectory("publisher-binding-collision");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "a.jar");
+
+        RuntimePluginRegistryGeneration.Publication publication =
+                RuntimePluginRegistryGeneration.Publication.forRuntime("publisher-binding-collision");
+        ManagedExtensionRegistryPublisher publisher = new ManagedExtensionRegistryPublisher();
+        publisher.publishManagedExtensions(
+                directory,
+                policyForIncomingJar(directory, "a.jar"),
+                publication,
+                admitted -> Map.of("core.set-var", ConfigPlugin.class),
+                List.of(),
+                null);
     }
 
     @Test

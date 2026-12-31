@@ -217,7 +217,9 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                 throw e;
             } catch (Exception e) {
                 AbstractPlugin.rethrowControlFlowIfPresent(e);
-                if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e)) {
+                if (QualifiedDispatchRejectedException.isQualifiedDispatchRejection(e)
+                        || isIncludeExecutionFailure(e)
+                        || isPluginValidationFailure(e)) {
                     throw e;
                 }
 
@@ -353,7 +355,10 @@ public class DefaultPluginBodyExecutor implements PluginBodyExecutor {
                 throw e;
             } catch (Exception e) {
                 AbstractPlugin.rethrowControlFlowIfPresent(e);
-                if (isIncludeExecutionFailure(e) || isPluginValidationFailure(e) || failFast) {
+                if (QualifiedDispatchRejectedException.isQualifiedDispatchRejection(e)
+                        || isIncludeExecutionFailure(e)
+                        || isPluginValidationFailure(e)
+                        || failFast) {
                     throw e;
                 }
                 LOGGER.error("Failed to execute child plugin: {}", childConfig.getElementName(), e);

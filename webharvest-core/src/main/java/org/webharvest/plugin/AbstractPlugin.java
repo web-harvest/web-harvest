@@ -37,6 +37,7 @@ import org.webharvest.runtime.composition.PluginConstructionPort;
 import org.webharvest.runtime.composition.RuntimeEventPort;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.exception.ScraperExecutionExitException;
+import org.webharvest.runtime.registry.QualifiedDispatchRejectedException;
 import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.runtime.session.SessionPluginInvocationBudget;
 import org.webharvest.runtime.session.events.PluginExecutionStartedEvent;
@@ -432,7 +433,9 @@ public abstract class AbstractPlugin implements Plugin {
                 throw e;
             } catch (Exception e) {
                 rethrowControlFlowIfPresent(e);
-                if (isIncludeExecutionFailure(e) || shouldPropagateBodyExecutionFailures()) {
+                if (QualifiedDispatchRejectedException.isQualifiedDispatchRejection(e)
+                        || isIncludeExecutionFailure(e)
+                        || shouldPropagateBodyExecutionFailures()) {
                     throw e;
                 }
                 LOGGER.error("PluginBodyExecutor failed: {}", e.getMessage(), e);

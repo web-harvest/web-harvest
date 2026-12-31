@@ -4,6 +4,7 @@
 
 package org.webharvest.definition;
 
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
@@ -59,7 +60,8 @@ public final class CoreBuiltinSnapshotDispatch {
         Objects.requireNonNull(classesByPluginId, "classesByPluginId");
         ImmutablePluginDispatchGeneration.Builder builder =
                 ImmutablePluginDispatchGeneration.builder();
-        Set<String> registeredNames = new LinkedHashSet<>();
+        Set<String> registeredQualifiedNames = new LinkedHashSet<>();
+        Map<String, Class<? extends Plugin>> dispatchByLocalName = new HashMap<>();
         Set<String> boundPluginIds = new LinkedHashSet<>();
 
         for (PluginDescriptorProjection.ProjectedComponent component
@@ -70,37 +72,64 @@ public final class CoreBuiltinSnapshotDispatch {
                         "No class binding for snapshot plugin " + component.pluginId());
             }
             boundPluginIds.add(component.pluginId());
-            putName(builder, registeredNames, component.xmlName(), pluginClass);
+            registerQualifiedName(
+                    registeredQualifiedNames,
+                    dispatchByLocalName,
+                    component.xmlName(),
+                    pluginClass);
             for (PluginProviderDescriptor.XmlName alias : component.aliases()) {
-                putName(builder, registeredNames, alias, pluginClass);
+                registerQualifiedName(
+                        registeredQualifiedNames,
+                        dispatchByLocalName,
+                        alias,
+                        pluginClass);
             }
+        }
+
+        for (Map.Entry<String, Class<? extends Plugin>> entry : dispatchByLocalName.entrySet()) {
+            builder.put(entry.getKey(), entry.getValue());
         }
 
         if (!boundPluginIds.equals(classesByPluginId.keySet())) {
             throw new IllegalStateException(
                     "Class bindings do not match snapshot plugin identities");
         }
-        if (registeredNames.size() != CoreBuiltinDescriptorCatalog.DISPATCH_NAME_COUNT
+        if (dispatchByLocalName.size() != CoreBuiltinDescriptorCatalog.DISPATCH_NAME_COUNT
                 && snapshot.providers().size() == 1
                 && CoreBuiltinDescriptorCatalog.PROVIDER_ID.equals(
                         snapshot.providers().get(0).providerId())) {
             throw new IllegalStateException(
-                    "Snapshot dispatch registered " + registeredNames.size()
+                    "Snapshot dispatch registered " + dispatchByLocalName.size()
                             + " names; expected "
                             + CoreBuiltinDescriptorCatalog.DISPATCH_NAME_COUNT);
         }
         return builder;
     }
 
-    private static void putName(
-            ImmutablePluginDispatchGeneration.Builder builder,
-            Set<String> registeredNames,
+    private static void registerQualifiedName(
+            Set<String> registeredQualifiedNames,
+            Map<String, Class<? extends Plugin>> dispatchByLocalName,
             PluginProviderDescriptor.XmlName xmlName,
             Class<? extends Plugin> pluginClass) {
-        String localName = xmlName.localName();
-        if (!registeredNames.add(localName)) {
-            throw new IllegalStateException("Duplicate snapshot XML name " + localName);
+        String qualifiedName = qualifiedNameKey(xmlName);
+        if (!registeredQualifiedNames.add(qualifiedName)) {
+            throw new IllegalStateException("Duplicate snapshot qualified XML name " + qualifiedName);
         }
-        builder.put(localName, pluginClass);
+        String localName = xmlName.localName();
+        Class<? extends Plugin> existing = dispatchByLocalName.get(localName);
+        if (existing != null && !existing.equals(pluginClass)) {
+            throw new IllegalStateException(
+                    "Dispatch qualified-name collision for local name '"
+                            + localName
+                            + "': "
+                            + existing.getName()
+                            + " vs "
+                            + pluginClass.getName());
+        }
+        dispatchByLocalName.put(localName, pluginClass);
+    }
+
+    private static String qualifiedNameKey(PluginProviderDescriptor.XmlName xmlName) {
+        return xmlName.namespaceUri() + "\u0000" + xmlName.localName();
     }
 }
