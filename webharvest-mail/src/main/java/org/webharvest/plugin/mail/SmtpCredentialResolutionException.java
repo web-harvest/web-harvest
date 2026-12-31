@@ -10,10 +10,17 @@ package org.webharvest.plugin.mail;
  */
 public final class SmtpCredentialResolutionException extends Exception {
 
+    /**
+     * @param message safe failure description without secret material
+     */
     public SmtpCredentialResolutionException(String message) {
         super(message);
     }
 
+    /**
+     * @param message safe failure description without secret material
+     * @param cause underlying resolution failure; must not embed secret material
+     */
     public SmtpCredentialResolutionException(String message, Throwable cause) {
         super(message, cause);
     }

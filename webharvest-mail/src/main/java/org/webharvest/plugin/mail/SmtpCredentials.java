@@ -34,6 +34,9 @@ public final class SmtpCredentials implements AutoCloseable {
         return password.clone();
     }
 
+    /**
+     * Clears the in-memory password copy held by this credential handle.
+     */
     @Override
     public void close() {
         Arrays.fill(password, '\0');
