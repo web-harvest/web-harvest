@@ -23,6 +23,13 @@ public final class SemanticModel {
 
     /**
      * Creates a model that lazily builds its descriptor index from the catalog.
+     *
+     * <p><strong>Not authoritative for runtime registry parity:</strong> the catalog index
+     * may diverge from a live {@link org.webharvest.runtime.registry.RuntimePluginRegistryGeneration}.
+     * Use {@link #validateStructuralBoundToRegistryGeneration} or
+     * {@link org.webharvest.runtime.service.WebHarvestService#validateGenerationBoundXml(String)}
+     * for headless validation and execution paths when a runtime generation exists.
+     * The default constructor remains appropriate for offline tooling and the IDE editor.</p>
      */
     public SemanticModel() {
         this(new SemanticXmlAnalyzer(SemanticXmlAnalyzer.Limits.defaults()), null);

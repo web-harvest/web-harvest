@@ -37,6 +37,7 @@ import org.webharvest.definition.Config;
 import org.webharvest.runtime.client.ClientContext;
 import org.webharvest.runtime.registry.RegistryGenerationCapabilityIntrospection;
 import org.webharvest.runtime.session.ScraperSession;
+import org.webharvest.semantic.GenerationBoundXmlValidationToken;
 
 import java.util.List;
 import java.util.Optional;
@@ -190,6 +191,44 @@ public interface WebHarvestService {
      * @return immutable introspection snapshot for the active publication
      */
     RegistryGenerationCapabilityIntrospection introspectPublishedRegistryGeneration();
+
+    /**
+     * Validates {@code xml} structurally against this service's currently published registry
+     * generation.
+     *
+     * <p>The returned token's {@link GenerationBoundXmlValidationToken#getValidationResult()
+     * validation result} includes the descriptor generation id and dispatch lifetime id
+     * active at validation time. Validating against a published generation does not by itself
+     * authorize execution: {@link #executeWithGenerationBoundValidation} re-checks those
+     * identities (and XML input binding) under the publication lock before admission
+     * (time-of-check / time-of-use).</p>
+     *
+     * @param xml configuration XML
+     * @return immutable validation token bound to this input and the captured generation
+     * @throws IllegalArgumentException when semantic load fails
+     * @throws NullPointerException when {@code xml} is null
+     */
+    GenerationBoundXmlValidationToken validateGenerationBoundXml(String xml);
+
+    /**
+     * Admits and executes configuration XML previously validated with
+     * {@link #validateGenerationBoundXml(String)}.
+     *
+     * <p>Rejects stale validation tokens, XML input mismatches, and failed structural
+     * validation under the active publication. Callers must pass the exact {@code xml}
+     * supplied to validation.</p>
+     *
+     * @param validationToken token from {@link #validateGenerationBoundXml(String)}
+     * @param xml same XML input used to obtain the token
+     * @param client optional client association
+     * @param options session options
+     * @return admitted session
+     */
+    ScraperSession executeWithGenerationBoundValidation(
+            GenerationBoundXmlValidationToken validationToken,
+            String xml,
+            ClientContext client,
+            SessionOptions options);
 }
 
 

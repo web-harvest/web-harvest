@@ -6,7 +6,9 @@ import org.webharvest.semantic.GenerationBoundXmlValidationToken;
 import org.webharvest.semantic.SourceOrigin;
 
 /**
- * Package-private internal API for generation-bound XML validation and admission.
+ * Package-private test and in-module accessor; production headless clients use
+ * {@link WebHarvestService#validateGenerationBoundXml(String)} and
+ * {@link WebHarvestService#executeWithGenerationBoundValidation}.
  */
 final class GenerationBoundServiceAccess {
 

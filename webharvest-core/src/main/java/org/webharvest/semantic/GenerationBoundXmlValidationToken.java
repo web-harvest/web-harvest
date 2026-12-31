@@ -63,7 +63,10 @@ public final class GenerationBoundXmlValidationToken {
                     "Semantic XML load failed: " + load.getDiagnostics());
         }
         SemanticDocument document = load.getDocument().orElseThrow();
-        StructuralValidationResult validation = model.validateStructural(document);
+        StructuralValidationResult validation = StructuralValidationResult.boundToRegistryGeneration(
+                model.validateStructural(document),
+                generation.getSnapshot().generationId(),
+                generation.getDispatchGeneration().getGenerationId());
         RegistryGenerationId dispatchLifetime =
                 generation.getDispatchGeneration().getGenerationId();
         return new GenerationBoundXmlValidationToken(

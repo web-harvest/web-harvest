@@ -336,7 +336,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      * @param xml configuration XML
      * @return validation token for admission via {@link #executeWithGenerationBoundValidation}
      */
-    GenerationBoundXmlValidationToken validateGenerationBoundXml(String xml) {
+    @Override
+    public GenerationBoundXmlValidationToken validateGenerationBoundXml(String xml) {
         Objects.requireNonNull(xml, "xml");
         return GenerationBoundXmlValidationToken.create(
                 xml, org.webharvest.semantic.SourceOrigin.unknown(),
@@ -352,8 +353,11 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      * @param client optional client association
      * @param options session options
      * @return admitted session
+     * @throws IllegalArgumentException when the token, XML input or validation outcome is invalid
+     * @throws IllegalStateException when admission rejects a stale token or a test hook fails
      */
-    ScraperSession executeWithGenerationBoundValidation(
+    @Override
+    public ScraperSession executeWithGenerationBoundValidation(
             GenerationBoundXmlValidationToken validationToken,
             String xml,
             ClientContext client,

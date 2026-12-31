@@ -31,6 +31,11 @@ public class GenerationBoundXmlValidationTokenTest {
         assertNotNull(token.getValidationResult().getDocument());
         assertTrue(token.getValidationResult().isSuccessful(),
                 token.getValidationResult().getDiagnostics().toString());
+        assertTrue(token.getValidationResult().isRegistryGenerationBound());
+        assertEquals(token.getValidationResult().getDescriptorGenerationId().orElseThrow(),
+                token.getDescriptorGenerationId());
+        assertEquals(token.getValidationResult().getDispatchLifetimeId().orElseThrow(),
+                token.getDispatchLifetimeId());
         assertTrue(token.matchesXmlInput(xml));
         assertFalse(token.matchesXmlInput(xml + " "));
     }
@@ -69,6 +74,18 @@ public class GenerationBoundXmlValidationTokenTest {
         RegistryGenerationId secondLifetime = secondToken.getDispatchLifetimeId();
         assertEquals(firstLifetime.getRuntimeId(), secondLifetime.getRuntimeId());
         assertFalse(firstLifetime.getValue().equals(secondLifetime.getValue()));
+    }
+
+    @Test
+    public void catalogStructuralValidationOmitsRegistryGenerationIdentity() {
+        SemanticModel model = new SemanticModel();
+        SemanticLoadResult load = model.load(minimalConfigXml(), SourceOrigin.unknown());
+        assertTrue(load.isSuccessful());
+        StructuralValidationResult result =
+                model.validateStructural(load.getDocument().orElseThrow());
+        assertFalse(result.isRegistryGenerationBound());
+        assertTrue(result.getDescriptorGenerationId().isEmpty());
+        assertTrue(result.getDispatchLifetimeId().isEmpty());
     }
 
     @Test
