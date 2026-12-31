@@ -56,7 +56,13 @@ jobs:
         shell: bash
         run: mkdir -p "${RUNNER_TEMP}/conformance-m2"
 
-      - name: Record run and host Core coordinate
+      - name: Build exact webharvest-core artifact from this commit
+        run: |
+          mvn --batch-mode --no-transfer-progress \
+            -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
+            -pl webharvest-core -am package -DskipTests -Dcheckstyle.skip=true
+
+      - name: Record run, host Core coordinate and Core JAR digest
         shell: bash
         run: |
           set -euo pipefail
@@ -74,10 +80,15 @@ jobs:
             "${MAVEN_HELP_PLUGIN}:evaluate" -Dexpression=project.version -DforceStdout)"
           spi_version="$(mvn --batch-mode --no-transfer-progress -q -f webharvest-plugin-spi/pom.xml \
             "${MAVEN_HELP_PLUGIN}:evaluate" -Dexpression=project.version -DforceStdout)"
+          core_jar="$(ls webharvest-core/target/webharvest-core-"${core_version}".jar)"
+          core_sha256="$(sha256sum "$core_jar" | awk '{print $1}')"
           {
             echo "webharvest_core_coordinate=org.webharvest:webharvest-core:${core_version}"
+            echo "webharvest_core_jar_path=${core_jar}"
+            echo "webharvest_core_jar_sha256=${core_sha256}"
             echo "webharvest_spi_coordinate=org.webharvest:webharvest-plugin-spi:${spi_version}"
           } >> "$artifact_dir/run-info.env"
+          cp "$core_jar" "$artifact_dir/"
           printf '%s\n' "# Plugin conformance compile metadata" > "$artifact_dir/README.txt"
           printf '%s\n' "Phase 1 compile-only gate for Issue #814 / parent #350." >> "$artifact_dir/README.txt"
           cat "$artifact_dir/run-info.env" >> "$artifact_dir/README.txt"
@@ -93,6 +104,20 @@ jobs:
           mvn --batch-mode --no-transfer-progress \
             -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
             -f webharvest-plugin-conformance/pom.xml package
+
+      - name: Enforce SPI-only WebHarvest dependencies (maven-enforcer-plugin)
+        run: |
+          mvn --batch-mode --no-transfer-progress \
+            -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
+            -f webharvest-plugin-conformance/pom.xml \
+            org.apache.maven.plugins:maven-enforcer-plugin:3.5.0:enforce@spi-only-webharvest-deps
+
+      - name: Analyze fixture dependencies (maven-dependency-plugin analyze-only)
+        run: |
+          mvn --batch-mode --no-transfer-progress \
+            -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
+            -f webharvest-plugin-conformance/pom.xml \
+            "${MAVEN_DEPENDENCY_PLUGIN}:analyze-only"
 
       - name: Assert fixture depends only on webharvest-plugin-spi
         shell: bash

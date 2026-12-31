@@ -71,16 +71,11 @@
                             <rules>
                                 <bannedDependencies>
                                     <excludes>
-                                        <exclude>org.webharvest:webharvest-core</exclude>
-                                        <exclude>org.webharvest:webharvest-guice</exclude>
-                                        <exclude>org.webharvest:webharvest-cli</exclude>
-                                        <exclude>org.webharvest:webharvest-ide</exclude>
-                                        <exclude>org.webharvest:webharvest-database</exclude>
-                                        <exclude>org.webharvest:webharvest-ftp</exclude>
-                                        <exclude>org.webharvest:webharvest-mail</exclude>
-                                        <exclude>org.webharvest:webharvest-webbrowser</exclude>
-                                        <exclude>org.webharvest:webharvest-zip</exclude>
+                                        <exclude>org.webharvest:*</exclude>
                                     </excludes>
+                                    <includes>
+                                        <include>org.webharvest:webharvest-plugin-spi</include>
+                                    </includes>
                                     <message>
                                         Out-of-tree conformance fixture must depend only on webharvest-plugin-spi.
                                     </message>
