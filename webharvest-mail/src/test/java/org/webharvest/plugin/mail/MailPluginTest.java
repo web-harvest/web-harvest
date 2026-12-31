@@ -195,6 +195,29 @@ public class MailPluginTest {
         MailPlugin.setBodyContent(htmlEmail, "", true);
         htmlEmail.buildMimeMessage();
         assertNotNull(htmlEmail.getMimeMessage());
+
+        SimpleEmail plainWithBody = new SimpleEmail();
+        plainWithBody.setHostName("localhost");
+        plainWithBody.setFrom("sender@example.com");
+        plainWithBody.addTo("recipient@example.com");
+        plainWithBody.setSubject("Plain body");
+        MailPlugin.setBodyContent(plainWithBody, "Plaintext body", false);
+        plainWithBody.buildMimeMessage();
+        assertNotNull(plainWithBody.getMimeMessage().getContent());
+
+        HtmlEmail htmlWithBody = new HtmlEmail();
+        htmlWithBody.setHostName("localhost");
+        htmlWithBody.setFrom("sender@example.com");
+        htmlWithBody.addTo("recipient@example.com");
+        htmlWithBody.setSubject("HTML body");
+        MailPlugin.setBodyContent(htmlWithBody, "<p>Hello</p>", true);
+        htmlWithBody.buildMimeMessage();
+        assertNotNull(htmlWithBody.getMimeMessage().getContent());
+    }
+
+    @Test(expectedExceptions = PluginValidationException.class)
+    public void configurationSchemaRejectsNullConfiguration() throws Exception {
+        plugin.getConfigurationSchema().validate(null);
     }
 
     @Test
@@ -257,14 +280,30 @@ public class MailPluginTest {
     }
 
     @Test
-    public void schemaDoesNotAdvertiseUnsupportedSmtpAuthenticationOrTlsOptions() {
+    public void schemaDeclaresExplicitTransportAndCredentialReferenceAttributes() {
         java.util.List<String> optionalAttributes = java.util.Arrays.asList(
                 plugin.getConfigurationSchema().getOptionalAttributes());
 
+        assertTrue(optionalAttributes.contains("smtp-transport"));
+        assertTrue(optionalAttributes.contains("smtp-auth"));
+        assertTrue(optionalAttributes.contains("smtp-credential-ref"));
+        assertTrue(optionalAttributes.contains("smtp-trust-server-certificate"));
         assertFalse(optionalAttributes.contains("username"));
         assertFalse(optionalAttributes.contains("password"));
         assertFalse(optionalAttributes.contains("ssl"));
         assertFalse(optionalAttributes.contains("starttls"));
+    }
+
+    @Test
+    public void legacyUsernameAttributeAcceptedDuringTransition() throws Exception {
+        DefaultPluginConfiguration config = new DefaultPluginConfiguration(
+                "mail", "http://org.webharvest/schema/2.1/core", "mail");
+        config.setProperty("smtp-host", "localhost");
+        config.setProperty("from", "test@example.com");
+        config.setProperty("to", "recipient@example.com");
+        config.setProperty("subject", "Test Subject");
+        config.setProperty("username", "legacy-user");
+        plugin.initialize(config);
     }
 
     @Test

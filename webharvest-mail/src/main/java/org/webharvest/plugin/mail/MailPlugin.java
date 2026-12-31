@@ -63,10 +63,15 @@ import org.webharvest.runtime.variables.Variable;
  * Sends plain-text or HTML email through an SMTP server.
  *
  * <p>
- * The current implementation supports unauthenticated SMTP only. It configures
- * the server host and port but does not enable SMTP authentication, STARTTLS,
- * or implicit TLS/SSL. Selecting a conventional TLS port does not enable
- * transport security.
+ * Transport security is selected explicitly with {@code smtp-transport}
+ * ({@code plain}, {@code starttls}, or {@code tls}). Port numbers do not imply
+ * a transport mode. STARTTLS and implicit TLS requests fail closed when the
+ * negotiated security cannot be established.
+ * </p>
+ * <p>
+ * SMTP authentication is optional via {@code smtp-auth} and an opaque
+ * {@code smtp-credential-ref} resolved by a host secret capability (see issue
+ * #424). Plaintext password attributes are not supported.
  * </p>
  *
  * <h2>Usage</h2>
@@ -89,13 +94,10 @@ import org.webharvest.runtime.variables.Variable;
  *   <li><strong>to:</strong> Recipient email address (required)</li>
  *   <li><strong>subject:</strong> Email subject (required)</li>
  *   <li><strong>type:</strong> Email type, "text" or "html" (default: text)</li>
+ *   <li><strong>smtp-transport:</strong> {@code plain} (default), {@code starttls}, or {@code tls}</li>
+ *   <li><strong>smtp-auth:</strong> {@code true} to authenticate (default: false)</li>
+ *   <li><strong>smtp-credential-ref:</strong> opaque secret reference when {@code smtp-auth=true}</li>
  * </ul>
- *
- * <p>
- * Authentication and encrypted SMTP transport are not currently supported.
- * Do not pass credentials or assume TLS/SSL is active. These capabilities
- * require a separately defined, host-integrated configuration contract.
- * </p>
  *
  * @author WebHarvest Team
  * @version 2.2.0
@@ -190,7 +192,15 @@ public class MailPlugin extends AbstractPlugin {
 
                 @Override
                 public String[] getOptionalAttributes() {
-                    return new String[] { SMTP_PORT_ATT_NAME, TYPE_ATT_NAME, FROM_NAME_ATT_NAME };  // Bug #4
+                    return new String[] {
+                        SMTP_PORT_ATT_NAME,
+                        TYPE_ATT_NAME,
+                        FROM_NAME_ATT_NAME,
+                        SmtpMailSessionConfigurer.SMTP_TRANSPORT_ATT_NAME,
+                        SmtpMailSessionConfigurer.SMTP_AUTH_ATT_NAME,
+                        SmtpMailSessionConfigurer.SMTP_CREDENTIAL_REF_ATT_NAME,
+                        SmtpMailSessionConfigurer.SMTP_TRUST_SERVER_CERT_ATT_NAME
+                    };
                 }
 
                 @Override
@@ -223,13 +233,16 @@ public class MailPlugin extends AbstractPlugin {
                     if (configuration == null) {
                         throw new PluginValidationException("Configuration cannot be null");
                     }
-                    
+
                     String[] required = getRequiredAttributes();
                     for (String attr : required) {
                         if (configuration.getProperty(attr) == null || configuration.getProperty(attr).trim().isEmpty()) {
                             throw new PluginValidationException("Required attribute '" + attr + "' is missing or empty");
                         }
                     }
+
+                    SmtpMailSessionConfigurer.resolveAndValidate(
+                            configuration, configuration.getProperty(SMTP_HOST_ATT_NAME));
                 }
             };
         }
@@ -302,18 +315,31 @@ public class MailPlugin extends AbstractPlugin {
         String to = config.getProperty(TO_ATT_NAME);
         String subject = config.getProperty(SUBJECT_ATT_NAME);
         String type = config.getProperty(TYPE_ATT_NAME, "text");
-        
         // Evaluate template expressions
         smtpHost = evaluateTemplate(smtpHost, context);
         from = evaluateTemplate(from, context);
         fromName = evaluateTemplate(fromName, context);  // Bug #4: Expand template in from-name
         to = evaluateTemplate(to, context);
         subject = evaluateTemplate(subject, context);
+
+        SmtpResolvedSecuritySettings securitySettings;
+        try {
+            securitySettings = SmtpMailSessionConfigurer.resolveAndValidate(config, smtpHost);
+        } catch (PluginValidationException validationFailure) {
+            throw new RuntimeException(validationFailure.getMessage(), validationFailure);
+        }
+        SmtpTransportMode transportMode = securitySettings.transportMode();
+        boolean smtpAuthRequested = securitySettings.smtpAuthRequested();
+        boolean trustServerCertificate = securitySettings.trustServerCertificate();
+        String smtpCredentialRef = securitySettings.smtpCredentialRef();
         
-        LOGGER.debug("Mail Plugin - SMTP: " + smtpHost + ":" + smtpPort + ", From: " + from + ", To: " + to + ", Subject: " + subject);
+        LOGGER.debug("Mail Plugin - SMTP: " + smtpHost + ":" + smtpPort + " transport=" + transportMode.configToken()
+                + ", auth=" + smtpAuthRequested + ", From: " + from + ", To: " + to + ", Subject: " + subject);
 
         boolean sendStarted = false;
         boolean sendConfirmed = false;
+        SmtpCredentials smtpCredentials = null;
+        char[] smtpPassword = null;
         try {
             Email email;
             if ("html".equalsIgnoreCase(type)) {
@@ -352,13 +378,26 @@ public class MailPlugin extends AbstractPlugin {
                 deadline, SmtpSocketResource.WRITE_TIMEOUT_MILLIS);
             email.setSocketConnectionTimeout(Duration.ofMillis(connectTimeout));
             email.setSocketTimeout(Duration.ofMillis(readTimeout));
-            javax.mail.Session mailSession = email.getMailSession();
+
+            if (smtpAuthRequested) {
+                try {
+                    smtpCredentials = SmtpMailSessionConfigurer.resolveCredentials(context, smtpCredentialRef);
+                    smtpPassword = smtpCredentials.password();
+                    email.setAuthentication(smtpCredentials.username(), new String(smtpPassword));
+                } catch (SmtpCredentialResolutionException credentialFailure) {
+                    throw new RuntimeException(credentialFailure.getMessage(), credentialFailure);
+                }
+            }
+
             TrackingSmtpSocketFactory socketFactory = new TrackingSmtpSocketFactory(deadline);
-            mailSession.getProperties().put("mail.smtp.socketFactory", socketFactory);
-            // Do not let JavaMail silently fall back to an untracked raw socket.
-            mailSession.getProperties().setProperty("mail.smtp.socketFactory.fallback", "false");
+            SmtpMailSessionConfigurer.applyTransport(
+                    email, transportMode, smtpHost, smtpPort, trustServerCertificate, socketFactory);
+            javax.mail.Session mailSession = email.getMailSession();
             mailSession.getProperties().setProperty(
                 "mail.smtp.writetimeout", Integer.toString(writeTimeout));
+            if (smtpAuthRequested) {
+                mailSession.getProperties().setProperty("mail.smtp.auth", "true");
+            }
 
             try (SmtpSocketResource smtpResource = SmtpSocketResource.open(context, socketFactory)) {
                 sendStarted = true;
@@ -367,7 +406,7 @@ public class MailPlugin extends AbstractPlugin {
                 LOGGER.debug("Mail sent successfully with message ID: " + messageId);
                 return new NodeVariable("Email sent successfully. Message ID: " + messageId);
             }
-            
+
         } catch (InterruptedException interrupted) {
             ExternalEffectDisposition disposition = sendConfirmed
                 ? ExternalEffectDisposition.CONFIRMED
@@ -396,6 +435,13 @@ public class MailPlugin extends AbstractPlugin {
                 "SMTP delivery disposition: " + disposition, disposition, e);
             rethrowControlFlowWithDisposition(e, failure);
             throw new RuntimeException("Unexpected error in mail plugin: " + e.getMessage(), failure);
+        } finally {
+            if (smtpPassword != null) {
+                java.util.Arrays.fill(smtpPassword, '\0');
+            }
+            if (smtpCredentials != null) {
+                smtpCredentials.close();
+            }
         }
     }
 
