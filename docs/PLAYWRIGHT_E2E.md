@@ -44,6 +44,15 @@ The Chromium smoke suite verifies:
 5. A deterministic two-node workflow loaded through the existing
    `window.app.visualDesigner.loadNodes()` API produces a live SVG connection path and a
    matching arrow with non-empty geometry and a shared connection ID.
+6. Manual connection dragging from a visible `if` branch port (`output-false`) to a target
+   input preserves `fromPortId` / `toPortId` on the stored `ConnectionManager` record and
+   renders a visible SVG path with non-degenerate geometry; outside-drop cancellation creates
+   no connection.
+
+Manual drag ports use the canonical IDs in `webharvest-ide/frontend/src/visual/manualConnectionPortIds.ts`
+(`input-default-top-center`, `output-default-bottom-center`, and control-flow branch IDs such as
+`output-true` / `output-false`). Legacy stored IDs (`input-default-left`, `output-sequential`) resolve
+through the same contract during semantic recalculation.
 
 The suite does not claim full workflow execution, backend integration, node drag/selection,
 or cross-browser coverage. Those remain separate test contracts.

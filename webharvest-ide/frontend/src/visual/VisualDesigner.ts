@@ -1784,6 +1784,14 @@ export class VisualDesigner {
             this.connectionPointsRenderer.showAllCenterPoints();
         }
 
+        // Manual connections anchor from visible PortSystem handles (after handler clones and renderer passes).
+        renderedNodeElements.forEach(element => {
+            const nodeId = element.dataset.nodeId;
+            if (nodeId) {
+                this.registerVisiblePortAnchors(element, nodeId);
+            }
+        });
+
         // Render connections
         console.log('[VisualDesigner] render: About to call renderConnections()', {
             hasRenderer: !!this.connectionRenderer,
@@ -2541,6 +2549,7 @@ export class VisualDesigner {
         // PortSystem is kept for backward compatibility and click handling
         this.portSystem.addPorts(nodeElement, node);
         this.setupPortHandlers(nodeElement, node);
+        this.registerVisiblePortAnchors(nodeElement, node.id);
 
         this.setupNodeDragHandlers(nodeElement, node);
         this.attachNodeActions(nodeElement, node, isContainer);
@@ -3724,6 +3733,24 @@ export class VisualDesigner {
     }
 
     /**
+     * Register visible PortSystem elements as SVG anchor sources for manual connections.
+     */
+    private registerVisiblePortAnchors(nodeElement: HTMLElement, nodeId: string): void {
+        const modelManager = (this as { modelManager?: VisualSemanticModelManager }).modelManager;
+        if (!modelManager) {
+            return;
+        }
+
+        nodeElement.querySelectorAll('.port[data-port-id]').forEach(element => {
+            const port = element as HTMLElement;
+            const portId = port.dataset.portId;
+            if (portId) {
+                modelManager.registerAnchor(nodeId, portId, port);
+            }
+        });
+    }
+
+    /**
      * Setup port handlers for connection creation
      */
     private setupPortHandlers(nodeElement: HTMLElement, node: VisualNode): void {
@@ -3745,8 +3772,11 @@ export class VisualDesigner {
 
                 const port = portElement as HTMLElement;
                 const portType = port.dataset.portConnectionType || 'sequential';
-                // Get port ID from data attribute or generate from port type
-                const portId = port.dataset.portId || `output-${portType}`;
+                const portId = port.dataset.portId;
+                if (!portId) {
+                    console.warn('[VisualDesigner] Output port missing data-port-id; cannot start manual connection');
+                    return;
+                }
 
                 // Use ConnectionDragHandler to start drag
                 if (this.connectionDragHandler) {
@@ -3770,21 +3800,19 @@ export class VisualDesigner {
         freshInputPorts.forEach(portElement => {
             // Input ports handle mouseup to complete connection drag
             portElement.addEventListener('mouseup', (e: Event) => {
-                e.stopPropagation();
-
-                // ConnectionDragHandler handles the drag completion
-                // This is just a placeholder - the actual handling is in ConnectionDragHandler
-                if (this.connectionDragHandler && e instanceof MouseEvent) {
-                    const port = portElement as HTMLElement;
-                    const portId = port.dataset.portId || 'input-default-left';
-                    // ConnectionDragHandler will find the target port from mouse position
-                    const canvasPos = this.viewportToCanvas(e.clientX, e.clientY);
-                    const target = this.connectionDragHandler.findTargetPort(canvasPos);
-                    if (target && target.nodeId === node.id && target.portId === portId) {
-                        // End drag at this port
-                        this.connectionDragHandler.endDrag(node.id, portId);
-                    }
+                if (!(this.connectionDragHandler && e instanceof MouseEvent)) {
+                    return;
                 }
+
+                const port = portElement as HTMLElement;
+                const portId = port.dataset.portId;
+                if (!portId || !this.connectionDragHandler.isDragActive()) {
+                    return;
+                }
+
+                // Complete on the visible input handle; document mouseup may not run after stopPropagation.
+                this.connectionDragHandler.endDrag(node.id, portId);
+                e.stopPropagation();
             });
         });
     }
@@ -5647,7 +5675,10 @@ export class VisualDesigner {
         }
 
         const portType = portElement.dataset.portConnectionType || 'sequential';
-        const portId = portElement.dataset.portId || `output-${portType}`;
+        const portId = portElement.dataset.portId;
+        if (!portId) {
+            throw new Error(`Port ${portDirection} on node ${fromNodeId} is missing data-port-id`);
+        }
 
         // Use ConnectionDragHandler
         if (this.connectionDragHandler) {

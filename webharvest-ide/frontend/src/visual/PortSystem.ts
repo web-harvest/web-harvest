@@ -4,6 +4,11 @@
  */
 
 import type { VisualNode } from '../types';
+import {
+    MANUAL_DEFAULT_OUTPUT_PORT_ID,
+    MANUAL_INPUT_PORT_ID,
+    getControlFlowBranchOutputPorts
+} from './manualConnectionPortIds';
 
 export type PortType = 'sequential' | 'conditional' | 'error';
 
@@ -39,7 +44,13 @@ export class PortSystem {
 
         const nodePorts: Port[] = [];
 
-        const inputPortElement = this.createPortElement('input', 'sequential', nodeId);
+        const inputPortElement = this.createPortElement(
+            'input',
+            'sequential',
+            nodeId,
+            undefined,
+            MANUAL_INPUT_PORT_ID
+        );
         this.positionPort(inputPortElement, 'top', '50%');
         element.appendChild(inputPortElement);
 
@@ -50,10 +61,18 @@ export class PortSystem {
             element: inputPortElement
         });
 
+        const branchPorts = getControlFlowBranchOutputPorts(node.type);
         if (portsConfig.outputs && portsConfig.outputs.length > 1) {
             const outputCount = portsConfig.outputs.length;
             portsConfig.outputs.forEach((portConfig, index) => {
-                const portElement = this.createPortElement('output', portConfig.type, nodeId, portConfig.label);
+                const portId = branchPorts[index]?.id ?? `${portConfig.type}-${index}`;
+                const portElement = this.createPortElement(
+                    'output',
+                    portConfig.type,
+                    nodeId,
+                    portConfig.label,
+                    portId
+                );
                 const leftPercent = ((index + 1) / (outputCount + 1)) * 100;
                 this.positionPort(portElement, 'bottom', `${leftPercent}%`);
                 element.appendChild(portElement);
@@ -67,7 +86,13 @@ export class PortSystem {
                 });
             });
         } else {
-            const outputPortElement = this.createPortElement('output', 'sequential', nodeId);
+            const outputPortElement = this.createPortElement(
+                'output',
+                'sequential',
+                nodeId,
+                undefined,
+                MANUAL_DEFAULT_OUTPUT_PORT_ID
+            );
             this.positionPort(outputPortElement, 'bottom', '50%');
             element.appendChild(outputPortElement);
 
@@ -89,13 +114,17 @@ export class PortSystem {
         direction: 'input' | 'output',
         type: PortType,
         nodeId: string,
-        label?: string
+        label?: string,
+        portId?: string
     ): HTMLElement {
         const port = document.createElement('div');
         port.className = `port port-${direction}`;
         port.dataset.nodeId = nodeId;
         port.dataset.portType = direction;
         port.dataset.portConnectionType = type;
+        if (portId) {
+            port.dataset.portId = portId;
+        }
 
         // Port styling
         port.style.cssText = `

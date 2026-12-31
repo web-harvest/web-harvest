@@ -12,16 +12,16 @@ describe('manual connection port identity', () => {
             'target-node',
             'conditional',
             undefined,
-            'output-else',
-            'input-default'
+            'output-false',
+            'input-default-top-center'
         );
 
         expect(connection).toMatchObject({
             from: 'source-node',
             to: 'target-node',
             type: 'conditional',
-            fromPortId: 'output-else',
-            toPortId: 'input-default'
+            fromPortId: 'output-false',
+            toPortId: 'input-default-top-center'
         });
         expect(manager.getConnection(connection.id)).toEqual(connection);
     });
@@ -33,8 +33,8 @@ describe('manual connection port identity', () => {
             'target-node',
             'conditional',
             undefined,
-            'output-else',
-            'input-default'
+            'output-false',
+            'input-default-top-center'
         );
 
         const restored = new ConnectionManager();
@@ -70,8 +70,8 @@ describe('manual connection port identity', () => {
         semanticManager.addManualConnection(
             'source-node',
             'target-node',
-            'output-else',
-            'input-default',
+            'output-false',
+            'input-default-top-center',
             'conditional'
         );
 
@@ -80,8 +80,8 @@ describe('manual connection port identity', () => {
             'target-node',
             'conditional',
             undefined,
-            'output-else',
-            'input-default'
+            'output-false',
+            'input-default-top-center'
         );
     });
 
@@ -92,8 +92,8 @@ describe('manual connection port identity', () => {
             'target-node',
             'conditional',
             undefined,
-            'output-else',
-            'input-default'
+            'output-false',
+            'input-default-top-center'
         );
         const designer = {
             getAllNodes: () => [],
@@ -109,8 +109,8 @@ describe('manual connection port identity', () => {
         const modelConnections = buildConnectionStates.mock.calls[0]?.[0] as Array<Record<string, unknown>> | undefined;
         expect(modelConnections).toBeDefined();
         expect(modelConnections?.find(item => item.id === connection.id)).toMatchObject({
-            fromPortId: 'output-else',
-            toPortId: 'input-default'
+            fromPortId: 'output-false',
+            toPortId: 'input-default-top-center'
         });
     });
 
@@ -118,12 +118,12 @@ describe('manual connection port identity', () => {
         const designer = { getAllNodes: () => [], getNodes: () => [] } as unknown as VisualDesigner;
         const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
         const sourcePort = {
-            id: 'output-else',
+            id: 'output-false',
             type: 'output',
             semanticSelection: { isSelected: false, selectedForConnections: [] }
         } as any;
         const targetPort = {
-            id: 'input-default',
+            id: 'input-default-top-center',
             type: 'input',
             semanticSelection: { isSelected: false, selectedForConnections: [] }
         } as any;
@@ -134,12 +134,12 @@ describe('manual connection port identity', () => {
         const selectedSource = (semanticManager as any).selectConnectionPoint(
             { nodeId: 'source-node', connectionPoints: { outputs: [sourcePort], inputs: [] } },
             { nodeId: 'target-node', connectionPoints: { inputs: [targetPort], outputs: [] } },
-            'output', new Set(), undefined, [], [], 'connection-1', 'output-else'
+            'output', new Set(), undefined, [], [], 'connection-1', 'output-false'
         );
         const selectedTarget = (semanticManager as any).selectConnectionPoint(
             { nodeId: 'source-node', connectionPoints: { outputs: [sourcePort], inputs: [] } },
             { nodeId: 'target-node', connectionPoints: { inputs: [targetPort], outputs: [] } },
-            'input', new Set(), undefined, [], [], 'connection-1', 'input-default'
+            'input', new Set(), undefined, [], [], 'connection-1', 'input-default-top-center'
         );
 
         expect(selectedSource).toBe(sourcePort);
@@ -166,18 +166,18 @@ describe('manual connection port identity', () => {
     it('recalculates pending manual connections against their selected DOM anchor IDs', () => {
         const designer = { getAllNodes: () => [], getNodes: () => [] } as unknown as VisualDesigner;
         const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
-        const sourcePort = { id: 'output-else', type: 'output' };
-        const targetPort = { id: 'input-default', type: 'input' };
+        const sourcePort = { id: 'output-false', type: 'output' };
+        const targetPort = { id: 'input-default-top-center', type: 'input' };
         const connection = {
             connectionId: 'connection-1',
             fromNodeId: 'source-node',
             toNodeId: 'target-node',
-            fromPortId: 'output-else',
-            toPortId: 'input-default',
+            fromPortId: 'output-false',
+            toPortId: 'input-default-top-center',
             type: 'conditional',
             anchors: {
-                from: { nodeId: 'source-node', connectionPointId: 'output-else', position: { x: 0, y: 0 } },
-                to: { nodeId: 'target-node', connectionPointId: 'input-default', position: { x: 0, y: 0 } }
+                from: { nodeId: 'source-node', connectionPointId: 'output-false', position: { x: 0, y: 0 } },
+                to: { nodeId: 'target-node', connectionPointId: 'input-default-top-center', position: { x: 0, y: 0 } }
             }
         };
         (semanticManager as any).model = {
@@ -200,12 +200,31 @@ describe('manual connection port identity', () => {
             globalThis.requestAnimationFrame = originalRequestAnimationFrame;
         }
 
-        expect(anchorLookup.get).toHaveBeenNthCalledWith(1, 'source-node/output-else');
-        expect(anchorLookup.get).toHaveBeenNthCalledWith(2, 'target-node/input-default');
+        expect(anchorLookup.get).toHaveBeenNthCalledWith(1, 'source-node/output-false');
+        expect(anchorLookup.get).toHaveBeenNthCalledWith(2, 'target-node/input-default-top-center');
         expect((semanticManager as any).pendingConnectionsData.get('connection-1')).toMatchObject({
-            fromPortId: 'output-else',
-            toPortId: 'input-default'
+            fromPortId: 'output-false',
+            toPortId: 'input-default-top-center'
         });
+    });
+
+    it('resolves legacy stored port IDs to the canonical manual contract', () => {
+        const designer = { getAllNodes: () => [], getNodes: () => [] } as unknown as VisualDesigner;
+        const semanticManager = new VisualSemanticModelManager(designer, new PluginManager());
+        const legacyInput = {
+            id: 'input-default-top-center',
+            type: 'input',
+            semanticSelection: { isSelected: false, selectedForConnections: [] }
+        } as any;
+        (semanticManager as any).connectionPointsCache.set('target-node', [legacyInput]);
+
+        const resolved = (semanticManager as any).selectConnectionPoint(
+            { nodeId: 'source-node', connectionPoints: { outputs: [], inputs: [] } },
+            { nodeId: 'target-node', connectionPoints: { inputs: [legacyInput], outputs: [] } },
+            'input', new Set(), undefined, [], [], 'legacy-conn', 'input-default-left'
+        );
+
+        expect(resolved).toBe(legacyInput);
     });
 
     it('keeps center-anchor fallback for legacy connections during recalculation', () => {

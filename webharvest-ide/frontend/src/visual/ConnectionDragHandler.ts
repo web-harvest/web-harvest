@@ -42,6 +42,10 @@ export class ConnectionDragHandler {
         this.connectionPointsRenderer = connectionPointsRenderer || null;
     }
 
+    isDragActive(): boolean {
+        return this.dragState !== null;
+    }
+
     /**
      * Rozpocznij przeciąganie połączenia z portu
      */
@@ -49,7 +53,10 @@ export class ConnectionDragHandler {
         console.log(`[ConnectionDragHandler] startDrag: ${fromNodeId} -> ${fromPortId} (${portType})`);
 
         // Sprawdź czy port już ma połączenie (reconnect mode)
-        const model = this.modelManager.getModel();
+        let model = this.modelManager.getModel();
+        if (!model) {
+            model = this.modelManager.buildModel();
+        }
         if (!model) {
             console.error('[ConnectionDragHandler] startDrag: Model is null');
             return;
@@ -334,6 +341,28 @@ export class ConnectionDragHandler {
      * Znajdź docelowy port na podstawie pozycji myszy
      * Używa ConnectionPointsCalculator i VisualSemanticModelManager do obliczania pozycji portów
      */
+    /**
+     * Resolve the input port from the visible PortSystem element at viewport coordinates.
+     */
+    private findTargetPortFromViewport(
+        clientX: number,
+        clientY: number
+    ): { nodeId: string; portId: string } | null {
+        const hit = document.elementFromPoint(clientX, clientY);
+        const portElement = hit?.closest?.('.port-input[data-port-id]') as HTMLElement | null;
+        if (!portElement) {
+            return null;
+        }
+
+        const nodeId = portElement.dataset.nodeId;
+        const portId = portElement.dataset.portId;
+        if (!nodeId || !portId) {
+            return null;
+        }
+
+        return { nodeId, portId };
+    }
+
     findTargetPort(mousePosition: Point): { nodeId: string; portId: string } | null {
         const model = this.modelManager.getModel();
         if (!model) {
@@ -492,8 +521,10 @@ export class ConnectionDragHandler {
             // Konwertuj pozycję myszy na współrzędne canvas
             const canvasPos = (this.designer as any).viewportToCanvas(e.clientX, e.clientY);
 
-            // Znajdź docelowy port
-            const target = this.findTargetPort(canvasPos);
+            // Prefer the visible PortSystem handle under the cursor, then semantic nearest-port lookup.
+            const target =
+                this.findTargetPortFromViewport(e.clientX, e.clientY) ??
+                this.findTargetPort(canvasPos);
 
             if (target) {
                 this.endDrag(target.nodeId, target.portId);

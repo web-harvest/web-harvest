@@ -81,6 +81,16 @@ describe('PortSystem', () => {
             const inputPort = mockElement.querySelector('.port-input') as HTMLElement;
             expect(inputPort.dataset.nodeId).toBe('node-1');
             expect(inputPort.dataset.portType).toBe('input');
+            expect(inputPort.dataset.portId).toBe('input-default-top-center');
+        });
+
+        it('should expose canonical branch port IDs on if nodes', () => {
+            mockNode.type = 'if';
+            portSystem.addPorts(mockElement, mockNode);
+
+            const outputPorts = Array.from(mockElement.querySelectorAll('.port-output')) as HTMLElement[];
+            const portIds = outputPorts.map(port => port.dataset.portId);
+            expect(portIds).toEqual(['output-true', 'output-false']);
         });
     });
 

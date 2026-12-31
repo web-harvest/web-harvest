@@ -43,6 +43,7 @@ import type { UnifiedOntologyModel, OntologyRepository, OntologyInferenceEngine 
 import { generateConnections, type Connection } from './VisualModelHelpers';
 import { planConnections } from './connections/ConnectionPlanner';
 import { VisualModelWebSocketManager } from '../core/VisualModelWebSocketManager';
+import { resolveLegacyManualPortId } from './manualConnectionPortIds';
 
 export class VisualSemanticModelManager {
     private model: VisualSemanticModel | null = null;
@@ -545,8 +546,10 @@ export class VisualSemanticModelManager {
 
         // Manual connections retain their exact port IDs; legacy connections keep center-anchor behavior.
         const pendingData = this.pendingConnectionsData.get(connId);
-        const fromPortId = conn.fromPortId ?? pendingData?.fromPortId;
-        const toPortId = conn.toPortId ?? pendingData?.toPortId;
+        const fromPortIdRaw = conn.fromPortId ?? pendingData?.fromPortId;
+        const toPortIdRaw = conn.toPortId ?? pendingData?.toPortId;
+        const fromPortId = fromPortIdRaw !== undefined ? resolveLegacyManualPortId(fromPortIdRaw) : undefined;
+        const toPortId = toPortIdRaw !== undefined ? resolveLegacyManualPortId(toPortIdRaw) : undefined;
         const fromPoint = fromPortId !== undefined
             ? fromNode.connectionPoints.outputs.find(p => p.id === fromPortId && p.type === 'output')
             : fromNode.connectionPoints.outputs.find(p => p.id.includes('-center'));
@@ -624,11 +627,20 @@ export class VisualSemanticModelManager {
             return;
         }
 
-        // CRITICAL: Użyj DOKŁADNIE center points z connection points
-        // Center points są już na obwodzie nodes (na krawędziach), więc używamy ich bezpośrednio
-        // Router sam obliczy offset od obwodu jeśli potrzebny (w SimpleConnectionRouter.offsetPoint)
-        const start = fromAnchorSvg; // Dokładnie center point z connection point
-        const end = toAnchorSvg; // Dokładnie center point z connection point
+        const semanticFromAbs = this.toAbsolutePosition(fromPoint.position, fromNode.position);
+        const semanticToAbs = this.toAbsolutePosition(toPoint.position, toNode.position);
+        const start = this.pickManualConnectionEndpoint(
+            fromAnchorSvg,
+            semanticFromAbs,
+            fromPortId !== undefined,
+            fromEl
+        );
+        const end = this.pickManualConnectionEndpoint(
+            toAnchorSvg,
+            semanticToAbs,
+            toPortId !== undefined,
+            toEl
+        );
 
         // Sprawdź czy start i end są różne
         const distX = Math.abs(start.x - end.x);
@@ -3008,6 +3020,30 @@ export class VisualSemanticModelManager {
         return collisions;
     }
 
+    private pickManualConnectionEndpoint(
+        anchorSvg: Point | null,
+        semanticAbsolute: Point,
+        explicitPortSelected: boolean,
+        anchorElement?: HTMLElement | null
+    ): Point {
+        if (!anchorSvg) {
+            return semanticAbsolute;
+        }
+        if (explicitPortSelected && anchorElement?.isConnected) {
+            return anchorSvg;
+        }
+        if (!explicitPortSelected) {
+            return anchorSvg;
+        }
+        const drift = Math.hypot(anchorSvg.x - semanticAbsolute.x, anchorSvg.y - semanticAbsolute.y);
+        const anchorLooksUnmapped =
+            !Number.isFinite(anchorSvg.x) ||
+            !Number.isFinite(anchorSvg.y) ||
+            Math.abs(anchorSvg.x) > 10_000 ||
+            drift > 80;
+        return anchorLooksUnmapped ? semanticAbsolute : anchorSvg;
+    }
+
     /**
      * Resolve an explicitly selected endpoint port, or delegate to automatic legacy selection.
      * Explicit IDs are never replaced with a different point when missing or directionally invalid.
@@ -3023,6 +3059,10 @@ export class VisualSemanticModelManager {
         connectionId?: string,
         requestedPortId?: string
     ): ConnectionPoint | null {
+        if (requestedPortId !== undefined) {
+            requestedPortId = resolveLegacyManualPortId(requestedPortId);
+        }
+
         if (requestedPortId === undefined) {
             // Preserve the existing automatic-selection argument order: input lookup
             // historically swapped the node pair so selectBestConnectionPoint reads

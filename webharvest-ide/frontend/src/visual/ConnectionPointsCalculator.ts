@@ -11,6 +11,11 @@
 
 import type { VisualNode, Plugin, InputPort, OutputPort } from '../types';
 import type { ConnectionPoint, Point, Bounds, Side } from './VisualSemanticModel';
+import {
+    MANUAL_DEFAULT_OUTPUT_PORT_ID,
+    MANUAL_INPUT_PORT_ID,
+    getControlFlowBranchOutputPorts
+} from './manualConnectionPortIds';
 
 export class ConnectionPointsCalculator {
     private readonly DEFAULT_PORT_OFFSET = 10; // Odstęp od krawędzi węzła
@@ -67,6 +72,8 @@ export class ConnectionPointsCalculator {
             points.push(...this.createThreePointsOnEdge(relativeBounds, side, 'output'));
         });
 
+        this.ensureManualVisiblePortPoints(node, relativeBounds, points);
+
         // CRITICAL: Validate and snap all points to edges, add edgePosition metadata
         // Use relative bounds for snapping and edge position calculation
         return points.map(cp => {
@@ -96,6 +103,60 @@ export class ConnectionPointsCalculator {
                 semanticSelection // SEMANTIC MODEL: Jedyne źródło prawdy o wyborze strony
             };
         });
+    }
+
+    /**
+     * Ensure semantic points exist for visible PortSystem handles (manual drag contract).
+     */
+    private ensureManualVisiblePortPoints(
+        node: VisualNode,
+        bounds: Bounds,
+        points: ConnectionPoint[]
+    ): void {
+        const hasPoint = (id: string) => points.some(p => p.id === id);
+
+        if (!hasPoint(MANUAL_INPUT_PORT_ID)) {
+            const topCenter = this.createThreePointsOnEdge(bounds, 'top', 'input')
+                .find(p => p.id.includes('-center'));
+            if (topCenter) {
+                points.push({ ...topCenter, id: MANUAL_INPUT_PORT_ID, name: 'input-top' });
+            }
+        }
+
+        const branchPorts = getControlFlowBranchOutputPorts(node.type);
+        if (branchPorts.length > 0) {
+            const total = branchPorts.length;
+            branchPorts.forEach((branch, index) => {
+                if (hasPoint(branch.id)) {
+                    return;
+                }
+                const x = (bounds.width * (index + 1)) / (total + 1);
+                const position = this.snapPointToEdge({ x, y: bounds.height }, bounds, 'bottom');
+                const edgePosition = this.calculateEdgePosition(position, bounds, 'bottom');
+                points.push({
+                    id: branch.id,
+                    name: branch.label,
+                    side: 'bottom',
+                    position,
+                    type: 'output',
+                    connected: false,
+                    edgePosition,
+                    semanticSelection: {
+                        isSelected: false,
+                        selectedForConnections: [],
+                        selectionReason: '',
+                        priority: 0,
+                        spatialContext: { pathLength: 0, clearance: 0, avoidsCollisions: false }
+                    }
+                });
+            });
+        } else if (!hasPoint(MANUAL_DEFAULT_OUTPUT_PORT_ID)) {
+            const bottomCenter = this.createThreePointsOnEdge(bounds, 'bottom', 'output')
+                .find(p => p.id.includes('-center'));
+            if (bottomCenter) {
+                points.push({ ...bottomCenter, id: MANUAL_DEFAULT_OUTPUT_PORT_ID, name: 'output-bottom' });
+            }
+        }
     }
 
     /**
