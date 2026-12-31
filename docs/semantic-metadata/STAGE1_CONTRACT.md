@@ -61,6 +61,22 @@ identities; catalog-backed allow-lists therefore remain warning-and-skip until a
 authoritative producer supplies qualified names. This is intentional and is not
 a claim that those elements accept arbitrary children.
 
+## Registry generation identity on validation results
+
+Generation-bound structural validation records the **descriptor snapshot generation id**
+and **dispatch lifetime id** on the returned `StructuralValidationResult` (via
+`WebHarvestService#validateGenerationBoundXml` or `GenerationBoundXmlValidationToken`).
+Headless clients can read those fields without unpacking admission tokens.
+
+Catalog-backed validation through the default `SemanticModel()` constructor does **not**
+populate registry generation identity. That path is for offline tooling and the editor when
+no runtime publication is selected.
+
+Validating against a published generation is time-of-check only. Execution admission
+(`WebHarvestService#executeWithGenerationBoundValidation`) re-checks generation identity and
+XML input binding under the publication lock before dispatch. A successful validation does
+not authorize execution after the dispatch lifetime advances.
+
 ## Runtime availability
 
 The active Stage 1 probe is `CorePluginRegistry.isPluginRegistered(localName)`.

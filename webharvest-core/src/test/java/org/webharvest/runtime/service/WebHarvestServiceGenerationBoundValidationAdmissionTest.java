@@ -56,6 +56,25 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     }
 
     @Test
+    public void publicApiValidationResultExposesRegistryGenerationIdentity() {
+        startService();
+        WebHarvestService api = service;
+        String xml = validConfigXml();
+        GenerationBoundXmlValidationToken token = api.validateGenerationBoundXml(xml);
+
+        assertTrue(token.getValidationResult().isRegistryGenerationBound());
+        assertEquals(
+                token.getValidationResult().getDescriptorGenerationId().orElseThrow(),
+                token.getDescriptorGenerationId());
+        assertEquals(
+                token.getValidationResult().getDispatchLifetimeId().orElseThrow(),
+                token.getDispatchLifetimeId());
+        assertEquals(
+                token.getValidationResult().getDispatchLifetimeId().orElseThrow(),
+                service.introspectPublishedRegistryGeneration().dispatchLifetimeId());
+    }
+
+    @Test
     public void currentTokenAdmitsAndPinsValidationGeneration() throws Exception {
         startService();
         String xml = validConfigXml();
