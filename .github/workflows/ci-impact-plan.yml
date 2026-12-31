@@ -148,6 +148,7 @@ jobs:
           workflow_paths = {
               "semantic-core": ".github/workflows/semantic-core-ci.yml",
               "plugin-spi": ".github/workflows/plugin-spi-api-ci.yml",
+              "plugin-conformance": ".github/workflows/plugin-conformance-ci.yml",
               "java17": ".github/workflows/java17-reactor-compatibility.yml",
               "ftp": ".github/workflows/ftp-coverage.yml",
               "database": ".github/workflows/optional-database-ci.yml",
@@ -276,6 +277,16 @@ jobs:
     permissions:
       contents: read
 
+  validate_plugin_conformance:
+    name: Plugin conformance compile (out-of-tree fixture)
+    needs: [plan, detect_existing]
+    if: needs.plan.result == 'success' && needs.detect_existing.result == 'success' && contains(fromJSON(needs.detect_existing.outputs.to_call || '[]'), 'plugin-conformance')
+    uses: ./.github/workflows/plugin-conformance-ci.yml
+    with:
+      gate_invocation: true
+    permissions:
+      contents: read
+
   validate_java17:
     name: Java 17 reactor and static analysis
     needs: [plan, detect_existing]
@@ -389,6 +400,7 @@ jobs:
       - wait_existing
       - validate_semantic_core
       - validate_plugin_spi
+      - validate_plugin_conformance
       - validate_java17
       - validate_ftp
       - validate_database
@@ -413,6 +425,7 @@ jobs:
           CALL_CHECKS: ${{ needs.detect_existing.outputs.to_call }}
           SEMANTIC_CORE_RESULT: ${{ needs.validate_semantic_core.result }}
           PLUGIN_SPI_RESULT: ${{ needs.validate_plugin_spi.result }}
+          PLUGIN_CONFORMANCE_RESULT: ${{ needs.validate_plugin_conformance.result }}
           JAVA17_RESULT: ${{ needs.validate_java17.result }}
           FTP_RESULT: ${{ needs.validate_ftp.result }}
           DATABASE_RESULT: ${{ needs.validate_database.result }}
@@ -433,6 +446,7 @@ jobs:
           jobs = {
               "semantic-core": "SEMANTIC_CORE_RESULT",
               "plugin-spi": "PLUGIN_SPI_RESULT",
+              "plugin-conformance": "PLUGIN_CONFORMANCE_RESULT",
               "java17": "JAVA17_RESULT",
               "ftp": "FTP_RESULT",
               "database": "DATABASE_RESULT",

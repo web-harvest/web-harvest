@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example.webharvest</groupId>
+    <artifactId>webharvest-plugin-conformance-example</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+
+    <name>WebHarvest out-of-tree plugin conformance example (compile-only)</name>
+    <description>
+        Minimal provider fixture that compiles against the published Plugin SPI only.
+        Not part of the WebHarvest reactor; built independently in conformance CI.
+    </description>
+
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <webharvest.spi.version>1.0.0-preview</webharvest.spi.version>
+        <webharvest.core.version>2.3.1</webharvest.core.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.webharvest</groupId>
+            <artifactId>webharvest-plugin-spi</artifactId>
+            <version>${webharvest.spi.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <release>${maven.compiler.release}</release>
+                    <encoding>UTF-8</encoding>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>spi-only-webharvest-deps</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>org.webharvest:webharvest-core</exclude>
+                                        <exclude>org.webharvest:webharvest-guice</exclude>
+                                        <exclude>org.webharvest:webharvest-cli</exclude>
+                                        <exclude>org.webharvest:webharvest-ide</exclude>
+                                        <exclude>org.webharvest:webharvest-database</exclude>
+                                        <exclude>org.webharvest:webharvest-ftp</exclude>
+                                        <exclude>org.webharvest:webharvest-mail</exclude>
+                                        <exclude>org.webharvest:webharvest-webbrowser</exclude>
+                                        <exclude>org.webharvest:webharvest-zip</exclude>
+                                    </excludes>
+                                    <message>
+                                        Out-of-tree conformance fixture must depend only on webharvest-plugin-spi.
+                                    </message>
+                                </bannedDependencies>
+                            </rules>
+                            <fail>true</fail>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
