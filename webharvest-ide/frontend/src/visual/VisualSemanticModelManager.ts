@@ -632,12 +632,14 @@ export class VisualSemanticModelManager {
         const start = this.pickManualConnectionEndpoint(
             fromAnchorSvg,
             semanticFromAbs,
-            fromPortId !== undefined
+            fromPortId !== undefined,
+            fromEl
         );
         const end = this.pickManualConnectionEndpoint(
             toAnchorSvg,
             semanticToAbs,
-            toPortId !== undefined
+            toPortId !== undefined,
+            toEl
         );
 
         // Sprawdź czy start i end są różne
@@ -3021,10 +3023,14 @@ export class VisualSemanticModelManager {
     private pickManualConnectionEndpoint(
         anchorSvg: Point | null,
         semanticAbsolute: Point,
-        explicitPortSelected: boolean
+        explicitPortSelected: boolean,
+        anchorElement?: HTMLElement | null
     ): Point {
         if (!anchorSvg) {
             return semanticAbsolute;
+        }
+        if (explicitPortSelected && anchorElement?.isConnected) {
+            return anchorSvg;
         }
         if (!explicitPortSelected) {
             return anchorSvg;

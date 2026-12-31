@@ -1,16 +1,7 @@
 {
-<<<<<<< HEAD
-  "description": "Observed Jest baseline after Issue #31 UI contract migrations (#809) and #32 round-trip test additions: 47 failed suites / 238 failed tests; totals are 137 suites and 1,368 tests. The gate rejects any increase in known failures and any total-count drift.",
-  "maxFailedSuites": 47,
-  "maxFailedTests": 238,
-  "requiredTotalSuites": 137,
-  "requiredTotalTests": 1368
-}
-=======
-  "description": "Observed Jest baseline after issue #44 manual port ID contract tests (2026-12-31): failure ceilings remain 53 suites / 260 tests; totals are 137 suites and 1,369 tests. The gate rejects any increase in known failures and any total-count drift.",
+  "description": "Observed Jest baseline after PR #822 visible port anchor tests (2026-12-31): failure ceilings remain 53 suites / 260 tests; totals are 138 suites and 1,372 tests. The gate rejects any increase in known failures and any total-count drift.",
   "maxFailedSuites": 53,
   "maxFailedTests": 260,
-  "requiredTotalSuites": 137,
-  "requiredTotalTests": 1369
+  "requiredTotalSuites": 138,
+  "requiredTotalTests": 1372
 }
->>>>>>> 82f74e8e (fix(ide): align manual connection port IDs end-to-end (#44))

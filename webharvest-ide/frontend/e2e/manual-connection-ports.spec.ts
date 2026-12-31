@@ -75,6 +75,55 @@ async function waitForDesignerReady(page: import('@playwright/test').Page): Prom
     await expect(page.locator('#visual-canvas')).toBeVisible();
 }
 
+async function pathStartAnchorsSelectedBranch(
+    page: import('@playwright/test').Page,
+    connectionId: string,
+    selectedPortSelector: string,
+    alternatePortSelector: string
+): Promise<boolean> {
+    return page.evaluate(
+        ({ connId, selectedSelector, alternateSelector }) => {
+            const path = document.querySelector(
+                `svg path.connection-path[data-connection-id="${connId}"]`
+            ) as SVGPathElement | null;
+            const selectedPort = document.querySelector(selectedSelector) as HTMLElement | null;
+            const alternatePort = document.querySelector(alternateSelector) as HTMLElement | null;
+            const svg = path?.ownerSVGElement;
+            if (!path || !selectedPort || !alternatePort || !svg) {
+                return false;
+            }
+            const d = path.getAttribute('d') ?? '';
+            const match = d.match(/^M([-\d.]+),([-\d.]+)/);
+            if (!match) {
+                return false;
+            }
+            const point = svg.createSVGPoint();
+            point.x = Number(match[1]);
+            point.y = Number(match[2]);
+            const ctm = svg.getScreenCTM();
+            if (!ctm) {
+                return false;
+            }
+            const screen = point.matrixTransform(ctm);
+            const centerOf = (el: HTMLElement) => {
+                const rect = el.getBoundingClientRect();
+                return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+            };
+            const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+                Math.hypot(a.x - b.x, a.y - b.y);
+            const start = { x: screen.x, y: screen.y };
+            const selectedDist = dist(start, centerOf(selectedPort));
+            const alternateDist = dist(start, centerOf(alternatePort));
+            return selectedDist + 12 < alternateDist;
+        },
+        {
+            connId: connectionId,
+            selectedSelector: selectedPortSelector,
+            alternateSelector: alternatePortSelector,
+        }
+    );
+}
+
 function parsePathLength(d: string | null): number {
     if (!d) {
         return 0;
@@ -175,6 +224,158 @@ test('manual drag from if false branch preserves port IDs and renders a visible 
     await expect(connectionPath).toBeVisible({ timeout: 15_000 });
     const pathData = await connectionPath.getAttribute('d');
     expect(parsePathLength(pathData)).toBeGreaterThan(20);
+
+    expect(
+        await pathStartAnchorsSelectedBranch(
+            page,
+            manualConnection!.id,
+            '.visual-node[data-node-id="e2e-if"] .port-output[data-port-id="output-false"]',
+            '.visual-node[data-node-id="e2e-if"] .port-output[data-port-id="output-true"]'
+        )
+    ).toBe(true);
+});
+
+async function dragManualConnection(
+    page: import('@playwright/test').Page,
+    fromSelector: string,
+    toSelector: string
+): Promise<void> {
+    const fromPort = page.locator(fromSelector);
+    const toPort = page.locator(toSelector);
+    await expect(fromPort).toBeVisible();
+    await expect(toPort).toBeVisible();
+    const fromBox = await fromPort.boundingBox();
+    const toBox = await toPort.boundingBox();
+    expect(fromBox).not.toBeNull();
+    expect(toBox).not.toBeNull();
+    await page.mouse.move(fromBox!.x + fromBox!.width / 2, fromBox!.y + fromBox!.height / 2);
+    await fromPort.dispatchEvent('mousedown', { button: 0, bubbles: true });
+    await expect
+        .poll(async () =>
+            page.evaluate(
+                () => (window as any).app?.visualDesigner?.connectionDragHandler?.isDragActive?.() ?? false
+            )
+        )
+        .toBe(true);
+    await page.mouse.move(toBox!.x + toBox!.width / 2, toBox!.y + toBox!.height / 2, { steps: 8 });
+    await toPort.dispatchEvent('mouseup', { button: 0, bubbles: true });
+}
+
+test('manual drag from case default branch preserves port IDs', async ({ page }) => {
+    await waitForDesignerReady(page);
+    await page.evaluate(() => {
+        (window as any).app.visualDesigner.loadNodes([
+            {
+                id: 'e2e-case',
+                type: 'case',
+                attributes: {},
+                body: null,
+                children: [],
+                position: { x: 100, y: 100 },
+            },
+            {
+                id: 'e2e-case-target',
+                type: 'log',
+                attributes: { level: 'info' },
+                body: null,
+                children: [],
+                position: { x: 450, y: 200 },
+            },
+        ]);
+    });
+    await page.waitForFunction(() => {
+        const model = (window as any).app?.visualDesigner?.modelManager?.getModel();
+        return (model?.workflow?.allNodes?.size ?? 0) >= 2;
+    });
+
+    await dragManualConnection(
+        page,
+        '.visual-node[data-node-id="e2e-case"] .port-output[data-port-id="output-default"]',
+        '.visual-node[data-node-id="e2e-case-target"] .port-input[data-port-id="input-default-top-center"]'
+    );
+
+    const connection = await page.evaluate(() => {
+        const conn = (window as any).app?.visualDesigner?.connectionManager?.getConnections()?.[0];
+        return conn ? { id: conn.id, fromPortId: conn.fromPortId, toPortId: conn.toPortId } : null;
+    });
+    expect(connection).toMatchObject({
+        fromPortId: 'output-default',
+        toPortId: 'input-default-top-center',
+    });
+});
+
+test('manual drag from try error branch preserves port IDs', async ({ page }) => {
+    await waitForDesignerReady(page);
+    await page.evaluate(() => {
+        (window as any).app.visualDesigner.loadNodes([
+            {
+                id: 'e2e-try',
+                type: 'try',
+                attributes: {},
+                body: null,
+                children: [],
+                position: { x: 100, y: 100 },
+            },
+            {
+                id: 'e2e-try-target',
+                type: 'log',
+                attributes: { level: 'info' },
+                body: null,
+                children: [],
+                position: { x: 450, y: 200 },
+            },
+        ]);
+    });
+    await page.waitForFunction(() => {
+        const model = (window as any).app?.visualDesigner?.modelManager?.getModel();
+        return (model?.workflow?.allNodes?.size ?? 0) >= 2;
+    });
+
+    await dragManualConnection(
+        page,
+        '.visual-node[data-node-id="e2e-try"] .port-output[data-port-id="output-error"]',
+        '.visual-node[data-node-id="e2e-try-target"] .port-input[data-port-id="input-default-top-center"]'
+    );
+
+    const connection = await page.evaluate(() => {
+        const conn = (window as any).app?.visualDesigner?.connectionManager?.getConnections()?.[0];
+        return conn ? { id: conn.id, fromPortId: conn.fromPortId, toPortId: conn.toPortId } : null;
+    });
+    expect(connection).toMatchObject({
+        fromPortId: 'output-error',
+        toPortId: 'input-default-top-center',
+    });
+});
+
+test('rejects self-loop manual connection drag', async ({ page }) => {
+    await waitForDesignerReady(page);
+    await page.evaluate(() => {
+        (window as any).app.visualDesigner.loadNodes([
+            {
+                id: 'e2e-loop',
+                type: 'log',
+                attributes: { level: 'info' },
+                body: null,
+                children: [],
+                position: { x: 200, y: 200 },
+            },
+        ]);
+    });
+    await page.waitForFunction(() => {
+        const model = (window as any).app?.visualDesigner?.modelManager?.getModel();
+        return (model?.workflow?.allNodes?.size ?? 0) >= 1;
+    });
+
+    await dragManualConnection(
+        page,
+        '.visual-node[data-node-id="e2e-loop"] .port-output[data-port-id="output-default-bottom-center"]',
+        '.visual-node[data-node-id="e2e-loop"] .port-input[data-port-id="input-default-top-center"]'
+    );
+
+    const connectionCount = await page.evaluate(
+        () => (window as any).app?.visualDesigner?.connectionManager?.getConnections()?.length ?? 0
+    );
+    expect(connectionCount).toBe(0);
 });
 
 test('cancels manual connection when dropping outside a target port', async ({ page }) => {

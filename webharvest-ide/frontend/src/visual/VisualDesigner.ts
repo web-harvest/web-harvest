@@ -1784,6 +1784,14 @@ export class VisualDesigner {
             this.connectionPointsRenderer.showAllCenterPoints();
         }
 
+        // Manual connections anchor from visible PortSystem handles (after handler clones and renderer passes).
+        renderedNodeElements.forEach(element => {
+            const nodeId = element.dataset.nodeId;
+            if (nodeId) {
+                this.registerVisiblePortAnchors(element, nodeId);
+            }
+        });
+
         // Render connections
         console.log('[VisualDesigner] render: About to call renderConnections()', {
             hasRenderer: !!this.connectionRenderer,
@@ -2540,8 +2548,8 @@ export class VisualDesigner {
         // ConnectionPointsRenderer shows connection points when node is selected or during drag
         // PortSystem is kept for backward compatibility and click handling
         this.portSystem.addPorts(nodeElement, node);
-        this.registerVisiblePortAnchors(nodeElement, node.id);
         this.setupPortHandlers(nodeElement, node);
+        this.registerVisiblePortAnchors(nodeElement, node.id);
 
         this.setupNodeDragHandlers(nodeElement, node);
         this.attachNodeActions(nodeElement, node, isContainer);
