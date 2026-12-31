@@ -172,6 +172,15 @@ public final class SemanticXmlAnalyzer {
 
         SAXParser parser = factory.newSAXParser();
         XMLReader reader = parser.getXMLReader();
+        configureSecureReader(reader);
+        return reader;
+    }
+
+    /**
+     * Applies and verifies required SAX security features on an {@link XMLReader}.
+     * Package-visible for fail-closed contract tests (Issue #812 / S9).
+     */
+    static void configureSecureReader(XMLReader reader) throws SAXException {
         setAndVerify(reader, XMLConstants.FEATURE_SECURE_PROCESSING, true);
         setAndVerify(reader, DISALLOW_DOCTYPE, true);
         setAndVerify(reader, EXTERNAL_GENERAL, false);
@@ -184,7 +193,6 @@ public final class SemanticXmlAnalyzer {
                 || !"".equals(reader.getProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA))) {
             throw new SAXException("Unable to verify external XML access restrictions");
         }
-        return reader;
     }
 
     static void setAndVerifyLexicalHandler(XMLReader reader, LexicalHandler handler) throws SAXException {
