@@ -353,6 +353,8 @@ public class WebHarvestServiceImpl implements WebHarvestService, RuntimeResource
      * @param client optional client association
      * @param options session options
      * @return admitted session
+     * @throws IllegalArgumentException when the token, XML input or validation outcome is invalid
+     * @throws IllegalStateException when admission rejects a stale token or a test hook fails
      */
     @Override
     public ScraperSession executeWithGenerationBoundValidation(

@@ -90,28 +90,44 @@ public final class StructuralValidationResult {
                 Objects.requireNonNull(dispatchLifetimeId, "dispatchLifetimeId"));
     }
 
-    /** The exact document instance supplied to {@code validateStructural}. */
+    /**
+     * @return the exact document instance supplied to {@code validateStructural}
+     */
     public SemanticDocument getDocument() {
         return document;
     }
 
+    /**
+     * @return structural diagnostics in deterministic order
+     */
     public List<SemanticDiagnostic> getDiagnostics() {
         return diagnostics;
     }
 
-    /** {@code true} when no diagnostic has severity {@code ERROR}. */
+    /**
+     * @return {@code true} when no diagnostic has severity {@code ERROR}
+     */
     public boolean isSuccessful() {
         return errorCount == 0;
     }
 
+    /**
+     * @return count of diagnostics with severity {@code ERROR}
+     */
     public int getErrorCount() {
         return errorCount;
     }
 
+    /**
+     * @return count of diagnostics with severity {@code WARNING}
+     */
     public int getWarningCount() {
         return warningCount;
     }
 
+    /**
+     * @return count of diagnostics with severity {@code INFO}
+     */
     public int getInfoCount() {
         return infoCount;
     }
