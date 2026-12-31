@@ -4,6 +4,7 @@
  */
 
 import type { VisualNode } from '../types';
+import { migrateLegacyManualConnectionPortIds } from './manualConnectionPortIds';
 
 export type ConnectionType = 'sequential' | 'conditional' | 'error';
 
@@ -323,7 +324,10 @@ export class ConnectionManager {
     /**
      * Import connections from JSON
      */
-    importConnections(json: string): void {
+    importConnections(
+        json: string,
+        options?: { resolveNodeType?: (nodeId: string) => string | undefined }
+    ): void {
         try {
             const data = JSON.parse(json);
 
@@ -331,7 +335,10 @@ export class ConnectionManager {
 
             if (data.connections && Array.isArray(data.connections)) {
                 data.connections.forEach((conn: Connection) => {
-                    this.connections.set(conn.id, conn);
+                    const migrated = options?.resolveNodeType
+                        ? migrateLegacyManualConnectionPortIds(conn, options.resolveNodeType)
+                        : conn;
+                    this.connections.set(migrated.id, migrated);
                 });
             }
 

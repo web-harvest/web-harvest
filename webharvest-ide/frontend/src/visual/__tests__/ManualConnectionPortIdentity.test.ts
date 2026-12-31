@@ -43,6 +43,31 @@ describe('manual connection port identity', () => {
         expect(restored.getConnection(connection.id)).toEqual(connection);
     });
 
+    it('migrates legacy stored endpoint IDs when importing with node types', () => {
+        const json = JSON.stringify({
+            connections: [
+                {
+                    id: 'legacy-conn',
+                    from: 'if-node',
+                    to: 'target-node',
+                    type: 'conditional',
+                    fromPortId: 'output-conditional',
+                    toPortId: 'input-default-left'
+                }
+            ]
+        });
+        const manager = new ConnectionManager();
+        manager.importConnections(json, {
+            resolveNodeType: nodeId =>
+                nodeId === 'if-node' ? 'if' : nodeId === 'target-node' ? 'log' : undefined
+        });
+
+        expect(manager.getConnection('legacy-conn')).toMatchObject({
+            fromPortId: 'output-true',
+            toPortId: 'input-default-top-center'
+        });
+    });
+
     it('keeps legacy connections valid without endpoint port IDs', () => {
         const manager = new ConnectionManager();
 
