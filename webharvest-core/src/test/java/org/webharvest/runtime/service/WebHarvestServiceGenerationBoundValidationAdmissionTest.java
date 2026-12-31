@@ -85,6 +85,20 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     }
 
     @Test
+    public void externalProviderXmlValidatesAfterPublicationAndAdmits() throws Exception {
+        startService();
+        publishExternalCsv(service.registryPublicationForTest());
+        String xml = externalCsvConfigXml();
+        GenerationBoundXmlValidationToken token = access().validateXml(xml);
+        assertTrue(token.getValidationResult().isSuccessful());
+
+        ScraperSession session = access().execute(token, xml, null, null);
+        assertEquals(
+                service.pinnedDispatchRegistryGenerationIdForTest(session.getSessionId()),
+                token.getDispatchLifetimeId());
+    }
+
+    @Test
     public void staleTokenAfterRegistryChangeRejectedWithoutPin() throws Exception {
         startService();
         String xml = validConfigXml();
@@ -304,6 +318,12 @@ public class WebHarvestServiceGenerationBoundValidationAdmissionTest {
     private static String executableConfigXml(String resultValue) {
         return "<config xmlns=\"" + CORE_NS + "\">"
                 + "<def var=\"result\" value=\"" + resultValue + "\"/>"
+                + "</config>";
+    }
+
+    private static String externalCsvConfigXml() {
+        return "<config xmlns=\"" + CORE_NS + "\">"
+                + "<csv xmlns=\"urn:example:csv\"/>"
                 + "</config>";
     }
 

@@ -193,6 +193,29 @@ public final class Stage1PluginDescriptor {
     }
 
     /**
+     * Core-owned structural descriptor for the {@code &lt;config&gt;} document root.
+     *
+     * <p>The element is executed by {@link org.webharvest.runtime.RootConfigurationExecutor},
+     * not dispatch registry admission, so it is absent from
+     * {@link org.webharvest.plugin.spi.PluginRegistryMetadataCatalog}. Generation-bound
+     * indexes must include this root without consulting the global metadata catalog.
+     *
+     * @return immutable Stage-1 descriptor aligned with the catalog projection for {@code config}
+     */
+    public static Stage1PluginDescriptor forStructuralConfigRoot() {
+        return builder()
+                .id("config")
+                .namespaceUri(org.webharvest.WHConstants.XMLNS_CORE)
+                .localName("config")
+                .className("org.webharvest.plugin.core.ConfigPlugin")
+                .reliableSchema(true)
+                .optionalAttributes(List.of("charset", "scriptlang"))
+                .canAppearAtRoot(true)
+                .childPolicy(ChildPolicy.UNKNOWN, ChildPolicyProvenance.MISSING_METADATA)
+                .build();
+    }
+
+    /**
      * Builds a Stage-1 view from a catalog {@link PluginDescriptor}.
      *
      * <p>Namespace comes from {@code extensions.namespace} when it is a string;
