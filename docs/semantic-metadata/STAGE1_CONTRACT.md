@@ -82,6 +82,10 @@ registration; false also covers UNKNOWN. New consumers should use
 distinction. Probe exceptions yield `UNKNOWN`. No parser, registry lifecycle,
 namespace-aware runtime dispatch, or execution behavior is changed.
 
+## Acceptance traceability
+
+The Issue #11 acceptance test matrix, commands, CI references, gap/limitation register, and maintainer **GO / GO WITH CONDITIONS / STOP** recommendation live in [STAGE1_ACCEPTANCE_TRACEABILITY.md](./STAGE1_ACCEPTANCE_TRACEABILITY.md) ([#812](https://github.com/web-harvest/web-harvest/issues/812)).
+
 ## Compatibility and migration
 
 - Existing `allowsAnyChild()` semantics remain available to legacy consumers.
