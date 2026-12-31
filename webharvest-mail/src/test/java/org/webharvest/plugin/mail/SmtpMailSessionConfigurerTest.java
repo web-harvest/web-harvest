@@ -39,7 +39,7 @@ public class SmtpMailSessionConfigurerTest {
         email.setHostName("localhost");
         TrackingSmtpSocketFactory factory = new TrackingSmtpSocketFactory();
         SmtpMailSessionConfigurer.applyTransport(
-                email, SmtpTransportMode.STARTTLS, "localhost", 587, false, factory);
+                email, SmtpTransportMode.STARTTLS, "localhost", 587, deprecatedTrust(false), factory);
         Properties properties = email.getMailSession().getProperties();
         assertEquals(properties.getProperty("mail.smtp.ssl.checkserveridentity"), "true");
         assertEquals(properties.getProperty("mail.smtps.ssl.checkserveridentity"), "true");
@@ -51,7 +51,7 @@ public class SmtpMailSessionConfigurerTest {
         email.setHostName("localhost");
         TrackingSmtpSocketFactory factory = new TrackingSmtpSocketFactory();
         SmtpMailSessionConfigurer.applyTransport(
-                email, SmtpTransportMode.STARTTLS, "localhost", 587, true, factory);
+                email, SmtpTransportMode.STARTTLS, "localhost", 587, deprecatedTrust(true), factory);
         Properties properties = email.getMailSession().getProperties();
         assertEquals(properties.getProperty("mail.smtp.starttls.enable"), "true");
         assertEquals(properties.getProperty("mail.smtp.starttls.required"), "true");
@@ -141,7 +141,7 @@ public class SmtpMailSessionConfigurerTest {
         email.setHostName("localhost");
         TrackingSmtpSocketFactory factory = new TrackingSmtpSocketFactory();
         SmtpMailSessionConfigurer.applyTransport(
-                email, SmtpTransportMode.PLAIN, "localhost", 25, false, factory);
+                email, SmtpTransportMode.PLAIN, "localhost", 25, deprecatedTrust(false), factory);
         Properties properties = email.getMailSession().getProperties();
         assertEquals(properties.getProperty("mail.smtp.starttls.enable"), "false");
         assertEquals(properties.getProperty("mail.smtp.ssl.enable"), "false");
@@ -186,7 +186,7 @@ public class SmtpMailSessionConfigurerTest {
         email.setHostName("localhost");
         TrackingSmtpSocketFactory factory = new TrackingSmtpSocketFactory();
         SmtpMailSessionConfigurer.applyTransport(
-                email, SmtpTransportMode.STARTTLS, "  ", 587, true, factory);
+                email, SmtpTransportMode.STARTTLS, "  ", 587, deprecatedTrust(true), factory);
         Properties properties = email.getMailSession().getProperties();
         assertEquals(properties.getProperty("mail.smtp.ssl.checkserveridentity"), "false");
         assertFalse(properties.containsKey("mail.smtp.ssl.trust"));
@@ -235,7 +235,7 @@ public class SmtpMailSessionConfigurerTest {
         email.setHostName("localhost");
         TrackingSmtpSocketFactory factory = new TrackingSmtpSocketFactory();
         SmtpMailSessionConfigurer.applyTransport(
-                email, SmtpTransportMode.TLS, "localhost", 465, true, factory);
+                email, SmtpTransportMode.TLS, "localhost", 465, deprecatedTrust(true), factory);
         Properties properties = email.getMailSession().getProperties();
         assertEquals(properties.getProperty("mail.smtp.ssl.trust"), "localhost");
         assertEquals(properties.getProperty("mail.smtps.ssl.trust"), "localhost");
@@ -272,7 +272,7 @@ public class SmtpMailSessionConfigurerTest {
         email.setHostName("localhost");
         TrackingSmtpSocketFactory factory = new TrackingSmtpSocketFactory();
         SmtpMailSessionConfigurer.applyTransport(
-                email, SmtpTransportMode.TLS, "localhost", 465, false, factory);
+                email, SmtpTransportMode.TLS, "localhost", 465, deprecatedTrust(false), factory);
         Properties properties = email.getMailSession().getProperties();
         assertEquals(properties.getProperty("mail.smtp.ssl.checkserveridentity"), "true");
     }
@@ -300,6 +300,26 @@ public class SmtpMailSessionConfigurerTest {
                 org.webharvest.runtime.DynamicScopeContext ignored, String secretReference) {
             return new SmtpCredentials("user", "pass".toCharArray());
         }
+    }
+
+    @Test
+    public void explicitTrustConfigKeepsHostnameChecksAndInstallsSslSocketFactory() throws Exception {
+        SimpleEmail email = new SimpleEmail();
+        email.setHostName("localhost");
+        javax.net.ssl.SSLSocketFactory sslSocketFactory =
+                (javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault();
+        TrackingSmtpSocketFactory factory = new TrackingSmtpSocketFactory(null, sslSocketFactory);
+        SmtpTlsTrustConfiguration trustConfiguration = new SmtpTlsTrustConfiguration(
+                false, "/tmp/trust.p12", "PKCS12", "secret", null);
+        SmtpMailSessionConfigurer.applyTransport(
+                email, SmtpTransportMode.TLS, "localhost", 465, trustConfiguration, factory);
+        Properties properties = email.getMailSession().getProperties();
+        assertEquals(properties.getProperty("mail.smtp.ssl.checkserveridentity"), "true");
+        assertEquals(properties.get("mail.smtp.ssl.socketFactory"), sslSocketFactory);
+    }
+
+    private static SmtpTlsTrustConfiguration deprecatedTrust(boolean enabled) {
+        return new SmtpTlsTrustConfiguration(enabled, null, null, null, null);
     }
 
     private static DefaultPluginConfiguration baseConfig() {

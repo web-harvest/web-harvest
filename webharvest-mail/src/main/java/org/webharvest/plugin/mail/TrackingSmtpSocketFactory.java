@@ -41,12 +41,22 @@ final class TrackingSmtpSocketFactory extends SocketFactory {
     private boolean closed;
 
     TrackingSmtpSocketFactory() {
-        this(null);
+        this(null, null);
     }
 
     TrackingSmtpSocketFactory(ExecutionDeadline deadline) {
+        this(deadline, null);
+    }
+
+    TrackingSmtpSocketFactory(ExecutionDeadline deadline, SSLSocketFactory sslSocketFactory) {
         this.deadline = deadline;
-        this.sslSocketFactory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+        this.sslSocketFactory = sslSocketFactory == null
+                ? (SSLSocketFactory) SSLSocketFactory.getDefault()
+                : sslSocketFactory;
+    }
+
+    SSLSocketFactory sslSocketFactory() {
+        return sslSocketFactory;
     }
 
     void enableImplicitTls() {

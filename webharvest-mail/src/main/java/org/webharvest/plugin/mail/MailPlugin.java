@@ -199,7 +199,11 @@ public class MailPlugin extends AbstractPlugin {
                         SmtpMailSessionConfigurer.SMTP_TRANSPORT_ATT_NAME,
                         SmtpMailSessionConfigurer.SMTP_AUTH_ATT_NAME,
                         SmtpMailSessionConfigurer.SMTP_CREDENTIAL_REF_ATT_NAME,
-                        SmtpMailSessionConfigurer.SMTP_TRUST_SERVER_CERT_ATT_NAME
+                        SmtpMailSessionConfigurer.SMTP_TRUST_SERVER_CERT_ATT_NAME,
+                        SmtpTlsTrustConfiguration.TRUST_STORE_PATH_ATT_NAME,
+                        SmtpTlsTrustConfiguration.TRUST_STORE_TYPE_ATT_NAME,
+                        SmtpTlsTrustConfiguration.TRUST_STORE_PASSWORD_ATT_NAME,
+                        SmtpTlsTrustConfiguration.CERTIFICATE_PIN_SHA256_ATT_NAME
                     };
                 }
 
@@ -330,7 +334,7 @@ public class MailPlugin extends AbstractPlugin {
         }
         SmtpTransportMode transportMode = securitySettings.transportMode();
         boolean smtpAuthRequested = securitySettings.smtpAuthRequested();
-        boolean trustServerCertificate = securitySettings.trustServerCertificate();
+        SmtpTlsTrustConfiguration tlsTrustConfiguration = securitySettings.tlsTrustConfiguration();
         String smtpCredentialRef = securitySettings.smtpCredentialRef();
         
         LOGGER.debug("Mail Plugin - SMTP: " + smtpHost + ":" + smtpPort + " transport=" + transportMode.configToken()
@@ -389,9 +393,35 @@ public class MailPlugin extends AbstractPlugin {
                 }
             }
 
-            TrackingSmtpSocketFactory socketFactory = new TrackingSmtpSocketFactory(deadline);
+            javax.net.ssl.SSLSocketFactory sslSocketFactory = null;
+            if (tlsTrustConfiguration.hasExplicitTrust()) {
+                String resolvedTrustStorePath = tlsTrustConfiguration.hasTrustStore()
+                        ? evaluateTemplate(
+                                tlsTrustConfiguration.trustStorePath(),
+                                context,
+                                SmtpTlsTrustConfiguration.TRUST_STORE_PATH_ATT_NAME)
+                        : null;
+                String resolvedTrustStorePassword = tlsTrustConfiguration.trustStorePassword() == null
+                        ? null
+                        : evaluateTemplate(
+                                tlsTrustConfiguration.trustStorePassword(),
+                                context,
+                                SmtpTlsTrustConfiguration.TRUST_STORE_PASSWORD_ATT_NAME);
+                char[] trustStorePassword =
+                        SmtpTlsTrustSupport.resolveTrustStorePassword(resolvedTrustStorePassword);
+                try {
+                    sslSocketFactory = SmtpTlsTrustSupport.createSocketFactory(
+                            tlsTrustConfiguration, resolvedTrustStorePath, trustStorePassword);
+                } finally {
+                    if (trustStorePassword != null) {
+                        java.util.Arrays.fill(trustStorePassword, '\0');
+                    }
+                }
+            }
+            TrackingSmtpSocketFactory socketFactory =
+                    new TrackingSmtpSocketFactory(deadline, sslSocketFactory);
             SmtpMailSessionConfigurer.applyTransport(
-                    email, transportMode, smtpHost, smtpPort, trustServerCertificate, socketFactory);
+                    email, transportMode, smtpHost, smtpPort, tlsTrustConfiguration, socketFactory);
             javax.mail.Session mailSession = email.getMailSession();
             mailSession.getProperties().setProperty(
                 "mail.smtp.writetimeout", Integer.toString(writeTimeout));
@@ -503,16 +533,26 @@ public class MailPlugin extends AbstractPlugin {
     }
     
     private String evaluateTemplate(String template, DynamicScopeContext context) throws InterruptedException {
+        return evaluateTemplate(template, context, null);
+    }
+
+    private String evaluateTemplate(String template, DynamicScopeContext context, String attributeName)
+            throws InterruptedException {
         if (template == null || template.isEmpty()) {
             return template;
         }
-        
+
         try {
-            return org.webharvest.runtime.templaters.BaseTemplater.evaluateToString(template, context.getScriptingLanguage(), context);
+            return org.webharvest.runtime.templaters.BaseTemplater.evaluateToString(
+                    template, context.getScriptingLanguage(), context);
         } catch (Exception e) {
             rethrowControlFlowIfPresent(e);
-            LOGGER.warn("Failed to evaluate template '{}': {}", template, e.getMessage());
-            return template; // Return original for ordinary template failures
+            if (attributeName != null && !attributeName.isBlank()) {
+                LOGGER.warn("Failed to evaluate mail attribute '{}': {}", attributeName, e.getMessage());
+            } else {
+                LOGGER.warn("Failed to evaluate mail template: {}", e.getMessage());
+            }
+            return template;
         }
     }
 }

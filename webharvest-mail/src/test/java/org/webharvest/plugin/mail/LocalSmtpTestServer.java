@@ -40,6 +40,7 @@ final class LocalSmtpTestServer implements AutoCloseable {
     }
 
     private final Mode mode;
+    private final String keystoreResource;
     private final String expectedUsername;
     private final String expectedPassword;
     private final boolean advertiseStartTls;
@@ -49,11 +50,17 @@ final class LocalSmtpTestServer implements AutoCloseable {
     private final ServerSocket serverSocket;
 
     LocalSmtpTestServer(Mode mode) throws Exception {
-        this(mode, null, null);
+        this(mode, null, null, null);
     }
 
     LocalSmtpTestServer(Mode mode, String expectedUsername, String expectedPassword) throws Exception {
+        this(mode, null, expectedUsername, expectedPassword);
+    }
+
+    LocalSmtpTestServer(Mode mode, String keystoreResource, String expectedUsername, String expectedPassword)
+            throws Exception {
         this.mode = mode;
+        this.keystoreResource = keystoreResource == null ? "greenmail.p12" : keystoreResource;
         this.expectedUsername = expectedUsername;
         this.expectedPassword = expectedPassword;
         this.advertiseStartTls = mode == Mode.STARTTLS;
@@ -228,11 +235,11 @@ final class LocalSmtpTestServer implements AutoCloseable {
         }
     }
 
-    private static SSLContext sslContext() throws Exception {
+    private SSLContext sslContext() throws Exception {
         KeyStore keyStore = KeyStore.getInstance("PKCS12");
-        InputStream keystore = LocalSmtpTestServer.class.getClassLoader().getResourceAsStream("greenmail.p12");
+        InputStream keystore = LocalSmtpTestServer.class.getClassLoader().getResourceAsStream(keystoreResource);
         if (keystore == null) {
-            throw new IllegalStateException("Missing test keystore greenmail.p12 on the classpath");
+            throw new IllegalStateException("Missing test keystore " + keystoreResource + " on the classpath");
         }
         try (InputStream keystoreStream = keystore) {
             keyStore.load(keystoreStream, KEYSTORE_PASSWORD.toCharArray());
