@@ -53,7 +53,7 @@ final class InRepoHostClasspathContributorAllowlist {
         if (!typeName.startsWith("org.webharvest.")) {
             return Optional.empty();
         }
-        AllowedEntry entry = BY_TYPE.get(typeName);
+        AllowedEntry entry = allowedEntryFor(typeName);
         if (entry == null) {
             return Optional.empty();
         }
@@ -69,7 +69,24 @@ final class InRepoHostClasspathContributorAllowlist {
     static boolean isAllowedProviderType(Class<?> type) {
         return type != null
                 && type.getName().startsWith("org.webharvest.")
-                && BY_TYPE.containsKey(type.getName());
+                && allowedEntryFor(type.getName()) != null;
+    }
+
+    private static AllowedEntry allowedEntryFor(String typeName) {
+        AllowedEntry entry = BY_TYPE.get(typeName);
+        if (entry != null) {
+            return entry;
+        }
+        if (ideTestContributorsEnabled()
+                && "org.webharvest.server.manager.PauseResumeBlockingPluginContributor".equals(
+                        typeName)) {
+            return new AllowedEntry("webharvest.ide.tests.pause", "webharvest-ide-test");
+        }
+        return null;
+    }
+
+    private static boolean ideTestContributorsEnabled() {
+        return Boolean.getBoolean("webharvest.hostClasspath.allowIdeTestContributors");
     }
 
     private static PluginProviderDescriptor descriptorWithHostProvenance(
