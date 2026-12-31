@@ -4,8 +4,10 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.spi.ImmutablePluginDescriptorRegistry;
 import org.webharvest.plugin.spi.PluginDescriptorProjection;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.semantic.NamespaceAliasTable;
 
 /**
  * Dispatch-generation admission for projected registry components.
@@ -70,5 +72,81 @@ public final class RegistryGenerationDispatchAdmission {
             Class<? extends Plugin> expectedClass) {
         Class<? extends Plugin> bound = dispatch.getPluginClass(xmlName.localName());
         return bound != null && bound.equals(expectedClass);
+    }
+
+    /**
+     * Resolves an implementation class for one namespace-qualified element using the same
+     * qualified admission rules as semantic indexing.
+     *
+     * @param namespaceUri document namespace from configuration
+     * @param localName XML local name
+     * @param dispatch active dispatch generation
+     * @param classesByPluginId plugin id to class bindings
+     * @param snapshot descriptor snapshot for the generation
+     * @param namespaceAliases namespace canonicalization table
+     * @return bound class when exactly one admitted component matches, otherwise {@code null}
+     */
+    public static Class<? extends Plugin> resolveExecutablePluginClass(
+            String namespaceUri,
+            String localName,
+            ImmutablePluginDispatchGeneration dispatch,
+            Map<String, Class<? extends Plugin>> classesByPluginId,
+            ImmutablePluginDescriptorRegistry.Snapshot snapshot,
+            NamespaceAliasTable namespaceAliases) {
+        Objects.requireNonNull(dispatch, "dispatch");
+        Objects.requireNonNull(classesByPluginId, "classesByPluginId");
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(namespaceAliases, "namespaceAliases");
+        if (localName == null || localName.trim().isEmpty()) {
+            return null;
+        }
+        String canonicalNs = namespaceAliases.canonicalize(namespaceUri);
+        String trimmedLocal = localName.trim();
+        Class<? extends Plugin> admitted = null;
+        for (PluginDescriptorProjection.ProjectedComponent component : snapshot.projection().components()) {
+            Class<? extends Plugin> match = matchAdmittedComponent(
+                    canonicalNs,
+                    trimmedLocal,
+                    component,
+                    dispatch,
+                    classesByPluginId,
+                    namespaceAliases);
+            if (match != null) {
+                if (admitted != null && !admitted.equals(match)) {
+                    return null;
+                }
+                admitted = match;
+            }
+        }
+        return admitted;
+    }
+
+    private static Class<? extends Plugin> matchAdmittedComponent(
+            String canonicalNs,
+            String localName,
+            PluginDescriptorProjection.ProjectedComponent component,
+            ImmutablePluginDispatchGeneration dispatch,
+            Map<String, Class<? extends Plugin>> classesByPluginId,
+            NamespaceAliasTable namespaceAliases) {
+        if (qualifiedNameMatches(canonicalNs, localName, component.xmlName(), namespaceAliases)
+                && admitsProjectedComponent(component, dispatch, classesByPluginId)) {
+            return classesByPluginId.get(component.pluginId());
+        }
+        for (PluginProviderDescriptor.XmlName alias : component.aliases()) {
+            if (qualifiedNameMatches(canonicalNs, localName, alias, namespaceAliases)
+                    && admitsProjectedComponent(component, dispatch, classesByPluginId)) {
+                return classesByPluginId.get(component.pluginId());
+            }
+        }
+        return null;
+    }
+
+    private static boolean qualifiedNameMatches(
+            String canonicalNs,
+            String localName,
+            PluginProviderDescriptor.XmlName xmlName,
+            NamespaceAliasTable namespaceAliases) {
+        return xmlName.localName().equals(localName)
+                && namespaceAliases.canonicalize(xmlName.namespaceUri()).equals(canonicalNs);
     }
 }

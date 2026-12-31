@@ -148,7 +148,9 @@ public final class RuntimePluginRegistryGeneration {
                     "Dispatch generation runtime id '" + expectedRuntimeId
                             + "' does not match CoreRuntime id '" + runtime.getRuntimeId() + "'");
         }
-        return runtime.createPluginFactory(dispatchGeneration);
+        return runtime.createPluginFactory(
+                dispatchGeneration,
+                PluginGenerationDispatchResolver.fromRegistryGeneration(this));
     }
 
     /**

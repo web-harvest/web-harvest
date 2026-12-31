@@ -1,6 +1,8 @@
 package org.webharvest.runtime.registry;
 
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 
 import java.util.HashMap;
@@ -77,6 +79,27 @@ public class RegistryGenerationDispatchAdmissionTest {
                         .get(0);
         assertFalse(RegistryGenerationDispatchAdmission.admitsProjectedComponent(
                 altComponent, dispatch, bindings));
+    }
+
+    @Test
+    public void resolveExecutablePluginClass_rejectsForeignNamespaceSameLocalName() {
+        RuntimePluginRegistryGeneration generation = generationWithCsvExternal();
+        assertNull(RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                ALT_NS,
+                "csv",
+                generation.getDispatchGeneration(),
+                generation.getClassesByPluginId(),
+                generation.getSnapshot(),
+                org.webharvest.semantic.NamespaceAliasTable.coreDefaults()));
+        assertSame(
+                SetVarPlugin.class,
+                RegistryGenerationDispatchAdmission.resolveExecutablePluginClass(
+                        CSV_NS,
+                        "csv",
+                        generation.getDispatchGeneration(),
+                        generation.getClassesByPluginId(),
+                        generation.getSnapshot(),
+                        org.webharvest.semantic.NamespaceAliasTable.coreDefaults()));
     }
 
     @Test

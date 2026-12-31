@@ -81,7 +81,7 @@ final class StructuralValidator {
         } else if (resolution.getStatus() == PluginResolutionStatus.RESOLVED
                 && resolution.getRuntimeAvailabilityStatus()
                         == RuntimeAvailabilityStatus.QUALIFIED_DISPATCH_REJECTED) {
-            diagnostics.add(warning(RUNTIME_UNAVAILABLE,
+            diagnostics.add(error(RUNTIME_UNAVAILABLE,
                     describe(element) + ": qualified dispatch does not admit this namespace and local name",
                     element.getLocation()));
         } else if (resolution.getStatus() == PluginResolutionStatus.RESOLVED

@@ -5,13 +5,24 @@
 package org.webharvest.runtime.extension.artifact;
 
 import java.io.IOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.UserPrincipal;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.webharvest.runtime.extension.policy.ManagedExtensionGrantDocument;
 
 /**
  * Host security checks for a managed extension directory before activation.
@@ -22,33 +33,152 @@ public final class ManagedExtensionDirectorySecurity {
     public static final String DIRECTORY_INSECURE_WRITABLE_BY_OTHERS =
             "DIRECTORY_INSECURE_WRITABLE_BY_OTHERS";
 
+    /** Diagnostic when POSIX/ACL attributes cannot be read for a path. */
+    public static final String DIRECTORY_PERMISSIONS_UNDETERMINED =
+            "DIRECTORY_PERMISSIONS_UNDETERMINED";
+
+    private static final String INCOMING_DIR = "incoming";
+    private static final String STORE_DIR = "store";
+    private static final String STAGING_DIR = ".staging";
+
     private ManagedExtensionDirectorySecurity() {
     }
 
     /**
-     * Verifies that {@code directoryRoot} is acceptable for managed-plugin storage.
+     * Verifies that {@code directoryRoot} and its managed layout are acceptable for host activation.
      *
-     * <p>On POSIX file systems, group or other write permission on the root directory
-     * is rejected. When POSIX attributes are unavailable, the check is skipped and
-     * {@code true} is returned so non-POSIX hosts are not blocked.</p>
+     * <p>Checks the root, {@code incoming/}, {@code store/}, {@code .staging/}, {@code grants.json}
+     * when present, and every regular file under {@code incoming/} and {@code store/} (including
+     * promoted JAR bytes). Symbolic links are rejected. On POSIX file systems, group or other write
+     * permission is rejected. On non-POSIX file systems, ACLs are inspected and the check fails closed
+     * when permissions cannot be determined.</p>
      *
      * @param directoryRoot managed extension root path
-     * @return {@code true} when the directory passes the check or POSIX is unavailable
-     * @throws IOException when attributes cannot be read on POSIX
+     * @return {@code true} when the layout passes all checks
+     * @throws IOException when attribute reads fail on POSIX paths that require them
      */
     public static boolean isSecureForHost(Path directoryRoot) throws IOException {
         Objects.requireNonNull(directoryRoot, "directoryRoot");
-        Path normalized = directoryRoot.normalize().toAbsolutePath();
-        if (!Files.isDirectory(normalized, LinkOption.NOFOLLOW_LINKS)) {
+        Path root = directoryRoot.normalize().toAbsolutePath();
+        if (Files.isSymbolicLink(root)) {
             return false;
         }
-        PosixFileAttributeView view = Files.getFileAttributeView(
-                normalized, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
-        if (view == null) {
+        if (Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
+                return false;
+            }
+            if (!isSecureDirectory(root)) {
+                return false;
+            }
+        }
+        Path grants = root.resolve(ManagedExtensionGrantDocument.GRANTS_FILE_NAME);
+        if (Files.exists(grants, LinkOption.NOFOLLOW_LINKS)
+                && !isSecureRegularFile(grants)) {
+            return false;
+        }
+        if (!isSecureIfPresent(root.resolve(INCOMING_DIR), true)) {
+            return false;
+        }
+        if (!isSecureIfPresent(root.resolve(STORE_DIR), true)) {
+            return false;
+        }
+        return isSecureIfPresent(root.resolve(STAGING_DIR), false);
+    }
+
+    private static boolean isSecureIfPresent(Path path, boolean scanRegularFiles) throws IOException {
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
             return true;
         }
-        Set<PosixFilePermission> permissions = view.readAttributes().permissions();
-        return !permissions.contains(PosixFilePermission.GROUP_WRITE)
-                && !permissions.contains(PosixFilePermission.OTHERS_WRITE);
+        if (Files.isSymbolicLink(path)) {
+            return false;
+        }
+        if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        if (!isSecureDirectory(path)) {
+            return false;
+        }
+        if (!scanRegularFiles) {
+            return true;
+        }
+        final boolean[] secure = {true};
+        Files.walkFileTree(path, EnumSet.noneOf(java.nio.file.FileVisitOption.class), Integer.MAX_VALUE,
+                new SimpleFileVisitor<>() {
+                    @Override
+                    public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
+                            throws IOException {
+                        if (Files.isSymbolicLink(dir)) {
+                            secure[0] = false;
+                            return FileVisitResult.TERMINATE;
+                        }
+                        if (!dir.equals(path) && !isSecureDirectory(dir)) {
+                            secure[0] = false;
+                            return FileVisitResult.TERMINATE;
+                        }
+                        return FileVisitResult.CONTINUE;
+                    }
+
+                    @Override
+                    public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
+                            throws IOException {
+                        if (!isSecureRegularFile(file)) {
+                            secure[0] = false;
+                            return FileVisitResult.TERMINATE;
+                        }
+                        return FileVisitResult.CONTINUE;
+                    }
+                });
+        return secure[0];
+    }
+
+    private static boolean isSecureDirectory(Path directory) throws IOException {
+        if (Files.isSymbolicLink(directory)) {
+            return false;
+        }
+        return !isWritableByOthers(directory);
+    }
+
+    private static boolean isSecureRegularFile(Path file) throws IOException {
+        if (Files.isSymbolicLink(file)) {
+            return false;
+        }
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        return !isWritableByOthers(file);
+    }
+
+    private static boolean isWritableByOthers(Path path) throws IOException {
+        PosixFileAttributeView posix = Files.getFileAttributeView(
+                path, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        if (posix != null) {
+            Set<PosixFilePermission> permissions = posix.readAttributes().permissions();
+            return permissions.contains(PosixFilePermission.GROUP_WRITE)
+                    || permissions.contains(PosixFilePermission.OTHERS_WRITE);
+        }
+        AclFileAttributeView aclView = Files.getFileAttributeView(
+                path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        if (aclView == null) {
+            throw new IOException(
+                    DIRECTORY_PERMISSIONS_UNDETERMINED + ": cannot read ACL for " + path);
+        }
+        List<AclEntry> entries = aclView.getAcl();
+        UserPrincipal owner = Files.getOwner(path, LinkOption.NOFOLLOW_LINKS);
+        for (AclEntry entry : entries) {
+            if (entry.type() != AclEntryType.ALLOW) {
+                continue;
+            }
+            if (entry.principal().equals(owner)) {
+                continue;
+            }
+            Set<AclEntryPermission> permissions = entry.permissions();
+            if (permissions.contains(AclEntryPermission.WRITE_DATA)
+                    || permissions.contains(AclEntryPermission.WRITE_ATTRIBUTES)
+                    || permissions.contains(AclEntryPermission.DELETE)
+                    || permissions.contains(AclEntryPermission.DELETE_CHILD)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

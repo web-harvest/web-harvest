@@ -45,6 +45,7 @@ import org.webharvest.definition.XMLConfig;
 import org.webharvest.plugin.Plugin;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.registry.PluginGenerationDispatchResolver;
 import org.webharvest.runtime.resource.RuntimeResourceManager;
 import org.webharvest.runtime.scripting.ScriptEngineFactory;
 import org.webharvest.runtime.scripting.jsr.JSRScriptEngineFactory;
@@ -101,7 +102,10 @@ public final class CoreRuntime implements AutoCloseable {
         this.eventPort = eventPort;
         this.constructionPort = resolvedConstructionPort(constructionPort);
         this.pluginFactory = new RuntimePluginFactory(
-            dispatchGeneration, builtInServices.decorate(this.constructionPort), leaseOwner);
+            dispatchGeneration,
+            builtInServices.decorate(this.constructionPort),
+            leaseOwner,
+            PluginGenerationDispatchResolver.forBuiltInCatalog());
         this.resourceManager = resourceManager;
         this.builtInServices = builtInServices;
         this.ownsEventPort = ownsEventPort;
@@ -180,7 +184,34 @@ public final class CoreRuntime implements AutoCloseable {
         return new RuntimePluginFactory(
             generation,
             builtInServices.decorate(constructionPort),
-            leaseOwner);
+            leaseOwner,
+            PluginGenerationDispatchResolver.forBuiltInCatalog());
+    }
+
+    /**
+     * Creates a plugin factory pinned to {@code generation} with a matching qualified resolver.
+     *
+     * @param generation dispatch generation whose runtime id matches this runtime
+     * @param dispatchResolver qualified resolver for the same descriptor snapshot as {@code generation}
+     * @return factory using the supplied generation and resolver
+     */
+    public RuntimePluginFactory createPluginFactory(
+            ImmutablePluginDispatchGeneration generation,
+            PluginGenerationDispatchResolver dispatchResolver) {
+        Objects.requireNonNull(generation, "Generation cannot be null");
+        Objects.requireNonNull(dispatchResolver, "dispatchResolver cannot be null");
+        String generationRuntimeId = generation.getGenerationId().getRuntimeId();
+        if (!runtimeId.equals(generationRuntimeId)) {
+            throw new IllegalStateException(
+                "Dispatch generation runtime id '" + generationRuntimeId
+                    + "' does not match CoreRuntime id '" + runtimeId + "'");
+        }
+        ensureOpen();
+        return new RuntimePluginFactory(
+            generation,
+            builtInServices.decorate(constructionPort),
+            leaseOwner,
+            dispatchResolver);
     }
 
     /**

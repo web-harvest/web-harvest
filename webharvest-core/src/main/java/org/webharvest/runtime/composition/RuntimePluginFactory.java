@@ -41,6 +41,7 @@ import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.exceptions.PluginValidationException;
 import org.webharvest.runtime.registry.ImmutablePluginDispatchGeneration;
+import org.webharvest.runtime.registry.PluginGenerationDispatchResolver;
 
 /**
  * Creates initialized plugin-instance leases from one pinned dispatch generation.
@@ -56,6 +57,7 @@ public final class RuntimePluginFactory {
     private final ImmutablePluginDispatchGeneration generation;
     private final PluginConstructionPort constructionPort;
     private final PluginInstanceLease.Owner leaseOwner;
+    private final PluginGenerationDispatchResolver dispatchResolver;
 
     /**
      * Creates a standalone factory with its own lease identity registry.
@@ -65,16 +67,51 @@ public final class RuntimePluginFactory {
      */
     public RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,
                                 PluginConstructionPort constructionPort) {
-        this(generation, constructionPort, new StandaloneLeaseOwner());
+        this(
+                generation,
+                constructionPort,
+                new StandaloneLeaseOwner(),
+                PluginGenerationDispatchResolver.forBuiltInCatalog());
+    }
+
+    /**
+     * Creates a factory with an explicit qualified dispatch resolver.
+     *
+     * @param generation pinned dispatch generation
+     * @param constructionPort construction port
+     * @param dispatchResolver qualified namespace resolver for this generation
+     */
+    public RuntimePluginFactory(
+            ImmutablePluginDispatchGeneration generation,
+            PluginConstructionPort constructionPort,
+            PluginGenerationDispatchResolver dispatchResolver) {
+        this(
+                generation,
+                constructionPort,
+                new StandaloneLeaseOwner(),
+                dispatchResolver);
     }
 
     RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,
                          PluginConstructionPort constructionPort,
                          PluginInstanceLease.Owner leaseOwner) {
+        this(
+                generation,
+                constructionPort,
+                leaseOwner,
+                PluginGenerationDispatchResolver.forBuiltInCatalog());
+    }
+
+    RuntimePluginFactory(ImmutablePluginDispatchGeneration generation,
+                         PluginConstructionPort constructionPort,
+                         PluginInstanceLease.Owner leaseOwner,
+                         PluginGenerationDispatchResolver dispatchResolver) {
         this.generation = Objects.requireNonNull(generation, "Generation cannot be null");
         this.constructionPort = Objects.requireNonNull(
             constructionPort, "Construction port cannot be null");
         this.leaseOwner = Objects.requireNonNull(leaseOwner, "Lease owner cannot be null");
+        this.dispatchResolver = Objects.requireNonNull(
+                dispatchResolver, "dispatchResolver cannot be null");
     }
 
     /**
@@ -99,10 +136,20 @@ public final class RuntimePluginFactory {
         if (elementName == null || elementName.trim().isEmpty()) {
             throw new IllegalArgumentException("Element name cannot be null or empty");
         }
-        Class<? extends Plugin> pluginClass = generation.getPluginClass(elementName);
+        String localName = elementName.trim();
+        String namespaceUri = configuration == null ? null : configuration.getNamespace();
+        if (configuration != null
+                && configuration.getElementName() != null
+                && !configuration.getElementName().trim().isEmpty()) {
+            localName = configuration.getElementName().trim();
+        }
+        Class<? extends Plugin> pluginClass = dispatchResolver.resolveClass(
+                namespaceUri, localName, generation);
         if (pluginClass == null) {
             throw new IllegalArgumentException(
-                "No plugin registered for element '" + elementName + "' in generation "
+                "No plugin admitted for namespace-qualified element '"
+                    + localName + "' (namespace '"
+                    + namespaceUri + "') in generation "
                     + generation.getGenerationId());
         }
         return create(pluginClass, configuration);
