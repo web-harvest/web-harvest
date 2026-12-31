@@ -297,10 +297,11 @@ public class StructuralValidationTest {
     public void catalogSmokeValidateStructuralDoesNotThrow() {
         SemanticModel model = new SemanticModel();
         SemanticLoadResult loaded = model.load("<config/>", SourceOrigin.unknown());
-        if (!loaded.isSuccessful()) {
-            // Catalog may treat bare config differently; still must not throw on empty-ish docs.
-            return;
-        }
+        assertTrue(loaded.isSuccessful(), "catalog smoke load must succeed: "
+                + loaded.getDiagnostics().stream()
+                .map(d -> d.getCode() + ": " + d.getMessage())
+                .reduce((a, b) -> a + "; " + b)
+                .orElse("no diagnostics"));
         StructuralValidationResult result = model.validateStructural(loaded.getDocument().get());
         assertNotNull(result.getDiagnostics());
         assertSame(result.getDocument(), loaded.getDocument().get());

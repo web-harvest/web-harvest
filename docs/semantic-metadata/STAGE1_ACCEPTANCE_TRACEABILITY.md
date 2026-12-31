@@ -2,7 +2,7 @@
 
 This document maps each acceptance item from [Issue #11](https://github.com/web-harvest/web-harvest/issues/11) to automated tests on current `main`, or records an explicit **GAP** / **DOCUMENTED LIMITATION**. It supports the maintainer GO evidence pack for [#812](https://github.com/web-harvest/web-harvest/issues/812). Governing product decisions: [Issue #1 maintainer team decision (2026-12-31)](https://github.com/web-harvest/web-harvest/issues/1#issuecomment-8258507660).
 
-**Baseline traced:** `main` @ `753be03cba5113b53031036eb017f2c3851f6667` (2026-12-31).
+**Evidence branch:** `cursor/stage1-acceptance-traceability-08e2` (PR #821). **Independent security review (Tymon):** GO WITH CONDITIONS on traceability matrix — 49 rows (38 strong, 11 weak, 0 missing). Hard conditions S3/S5/S9 addressed in the follow-up commit on this branch.
 
 **Architecture note (Issue #11 artifact #3):** `org.webharvest.semantic` package Javadoc ([`package-info.java`](../../webharvest-core/src/main/java/org/webharvest/semantic/package-info.java)), [STAGE1_CONTRACT.md](./STAGE1_CONTRACT.md), and [README.md](./README.md).
 
@@ -21,10 +21,10 @@ mvn -pl webharvest-plugin-spi install -DskipTests
 ### Primary acceptance bundle (run for this traceability pass)
 
 ```bash
-mvn -pl webharvest-core -Dtest='SemanticModelTest,SemanticModelLimitsAndInspectionTest,PluginDescriptorIndexTest,StructuralValidationTest,StructuralValidationAdversarialTest,SemanticXmlAnalyzerLexicalHandlerTest,Stage1AcceptanceTraceabilityGapTest' test
+mvn -pl webharvest-core -Dtest='SemanticModelTest,SemanticModelLimitsAndInspectionTest,PluginDescriptorIndexTest,StructuralValidationTest,StructuralValidationAdversarialTest,SemanticXmlAnalyzerLexicalHandlerTest,SemanticXmlAnalyzerSecurityFeatureTest,Stage1AcceptanceTraceabilityGapTest' test
 ```
 
-**Local result (2026-12-31):** exit 0, all listed tests passed on branch `cursor/stage1-acceptance-traceability-08e2` (includes three new gap tests).
+**Local result:** exit 0 for the primary bundle after security-review hardening (see PR #821 head SHA in CI section).
 
 ### Broader Stage 1 regression (optional)
 
@@ -34,7 +34,7 @@ mvn -pl webharvest-core -Dtest='org.webharvest.semantic.*Test,org.webharvest.sem
 
 ### CI reference
 
-Latest merged Core work on `main` was reported with `mvn -pl webharvest-core -Dquality=true verify` PASS at `f3846eab` (PR #348 PR2). Exact-head combined status for `753be03c` was pending at trace time; re-check required checks on the PR head before merge.
+Record exact-head results for PR #821 after each push. **Previous head** `507bb7cc`: [workflow run 52993531313](https://github.com/web-harvest/web-harvest/actions/runs/52993531313) — 12 success, 13 skipped, 0 failed (Core TestNG 4053 tests, 0 failures). **Current head:** see PR #821 description (updated after the security-hardening commit).
 
 ---
 
@@ -107,13 +107,13 @@ Latest merged Core work on `main` was reported with `mvn -pl webharvest-core -Dq
 | --- | --- | --- | --- | --- |
 | S1 | DOCTYPE rejected, no partial graph | `SemanticModelTest#rejectsDoctypeAndDoesNotReturnPartialDocument` | Primary bundle | MAPPED |
 | S2 | External general entity blocked | `SemanticModelTest#rejectsExternalEntityWithoutReadingIt` | Primary bundle | MAPPED |
-| S3 | External parameter entities disabled | `SemanticModelTest#configuresAndVerifiesTheActiveSaxProviderSecurityFeatures`; `Stage1AcceptanceTraceabilityGapTest#rejectsInternalParameterEntityExpansionWithoutPartialDocument` | Primary bundle | MAPPED |
+| S3 | External parameter entities disabled | `SemanticModelTest#configuresAndVerifiesTheActiveSaxProviderSecurityFeatures`; `Stage1AcceptanceTraceabilityGapTest#rejectsInternalParameterEntityExpansionWithoutPartialDocument`, `#rejectsExternalParameterEntityWithoutPartialDocument` | Primary bundle | MAPPED |
 | S4 | External DTD/schema access blocked | `SemanticModelTest#configuresAndVerifiesTheActiveSaxProviderSecurityFeatures` | Primary bundle | MAPPED |
-| S5 | XInclude cannot load external content | `Stage1AcceptanceTraceabilityGapTest#secureReaderFactoryDisablesXIncludeAwareness`; analyzer fails if XInclude cannot be disabled (`SemanticXmlAnalyzer`) | Primary bundle | MAPPED |
+| S5 | XInclude cannot load external content | `Stage1AcceptanceTraceabilityGapTest#productionSecureReaderDoesNotExpandXInclude` (production `newSecureReader()` + load path); factory fails closed if XInclude cannot be disabled (`SemanticXmlAnalyzer#newSecureReader`) | Primary bundle | MAPPED |
 | S6 | Oversized input | `SemanticModelLimitsAndInspectionTest#inputSizeLimit_belowAtAndAboveBoundary` | Primary bundle | MAPPED |
 | S7 | Excessive nesting | `SemanticModelLimitsAndInspectionTest` depth cases; `SemanticXmlAnalyzerHandlerResidualBranchContractTest#failsClosedWhenNestingDepthLimitIsExceeded` | Primary + residual | MAPPED |
 | S8 | Element / attribute / text limits | `SemanticModelLimitsAndInspectionTest#elementCountLimit_*`, `#attributesPerElementLimit_*`, `#attributeValueSizeLimit_*`; handler branch tests | Primary + `SemanticXmlAnalyzer*BranchContractTest` | MAPPED |
-| S9 | Security feature unavailable ⇒ fail-closed init | `SemanticXmlAnalyzerLexicalHandlerTest#loadFailsClosedWhenProviderDoesNotRetainLexicalHandler`, `#setAndVerifyLexicalHandlerFailsWhenInstanceNotRetained` | Primary bundle | MAPPED |
+| S9 | Security feature unavailable ⇒ fail-closed init | `SemanticXmlAnalyzerSecurityFeatureTest#loadFailsClosedWhenProviderDoesNotRetainSecureProcessingFeature` (mirrors `newSecureReader()` verification); lexical retention: `SemanticXmlAnalyzerLexicalHandlerTest` | Primary bundle + `SemanticXmlAnalyzerSecurityFeatureTest` | MAPPED |
 | S10 | Security/limit/fatal ⇒ no partial graph | `SemanticModelLimitsAndInspectionTest#limitExceeded_neverReturnsPartialDocument`, `#malformedXml_reportsParseErrorAndNoDocument` | Primary bundle | MAPPED |
 
 ---
@@ -130,7 +130,7 @@ Latest merged Core work on `main` was reported with `mvn -pl webharvest-core -Dq
 | V6 | Metadata gaps emit limitations | `StructuralValidationTest#metadataLimitationWhenSchemaMissing`, `#emptyAllowedSubElementsEmitsChildPolicyLimitation`, `StructuralValidationAdversarialTest#metadataLimitation_whenReliableButNoClosedAttributeSet` | Primary bundle | MAPPED |
 | V7 | Diagnostics deterministic + paths | `StructuralValidationTest#diagnosticsAreDeterministicAcrossTwoRuns`, `StructuralValidationAdversarialTest#adversarialDiagnostics_areDeterministicAcrossRepeatedRuns` | Primary bundle | MAPPED |
 | V8 | Document/root constraints | `PluginDescriptorIndexTest#catalogRootPlacementSurvivesMissingSchemaAndIsValidated`, `GenerationBoundStructuralConfigRootParityTest#structuralConfigRootMatchesCatalogProjection` | Primary + `GenerationBoundStructuralConfigRootParityTest` | MAPPED |
-| V9 | Catalog smoke (no throw) | `StructuralValidationTest#catalogSmokeValidateStructuralDoesNotThrow` | Primary bundle | MAPPED |
+| V9 | Catalog smoke (load + validate) | `StructuralValidationTest#catalogSmokeValidateStructuralDoesNotThrow` (asserts successful `<config/>` load) | Primary bundle | MAPPED |
 
 ---
 
