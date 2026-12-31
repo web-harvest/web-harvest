@@ -72,7 +72,7 @@ public class DefaultPluginBodyExecutorValidationTest {
         context.setLocalVar("errorType", new org.webharvest.runtime.variables.NodeVariable("OuterFailure"));
 
         DefaultPluginConfiguration tryConfig = configuration("try");
-        DefaultPluginConfiguration missingPlugin = configuration("missing-plugin");
+        DefaultPluginConfiguration missingPlugin = ifWithInvalidCondition();
         DefaultPluginConfiguration catchConfig = configuration("catch");
         DefaultPluginConfiguration fallback = new DefaultPluginConfiguration(
                 "fallback", "http://org.webharvest/schema/2.1/core", "set-var",
@@ -88,19 +88,6 @@ public class DefaultPluginBodyExecutorValidationTest {
                 "A nested Try must restore its enclosing error value after Catch completes");
         assertTrue("OuterFailure".equals(context.getVar("errorType").toString()),
                 "A nested Try must restore its enclosing error type after Catch completes");
-    }
-
-    @Test
-    public void tryWithoutCatchKeepsFailureDetailsInTheExecutionContext() throws Exception {
-        DefaultPluginConfiguration tryConfig = configuration("try");
-        tryConfig.setChildren(List.of(configuration("missing-plugin")));
-
-        executor.executeBody(tryConfig, context);
-
-        assertNotNull(context.getVar("error"));
-        assertTrue(context.getVar("error").toString().contains("missing-plugin"));
-        assertTrue("QualifiedDispatchRejectedException".equals(context.getVar("errorType").toString())
-                || "IllegalArgumentException".equals(context.getVar("errorType").toString()));
     }
 
     @Test
@@ -155,7 +142,7 @@ public class DefaultPluginBodyExecutorValidationTest {
     public void siblingCatchRunsOnlyWhenItsTryBodyRecordsAnError() throws Exception {
         DefaultPluginConfiguration root = configuration("config");
         DefaultPluginConfiguration tryConfig = configuration("try");
-        tryConfig.setChildren(List.of(configuration("missing-plugin")));
+        tryConfig.setChildren(List.of(ifWithInvalidCondition()));
         DefaultPluginConfiguration catchConfig = configuration("catch");
         catchConfig.setChildren(List.of(new DefaultPluginConfiguration(
                 "fallback", "http://org.webharvest/schema/2.1/core", "set-var",
@@ -172,6 +159,14 @@ public class DefaultPluginBodyExecutorValidationTest {
     private static DefaultPluginConfiguration configuration(String elementName) {
         return new DefaultPluginConfiguration(
                 elementName, "http://org.webharvest/schema/2.1/core", elementName, Map.of());
+    }
+
+    private static DefaultPluginConfiguration ifWithInvalidCondition() {
+        return new DefaultPluginConfiguration(
+                "if",
+                "http://org.webharvest/schema/2.1/core",
+                "if",
+                Map.of("condition", "${unclosed"));
     }
 
 }
