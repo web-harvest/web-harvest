@@ -335,6 +335,7 @@ public final class PluginDescriptorIndex {
          *
          * @param dispatch dispatch generation
          * @param classesByPluginId plugin id to class bindings
+         * @param snapshot descriptor snapshot for that generation
          * @return qualified availability predicate
          */
         static RuntimeAvailability qualifiedDispatch(
