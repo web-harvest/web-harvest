@@ -5,6 +5,9 @@
     <def var="smtp_host">smtp.example.com</def>
     <def var="smtp_port">587</def>
     <def var="smtp_credential_ref">vault://mail/demo-smtp-credential</def>
+    <!-- Optional explicit TLS trust (production): trust store and/or SHA-256 certificate pin. -->
+    <def var="smtp_trust_store_path">/etc/ssl/certs/org-smtp-trust.p12</def>
+    <def var="smtp_certificate_pin_sha256"></def>
 
     <def var="recipient">recipient@example.com</def>
     <def var="subject">Web-Harvest mail plugin demo</def>
@@ -27,6 +30,9 @@
           smtp-transport="starttls"
           smtp-auth="true"
           smtp-credential-ref="${smtp_credential_ref}"
+          smtp-trust-store-path="${smtp_trust_store_path}"
+          smtp-trust-store-type="PKCS12"
+          smtp-certificate-pin-sha256="${smtp_certificate_pin_sha256}"
           type="html"
           from="scraper@example.com"
           to="${recipient}"

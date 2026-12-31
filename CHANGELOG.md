@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Mail plugin (`webharvest-mail`)**: Explicit SMTP transport (`smtp-transport`: `plain`, `starttls`, `tls`), optional `smtp-auth` with opaque `smtp-credential-ref` (host secret capability; see issue #424), hostname verification for TLS/STARTTLS, and deprecated-attribute migration warnings for one release cycle.
+- **Mail plugin TLS trust (issue #823)**: `smtp-trust-store-path` / `smtp-trust-store-type` (plus optional `smtp-trust-store-password`) and `smtp-certificate-pin-sha256` for encrypted transports; hostname verification remains enabled for explicit trust and pins.
 
 ### Changed
 - **Mail plugin security defaults**: `smtp-transport` defaults to `plain` (unauthenticated compatibility). Production configurations should use `starttls` or `tls`; the default may change in the next major release. Plaintext `password` attributes are rejected; `smtp-auth` on plain transport and `smtp-trust-server-certificate` with auth are restricted to loopback hosts unless transport is encrypted.
+- **Mail plugin deprecation**: `smtp-trust-server-certificate` is deprecated for one release (WARN plus unchanged trust-all behavior); the next major release will reject it in favor of explicit trust-store or certificate-pin attributes.
 
 ### Fixed
 - **CommonUtil string-array lookup**: honor `caseSensitive=true` with exact matching and `false` with locale-independent case-insensitive matching; `null` inputs continue to return `false`.

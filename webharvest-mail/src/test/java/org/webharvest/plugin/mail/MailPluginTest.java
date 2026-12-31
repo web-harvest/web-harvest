@@ -288,6 +288,8 @@ public class MailPluginTest {
         assertTrue(optionalAttributes.contains("smtp-auth"));
         assertTrue(optionalAttributes.contains("smtp-credential-ref"));
         assertTrue(optionalAttributes.contains("smtp-trust-server-certificate"));
+        assertTrue(optionalAttributes.contains("smtp-trust-store-path"));
+        assertTrue(optionalAttributes.contains("smtp-certificate-pin-sha256"));
         assertFalse(optionalAttributes.contains("username"));
         assertFalse(optionalAttributes.contains("password"));
         assertFalse(optionalAttributes.contains("ssl"));

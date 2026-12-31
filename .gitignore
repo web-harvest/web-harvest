@@ -144,6 +144,8 @@ credentials.properties
 *.pem
 *.p12
 *.pfx
+!webharvest-mail/src/test/resources/tls/
+!webharvest-mail/src/test/resources/tls/**
 
 # ============================================
 # Node.js (for frontend/docs)

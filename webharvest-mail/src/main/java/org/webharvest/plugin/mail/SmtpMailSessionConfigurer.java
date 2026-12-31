@@ -41,20 +41,22 @@ final class SmtpMailSessionConfigurer {
         SmtpTransportMode transportMode = resolveTransportMode(configuration);
         boolean smtpAuthRequested = validateAuthRequested(configuration);
         validateAuthReference(configuration, smtpAuthRequested);
-        boolean trustServerCertificate = validateTrustServerCertificate(configuration);
+        SmtpTlsTrustConfiguration tlsTrustConfiguration =
+                SmtpTlsTrustSupport.resolveTrustConfiguration(configuration);
         validateTransportAuthPolicy(transportMode, smtpAuthRequested, smtpHost);
-        validateTrustAuthPolicy(trustServerCertificate, smtpAuthRequested, smtpHost);
-        if (trustServerCertificate) {
+        validateTrustAuthPolicy(tlsTrustConfiguration, smtpAuthRequested, smtpHost);
+        SmtpTlsTrustSupport.validateTrustRequiresEncryptedTransport(transportMode, tlsTrustConfiguration);
+        if (tlsTrustConfiguration.deprecatedTrustServerCertificate()) {
             LOGGER.warn(
-                    "smtp-trust-server-certificate=true for host '{}': server authentication is disabled; "
-                            + "any certificate presented by that host is accepted. "
-                            + "Use only for local/private test endpoints.",
+                    "Deprecated smtp-trust-server-certificate=true for host '{}': server authentication is disabled "
+                            + "for this release only; use smtp-trust-store-path or smtp-certificate-pin-sha256 instead. "
+                            + "This attribute will be rejected in the next major release.",
                     smtpHost);
         }
         return new SmtpResolvedSecuritySettings(
                 transportMode,
                 smtpAuthRequested,
-                trustServerCertificate,
+                tlsTrustConfiguration,
                 configuration.getProperty(SMTP_CREDENTIAL_REF_ATT_NAME));
     }
 
@@ -223,9 +225,11 @@ final class SmtpMailSessionConfigurer {
     }
 
     static void validateTrustAuthPolicy(
-            boolean trustServerCertificate, boolean authRequested, String smtpHost)
+            SmtpTlsTrustConfiguration tlsTrustConfiguration, boolean authRequested, String smtpHost)
             throws PluginValidationException {
-        if (trustServerCertificate && authRequested && !SmtpHostNames.isLoopbackHost(smtpHost)) {
+        if (tlsTrustConfiguration.deprecatedTrustServerCertificate()
+                && authRequested
+                && !SmtpHostNames.isLoopbackHost(smtpHost)) {
             throw new PluginValidationException(
                     "smtp-trust-server-certificate cannot be combined with smtp-auth for non-loopback hosts.");
         }
@@ -236,14 +240,19 @@ final class SmtpMailSessionConfigurer {
             SmtpTransportMode mode,
             String smtpHost,
             int smtpPort,
-            boolean trustServerCertificate,
+            SmtpTlsTrustConfiguration tlsTrustConfiguration,
             TrackingSmtpSocketFactory socketFactory) throws EmailException {
+        boolean trustServerCertificate = tlsTrustConfiguration.deprecatedTrustServerCertificate();
         javax.mail.Session mailSession = email.getMailSession();
         Properties properties = mailSession.getProperties();
 
         properties.put("mail.smtp.socketFactory", socketFactory);
         properties.setProperty("mail.smtp.socketFactory.fallback", "false");
         properties.setProperty("mail.smtp.socketFactory.port", Integer.toString(smtpPort));
+        if (tlsTrustConfiguration.hasExplicitTrust()) {
+            properties.put("mail.smtp.ssl.socketFactory", socketFactory.sslSocketFactory());
+            properties.put("mail.smtps.ssl.socketFactory", socketFactory.sslSocketFactory());
+        }
 
         switch (mode) {
             case PLAIN -> {
@@ -268,6 +277,10 @@ final class SmtpMailSessionConfigurer {
         boolean encryptedTransport = mode == SmtpTransportMode.STARTTLS || mode == SmtpTransportMode.TLS;
         boolean verifyServerHostname = encryptedTransport && !trustServerCertificate;
         socketFactory.setVerifyServerHostname(verifyServerHostname);
+        if (encryptedTransport && tlsTrustConfiguration.hasExplicitTrust()) {
+            properties.setProperty("mail.smtp.ssl.checkserveridentity", "true");
+            properties.setProperty("mail.smtps.ssl.checkserveridentity", "true");
+        }
         if (encryptedTransport) {
             if (trustServerCertificate) {
                 String trustHost = smtpHost == null ? "" : smtpHost.trim();

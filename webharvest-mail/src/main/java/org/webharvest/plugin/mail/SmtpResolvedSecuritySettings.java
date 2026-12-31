@@ -11,17 +11,17 @@ final class SmtpResolvedSecuritySettings {
 
     private final SmtpTransportMode transportMode;
     private final boolean smtpAuthRequested;
-    private final boolean trustServerCertificate;
+    private final SmtpTlsTrustConfiguration tlsTrustConfiguration;
     private final String smtpCredentialRef;
 
     SmtpResolvedSecuritySettings(
             SmtpTransportMode transportMode,
             boolean smtpAuthRequested,
-            boolean trustServerCertificate,
+            SmtpTlsTrustConfiguration tlsTrustConfiguration,
             String smtpCredentialRef) {
         this.transportMode = transportMode;
         this.smtpAuthRequested = smtpAuthRequested;
-        this.trustServerCertificate = trustServerCertificate;
+        this.tlsTrustConfiguration = tlsTrustConfiguration;
         this.smtpCredentialRef = smtpCredentialRef;
     }
 
@@ -33,8 +33,12 @@ final class SmtpResolvedSecuritySettings {
         return smtpAuthRequested;
     }
 
+    SmtpTlsTrustConfiguration tlsTrustConfiguration() {
+        return tlsTrustConfiguration;
+    }
+
     boolean trustServerCertificate() {
-        return trustServerCertificate;
+        return tlsTrustConfiguration.deprecatedTrustServerCertificate();
     }
 
     String smtpCredentialRef() {

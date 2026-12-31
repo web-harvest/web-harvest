@@ -32,7 +32,11 @@ Email sending support for WebHarvest with explicit SMTP transport and authentica
 | `smtp-transport` | `plain` | `plain`, `starttls`, or `tls` (implicit TLS / SMTPS). Default remains `plain` for compatibility (unauthenticated sends only). **Recommended** for production: `starttls` on port 587 or `tls` on port 465. The default transport mode is planned to change in the **next major** release when `smtp-auth` is not used. |
 | `smtp-auth` | `false` | Enable SMTP authentication (requires `smtp-credential-ref`) |
 | `smtp-credential-ref` | — | Opaque secret reference when `smtp-auth=true` |
-| `smtp-trust-server-certificate` | `false` | When `true`, **disables SMTP server authentication for the configured `smtp-host`**: JavaMail trusts any certificate that host presents. Use only on loopback or private lab servers. Emits a **WARN** log on every send. Cannot be combined with `smtp-auth` for non-loopback hosts. A future release may add trust-store / CA reference or SHA-256 certificate pinning as safer alternatives. |
+| `smtp-trust-store-path` | — | Filesystem path to a truststore or PEM CA bundle used to validate the SMTP server certificate when `smtp-transport` is `starttls` or `tls`. Pair with `smtp-trust-store-type`. Hostname verification stays enabled. |
+| `smtp-trust-store-type` | — | Truststore format: `PKCS12`, `JKS`, or `PEM` (CA bundle). Required when `smtp-trust-store-path` is set. |
+| `smtp-trust-store-password` | — | Optional password for encrypted truststores. Never logged. |
+| `smtp-certificate-pin-sha256` | — | 64-character hex SHA-256 pin of the server leaf certificate or its public key. May be combined with a trust store. Hostname verification stays enabled; the pin does not bypass hostname checks. |
+| `smtp-trust-server-certificate` | `false` | **Deprecated (one release).** When `true`, disables SMTP server authentication for the configured `smtp-host` (any certificate accepted). Emits a **WARN** on every send and will be **rejected** in the next major release. Use `smtp-trust-store-path` or `smtp-certificate-pin-sha256` instead. Cannot be combined with `smtp-auth` for non-loopback hosts or with the explicit trust attributes above. |
 
 ### Policy highlights
 
@@ -66,6 +70,36 @@ Email sending support for WebHarvest with explicit SMTP transport and authentica
     Encrypted transport example.
 </mail>
 ```
+
+### Private CA or certificate pin (hostname verification stays on)
+
+```xml
+<mail smtp-host="localhost"
+      smtp-port="465"
+      smtp-transport="tls"
+      smtp-trust-store-path="/etc/ssl/certs/private-smtp-trust.p12"
+      smtp-trust-store-type="PKCS12"
+      smtp-trust-store-password="opaque-or-from-secret-bridge"
+      from="scraper@example.com"
+      to="admin@example.com"
+      subject="Pinned trust example">
+    Trusts only CAs or anchors loaded from the configured store; hostname checks remain enabled.
+</mail>
+```
+
+SHA-256 pin (hex, optional colon separators):
+
+```xml
+<mail smtp-host="smtp.lab.example"
+      smtp-port="587"
+      smtp-transport="starttls"
+      smtp-certificate-pin-sha256="ab:cd…64 hex chars…"
+      from="scraper@example.com"
+      to="admin@example.com"
+      subject="Certificate pin example"/>
+```
+
+Expired peer certificates are rejected during pin or PKIX validation even when the pin matches. Wrong pins, unknown CAs, or expired trust anchors surface as `SSLHandshakeException` or `CertPathValidatorException` in the causal chain.
 
 ### Authenticated SMTP (host resolves credential ref)
 
