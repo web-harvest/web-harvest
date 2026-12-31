@@ -16,25 +16,25 @@ public sealed interface PluginValue
         permits PluginValue.Text, PluginValue.Decimal, PluginValue.Flag,
                 PluginValue.Binary, PluginValue.Sequence, PluginValue.Structure {
 
-    /** Immutable text value. */
+    /**
+     * Immutable text value.
+     *
+     * @param value non-null text
+     */
     record Text(String value) implements PluginValue {
-        /**
-         * Validates the text value.
-         *
-         * @param value non-null text
-         */
+        /** Validates the text value. */
         public Text {
             Objects.requireNonNull(value, "value");
         }
     }
 
-    /** Immutable arbitrary-precision decimal value. */
+    /**
+     * Immutable arbitrary-precision decimal value.
+     *
+     * @param value non-null decimal
+     */
     record Decimal(BigDecimal value) implements PluginValue {
-        /**
-         * Validates the decimal value.
-         *
-         * @param value non-null decimal
-         */
+        /** Validates the decimal value. */
         public Decimal {
             Objects.requireNonNull(value, "value");
         }
@@ -103,26 +103,26 @@ public sealed interface PluginValue
         }
     }
 
-    /** Immutable ordered sequence of values. */
+    /**
+     * Immutable ordered sequence of values.
+     *
+     * @param values sequence elements
+     */
     record Sequence(List<PluginValue> values) implements PluginValue {
-        /**
-         * Validates and copies the sequence elements.
-         *
-         * @param values sequence elements
-         */
+        /** Validates and copies the sequence elements. */
         public Sequence {
             Objects.requireNonNull(values, "values");
             values = List.copyOf(values);
         }
     }
 
-    /** Immutable named structure of values. */
+    /**
+     * Immutable named structure of values.
+     *
+     * @param fields named fields
+     */
     record Structure(Map<String, PluginValue> fields) implements PluginValue {
-        /**
-         * Validates and copies the named fields.
-         *
-         * @param fields named fields
-         */
+        /** Validates and copies the named fields. */
         public Structure {
             Objects.requireNonNull(fields, "fields");
             fields = Map.copyOf(fields);
