@@ -37,7 +37,7 @@ public final class ManagedExtensionSpiPlugin extends AbstractPlugin {
      * {@inheritDoc}
      */
     @Override
-    protected void doInitialize(PluginConfiguration configuration) {
+    protected void doInitialize(PluginConfiguration configuration) throws PluginException {
         String pluginId = configuration.getPluginId();
         if (pluginId == null || pluginId.isBlank()) {
             throw new PluginException("Managed SPI plugin missing pluginId in configuration");
@@ -53,7 +53,12 @@ public final class ManagedExtensionSpiPlugin extends AbstractPlugin {
      */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
-        PluginInstance instance = binding.newInstance(HOST_CONTEXT);
+        final PluginInstance instance;
+        try {
+            instance = binding.newInstance(HOST_CONTEXT);
+        } catch (org.webharvest.plugin.spi.PluginException e) {
+            throw new RuntimeException("Failed to create managed SPI plugin instance: " + e.getMessage(), e);
+        }
         try {
             instance.initialize(new org.webharvest.plugin.spi.PluginConfiguration(Map.of()));
             PluginResult result = instance.execute(new PluginInvocation(Map.of()));
@@ -63,7 +68,7 @@ public final class ManagedExtensionSpiPlugin extends AbstractPlugin {
             }
             return new NodeVariable(String.valueOf(primary));
         } catch (org.webharvest.plugin.spi.PluginException e) {
-            throw new PluginException(e.getMessage(), e);
+            throw new RuntimeException("Managed SPI plugin execution failed: " + e.getMessage(), e);
         } finally {
             try {
                 instance.close();
