@@ -63,7 +63,7 @@ public class ManagedExtensionServiceBootstrapTest {
                 .bootstrapIfEnabled(publication, ExtensionPermissionHooks.NO_OP);
         assertEquals(outcome.kind(), ManagedExtensionPublicationOutcome.Kind.PUBLISHED);
         assertEquals(
-                publication.captureCurrent().getDispatchGeneration().getPluginClass("csv.read"),
+                publication.captureCurrent().getDispatchGeneration().getPluginClass("csv"),
                 ManagedExtensionSpiPlugin.class);
     }
 
