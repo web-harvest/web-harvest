@@ -118,6 +118,24 @@ public class ManagedExtensionServiceBootstrapTest {
     }
 
     @Test
+    public void malformedGrantsJson_skipsManagedExtensionsWithoutFailingBootstrap() throws Exception {
+        Path root = Files.createTempDirectory("bootstrap-malformed-grants");
+        Files.writeString(
+                root.resolve(ManagedExtensionGrantDocument.GRANTS_FILE_NAME),
+                "{broken",
+                StandardCharsets.UTF_8);
+        var publication = RuntimePluginRegistryGeneration.Publication.forRuntime("bootstrap-malformed-grants");
+        String before = publication.captureCurrent().getSnapshot().generationId();
+        ManagedExtensionPublicationOutcome outcome = new ManagedExtensionServiceBootstrap(
+                ManagedExtensionActivationSettings.of(true, root),
+                new ManagedExtensionRegistryPublisher(),
+                ManagedExtensionDispatchBindingResolver.noExternalBindings())
+                .bootstrapIfEnabled(publication, ExtensionPermissionHooks.NO_OP);
+        assertNull(outcome);
+        assertEquals(publication.captureCurrent().getSnapshot().generationId(), before);
+    }
+
+    @Test
     public void missingGrantPin_deniesExternalProvider() throws Exception {
         Path root = Files.createTempDirectory("bootstrap-no-grant");
         ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);

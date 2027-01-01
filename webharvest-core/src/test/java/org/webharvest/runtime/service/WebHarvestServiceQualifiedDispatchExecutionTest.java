@@ -3,6 +3,7 @@ package org.webharvest.runtime.service;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -54,6 +55,48 @@ public class WebHarvestServiceQualifiedDispatchExecutionTest {
             service.shutdown();
         }
         service = null;
+    }
+
+    @Test
+    public void executeAsync_qualifiedDispatchDenialInsideTryWithCatch_failsSessionWithoutRunningCatch()
+            throws Exception {
+        service = new WebHarvestServiceImpl(Executors.newSingleThreadExecutor());
+        publishExternalCsv(service.registryPublicationForTest());
+
+        Path configFile = Files.createTempFile("qualified-exec-try-catch-", ".xml");
+        try {
+            String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                    + "<config xmlns=\"" + WHConstants.XMLNS_CORE + "\">"
+                    + "<try>"
+                    + "<csv xmlns=\"" + ALT_NS + "\" var=\"hostile\" value=\"ran\"/>"
+                    + "</try>"
+                    + "<catch>"
+                    + "<def var=\"catchMarker\" value=\"caught\"/>"
+                    + "</catch>"
+                    + "</config>";
+            Files.writeString(configFile, xml, StandardCharsets.UTF_8);
+            Config config = new XMLConfig(
+                    new org.webharvest.definition.FileConfigSource(configFile.toFile()),
+                    new StreamingXmlParser());
+            config.reload();
+
+            ScraperSession session = service.executeAsync(config, null, null);
+            assertTrue(session.awaitCompletion(10_000L));
+            assertEquals(session.getStatus(), SessionStatus.FAILED);
+            assertTrue(
+                    QualifiedDispatchRejectedException.isQualifiedDispatchRejection(session.getError()),
+                    "Qualified dispatch denial must not be handled by catch");
+            assertTrue(
+                    session.getError().getMessage().contains(
+                            QualifiedDispatchRejectedException.DIAGNOSTIC_CODE),
+                    "Session failure must surface QUALIFIED_DISPATCH_REJECTED");
+            ScraperContext completed = (ScraperContext) session.getContext();
+            assertNull(
+                    completed.getVar("catchMarker"),
+                    "Catch body must not run for qualified dispatch denial");
+        } finally {
+            Files.deleteIfExists(configFile);
+        }
     }
 
     @Test

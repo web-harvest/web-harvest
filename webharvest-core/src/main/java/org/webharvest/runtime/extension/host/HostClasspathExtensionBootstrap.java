@@ -37,8 +37,12 @@ public final class HostClasspathExtensionBootstrap {
      */
     public static void bootstrapHostClasspathModules(
             RuntimePluginRegistryGeneration.Publication publication) {
-        List<InRepoHostClasspathContributorAllowlist.AdmittedContributor> contributors =
-                HostClasspathContributorLoader.loadAdmitted();
+        bootstrapAdmittedContributors(publication, HostClasspathContributorLoader.loadAdmitted());
+    }
+
+    static void bootstrapAdmittedContributors(
+            RuntimePluginRegistryGeneration.Publication publication,
+            List<InRepoHostClasspathContributorAllowlist.AdmittedContributor> contributors) {
         if (contributors.isEmpty()) {
             return;
         }
