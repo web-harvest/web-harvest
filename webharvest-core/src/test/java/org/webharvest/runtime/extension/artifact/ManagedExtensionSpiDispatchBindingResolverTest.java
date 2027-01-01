@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.Plugin;
@@ -68,6 +69,9 @@ public class ManagedExtensionSpiDispatchBindingResolverTest {
                         "core.config.factory",
                         new PluginProviderDescriptor.XmlName("", "config"),
                         List.of(),
+                        List.of(),
+                        List.of(),
+                        Set.of(),
                         PluginProviderDescriptor.InvocationMode.SERIALIZED)));
         Map<String, Class<? extends Plugin>> bindings = resolver.bindingsFor(List.of(builtin));
         assertTrue(bindings.isEmpty());
