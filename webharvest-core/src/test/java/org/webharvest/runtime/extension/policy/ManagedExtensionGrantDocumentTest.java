@@ -1,7 +1,10 @@
 package org.webharvest.runtime.extension.policy;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.fail;
+
+import java.util.List;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -76,5 +79,53 @@ public class ManagedExtensionGrantDocumentTest {
                 "{not-json",
                 StandardCharsets.UTF_8);
         ManagedExtensionGrantDocument.load(root);
+    }
+
+    @Test
+    public void load_absentFile_returnsEmpty() throws Exception {
+        Path root = Files.createTempDirectory("grants-absent");
+        assertEquals(ManagedExtensionGrantDocument.load(root), List.of());
+    }
+
+    @Test
+    public void parse_missingProviders_returnsEmpty() throws InvalidGrantDocumentException {
+        assertEquals(ManagedExtensionGrantDocument.parse("{}"), List.of());
+    }
+
+    @Test
+    public void parse_emptyProvidersArray_returnsEmpty() throws InvalidGrantDocumentException {
+        assertEquals(ManagedExtensionGrantDocument.parse("{\"providers\":[]}"), List.of());
+    }
+
+    @Test
+    public void parse_enabledDefaultsFalseWhenAbsent() throws InvalidGrantDocumentException {
+        String json = "{\"providers\":[{\"providerId\":\"p\",\"artifactDigest\":\"" + VALID_DIGEST + "\"}]}";
+        assertFalse(ManagedExtensionGrantDocument.parse(json).get(0).enabled());
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_unknownRootField_rejected() throws InvalidGrantDocumentException {
+        ManagedExtensionGrantDocument.parse("{\"providers\":[],\"version\":1}");
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_nonObjectRoot_rejected() throws InvalidGrantDocumentException {
+        ManagedExtensionGrantDocument.parse("[]");
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_invalidEnabledType_rejected() throws InvalidGrantDocumentException {
+        String json = "{\"providers\":[{\"providerId\":\"p\",\"artifactDigest\":\""
+                + VALID_DIGEST
+                + "\",\"enabled\":\"yes\"}]}";
+        ManagedExtensionGrantDocument.parse(json);
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_invalidGrantedPermissionsType_rejected() throws InvalidGrantDocumentException {
+        String json = "{\"providers\":[{\"providerId\":\"p\",\"artifactDigest\":\""
+                + VALID_DIGEST
+                + "\",\"grantedPermissions\":\"fs.read\"}]}";
+        ManagedExtensionGrantDocument.parse(json);
     }
 }
