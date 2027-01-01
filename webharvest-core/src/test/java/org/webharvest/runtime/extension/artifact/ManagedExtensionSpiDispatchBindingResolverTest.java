@@ -47,6 +47,22 @@ public class ManagedExtensionSpiDispatchBindingResolverTest {
     }
 
     @Test
+    public void bindingsFor_jarWithoutSpiService_returnsEmptyDispatch() throws Exception {
+        Path root = Files.createTempDirectory("spi-resolver-missing");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        TestExtensionJarBuilder.writeCsvFixtureJar(directory.incomingDir(), "a.jar");
+        PromotedArtifact artifact = directory.promoteIncoming(
+                directory.incomingDir().resolve("a.jar"),
+                "a.jar");
+        PluginProviderDescriptor descriptor =
+                JarPluginDescriptorReader.scan(directory, artifact).providers().get(0);
+        Map<String, Class<? extends Plugin>> bindings =
+                ManagedExtensionSpiDispatchBindingResolver.forDirectory(directory)
+                        .bindingsFor(List.of(descriptor));
+        assertTrue(bindings.isEmpty());
+    }
+
+    @Test
     public void bindingsFor_builtinProvider_skipped() throws Exception {
         Path root = Files.createTempDirectory("spi-resolver-builtin");
         ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
