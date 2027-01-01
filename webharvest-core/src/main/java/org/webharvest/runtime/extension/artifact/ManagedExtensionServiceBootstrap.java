@@ -99,11 +99,15 @@ public final class ManagedExtensionServiceBootstrap {
                     invalidGrants.getMessage());
             return null;
         }
+        ManagedExtensionDispatchBindingResolver effectiveResolver = bindingResolver;
+        if (bindingResolver == ManagedExtensionDispatchBindingResolver.noExternalBindings()) {
+            effectiveResolver = ManagedExtensionSpiDispatchBindingResolver.forDirectory(directory);
+        }
         ManagedExtensionPublicationOutcome outcome = publisher.publishManagedExtensions(
                 directory,
                 policy,
                 publication,
-                bindingResolver,
+                effectiveResolver,
                 List.of(),
                 null);
         invokePermissionHooks(hooks, policy, outcome);
