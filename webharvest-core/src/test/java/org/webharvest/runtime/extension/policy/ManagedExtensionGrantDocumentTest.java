@@ -128,4 +128,56 @@ public class ManagedExtensionGrantDocumentTest {
                 + "\",\"grantedPermissions\":\"fs.read\"}]}";
         ManagedExtensionGrantDocument.parse(json);
     }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_jsonComment_rejected() throws InvalidGrantDocumentException {
+        ManagedExtensionGrantDocument.parse("{//comment\n\"providers\":[]}");
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_singleQuotedStrings_rejected() throws InvalidGrantDocumentException {
+        ManagedExtensionGrantDocument.parse("{'providers':[]}");
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_unquotedObjectKeys_rejected() throws InvalidGrantDocumentException {
+        ManagedExtensionGrantDocument.parse("{providers:[]}");
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_trailingGarbage_rejected() throws InvalidGrantDocumentException {
+        ManagedExtensionGrantDocument.parse("{\"providers\":[]}{}");
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_duplicateProvidersKeyAtRoot_rejected() throws InvalidGrantDocumentException {
+        ManagedExtensionGrantDocument.parse("{\"providers\":[],\"providers\":[]}");
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void parse_duplicateEnabledKeyInProvider_rejected() throws InvalidGrantDocumentException {
+        String json =
+                "{\"providers\":[{\"providerId\":\"p\",\"artifactDigest\":\""
+                        + VALID_DIGEST
+                        + "\",\"enabled\":false,\"enabled\":true}]}";
+        try {
+            ManagedExtensionGrantDocument.parse(json);
+            fail("expected duplicate enabled key rejection");
+        } catch (InvalidGrantDocumentException failure) {
+            assertEquals(
+                    failure.getMessage(),
+                    "grants.json provider contains duplicate key 'enabled'");
+            throw failure;
+        }
+    }
+
+    @Test(expectedExceptions = InvalidGrantDocumentException.class)
+    public void load_fileExceedsMaxSize_rejected() throws Exception {
+        Path root = Files.createTempDirectory("grants-oversize");
+        byte[] payload = new byte[ManagedExtensionGrantDocument.MAX_GRANTS_FILE_BYTES + 1];
+        payload[0] = '{';
+        payload[1] = '}';
+        Files.write(root.resolve(ManagedExtensionGrantDocument.GRANTS_FILE_NAME), payload);
+        ManagedExtensionGrantDocument.load(root);
+    }
 }

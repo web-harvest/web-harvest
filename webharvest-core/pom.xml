@@ -477,5 +477,12 @@
             <version>4.11.0</version>
             <scope>test</scope>
         </dependency>
+        <!-- Architecture tests for dispatch guardrails (bytecode-level, multi-module). -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>1.3.0</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>
