@@ -12,9 +12,11 @@ Keep existing copyright, license, and third-party notices. Do not remove
 historical author names or alter third-party license terms. See [`NOTICE`](../NOTICE)
 and the files under [`licences/`](../licences/).
 
-New contributions will follow Developer Certificate of Origin 1.1 only after
-the separate DCO documentation change is merged. DCO is not yet in effect.
-There is no Contributor License Agreement for current contributions.
+New contributions follow Developer Certificate of Origin 1.1 as described in
+[`CONTRIBUTING.md`](../CONTRIBUTING.md). That requirement applies only to
+contributions submitted after the DCO documentation change was merged; it is
+not retroactive. There is no Contributor License Agreement for current
+contributions.
 
 The current project lead is Robert Bala (GitHub: `BalaRobert`; Maven developer
 ID: `rbala`). Root `pom.xml` records his roles as Project Admin and Lead
