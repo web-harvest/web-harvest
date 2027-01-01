@@ -23,8 +23,13 @@ final class HostClasspathContributorLoader {
     }
 
     static List<InRepoHostClasspathContributorAllowlist.AdmittedContributor> loadAdmitted() {
+        return loadAdmitted(HostClasspathPluginContributor.class.getClassLoader());
+    }
+
+    static List<InRepoHostClasspathContributorAllowlist.AdmittedContributor> loadAdmitted(
+            ClassLoader classLoader) {
         ServiceLoader<HostClasspathPluginContributor> loader =
-                ServiceLoader.load(HostClasspathPluginContributor.class);
+                ServiceLoader.load(HostClasspathPluginContributor.class, classLoader);
         List<InRepoHostClasspathContributorAllowlist.AdmittedContributor> admitted = new ArrayList<>();
         loader.stream().forEach(provider -> {
             try {

@@ -15,6 +15,7 @@ import org.webharvest.runtime.extension.policy.ExtensionPermissionHooks;
 import org.webharvest.runtime.extension.policy.ExtensionPolicyDiagnostic;
 import org.webharvest.runtime.extension.policy.ExternalExtensionProviderGrant;
 import org.webharvest.runtime.extension.policy.ManagedExtensionGrantDocument;
+import org.webharvest.runtime.extension.policy.ManagedExtensionGrantDocument.InvalidGrantDocumentException;
 import org.webharvest.runtime.extension.policy.ManagedExtensionGrantDocument.ProviderGrantEntry;
 import org.webharvest.runtime.extension.policy.ManagedExtensionHostPolicy;
 import org.webharvest.runtime.extension.policy.CanonicalPluginPermissions;
@@ -89,7 +90,15 @@ public final class ManagedExtensionServiceBootstrap {
             return null;
         }
         ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(settings.directoryRoot());
-        ManagedExtensionHostPolicy policy = buildPolicy(settings.directoryRoot());
+        ManagedExtensionHostPolicy policy;
+        try {
+            policy = buildPolicy(settings.directoryRoot());
+        } catch (InvalidGrantDocumentException invalidGrants) {
+            LOG.warn(
+                    "Managed extension grants file is invalid; skipping managed extensions: {}",
+                    invalidGrants.getMessage());
+            return null;
+        }
         ManagedExtensionPublicationOutcome outcome = publisher.publishManagedExtensions(
                 directory,
                 policy,
@@ -103,7 +112,7 @@ public final class ManagedExtensionServiceBootstrap {
     }
 
     private static ManagedExtensionHostPolicy buildPolicy(java.nio.file.Path managedRoot)
-            throws IOException {
+            throws IOException, InvalidGrantDocumentException {
         ManagedExtensionHostPolicy policy =
                 new ManagedExtensionHostPolicy(CanonicalPluginPermissions.all());
         for (ProviderGrantEntry entry : ManagedExtensionGrantDocument.load(managedRoot)) {

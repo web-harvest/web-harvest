@@ -82,11 +82,20 @@ final class InRepoHostClasspathContributorAllowlist {
                         typeName)) {
             return new AllowedEntry("webharvest.ide.tests.pause", "webharvest-ide-test");
         }
+        if (hostClasspathTestContributorsEnabled()
+                && "org.webharvest.runtime.extension.host.BuiltinCollisionHostClasspathContributor"
+                        .equals(typeName)) {
+            return new AllowedEntry("webharvest.test.collision", "webharvest-core-test");
+        }
         return null;
     }
 
     private static boolean ideTestContributorsEnabled() {
         return Boolean.getBoolean("webharvest.hostClasspath.allowIdeTestContributors");
+    }
+
+    private static boolean hostClasspathTestContributorsEnabled() {
+        return Boolean.getBoolean("webharvest.hostClasspath.allowTestContributors");
     }
 
     private static PluginProviderDescriptor descriptorWithHostProvenance(
