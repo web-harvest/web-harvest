@@ -77,6 +77,31 @@ public class GenerationBoundXmlValidationTokenTest {
     }
 
     @Test
+    public void boundToRegistryGeneration_rejectsAlreadyBoundResult() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("runtime-double-bind");
+        SemanticModel model = new SemanticModel(
+                PluginDescriptorIndex.fromRuntimeRegistryGeneration(generation));
+        SemanticLoadResult load = model.load(minimalConfigXml(), SourceOrigin.unknown());
+        assertTrue(load.isSuccessful());
+        StructuralValidationResult validated =
+                model.validateStructural(load.getDocument().orElseThrow());
+        RegistryGenerationId lifetime = generation.getDispatchGeneration().getGenerationId();
+        StructuralValidationResult bound = StructuralValidationResult.boundToRegistryGeneration(
+                validated,
+                generation.getSnapshot().generationId(),
+                lifetime);
+        assertTrue(bound.isRegistryGenerationBound());
+        try {
+            StructuralValidationResult.boundToRegistryGeneration(
+                    bound, "other-generation", lifetime);
+            throw new AssertionError("Expected IllegalStateException");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("already bound"));
+        }
+    }
+
+    @Test
     public void catalogStructuralValidationOmitsRegistryGenerationIdentity() {
         SemanticModel model = new SemanticModel();
         SemanticLoadResult load = model.load(minimalConfigXml(), SourceOrigin.unknown());

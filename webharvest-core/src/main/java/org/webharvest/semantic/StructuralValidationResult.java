@@ -81,7 +81,8 @@ public final class StructuralValidationResult {
             RegistryGenerationId dispatchLifetimeId) {
         Objects.requireNonNull(base, "base");
         if (base.isRegistryGenerationBound()) {
-            return base;
+            throw new IllegalStateException(
+                    "Structural validation result is already bound to a registry generation");
         }
         return new StructuralValidationResult(
                 base.document,

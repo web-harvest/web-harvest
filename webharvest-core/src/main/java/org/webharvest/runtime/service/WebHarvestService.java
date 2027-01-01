@@ -41,6 +41,7 @@ import org.webharvest.runtime.session.ScraperSession;
 import org.webharvest.semantic.GenerationBoundXmlValidationToken;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -187,8 +188,12 @@ public interface WebHarvestService {
      * Creates a {@link Scraper} bound to this service's published registry generation and factories.
      *
      * @return scraper using the same qualified dispatch generation as {@link #executeAsync}
+     * @throws UnsupportedOperationException when this implementation does not expose scraper construction
      */
-    Scraper createScraper();
+    default Scraper createScraper() {
+        throw new UnsupportedOperationException(
+                "createScraper() requires a registry-publication-aware WebHarvestService implementation");
+    }
 
     /**
      * Returns a headless capability view of the service's currently published registry generation.
@@ -197,8 +202,13 @@ public interface WebHarvestService {
      * tuple used for runtime dispatch and generation-bound validation.</p>
      *
      * @return immutable introspection snapshot for the active publication
+     * @throws UnsupportedOperationException when this implementation does not publish registry generations
      */
-    RegistryGenerationCapabilityIntrospection introspectPublishedRegistryGeneration();
+    default RegistryGenerationCapabilityIntrospection introspectPublishedRegistryGeneration() {
+        throw new UnsupportedOperationException(
+                "introspectPublishedRegistryGeneration() requires a registry-publication-aware "
+                        + "WebHarvestService implementation");
+    }
 
     /**
      * Validates {@code xml} structurally against this service's currently published registry
@@ -215,8 +225,14 @@ public interface WebHarvestService {
      * @return immutable validation token bound to this input and the captured generation
      * @throws IllegalArgumentException when semantic load fails
      * @throws NullPointerException when {@code xml} is null
+     * @throws UnsupportedOperationException when this implementation does not support generation-bound validation
      */
-    GenerationBoundXmlValidationToken validateGenerationBoundXml(String xml);
+    default GenerationBoundXmlValidationToken validateGenerationBoundXml(String xml) {
+        Objects.requireNonNull(xml, "xml");
+        throw new UnsupportedOperationException(
+                "validateGenerationBoundXml(String) requires a registry-publication-aware "
+                        + "WebHarvestService implementation");
+    }
 
     /**
      * Admits and executes configuration XML previously validated with
@@ -231,12 +247,19 @@ public interface WebHarvestService {
      * @param client optional client association
      * @param options session options
      * @return admitted session
+     * @throws UnsupportedOperationException when this implementation does not support generation-bound admission
      */
-    ScraperSession executeWithGenerationBoundValidation(
+    default ScraperSession executeWithGenerationBoundValidation(
             GenerationBoundXmlValidationToken validationToken,
             String xml,
             ClientContext client,
-            SessionOptions options);
+            SessionOptions options) {
+        Objects.requireNonNull(validationToken, "validationToken");
+        Objects.requireNonNull(xml, "xml");
+        throw new UnsupportedOperationException(
+                "executeWithGenerationBoundValidation(...) requires a registry-publication-aware "
+                        + "WebHarvestService implementation");
+    }
 }
 
 

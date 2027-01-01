@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Qualified dispatch rejection surface**: `QualifiedDispatchRejectedException` (`QUALIFIED_DISPATCH_REJECTED`) propagates from production dispatch; service sessions fail closed instead of completing silently when namespace-qualified admission rejects a plugin.
 
 ### Changed
+- **WebHarvestService source compatibility**: `createScraper()`, `introspectPublishedRegistryGeneration()`, `validateGenerationBoundXml(String)`, and `executeWithGenerationBoundValidation(...)` are `default` methods that fail closed with `UnsupportedOperationException`, so custom interface implementations compile without stubs; registry-aware embedders should use `WebHarvestServiceImpl`.
 - **Plugin dispatch authority (issue #817)**: `WebHarvestService` / pinned `RuntimePluginRegistryGeneration` is the sole production dispatch path for `DefaultPluginBodyExecutor`, `Scraper`, and `RuntimePluginFactory`. `CorePluginRegistry` is deprecated for dispatch; `ScraperModule` no longer calls `CorePluginsRegistrar.registerCorePlugins()` at Guice bind time.
 - **Deprecated for removal in the next major (v2.3 source compatibility retained)**:
   - `CorePluginRegistry.getInstance()` and `registerMapping` (local-name-only registration deprecated; prefer qualified namespace+local-name via registry generation).
