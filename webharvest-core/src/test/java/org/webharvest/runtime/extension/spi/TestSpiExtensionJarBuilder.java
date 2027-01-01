@@ -10,6 +10,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import org.webharvest.runtime.extension.artifact.JarPluginDescriptorReader;
 import org.webharvest.runtime.extension.artifact.TestExtensionJarBuilder;
+import org.webharvest.runtime.extension.spi.fixture.AlternateMarkerSpiProvider;
 import org.webharvest.runtime.extension.spi.fixture.TestSpiProvider;
 
 /**
@@ -38,6 +39,22 @@ public final class TestSpiExtensionJarBuilder {
             for (Class<?> nested : TestSpiProvider.class.getDeclaredClasses()) {
                 writeClassEntry(jar, nested);
             }
+        }
+        return jarPath;
+    }
+
+    public static Path writeAlternateMarkerSpiFixtureJar(Path directory, String jarName) throws IOException {
+        Path jarPath = directory.resolve(jarName);
+        String providersJson = TestExtensionJarBuilder.providersJsonWithDigest(
+                "sha256:0000000000000000000000000000000000000000000000000000000000000000");
+        try (OutputStream fileOutput = Files.newOutputStream(jarPath);
+             JarOutputStream jar = new JarOutputStream(fileOutput)) {
+            writeEntry(jar, JarPluginDescriptorReader.PROVIDERS_JSON_ENTRY, providersJson.getBytes(StandardCharsets.UTF_8));
+            writeEntry(
+                    jar,
+                    "META-INF/services/org.webharvest.plugin.spi.PluginProvider",
+                    (AlternateMarkerSpiProvider.class.getName() + "\n").getBytes(StandardCharsets.UTF_8));
+            writeClassEntry(jar, AlternateMarkerSpiProvider.class);
         }
         return jarPath;
     }

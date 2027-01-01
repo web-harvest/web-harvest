@@ -5,8 +5,6 @@
 package org.webharvest.runtime.extension.artifact;
 
 import java.io.IOException;
-import java.net.URL;
-import java.net.URLClassLoader;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -90,9 +88,10 @@ public final class ManagedExtensionSpiDispatchBindingResolver implements Managed
             Map<String, ManagedExtensionSpiComponentRegistry.SpiComponentBinding> spiBindings,
             Map<String, Class<? extends Plugin>> dispatch) throws IOException {
         PromotedArtifact artifact = resolveArtifact(descriptor);
-        directory.verifyStoredArtifact(artifact);
-        URL jarUrl = artifact.storedPath().toUri().toURL();
-        URLClassLoader classLoader = new URLClassLoader(new URL[] {jarUrl}, PluginProvider.class.getClassLoader());
+        byte[] verifiedJarBytes = directory.readVerifiedArtifactBytes(artifact);
+        ManagedExtensionVerifiedJarClassLoader classLoader = new ManagedExtensionVerifiedJarClassLoader(
+                verifiedJarBytes,
+                PluginProvider.class.getClassLoader());
         PluginProvider provider = null;
         try {
             for (PluginProvider candidate : ServiceLoader.load(PluginProvider.class, classLoader)) {
@@ -108,11 +107,14 @@ public final class ManagedExtensionSpiDispatchBindingResolver implements Managed
                     diagnostic -> { },
                     org.webharvest.plugin.spi.CancellationToken.NONE));
             for (PluginProviderDescriptor.Component component : descriptor.components()) {
+                PluginProviderDescriptor.XmlName xmlName = component.xmlName();
                 spiBindings.put(
                         component.pluginId(),
                         new ManagedExtensionSpiComponentRegistry.SpiComponentBinding(
                                 descriptor.providerId(),
                                 component.factoryId(),
+                                xmlName.namespaceUri(),
+                                xmlName.localName(),
                                 provider));
                 dispatch.put(component.pluginId(), ManagedExtensionSpiPlugin.class);
             }
@@ -127,11 +129,6 @@ public final class ManagedExtensionSpiDispatchBindingResolver implements Managed
                     failure.addSuppressed(suppressed);
                 }
             }
-            try {
-                classLoader.close();
-            } catch (IOException suppressed) {
-                failure.addSuppressed(suppressed);
-            }
             throw failure;
         } catch (RuntimeException | IOException failure) {
             if (provider != null) {
@@ -140,11 +137,6 @@ public final class ManagedExtensionSpiDispatchBindingResolver implements Managed
                 } catch (Exception suppressed) {
                     failure.addSuppressed(suppressed);
                 }
-            }
-            try {
-                classLoader.close();
-            } catch (IOException suppressed) {
-                failure.addSuppressed(suppressed);
             }
             throw failure;
         }

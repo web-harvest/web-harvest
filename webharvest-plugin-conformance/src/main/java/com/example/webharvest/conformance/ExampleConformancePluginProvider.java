@@ -66,7 +66,17 @@ public final class ExampleConformancePluginProvider implements PluginProvider {
         // Provider-level resources would be released after all instances retire.
     }
 
+    /**
+     * System property set to {@code true} when the echo instance class is loaded for execution.
+     */
+    public static final String ECHO_INSTANCE_INITIALIZED_PROPERTY =
+            "wh.conformance.fixture.echoInstanceInitialized";
+
     private static final class EchoInstance implements PluginInstance {
+        static {
+            System.setProperty(ECHO_INSTANCE_INITIALIZED_PROPERTY, "true");
+        }
+
         private final DiagnosticSink diagnostics;
         private final CancellationToken cancellation;
         private boolean initialized;

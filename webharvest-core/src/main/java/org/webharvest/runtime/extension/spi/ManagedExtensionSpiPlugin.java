@@ -38,13 +38,19 @@ public final class ManagedExtensionSpiPlugin extends AbstractPlugin {
      */
     @Override
     protected void doInitialize(PluginConfiguration configuration) throws PluginException {
-        String pluginId = configuration.getPluginId();
-        if (pluginId == null || pluginId.isBlank()) {
-            throw new PluginException("Managed SPI plugin missing pluginId in configuration");
+        String namespaceUri = configuration.getNamespace();
+        String localName = configuration.getElementName();
+        if (namespaceUri == null || namespaceUri.isBlank() || localName == null || localName.isBlank()) {
+            throw new PluginException("Managed SPI plugin missing qualified XML identity in configuration");
         }
-        binding = ManagedExtensionSpiComponentRegistry.getInstance().bindingFor(pluginId);
+        binding = ManagedExtensionSpiComponentRegistry.getInstance()
+                .bindingForQualifiedXml(namespaceUri, localName);
         if (binding == null) {
-            throw new PluginException("No managed SPI binding for plugin id: " + pluginId);
+            throw new PluginException(
+                    "No managed SPI binding for qualified element {"
+                            + namespaceUri
+                            + "}"
+                            + localName);
         }
     }
 

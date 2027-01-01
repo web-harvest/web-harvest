@@ -18,8 +18,13 @@ public class ManagedExtensionSpiComponentRegistryTest {
                 new ManagedExtensionSpiComponentRegistry.SpiComponentBinding(
                         TestSpiProvider.PROVIDER_ID,
                         "csv.read.factory",
+                        "urn:example:csv",
+                        "csv",
                         provider)));
         assertEquals(registry.bindingFor("csv.read").providerId(), TestSpiProvider.PROVIDER_ID);
+        assertEquals(
+                registry.bindingForQualifiedXml("urn:example:csv", "csv").providerId(),
+                TestSpiProvider.PROVIDER_ID);
         registry.replaceAll(Map.of());
         assertNull(registry.bindingFor("csv.read"));
     }

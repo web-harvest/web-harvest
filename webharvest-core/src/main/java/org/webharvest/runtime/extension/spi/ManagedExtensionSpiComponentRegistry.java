@@ -22,6 +22,7 @@ public final class ManagedExtensionSpiComponentRegistry {
     private static final ManagedExtensionSpiComponentRegistry INSTANCE = new ManagedExtensionSpiComponentRegistry();
 
     private final Map<String, SpiComponentBinding> bindingsByPluginId = new ConcurrentHashMap<>();
+    private final Map<String, SpiComponentBinding> bindingsByQualifiedXmlName = new ConcurrentHashMap<>();
 
     private ManagedExtensionSpiComponentRegistry() {
     }
@@ -41,8 +42,14 @@ public final class ManagedExtensionSpiComponentRegistry {
      * @param bindings plugin id to SPI binding
      */
     public void replaceAll(Map<String, SpiComponentBinding> bindings) {
+        Objects.requireNonNull(bindings, "bindings");
         bindingsByPluginId.clear();
-        bindingsByPluginId.putAll(Objects.requireNonNull(bindings, "bindings"));
+        bindingsByQualifiedXmlName.clear();
+        for (Map.Entry<String, SpiComponentBinding> entry : bindings.entrySet()) {
+            SpiComponentBinding binding = entry.getValue();
+            bindingsByPluginId.put(entry.getKey(), binding);
+            bindingsByQualifiedXmlName.put(binding.qualifiedXmlKey(), binding);
+        }
     }
 
     /**
@@ -57,6 +64,30 @@ public final class ManagedExtensionSpiComponentRegistry {
     }
 
     /**
+     * Returns the binding for one admitted XML qualified name.
+     *
+     * @param namespaceUri element namespace URI
+     * @param localName element local name
+     * @return binding or {@code null} when unknown
+     */
+    public SpiComponentBinding bindingForQualifiedXml(String namespaceUri, String localName) {
+        Objects.requireNonNull(namespaceUri, "namespaceUri");
+        Objects.requireNonNull(localName, "localName");
+        return bindingsByQualifiedXmlName.get(qualifiedXmlKey(namespaceUri, localName));
+    }
+
+    /**
+     * Canonical qualified XML identity for registry lookup.
+     *
+     * @param namespaceUri element namespace URI
+     * @param localName element local name
+     * @return stable map key
+     */
+    public static String qualifiedXmlKey(String namespaceUri, String localName) {
+        return "{" + namespaceUri + "}" + localName;
+    }
+
+    /**
      * One executable SPI component resolved from a verified managed artifact.
      *
      * @param providerId stable provider identity
@@ -66,7 +97,16 @@ public final class ManagedExtensionSpiComponentRegistry {
     public record SpiComponentBinding(
             String providerId,
             String componentId,
+            String namespaceUri,
+            String localName,
             PluginProvider provider) {
+
+        /**
+         * @return qualified XML name key for this component
+         */
+        public String qualifiedXmlKey() {
+            return ManagedExtensionSpiComponentRegistry.qualifiedXmlKey(namespaceUri, localName);
+        }
 
         /**
          * Creates a fresh plugin instance for one execution.

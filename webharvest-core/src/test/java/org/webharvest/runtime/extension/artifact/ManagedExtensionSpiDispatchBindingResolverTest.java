@@ -1,6 +1,7 @@
 package org.webharvest.runtime.extension.artifact;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
@@ -17,6 +18,7 @@ import org.webharvest.plugin.spi.PluginDescriptorProvenance;
 import org.webharvest.plugin.spi.PluginProviderDescriptor;
 import org.webharvest.runtime.extension.spi.ManagedExtensionSpiPlugin;
 import org.webharvest.runtime.extension.spi.TestSpiExtensionJarBuilder;
+import org.webharvest.runtime.extension.spi.fixture.AlternateMarkerSpiProvider;
 
 public class ManagedExtensionSpiDispatchBindingResolverTest {
 
@@ -24,6 +26,7 @@ public class ManagedExtensionSpiDispatchBindingResolverTest {
     public void clearRegistry() {
         org.webharvest.runtime.extension.spi.ManagedExtensionSpiComponentRegistry.getInstance()
                 .replaceAll(Map.of());
+        AlternateMarkerSpiProvider.CLASS_INITIALIZED.set(false);
     }
 
     @Test
@@ -61,6 +64,43 @@ public class ManagedExtensionSpiDispatchBindingResolverTest {
                 ManagedExtensionSpiDispatchBindingResolver.forDirectory(directory)
                         .bindingsFor(List.of(descriptor));
         assertTrue(bindings.isEmpty());
+    }
+
+    @Test
+    public void bindingsFor_loadsFromVerifiedBytes_ignoresSubsequentDiskSwap() throws Exception {
+        Path root = Files.createTempDirectory("spi-resolver-toctou");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        TestSpiExtensionJarBuilder.writeCsvSpiFixtureJar(directory.incomingDir(), "a.jar");
+        PromotedArtifact artifact = directory.promoteIncoming(
+                directory.incomingDir().resolve("a.jar"),
+                "a.jar");
+        PluginProviderDescriptor descriptor =
+                JarPluginDescriptorReader.scan(directory, artifact).providers().get(0);
+        byte[] verifiedBeforeSwap = directory.readVerifiedArtifactBytes(artifact);
+        TestSpiExtensionJarBuilder.writeAlternateMarkerSpiFixtureJar(
+                directory.incomingDir(),
+                "evil.jar");
+        Files.copy(
+                directory.incomingDir().resolve("evil.jar"),
+                artifact.storedPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        ManagedExtensionVerifiedJarClassLoader loader = new ManagedExtensionVerifiedJarClassLoader(
+                verifiedBeforeSwap,
+                org.webharvest.plugin.spi.PluginProvider.class.getClassLoader());
+        AlternateMarkerSpiProvider.CLASS_INITIALIZED.set(false);
+        try {
+            for (org.webharvest.plugin.spi.PluginProvider candidate
+                    : java.util.ServiceLoader.load(org.webharvest.plugin.spi.PluginProvider.class, loader)) {
+                if (descriptor.providerId().equals(candidate.providerId())) {
+                    assertTrue(candidate instanceof org.webharvest.runtime.extension.spi.fixture.TestSpiProvider);
+                    assertFalse(AlternateMarkerSpiProvider.CLASS_INITIALIZED.get());
+                    return;
+                }
+            }
+            throw new AssertionError("No matching PluginProvider service");
+        } finally {
+            AlternateMarkerSpiProvider.CLASS_INITIALIZED.set(false);
+        }
     }
 
     @Test

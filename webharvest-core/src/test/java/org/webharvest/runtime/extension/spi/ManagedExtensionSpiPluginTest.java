@@ -38,10 +38,13 @@ public class ManagedExtensionSpiPluginTest {
                 new ManagedExtensionSpiComponentRegistry.SpiComponentBinding(
                         TestSpiProvider.PROVIDER_ID,
                         "csv.read.factory",
+                        "urn:example:csv",
+                        "csv",
                         provider)));
         ManagedExtensionSpiPlugin plugin = new ManagedExtensionSpiPlugin();
         PluginConfiguration configuration = mock(PluginConfiguration.class);
-        when(configuration.getPluginId()).thenReturn("csv.read");
+        when(configuration.getNamespace()).thenReturn("urn:example:csv");
+        when(configuration.getElementName()).thenReturn("csv");
         plugin.initialize(configuration);
         DynamicScopeContext context = mock(DynamicScopeContext.class);
         Variable result = plugin.execute(context);
@@ -49,32 +52,34 @@ public class ManagedExtensionSpiPluginTest {
     }
 
     @Test(expectedExceptions = PluginException.class)
-    public void initialize_rejectsNullPluginId() throws Exception {
+    public void initialize_rejectsMissingQualifiedIdentity() throws Exception {
         ManagedExtensionSpiPlugin plugin = new ManagedExtensionSpiPlugin();
         PluginConfiguration configuration = mock(PluginConfiguration.class);
-        when(configuration.getPluginId()).thenReturn(null);
+        when(configuration.getNamespace()).thenReturn(null);
+        when(configuration.getElementName()).thenReturn("csv");
         plugin.initialize(configuration);
     }
 
     @Test
     public void execute_mapsTextStructuredOutput() throws Exception {
         bindProviderReturning(new PluginResult(Map.of("msg", new PluginValue.Text("hi"))));
-        Variable result = runBoundPlugin("csv.read");
+        Variable result = runBoundPlugin("urn:example:csv", "csv");
         assertEquals(result.toString(), "hi");
     }
 
     @Test
     public void execute_returnsEmptyWhenNoStructuredOutput() throws Exception {
         bindProviderReturning(new PluginResult(Map.of()));
-        Variable result = runBoundPlugin("csv.read");
+        Variable result = runBoundPlugin("urn:example:csv", "csv");
         assertSame(result, EmptyVariable.INSTANCE);
     }
 
     @Test(expectedExceptions = PluginException.class)
-    public void initialize_rejectsMissingPluginId() throws Exception {
+    public void initialize_rejectsBlankLocalName() throws Exception {
         ManagedExtensionSpiPlugin plugin = new ManagedExtensionSpiPlugin();
         PluginConfiguration configuration = mock(PluginConfiguration.class);
-        when(configuration.getPluginId()).thenReturn(" ");
+        when(configuration.getNamespace()).thenReturn("urn:example:csv");
+        when(configuration.getElementName()).thenReturn(" ");
         plugin.initialize(configuration);
     }
 
@@ -83,7 +88,8 @@ public class ManagedExtensionSpiPluginTest {
         ManagedExtensionSpiComponentRegistry.getInstance().replaceAll(Map.of());
         ManagedExtensionSpiPlugin plugin = new ManagedExtensionSpiPlugin();
         PluginConfiguration configuration = mock(PluginConfiguration.class);
-        when(configuration.getPluginId()).thenReturn("csv.read");
+        when(configuration.getNamespace()).thenReturn("urn:example:csv");
+        when(configuration.getElementName()).thenReturn("csv");
         plugin.initialize(configuration);
     }
 
@@ -130,13 +136,16 @@ public class ManagedExtensionSpiPluginTest {
                 new ManagedExtensionSpiComponentRegistry.SpiComponentBinding(
                         TestSpiProvider.PROVIDER_ID,
                         "csv.read.factory",
+                        "urn:example:csv",
+                        "csv",
                         provider)));
     }
 
-    private static Variable runBoundPlugin(String pluginId) throws Exception {
+    private static Variable runBoundPlugin(String namespaceUri, String localName) throws Exception {
         ManagedExtensionSpiPlugin plugin = new ManagedExtensionSpiPlugin();
         PluginConfiguration configuration = mock(PluginConfiguration.class);
-        when(configuration.getPluginId()).thenReturn(pluginId);
+        when(configuration.getNamespace()).thenReturn(namespaceUri);
+        when(configuration.getElementName()).thenReturn(localName);
         plugin.initialize(configuration);
         return plugin.execute(mock(DynamicScopeContext.class));
     }
