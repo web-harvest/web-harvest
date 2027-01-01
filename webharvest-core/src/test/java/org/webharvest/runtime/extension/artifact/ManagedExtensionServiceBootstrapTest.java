@@ -118,6 +118,24 @@ public class ManagedExtensionServiceBootstrapTest {
     }
 
     @Test
+    public void oversizedGrantsJson_skipsManagedExtensionsWithoutFailingBootstrap() throws Exception {
+        Path root = Files.createTempDirectory("bootstrap-oversize-grants");
+        byte[] payload = new byte[ManagedExtensionGrantDocument.MAX_GRANTS_FILE_BYTES + 1];
+        payload[0] = '{';
+        payload[1] = '}';
+        Files.write(root.resolve(ManagedExtensionGrantDocument.GRANTS_FILE_NAME), payload);
+        var publication = RuntimePluginRegistryGeneration.Publication.forRuntime("bootstrap-oversize-grants");
+        String before = publication.captureCurrent().getSnapshot().generationId();
+        ManagedExtensionPublicationOutcome outcome = new ManagedExtensionServiceBootstrap(
+                ManagedExtensionActivationSettings.of(true, root),
+                new ManagedExtensionRegistryPublisher(),
+                ManagedExtensionDispatchBindingResolver.noExternalBindings())
+                .bootstrapIfEnabled(publication, ExtensionPermissionHooks.NO_OP);
+        assertNull(outcome);
+        assertEquals(publication.captureCurrent().getSnapshot().generationId(), before);
+    }
+
+    @Test
     public void malformedGrantsJson_skipsManagedExtensionsWithoutFailingBootstrap() throws Exception {
         Path root = Files.createTempDirectory("bootstrap-malformed-grants");
         Files.writeString(
