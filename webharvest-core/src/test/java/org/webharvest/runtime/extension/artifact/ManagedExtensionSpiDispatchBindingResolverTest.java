@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.webharvest.runtime.extension.artifact.ManagedExtensionReconcileResult.ChangeKind;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 import org.webharvest.plugin.Plugin;
@@ -60,6 +61,31 @@ public class ManagedExtensionSpiDispatchBindingResolverTest {
                 ManagedExtensionSpiDispatchBindingResolver.forDirectory(directory)
                         .bindingsFor(List.of(descriptor));
         assertTrue(bindings.isEmpty());
+    }
+
+    @Test
+    public void bindingsFor_attachedReconcile_resolvesArtifactFromReconcileMap() throws Exception {
+        Path root = Files.createTempDirectory("spi-resolver-reconcile");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        TestSpiExtensionJarBuilder.writeCsvSpiFixtureJar(directory.incomingDir(), "a.jar");
+        PromotedArtifact artifact = directory.promoteIncoming(
+                directory.incomingDir().resolve("a.jar"),
+                "a.jar");
+        PluginProviderDescriptor descriptor =
+                JarPluginDescriptorReader.scan(directory, artifact).providers().get(0);
+        ManagedExtensionSpiDispatchBindingResolver resolver =
+                ManagedExtensionSpiDispatchBindingResolver.forDirectory(directory);
+        String sourceId = descriptor.provenance().sourceId();
+        ManagedExtensionReconcileResult reconcile = new ManagedExtensionReconcileResult(
+                artifact.contentDigest(),
+                Map.of(sourceId, artifact),
+                Map.of(sourceId, ChangeKind.UNCHANGED),
+                List.of(descriptor),
+                Map.of(),
+                List.of());
+        resolver.attachReconcile(reconcile);
+        Map<String, Class<? extends Plugin>> bindings = resolver.bindingsFor(List.of(descriptor));
+        assertEquals(bindings.get("csv.read"), ManagedExtensionSpiPlugin.class);
     }
 
     @Test

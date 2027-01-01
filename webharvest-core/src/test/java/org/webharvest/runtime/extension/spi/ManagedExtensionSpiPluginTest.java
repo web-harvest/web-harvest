@@ -3,6 +3,7 @@ package org.webharvest.runtime.extension.spi;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertSame;
 
 import java.util.Map;
 import org.testng.annotations.AfterMethod;
@@ -10,10 +11,16 @@ import org.testng.annotations.Test;
 import org.webharvest.plugin.PluginConfiguration;
 import org.webharvest.plugin.exceptions.PluginException;
 import org.webharvest.plugin.spi.PluginHostContext;
+import org.webharvest.plugin.spi.PluginInstance;
+import org.webharvest.plugin.spi.PluginInvocation;
+import org.webharvest.plugin.spi.PluginProvider;
 import org.webharvest.runtime.DynamicScopeContext;
 import org.webharvest.runtime.extension.spi.fixture.TestSpiProvider;
+import org.webharvest.runtime.variables.EmptyVariable;
 import org.webharvest.runtime.variables.NodeVariable;
 import org.webharvest.runtime.variables.Variable;
+import org.webharvest.plugin.spi.PluginResult;
+import org.webharvest.plugin.spi.PluginValue;
 
 public class ManagedExtensionSpiPluginTest {
 
@@ -42,6 +49,28 @@ public class ManagedExtensionSpiPluginTest {
     }
 
     @Test(expectedExceptions = PluginException.class)
+    public void initialize_rejectsNullPluginId() throws Exception {
+        ManagedExtensionSpiPlugin plugin = new ManagedExtensionSpiPlugin();
+        PluginConfiguration configuration = mock(PluginConfiguration.class);
+        when(configuration.getPluginId()).thenReturn(null);
+        plugin.initialize(configuration);
+    }
+
+    @Test
+    public void execute_mapsTextStructuredOutput() throws Exception {
+        bindProviderReturning(new PluginResult(Map.of("msg", new PluginValue.Text("hi"))));
+        Variable result = runBoundPlugin("csv.read");
+        assertEquals(result.toString(), "hi");
+    }
+
+    @Test
+    public void execute_returnsEmptyWhenNoStructuredOutput() throws Exception {
+        bindProviderReturning(new PluginResult(Map.of()));
+        Variable result = runBoundPlugin("csv.read");
+        assertSame(result, EmptyVariable.INSTANCE);
+    }
+
+    @Test(expectedExceptions = PluginException.class)
     public void initialize_rejectsMissingPluginId() throws Exception {
         ManagedExtensionSpiPlugin plugin = new ManagedExtensionSpiPlugin();
         PluginConfiguration configuration = mock(PluginConfiguration.class);
@@ -56,5 +85,59 @@ public class ManagedExtensionSpiPluginTest {
         PluginConfiguration configuration = mock(PluginConfiguration.class);
         when(configuration.getPluginId()).thenReturn("csv.read");
         plugin.initialize(configuration);
+    }
+
+    private static void bindProviderReturning(PluginResult pluginResult) throws Exception {
+        PluginProvider provider = new PluginProvider() {
+            @Override
+            public String providerId() {
+                return TestSpiProvider.PROVIDER_ID;
+            }
+
+            @Override
+            public void prepare(PluginHostContext context) {
+                // no-op
+            }
+
+            @Override
+            public PluginInstance create(String componentId, PluginHostContext context) {
+                return new PluginInstance() {
+                    @Override
+                    public void initialize(org.webharvest.plugin.spi.PluginConfiguration configuration) {
+                        // no-op
+                    }
+
+                    @Override
+                    public PluginResult execute(PluginInvocation invocation) {
+                        return pluginResult;
+                    }
+
+                    @Override
+                    public void close() {
+                        // no-op
+                    }
+                };
+            }
+
+            @Override
+            public void close() {
+                // no-op
+            }
+        };
+        provider.prepare(new PluginHostContext(d -> { }, org.webharvest.plugin.spi.CancellationToken.NONE));
+        ManagedExtensionSpiComponentRegistry.getInstance().replaceAll(Map.of(
+                "csv.read",
+                new ManagedExtensionSpiComponentRegistry.SpiComponentBinding(
+                        TestSpiProvider.PROVIDER_ID,
+                        "csv.read.factory",
+                        provider)));
+    }
+
+    private static Variable runBoundPlugin(String pluginId) throws Exception {
+        ManagedExtensionSpiPlugin plugin = new ManagedExtensionSpiPlugin();
+        PluginConfiguration configuration = mock(PluginConfiguration.class);
+        when(configuration.getPluginId()).thenReturn(pluginId);
+        plugin.initialize(configuration);
+        return plugin.execute(mock(DynamicScopeContext.class));
     }
 }

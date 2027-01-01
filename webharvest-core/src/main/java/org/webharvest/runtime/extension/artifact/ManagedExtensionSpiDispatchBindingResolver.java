@@ -56,6 +56,12 @@ public final class ManagedExtensionSpiDispatchBindingResolver implements Managed
         this.reconcile = Objects.requireNonNull(reconcile, "reconcile");
     }
 
+    /**
+     * Activates admitted external providers from verified store artifacts and registers SPI dispatch.
+     *
+     * @param admittedProviders providers authorized for the current registry generation
+     * @return plugin id to {@link ManagedExtensionSpiPlugin} bindings for activated components
+     */
     @Override
     public Map<String, Class<? extends Plugin>> bindingsFor(
             Collection<PluginProviderDescriptor> admittedProviders) {
