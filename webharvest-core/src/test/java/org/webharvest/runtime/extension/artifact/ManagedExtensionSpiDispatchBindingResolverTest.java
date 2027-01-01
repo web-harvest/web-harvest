@@ -1,0 +1,75 @@
+package org.webharvest.runtime.extension.artifact;
+
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.Test;
+import org.webharvest.plugin.Plugin;
+import org.webharvest.plugin.spi.PluginDescriptorProvenance;
+import org.webharvest.plugin.spi.PluginProviderDescriptor;
+import org.webharvest.runtime.extension.spi.ManagedExtensionSpiPlugin;
+import org.webharvest.runtime.extension.spi.TestSpiExtensionJarBuilder;
+
+public class ManagedExtensionSpiDispatchBindingResolverTest {
+
+    @AfterMethod
+    public void clearRegistry() {
+        org.webharvest.runtime.extension.spi.ManagedExtensionSpiComponentRegistry.getInstance()
+                .replaceAll(Map.of());
+    }
+
+    @Test
+    public void bindingsFor_admittedExternal_activatesSpiProvider() throws Exception {
+        Path root = Files.createTempDirectory("spi-resolver");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        TestSpiExtensionJarBuilder.writeCsvSpiFixtureJar(directory.incomingDir(), "a.jar");
+        PromotedArtifact artifact = directory.promoteIncoming(
+                directory.incomingDir().resolve("a.jar"),
+                "a.jar");
+        PluginProviderDescriptor descriptor =
+                JarPluginDescriptorReader.scan(directory, artifact).providers().get(0);
+        ManagedExtensionSpiDispatchBindingResolver resolver =
+                ManagedExtensionSpiDispatchBindingResolver.forDirectory(directory);
+
+        Map<String, Class<? extends Plugin>> bindings =
+                resolver.bindingsFor(List.of(descriptor));
+        assertEquals(bindings.get("csv.read"), ManagedExtensionSpiPlugin.class);
+        assertNotNull(
+                org.webharvest.runtime.extension.spi.ManagedExtensionSpiComponentRegistry.getInstance()
+                        .bindingFor("csv.read"));
+    }
+
+    @Test
+    public void bindingsFor_builtinProvider_skipped() throws Exception {
+        Path root = Files.createTempDirectory("spi-resolver-builtin");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        ManagedExtensionSpiDispatchBindingResolver resolver =
+                ManagedExtensionSpiDispatchBindingResolver.forDirectory(directory);
+        PluginProviderDescriptor builtin = new PluginProviderDescriptor(
+                "core.config",
+                "2.3.1",
+                "1",
+                "1.0.0-preview",
+                new PluginProviderDescriptor.VersionRange("2.3.1", ""),
+                "core",
+                "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                new PluginDescriptorProvenance(
+                        PluginDescriptorProvenance.SourceKind.BUILT_IN,
+                        "core"),
+                null,
+                List.of(new PluginProviderDescriptor.Component(
+                        "core.config",
+                        "core.config.factory",
+                        new PluginProviderDescriptor.XmlName("", "config"),
+                        List.of(),
+                        PluginProviderDescriptor.InvocationMode.SERIALIZED)));
+        Map<String, Class<? extends Plugin>> bindings = resolver.bindingsFor(List.of(builtin));
+        assertTrue(bindings.isEmpty());
+    }
+}

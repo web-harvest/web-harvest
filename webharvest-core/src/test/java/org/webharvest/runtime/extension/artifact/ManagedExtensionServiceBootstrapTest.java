@@ -18,6 +18,8 @@ import org.testng.annotations.Test;
 import org.webharvest.plugin.core.SetVarPlugin;
 import org.webharvest.runtime.extension.policy.ExtensionPermissionHooks;
 import org.webharvest.runtime.extension.policy.ManagedExtensionGrantDocument;
+import org.webharvest.runtime.extension.spi.ManagedExtensionSpiPlugin;
+import org.webharvest.runtime.extension.spi.TestSpiExtensionJarBuilder;
 import org.webharvest.runtime.registry.RuntimePluginRegistryGeneration;
 
 public class ManagedExtensionServiceBootstrapTest {
@@ -42,6 +44,27 @@ public class ManagedExtensionServiceBootstrapTest {
                 ManagedExtensionDispatchBindingResolver.noExternalBindings())
                 .bootstrapIfEnabled(publication, ExtensionPermissionHooks.NO_OP));
         assertEquals(publication.captureCurrent().getSnapshot().generationId(), before);
+    }
+
+    @Test
+    public void enabledWithGrant_defaultSpiResolver_publishesSpiDispatchBinding() throws Exception {
+        Path root = Files.createTempDirectory("bootstrap-spi");
+        ManagedExtensionDirectory directory = ManagedExtensionDirectory.open(root);
+        TestSpiExtensionJarBuilder.writeCsvSpiFixtureJar(directory.incomingDir(), "a.jar");
+        PromotedArtifact artifact = directory.promoteIncoming(
+                directory.incomingDir().resolve("a.jar"),
+                "a.jar");
+        writeGrants(root, artifact.contentDigest().value());
+        var publication = RuntimePluginRegistryGeneration.Publication.forRuntime("bootstrap-spi");
+        ManagedExtensionPublicationOutcome outcome = new ManagedExtensionServiceBootstrap(
+                ManagedExtensionActivationSettings.of(true, root),
+                new ManagedExtensionRegistryPublisher(),
+                ManagedExtensionDispatchBindingResolver.noExternalBindings())
+                .bootstrapIfEnabled(publication, ExtensionPermissionHooks.NO_OP);
+        assertEquals(outcome.kind(), ManagedExtensionPublicationOutcome.Kind.PUBLISHED);
+        assertEquals(
+                publication.captureCurrent().getDispatchGeneration().getPluginClass("csv.read"),
+                ManagedExtensionSpiPlugin.class);
     }
 
     @Test

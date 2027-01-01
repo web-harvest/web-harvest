@@ -171,6 +171,7 @@ jobs:
             -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
             -pl webharvest-core -am test \
             -Dtest=OutOfTreeConformanceHostExecutionTest \
+            -Dsurefire.failIfNoSpecifiedTests=false \
             -Dplugin.conformance.jar="${conformance_jar}" \
             -Dcheckstyle.skip=true
           artifact_dir="${RUNNER_TEMP}/plugin-conformance-run"
