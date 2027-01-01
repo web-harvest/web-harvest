@@ -92,6 +92,8 @@ public final class ManagedExtensionSpiComponentRegistry {
      *
      * @param providerId stable provider identity
      * @param componentId factory component identity from the descriptor
+     * @param namespaceUri admitted element namespace URI from the descriptor
+     * @param localName admitted element local name from the descriptor
      * @param provider prepared provider handle
      */
     public record SpiComponentBinding(
