@@ -38,6 +38,26 @@ public class WebHarvestServiceInterfaceDefaultsTest {
         expectUnsupported(() -> stub.validateGenerationBoundXml("<config/>"));
     }
 
+    @Test(expectedExceptions = NullPointerException.class)
+    public void defaultValidateGenerationBoundXmlRejectsNullXml() {
+        stub.validateGenerationBoundXml(null);
+    }
+
+    @Test(expectedExceptions = NullPointerException.class)
+    public void defaultExecuteWithGenerationBoundValidationRejectsNullToken() {
+        stub.executeWithGenerationBoundValidation(null, "<config/>", null, null);
+    }
+
+    @Test(expectedExceptions = NullPointerException.class)
+    public void defaultExecuteWithGenerationBoundValidationRejectsNullXml() {
+        RuntimePluginRegistryGeneration generation =
+                RuntimePluginRegistryGeneration.bootstrapBuiltIn("interface-defaults-null-xml");
+        String xml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\"/>";
+        GenerationBoundXmlValidationToken token =
+                GenerationBoundXmlValidationToken.create(xml, SourceOrigin.unknown(), generation);
+        stub.executeWithGenerationBoundValidation(token, null, null, null);
+    }
+
     @Test
     public void defaultExecuteWithGenerationBoundValidationFailsClosed() {
         String xml = "<config xmlns=\"http://org.webharvest/schema/2.1/core\"/>";
