@@ -158,7 +158,7 @@ public final class ManagedExtensionRegistryPublisher {
         }
 
         Map<String, Class<? extends Plugin>> classesByPluginId =
-                mergedDispatchBindings(selection.admitted(), bindingResolver);
+                mergedDispatchBindings(reconcile, selection.admitted(), bindingResolver);
         RuntimePluginRegistryGeneration.Publication.Attempt attempt =
                 publication.tryPublish(composition, classesByPluginId);
         if (!attempt.accepted()) {
@@ -245,8 +245,12 @@ public final class ManagedExtensionRegistryPublisher {
     }
 
     private static Map<String, Class<? extends Plugin>> mergedDispatchBindings(
+            ManagedExtensionReconcileResult reconcile,
             List<PluginProviderDescriptor> admitted,
             ManagedExtensionDispatchBindingResolver bindingResolver) {
+        if (bindingResolver instanceof ManagedExtensionSpiDispatchBindingResolver spiResolver) {
+            spiResolver.attachReconcile(reconcile);
+        }
         Map<String, Class<? extends Plugin>> externalBindings =
                 bindingResolver.bindingsFor(admitted);
         Objects.requireNonNull(externalBindings, "externalBindings");

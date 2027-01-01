@@ -230,6 +230,24 @@ public final class ManagedExtensionDirectory {
         return storeDir.resolve("sha256").resolve(hex.substring(0, 2)).resolve(hex).resolve("artifact.bin");
     }
 
+    /**
+     * Reconstructs promoted metadata for bytes already present in the content-addressed store.
+     *
+     * @param digest verified artifact digest
+     * @return promoted artifact reference
+     * @throws IOException when the store file is missing or fails verification
+     */
+    public PromotedArtifact promotedArtifactForDigest(ArtifactContentDigest digest) throws IOException {
+        Objects.requireNonNull(digest, "digest");
+        Path storedPath = storedPathForDigest(digest);
+        if (!Files.isRegularFile(storedPath, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("no stored artifact for digest " + digest.value());
+        }
+        long size = Files.size(storedPath);
+        verifyStoredBytes(storedPath, digest, size);
+        return new PromotedArtifact(digest.value(), digest, storedPath, size);
+    }
+
     private Path ensureChildDirectory(String name) throws IOException {
         Path directory = root.resolve(name).normalize().toAbsolutePath();
         requireUnderDirectory(directory, root, PATH_TRAVERSAL("managed child escapes root"));

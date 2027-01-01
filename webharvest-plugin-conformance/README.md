@@ -2,7 +2,7 @@
 
 This directory is a **standalone Maven project**. It is intentionally **not** listed in the root `webharvest` reactor so third-party authors can mirror the same layout outside the monorepo.
 
-Phase 1 (Issue [#814](https://github.com/web-harvest/web-harvest/issues/814)) proves only that a provider compiles on JDK 17 against the published Plugin SPI. Runtime execution and the full [#350](https://github.com/web-harvest/web-harvest/issues/350) matrix come later.
+Phase 1 (Issue [#814](https://github.com/web-harvest/web-harvest/issues/814)) proves that a provider compiles on JDK 17 against the published Plugin SPI. Phase 2 (Issue [#350](https://github.com/web-harvest/web-harvest/issues/350)) runs the packaged JAR through the host managed-extension activation path in CI (`OutOfTreeConformanceHostExecutionTest`). The full conformance matrix remains partially open.
 
 ## Build locally
 

@@ -1,4 +1,4 @@
-name: Plugin conformance compile (out-of-tree fixture)
+name: Plugin conformance (out-of-tree fixture)
 
 on:
   workflow_call:
@@ -13,6 +13,8 @@ on:
     paths:
       - "webharvest-plugin-conformance/**"
       - "webharvest-plugin-spi/**"
+      - "webharvest-core/src/main/java/org/webharvest/runtime/extension/**"
+      - "webharvest-core/src/test/java/org/webharvest/runtime/service/OutOfTreeConformanceHostExecutionTest.java"
       - "pom.xml"
       - ".github/workflows/plugin-conformance-ci.yml"
   push:
@@ -21,6 +23,8 @@ on:
     paths:
       - "webharvest-plugin-conformance/**"
       - "webharvest-plugin-spi/**"
+      - "webharvest-core/src/main/java/org/webharvest/runtime/extension/**"
+      - "webharvest-core/src/test/java/org/webharvest/runtime/service/OutOfTreeConformanceHostExecutionTest.java"
       - "pom.xml"
       - ".github/workflows/plugin-conformance-ci.yml"
 
@@ -37,7 +41,7 @@ env:
 
 jobs:
   compile-out-of-tree-fixture:
-    name: Compile out-of-tree fixture against checkout SPI (Java 17)
+    name: Compile and execute out-of-tree fixture (Java 17)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -159,10 +163,24 @@ jobs:
           grep -q 'META-INF/webharvest/providers.json' "$artifact_dir/jar-contents.txt"
           grep -q 'META-INF/services/org.webharvest.plugin.spi.PluginProvider' "$artifact_dir/jar-contents.txt"
 
+      - name: Run host managed-extension execution suite (Part of #350)
+        run: |
+          set -euo pipefail
+          conformance_jar="$(ls webharvest-plugin-conformance/target/webharvest-plugin-conformance-example-*.jar)"
+          mvn --batch-mode --no-transfer-progress \
+            -Dmaven.repo.local="${{ runner.temp }}/conformance-m2" \
+            -pl webharvest-core -am test \
+            -Dtest=OutOfTreeConformanceHostExecutionTest \
+            -Dplugin.conformance.jar="${conformance_jar}" \
+            -Dcheckstyle.skip=true
+          artifact_dir="${RUNNER_TEMP}/plugin-conformance-run"
+          printf '%s\n' "conformance_execution_test=OutOfTreeConformanceHostExecutionTest" >> "$artifact_dir/run-info.env"
+          printf '%s\n' "conformance_fixture_jar_sha256=$(sha256sum "$conformance_jar" | awk '{print $1}')" >> "$artifact_dir/run-info.env"
+
       - name: Upload conformance compile evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: plugin-conformance-compile-${{ github.run_id }}
+          name: plugin-conformance-${{ github.run_id }}
           path: "${{ runner.temp }}/plugin-conformance-run/"
           if-no-files-found: error
           retention-days: 14
