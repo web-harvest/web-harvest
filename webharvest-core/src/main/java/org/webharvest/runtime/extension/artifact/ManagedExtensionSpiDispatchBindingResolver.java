@@ -110,6 +110,23 @@ public final class ManagedExtensionSpiDispatchBindingResolver implements Managed
                                 provider));
                 dispatch.put(component.pluginId(), ManagedExtensionSpiPlugin.class);
             }
+        } catch (org.webharvest.plugin.spi.PluginException e) {
+            IOException failure = new IOException(
+                    "PluginProvider prepare failed for " + descriptor.providerId() + ": " + e.getMessage(),
+                    e);
+            if (provider != null) {
+                try {
+                    provider.close();
+                } catch (Exception suppressed) {
+                    failure.addSuppressed(suppressed);
+                }
+            }
+            try {
+                classLoader.close();
+            } catch (IOException suppressed) {
+                failure.addSuppressed(suppressed);
+            }
+            throw failure;
         } catch (RuntimeException | IOException failure) {
             if (provider != null) {
                 try {
