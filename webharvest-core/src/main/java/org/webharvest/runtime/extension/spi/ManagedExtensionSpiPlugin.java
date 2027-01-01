@@ -33,6 +33,9 @@ public final class ManagedExtensionSpiPlugin extends AbstractPlugin {
 
     private ManagedExtensionSpiComponentRegistry.SpiComponentBinding binding;
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     protected void doInitialize(PluginConfiguration configuration) {
         String pluginId = configuration.getPluginId();
@@ -45,6 +48,9 @@ public final class ManagedExtensionSpiPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     protected Variable doExecute(DynamicScopeContext context) throws InterruptedException {
         PluginInstance instance = binding.newInstance(HOST_CONTEXT);
@@ -67,11 +73,17 @@ public final class ManagedExtensionSpiPlugin extends AbstractPlugin {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     protected void doValidateConfiguration(PluginConfiguration configuration) {
         // descriptor-driven validation covers structure
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public org.webharvest.plugin.PluginMetadata getMetadata() {
         return null;

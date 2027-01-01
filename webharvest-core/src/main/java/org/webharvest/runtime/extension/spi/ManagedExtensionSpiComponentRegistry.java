@@ -74,7 +74,8 @@ public final class ManagedExtensionSpiComponentRegistry {
          * @param hostContext narrow host context for the provider
          * @return initialized instance
          */
-        public PluginInstance newInstance(org.webharvest.plugin.spi.PluginHostContext hostContext) {
+        public PluginInstance newInstance(org.webharvest.plugin.spi.PluginHostContext hostContext)
+                throws org.webharvest.plugin.spi.PluginException {
             return provider.create(componentId, hostContext);
         }
     }
